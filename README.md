@@ -1,0 +1,117 @@
+# Dead Ringer
+
+Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose one to three opponents and a difficulty. Each round starts unarmed. The last player or team standing scores a point. First to five wins. At 90 seconds the highest total surviving health wins. Ties are draws.
+
+## Play with friends
+
+1. Open the hosted game and enter a callsign. Pick Free for all or 2 vs 2, an arena or rotation, bot difficulty and an arsenal. The HTTPS menu generates a room code.
+2. Select **Join room** to claim the host seat. Press **I** in the lobby and share the copied link. You can also copy the link from the menu. Friends enter their own names and click **Join room**.
+3. The first person in sets the rules. In 2 vs 2, the first and third seats are Frost, the second and fourth Ember. Teammates share points and are immune to friendly fire. Join in the preferred order.
+4. The host presses **Enter** to start a three-second countdown. Bots fill gaps. A late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
+5. Press **P** for controls or to leave. Online matches keep running. After match point, everyone returns to the lobby for a rematch. The last person leaving clears the room.
+
+The code is an invitation, not a password. Anyone with the link can join an available seat. For a different mode, start another room.
+
+## Arenas and Wild arsenal
+
+Rotate all four changes the arena every round. Bell Foundry has the original galleries. Rime Citadel has low-friction ice, Cinder Vault has damaging lava vents and Skybreaker Relay has launch pads to high decks. The overhead bell still triggers a shockwave.
+
+Classic keeps the base weapons. Wild deals four variants per weapon family across the map, with 20 possible variants. Each pickup carries its own modifier, including when swapped or dropped. The HUD describes each equipped effect. In **Firing range** use **1–5** then **M** to cycle variants.
+
+| Base | Variants |
+| --- | --- |
+| Magnum | Arc Driver chains lightning, Trickshot ricochets, Dracula steals health, Trident fires a fan |
+| Double Barrel | Cold Front slows, Pile Driver launches a slug, Dragonfire ignites, Cyclone pulls |
+| Hellfire | Locust splits into three, Bloodhound homes in, Limpet lays mines, Black Hole leaves a vortex |
+| Bellblade | Phase Blade blinks, Stormcaller throws lightning, Soul Eater heals, Quake Maul erupts on the finisher |
+| Gravity Well | Supernova pushes in all directions, Gossamer lays frost traps, Null Field draws enemies in, Riftwalker teleports |
+
+Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots boost running speed and jetpacks burn fuel while holding Space in midair. Land to refuel. Gear resets each round.
+
+## Controls
+
+| Action | Input |
+| --- | --- |
+| Move and look | WASD and mouse |
+| Jump, wall kick | Space. Jump alongside a wall while moving forward to wall-run, then jump again to kick off. |
+| Slide | W + Shift or C. Steer with movement keys and jump to carry speed. |
+| Side dash / backstep | A, D or S + Shift or C. Release and tap again after the bar above health refills. |
+| Attack | Left mouse or F |
+| Aim down sights | Hold right mouse or X with the Magnum, Double Barrel or Hellfire |
+| Guard, pull or shove | Hold right mouse or X with the Bellblade, Gravity Well or gauntlets |
+| Fire both barrels | Middle mouse or V |
+| Pick up | Walk through the first weapon. Press E close to subsequent weapons. |
+| Swap | Q or scroll the wheel |
+| Pause and adjust mouse speed, aim sensitivity, camera effects or volume | Esc or P |
+| Fast forward after elimination | Hold Space in a local bot match |
+| Rematch | Enter on the final scoreboard |
+| FPS and movement speed | Backtick |
+
+If the browser denies mouse capture, click inside the arena again or use the arrow keys to look around.
+
+## Movement and knockback
+
+Forward diagonals start a turning slide. Backward diagonals give a backstep. Dashes leave you standing and able to shoot. All four moves share a 720 ms cooldown. Tap slide up to 155 ms before landing to slide on contact. Steer while sliding, jump out of the slide, then run along a wall with forward held. The cyan meter shows which side the wall is on and how much run time remains. You can kick off for 115 ms after leaving a wall run. A slide preserves a stronger existing shotgun or rocket launch. The backtick speed readout helps compare routes.
+
+Lethal hits launch the victim based on their velocity and the weapon. A brief third-person view follows your fall before the scoreboard or spectating. Everyone receives the same starting impulse. Each browser simulates the limbs locally, so their motion cannot change hits, scores or movement.
+
+## Firing range
+
+Choose **Firing Range** from the menu. You start facing the target at head height. Aim and fire, wait for the sights to settle, then shoot again. Two Magnum headshots take down a full-health target. Try the same drill while moving.
+
+- Press **1–5** or use the wheel to equip the Magnum, Double Barrel, Hellfire, Gravity Well or Bellblade in that order. Press **6** to go unarmed. Ammunition replenishes.
+- **T** cycles between a stationary target, a strafing target, a sword opponent who attacks at regular intervals and a movement drill. Press **T** three times from the initial position to start on the left gallery. Run forward and jump to ride the wall. **R** restarts the current drill.
+- **G** starts the rocket return drill with the Gravity Well equipped. Face the incoming missile and right-click as it crosses the hall. Try sidestepping just after launch to hear it pass. Press **G** again to exit. In the stationary drill, use **R** to reposition a displaced target.
+- In the sword drill, face the target and raise your guard as the opponent starts to swing. Attack immediately after a successful parry for a 68-damage riposte. You have 480 ms to respond.
+
+## Combat
+
+Against an unguarded opponent, head, torso, arm and leg hits deal different damage. Each shotgun pellet is traced independently.
+
+| Hit location | Magnum | Double Barrel per pellet |
+| --- | ---: | ---: |
+| Head | 50 | 18 |
+| Torso | 22 | 12 |
+| Arm | 18 | 11 |
+| Leg | 15 | 10 |
+
+A white marker confirms damage. Gold indicates a headshot and red indicates an elimination. Shotgun damage is totalled per opponent. The last hit stays on screen for half a second before the round result appears.
+
+Aiming tightens shotgun spread. Recoil moves your point of aim. A short input buffer lets you queue your next shot or swing as the weapon recovers. The Camera effects setting adjusts visual motion independently of weapon recoil.
+
+## The Foundry
+
+Start by moving forward for the Magnum. The Bellblade and double barrel are on the ground near the outer walls. Look for the Gravity Well on the high galleries and the Hellfire rocket launcher near the centre. Shots into the bell send fighters flying. The bell takes five seconds to recover.
+
+- **Empty hands** punch or shove.
+- **Magnum** fires rapidly with 18 rounds. Hold the trigger to keep firing.
+- **Double Barrel** fires one or both shells. Aim down and fire as you jump for extra height.
+- **Bellblade** chains two cuts and a heavy cleave for 43, 45 and 77 damage. Walls stop a cut and blades can clash. A held frontal guard reduces bullet damage and blocks light strikes. A heavy finisher breaks a held guard for 20 damage. Raise your guard within 220 ms of contact to parry melee attacks or return a rocket. The window for reflecting bullets is 200 ms.
+- **Gravity Well** pushes harder up close. Knock fighters into a wall for up to 48 additional damage. Right-click pulls them into melee range or grapples toward a surface within 15 metres. An incoming rocket takes priority. Left-click redirects it along your aim and right-click sends it toward its shooter. A return travels in a straight line, so the shooter can still dodge.
+- **Hellfire** launches rockets at 32 metres per second. Direct hits are lethal. Splash damage falls off over 4.8 metres, with a weaker shove out to 6.5 metres. Cover stops both. Shoot at your feet for a rocket jump or behind you for a forward boost. Your own splash damage is reduced to 36%.
+
+Your second pickup stores the previous weapon as backup. With both slots occupied, you trade the current weapon for a floor pickup. Finite weapons are discarded when exhausted. Ammunition lasts for one round.
+
+## Development
+
+Use Node 22 or newer. No npm installation is needed. The build concatenates the source modules into a single HTML file. Run these commands from the project root.
+
+```sh
+node build.cjs
+node --test tests/*.cjs
+node tests/bots.cjs 50 0
+node tests/bots.cjs 50 1
+node tests/bots.cjs 50 2
+```
+
+Each bot run exercises duels, three-player and four-player matches. Arguments select rounds per player count and difficulty. The browser and server share the same fixed 60 Hz simulation. The renderer uses WebGL 2, generated geometry, a directional shadow map and Web Audio effects.
+
+## Hosting the game
+
+The standalone HTML plays locally. Online rooms need the Node server. Use Node 22 or newer. Run `node build.cjs` then `node server.cjs`. Open [multiplayer](http://127.0.0.1:8080/?online) in two windows. For a LAN, set HOST to your LAN address and use that address in both windows.
+
+For the configured Fly.io organization, run `bash Launch-Fly.command` on macOS from the project directory. It installs the official Fly CLI if missing, requests Fly login if needed, checks existing apps, and creates or updates dead-ringer-au-828 in jacob-gonzalez-828. It deploys the Dockerfile to one shared CPU Machine with 512 MB in Singapore, sets HTTPS and idle stop, checks the health endpoint, and opens a fresh invite in Chrome. With Node 22+ installed it also runs a two-client online smoke test before presenting the invite. Running Machines and traffic can incur charges. Stop the Machine from the dashboard when finished or close every game tab and allow autostop to work.
+
+Rooms are stored in memory on one Machine. Keep the instance count at one, including on dashboard deployments. A restart or deployment ends active matches. No database or persistent disk is required. For a manually deployed server, run `node verify-live.cjs https://YOUR-APP.fly.dev` to check that two clients can join, start and observe the same jump. A failed check means the public invite is unverified.
+
+The game uses a 60 Hz authoritative simulation, 20 Hz live snapshots over server-sent events and same-host input requests. Movement is predicted locally. There is no server rewind for latency, account system or persistent ranking. The deployment serves the compiled client and gameplay routes only. NPC grunts and possession are deferred.
