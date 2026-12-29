@@ -87,8 +87,8 @@ const Sim = (() => {
     return event;
   }
   const sameTeam=(p,q)=>p&&q&&p!==q&&p.team!=null&&p.team===q.team;
-  function reset(s) {
-    if(s.rotate&&s.round>1)s.map=(s.map+1)%Arena.maps.length;
+  function reset(s,advanceMap=true) {
+    if(advanceMap&&s.rotate&&s.round>1)s.map=(s.map+1)%Arena.maps.length;
     Arena.select(s.map);
     const n=s.players.length;
     s.time=90; s.phase='live'; s.winner=-1; s.bell=0; s.rockets=[];
@@ -105,12 +105,14 @@ const Sim = (() => {
         aim:0,walk:0,stride:i,counter:0,combo:0,comboTime:0,buffer:0,fireHeld:false};
     }
     if(s.wild)setupWild(s);
+    if(s.solo)s.time=Infinity;
   }
   function create(count=2,opts={}){
     if(opts.teams)count=4;
     const s={players:Array.from({length:clamp(count|0,1,4)},()=>({score:0})),round:1,elapsed:0,seed:12345};
     Object.assign(s,{map:Number.isInteger(opts.map)&&Arena.maps[opts.map]?opts.map:0,teams:!!opts.teams,
       wild:!!opts.wild,rotate:!!opts.rotate,seed:opts.seed??12345});
+    if(opts.solo&&s.players.length===1)s.solo=true;
     reset(s); return s;
   }
   // Advance only on the host for deterministic pellet spread.
@@ -1200,6 +1202,10 @@ const Sim = (() => {
     for(const p of s.players)if(p.recalling!=null)recall(p,events);
     for(const p of s.players)if(p.death&&p.death.at===undefined)p.death.at=s.elapsed;
     let alive=s.players.filter(p=>p.hp>0);
+    if(s.solo){
+      if(!alive.length){s.phase='end';s.time=1.4;}
+      return events;
+    }
     const lastSide=s.teams?new Set(alive.map(p=>p.team)).size<=1:alive.length<=1;
     if(!s.time||(lastSide&&n>1)){
       let winner;
@@ -1208,7 +1214,7 @@ const Sim = (() => {
         for(const p of alive)health[p.team]+=p.hp;
         const side=health[0]>health[1]?0:health[1]>health[0]?1:-1;
         winner=alive.find(p=>p.team===side);
-        for(const p of s.players)if(p.team===side)p.score++;
+        for(const p of s.players)if(p.team===side&&!p.absent&&!p.waiting)p.score++;
       }else{
         alive.sort((a,b)=>b.hp-a.hp);
         winner=alive.length&&alive[0].hp!==alive[1]?.hp?alive[0]:null;
@@ -1220,5 +1226,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {stats,hints,mods,modInfo,create,step,visible,predict:move,bellBands};
+  return {stats,hints,mods,modInfo,create,reset,step,visible,predict:move,bellBands};
 })();

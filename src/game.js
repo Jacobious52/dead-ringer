@@ -42,17 +42,21 @@ const choose=(el,n)=>Array.from($(el).children).forEach((btn,i)=>{btn.classList.
 const choice=el=>Array.from($(el).children).findIndex(b=>b.classList.contains('active'))
 for(const el of ['count','level']){
  choose(el,0)
- Array.from($(el).children).forEach((btn,i)=>btn.onclick=()=>{choose(el,i);SFX.play('click',null,.3)})
+ Array.from($(el).children).forEach((btn,i)=>btn.onclick=()=>{choose(el,i);menuState();SFX.play('click',null,.3)})
 }
 function options(){
- return {mode:$('rules').value,map:$('arena').value,loot:$('loot').value,skill:choice('level')}
+ return {mode:$('rules').value,map:$('arena').value,loot:$('loot').value,skill:choice('level')===3?'off':choice('level')}
 }
 const menuState=()=>{
  const i=$('arena').value==='rotate'?1:Number($('arena').value)||0
  Arena.select(i)
  $('mapName').textContent=Arena.maps[Arena.index].name
  $('mapNum').textContent=$('arena').value==='rotate'?'Rotation   /   01 of 04':'Arena   /   0'+(Arena.index+1)
- $('count').parentElement.hidden=netMode||$('rules').value==='teams'
+ const off=choice('level')===3
+ $('count').parentElement.hidden=netMode||off||$('rules').value==='teams'
+ $('rules').parentElement.hidden=!netMode&&off
+ $('botHint').textContent=off?'Players only. Start with at least two people.':'First in sets the rules. Bots fill empty seats.'
+ if(!netMode&&off){$('rule').textContent='Solo practice   /   No bots';return}
  if(!netMode)$('rule').textContent=($('rules').value==='teams'?'2 vs 2':'Free for all')+'   /   First to 5'
 }
 for(const [key,id,values] of [['mode','rules',['ffa','teams']],['map','arena',['rotate',...Arena.maps.map((_,i)=>String(i))]],['loot','loot',['wild','classic']]]){
@@ -60,7 +64,8 @@ for(const [key,id,values] of [['mode','rules',['ffa','teams']],['map','arena',['
  if(values.includes(val))$(id).value=val
  $(id).onchange=menuState
 }
-if(netMode)choose('level',['0','1','2'].includes(url.searchParams.get('skill'))?Number(url.searchParams.get('skill')):1)
+const skill=url?.searchParams.get('skill')
+if(netMode||skill==='off')choose('level',skill==='off'?3:['0','1','2'].includes(skill)?Number(skill):1)
 menuState()
 if(hosted){
  const switcher=$('switchMode')
@@ -127,7 +132,8 @@ let keys={},press={},yaw=0,pitch=0,look=0,acc=0,last=performance.now(),clock=0
 let damage=0,shake=0,dip=0,ring=-1,kick=0,switching=0,impact=0,stepPhase=0
 let flash=[0,0,0,0],particles=[],beams=[],glint=[],feed=[],notice='',noticeTime=0
 let endTime=0,visibleSince=0,uiMessage='',warmup=0,spectating=-1,showStats=false,fps=60
-function humanName(id){return range&&id!==me?'TARGET':id===me?'YOU':humans.includes(id)?state?.names?.[id]||'PLAYER '+(id+1):['SLAG','CINDER','ANVIL','HEX'][id]}
+function roster(){return state.noBots?state.players.filter(a=>humans.includes(a.id)):state.players}
+function humanName(id){return state?.noBots&&!humans.includes(id)?'OPEN':range&&id!==me?'TARGET':id===me?'YOU':humans.includes(id)?state?.names?.[id]||'PLAYER '+(id+1):['SLAG','CINDER','ANVIL','HEX'][id]}
 function toast(msg,duration=1.5){notice=msg;noticeTime=duration}
 function clearInput(){keys={};press={}}
 function settings(){
@@ -209,8 +215,9 @@ function start(training=false){
  }else{
     if(range){resetRange();return}
     const opts=options()
-    state=Sim.create(choice('count')+2,{teams:opts.mode==='teams',map:opts.map==='rotate'?1:Number(opts.map)||0,rotate:opts.map==='rotate',wild:opts.loot==='wild',seed:Math.random()*4294967296>>>0})
-    brains=state.players.map(()=>Bots.create(choice('level')))
+    const solo=opts.skill==='off'
+    state=Sim.create(solo?1:choice('count')+2,{solo,teams:!solo&&opts.mode==='teams',map:opts.map==='rotate'?1:Number(opts.map)||0,rotate:opts.map==='rotate',wild:opts.loot==='wild',seed:Math.random()*4294967296>>>0})
+    brains=solo?[null]:state.players.map(()=>Bots.create(choice('level')))
     warmup=1.2;resetCamera()
  }
 }
@@ -283,7 +290,7 @@ addEventListener('keydown',e=>{
  if(e.code==='Tab'){e.preventDefault();keys.Tab=true;return}
  if(net&&state?.phase==='lobby'){
    e.preventDefault()
-   if(e.code==='Enter'&&!e.repeat)net.begin()
+   if(e.code==='Enter'&&!e.repeat&&!state.waitingForPlayers)net.begin()
    if(e.code==='KeyI'&&!e.repeat)$('copyRoom').onclick().then(()=>toast($('copyRoom').textContent))
    if(e.code==='KeyP')panel()
    return
@@ -837,7 +844,7 @@ function motionHud(p,W,H,X,Y){
 }
 function scoreboard(W,H){
  if(!keys.Tab||range)return
- const status=net?.status(),rows=state.players.slice()
+ const status=net?.status(),rows=roster().slice()
  rows.sort((a,b)=>(state.teams?a.team-b.team:0)||b.score-a.score||b.kills-a.kills||a.id-b.id)
  const height=152+52*rows.length
  ctx.save()
@@ -846,7 +853,7 @@ function scoreboard(W,H){
  ctx.scale(fit,fit);ctx.translate(-330,-height/2)
  rect(0,0,660,height,'#090f19fa');rect(0,0,660,4,gold)
  txt('SCOREBOARD',24,34,27,cream,'left','impact')
- txt((state.teams?'2 VS 2':'FREE FOR ALL')+'   /   FIRST TO 5',636,34,14,gold,'right')
+ txt(state.solo?'SOLO PRACTICE':(state.teams?'2 VS 2':'FREE FOR ALL')+'   /   FIRST TO 5',636,34,14,gold,'right')
  for(const [title,x] of [['PLAYER',25],['WINS',339],['KILLS',425],['DEATHS',524],['PING',636]])
    txt(title,x,78,13,'#acb8ca',x===25?'left':'right')
  rows.forEach((p,i)=>{
@@ -856,7 +863,7 @@ function scoreboard(W,H){
    const name=state.names?.[id]||humanName(id)
    rect(12,y,636,48,self?'#29384c':'#15202f');rect(12,y,4,48,teams[id])
    txt(name+(self&&name!=='YOU'?'  (YOU)':''),26,y+17,16,self?gold:cream,'left')
-   txt((state.teams?faction(id)+'  /  ':'')+(p.hp?'ALIVE':'OUT'),26,y+35,11,teams[id],'left')
+   txt((state.teams?faction(id)+'  /  ':'')+(p.waiting?'NEXT ROUND':p.hp?'ALIVE':'OUT'),26,y+35,11,teams[id],'left')
    txt(p.score,339,y+24,23,gold,'right','impact')
    txt(p.kills,425,y+24,18,cream,'right');txt(p.deaths,524,y+24,18,cream,'right')
    txt(latency,636,y+24,15,human?cream:'#93a6b3','right')
@@ -876,7 +883,7 @@ function display(p,vp){
  const watching=watchDeath(p)
  const status=net?.status()
  const pingLabel=(status?.rtt!=null?' '+status.rtt+' ms RTT.':'')+(status?.reconnects?' '+status.reconnects+' reconnects.':'')+(status?.delays?' '+status.delays+' delays.':'')
- const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+state.players.map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+p.hp+' health. '+Wild.name(p.weapon,p.mod)+(p.ammo>=0?', '+p.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+state.players[1].hp:'')+(watching?' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
+ const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+p.hp+' health. '+Wild.name(p.weapon,p.mod)+(p.ammo>=0?', '+p.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+state.players[1].hp:'')+(watching?' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
  if(label+pingLabel!==lastLabel){lastLabel=label+pingLabel;hud.setAttribute('aria-label',lastLabel)}
  ctx.clearRect(0,0,w,h)
  drawContact()
@@ -948,18 +955,19 @@ function display(p,vp){
      txt(state.rockets.some(r=>r.id===1)?'RETURN NOW   /   RMB':wait>0?'INCOMING IN  '+wait.toFixed(1):'G   /   EXIT DRILL',X,106,16,gold)
    }else txt(mode===3?'W + SPACE  WALL RUN    SPACE  KICK OFF    R  RESET    T  EXIT DRILL':'SCROLL  ALL 13    7–0  WILD    − / + / \\  GUNS    M  MOD    T  DRILLS    G  RETURN    R  RESET',X,106,14,gold)
  }else{
- const n=state.players.length
+ const active=roster(),n=active.length
  const left=X-n*61
  rect(left-2,18,n*122+4,44,dark)
- state.players.forEach((a,i)=>{
-    let x=left+i*122,c=a.hp?teams[i]:'#898d96'
+ active.forEach((a,index)=>{
+    const i=a.id
+    let x=left+index*122,c=a.hp?teams[i]:'#898d96'
     rect(x+3,18,116,3,c)
     txt(humanName(i),x+10,42,min(14,117/humanName(i).length),c,'left')
     txt(a.score,x+104,43,24,cream,'right','impact')
  })
  if(state.phase==='live'){
    rect(X-86,62,172,28,'#0d121abf')
-   txt('RND '+state.round+'   /   '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'),X,77,14,seconds<11?gold:cream)
+   txt(state.solo?'SOLO PRACTICE':'RND '+state.round+'   /   '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'),X,77,14,seconds<11?gold:cream)
  }
  }
  let hpColor=vp.hp<30?'#ff583c':cream
@@ -1008,15 +1016,19 @@ function display(p,vp){
    const name=d.killer===me?'SELF':humanName(d.killer)
    txt('ELIMINATED BY  '+name+'   /   '+Wild.name(d.weapon).toUpperCase(),X,Y+H*.29,17,gold)
  }else if(p.hp<=0&&state.phase==='live'){
-   txt('SPECTATING    '+humanName(vp.id),X,H-83,17,gold)
-   if(!net)txt('HOLD SPACE  /  FAST FORWARD',X,H-57,13)
+   txt((p.waiting?'JOINING NEXT ROUND    /    ':'SPECTATING    ')+humanName(vp.id),X,H-83,17,gold)
+   if(!net&&!state.solo)txt('HOLD SPACE  /  FAST FORWARD',X,H-57,13)
  }
- if(!range&&state.phase!=='live'&&!finishing&&!watching){
+ if(state.solo&&state.phase==='end'){txt('RESPAWNING…',X,Y+55,18,gold)}
+ else if(!range&&state.phase!=='live'&&!finishing&&!watching){
    const over=state.phase==='over',win=won(state.winner),draw=state.winner<0
    rect(0,0,W,H,'#04091775')
    txt(draw?'DRAW':win?(over?'VICTORY':'ROUND WON'):(over?'DEFEAT':'ROUND LOST'),X,Y-54,81,win?gold:cream,'center','impact')
    txt(draw?'NO WINNER':(state.teams?faction(state.winner):humanName(state.winner))+'   /   '+state.players[state.winner].score+' OF 5',X,Y+6,18,gold)
    txt(over?(net?'NEXT MATCH SOON':'ENTER   /   REMATCH      •      ESC   /   MENU'):'NEXT ROUND IN  '+seconds,X,Y+65,16,cream)
+ }
+ if(state.waitingForPlayers&&state.phase==='live'){
+   rect(X-220,Y-27,440,54,dark);txt('WAITING FOR AN OPPONENT',X,Y,21,gold)
  }
  scoreboard(W,H)
  ctx.restore()
@@ -1058,22 +1070,22 @@ function lobbyScreen(){
  rect(X-316,Y-243,632,485,'#08101bed');rect(X-316,Y-243,632,4,gold)
  const host=state.host===me
  const room=$('code').value||'OPEN'
- const label='Lobby '+room+' · '+humans.length+' of 4 · '+(state.teams?'2 vs 2':'Free for all')+' · '+(state.phase==='lobby'?host?'Enter to start':'Waiting for host':'Starting')
+ const label='Lobby '+room+' · '+humans.length+' of 4 · '+(state.teams?'2 vs 2':'Free for all')+(state.noBots?' · Bots off':'')+' · '+(state.phase==='lobby'?state.waitingForPlayers?'Waiting for opponent':host?'Enter to start':'Waiting for host':'Starting')
  if(lastLabel!==label){hud.setAttribute('aria-label',label);lastLabel=label}
  txt('DEAD RINGER    /    '+(state.teams?'2 VS 2':'FREE FOR ALL')+'    /    '+humans.length+' OF 4',X,Y-203,16,gold)
  txt(room,X,Y-151,51,cream,'center','impact')
- txt(Arena.maps[state.map].name.toUpperCase()+(state.rotate?'  + ROTATION':'')+'    /    '+(state.wild?'WILD':'CLASSIC')+'    /    '+['EASY','NORMAL','HARD'][state.level]+' BOTS',X,Y-106,14,cream)
+ txt(Arena.maps[state.map].name.toUpperCase()+(state.rotate?'  + ROTATION':'')+'    /    '+(state.wild?'WILD':'CLASSIC')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS'),X,Y-106,14,cream)
  state.players.forEach((a,i)=>{
    const y=Y-59+i*48,c=teams[i],human=humans.includes(i)
    rect(X-270,y-21,540,42,i===me?'#2c3b4d':'#182331')
    rect(X-270,y-21,5,42,c)
    txt(state.teams?faction(i):'0'+(i+1),X-246,y,15,c,'left')
-   txt(state.names[i]||humanName(i),X-154,y,17,cream,'left')
-   txt((i===me?'YOU   ':'')+(state.host===i?'HOST':human?'ONLINE':'BOT'),X+247,y,14,human?gold:'#93a6b3','right')
+   txt(!human&&state.noBots?'—':state.names[i]||humanName(i),X-154,y,17,cream,'left')
+   txt((i===me?'YOU   ':'')+(state.host===i?'HOST':human?'ONLINE':state.noBots?'OPEN':'BOT'),X+247,y,14,human?gold:'#93a6b3','right')
  })
  const link=net.status()
  const waiting=state.phase==='lobby'
- txt(link.phase==='reconnecting'?'RECONNECTING…':link.delayed?'NETWORK DELAY':waiting?host?'ENTER   /   START MATCH':'WAITING FOR HOST':'STARTING IN  '+Math.ceil(state.time),X,Y+155,27,gold,'center','impact')
+ txt(link.phase==='reconnecting'?'RECONNECTING…':link.delayed?'NETWORK DELAY':state.waitingForPlayers?'WAITING FOR OPPONENT':waiting?host?'ENTER   /   START MATCH':'WAITING FOR HOST':'STARTING IN  '+Math.ceil(state.time),X,Y+155,27,gold,'center','impact')
  txt(noticeTime>0?notice.toUpperCase():'I   INVITE      TAB   SCORE      P   MENU',X,Y+205,14,cream)
  scoreboard(X*2,Y*2)
  ctx.restore()
@@ -1098,7 +1110,7 @@ function frame(dt){
  }
  // End snapshots still contain the last tick's velocity.
  // Settle the view, footsteps and movement effects once scoring locks.
- const live=state.phase==='live'
+ const live=state.phase==='live'&&!state.waitingForPlayers
  const cameraPose=pose(vp)
  const speed=live?hypot(vp.vx,vp.vz):0,walk=vp.hp&&vp.ground&&!vp.slide&&!vp.dash?min(1,speed/8):0
  const prev=stepPhase
@@ -1133,6 +1145,7 @@ function frame(dt){
  Models.items(g,state,t)
  const shadows=state.players.slice()
  for(const a of state.players){
+    if(a.absent||a.waiting){shadows[a.id]=null;continue}
     if(!a.hp&&a.death){
        // Late joiners can reconstruct a corpse even if the kill event predates their stream.
        if(!fall[a.id]){

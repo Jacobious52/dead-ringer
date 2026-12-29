@@ -12,7 +12,7 @@ function session(botInput,host){
    return {parentElement:{},firstElementChild:{},hidden:true,classList:{toggle:(key,v)=>active=v,contains:()=>active},style:{},children:[],value:'10',setAttribute(k,v){this[k]=v},removeAttribute:noop,addEventListener:on,getContext:()=>ctx,requestPointerLock(){doc.pointerLockElement=this;listeners.pointerlockchange()}}
  }
  const doc={getElementById:id=>elements[id]??=element(),addEventListener:on,exitPointerLock(){this.pointerLockElement=null;listeners.pointerlockchange()}}
- for(const id of ['level','count'])doc.getElementById(id).children=Array.from({length:3},element)
+ for(const id of ['level','count'])doc.getElementById(id).children=Array.from({length:id==='level'?4:3},element)
  const code=['arena','sim','bots','render','models','ragdoll','wild'].map(src).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
@@ -350,4 +350,41 @@ test('winning at running speed stops footsteps and view bob while W is held',()=
    assert.equal(tones.some(t=>t[0]==='step'),false)
    assert.ok(Math.abs(draws.at(-1).cam.y-draws.at(-9).cam.y)<.0001)
  }
+})
+test('Off is included in the share URL and the room request and hides vacant seats from Tab',()=>{
+ const host={url:new URL('https://game.example/?room=PLAY&mode=ffa&map=rotate&loot=wild'),history:{replaceState(_,__,url){host.link=url.href}},
+   online:{connect(receive,fail,room,opts){host.receive=receive;host.opts=opts;return {tick(){},status:()=>({phase:'live',humans:2})}}}}
+ const {elements,api,labels,press,run}=session(null,host)
+ elements.level.children[3].onclick();elements.level.onclick()
+ assert.equal(new URL(host.link).searchParams.get('skill'),'off')
+ elements.play.onclick()
+ assert.equal(host.opts.skill,'off')
+ const s=host.create(4)
+ Object.assign(s,{noBots:true,phase:'lobby',host:0,names:['RED','BLUE','','']})
+ host.receive(s,[],0,[0,1],true)
+ run(2)
+ assert.ok(labels.includes('OPEN'))
+ assert.match(api.label,/Bots off/)
+ labels.length=0
+ s.phase='live'
+ for(const p of s.players.slice(2))Object.assign(p,{absent:true,hp:0})
+ host.receive(s,[],0,[0,1],true)
+ press('Tab');run(2)
+ assert.ok(labels.includes('SCOREBOARD'))
+ assert.ok(!labels.some(x=>['BOT','ANVIL','HEX','OPEN'].includes(x)))
+ assert.doesNotMatch(api.label,/ANVIL|HEX|OPEN/)
+})
+test('Off in local play allows untimed solo exploration with respawn',()=>{
+ const {elements,api,run}=session(()=>assert.fail('bot should never act'))
+ elements.rules.value='teams'
+ elements.level.children[3].onclick()
+ assert.ok(elements.count.parentElement.hidden)
+ elements.play.onclick();run(80)
+ assert.equal(api.s.players.length,1)
+ assert.equal(api.s.phase,'live')
+ assert.equal(api.s.time,Infinity)
+ api.s.players[0].hp=0;run(100)
+ assert.equal(api.s.phase,'live')
+ assert.equal(api.s.players[0].hp,100)
+ assert.equal(api.s.players[0].score,0)
 })

@@ -94,7 +94,7 @@ input{accent-color:var(--gold)}
 <div class="micro" id="rule">Free for all &nbsp; / &nbsp; First to 5</div>
 <div id="setup">
 <div class="row"><span>Opponents</span><div class="choices" id="count"><button>1</button><button class="active">2</button><button>3</button></div></div>
-<div class="row"><span>Bot skill</span><div class="choices" id="level"><button>Easy</button><button class="active">Normal</button><button>Hard</button></div></div>
+<div class="row"><span>Bots</span><div class="choices" id="level"><button>Easy</button><button class="active">Normal</button><button>Hard</button><button>Off</button></div></div>
 <label class="row"><span>Rules</span><select id="rules"><option value="ffa">Free for all</option><option value="teams">2 vs 2</option></select></label>
 <label class="row"><span>Arena</span><select id="arena"><option value="rotate">Rotate all four</option><option value="1">Last Train</option><option value="2">Crownfall</option><option value="3">Afterburn</option><option value="0">Bell Foundry · Close quarters</option></select></label>
 <label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Wild</option><option value="classic">Classic</option></select></label>
@@ -102,7 +102,7 @@ input{accent-color:var(--gold)}
 <label class="row"><span>Callsign</span><input id="callsign" autocomplete="off" maxlength="10" placeholder="PLAYER"></label>
 <label class="row">Room code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="OPEN"></label>
 <div class="roomButtons"><button class="small" id="newRoom">New code</button><button class="small" id="copyRoom">Copy link</button><button class="small" id="benchmark">Test ping</button></div><p id="latency" role="status" hidden></p>
-<p>First in sets the rules. Bots fill empty seats.</p>
+<p id="botHint">First in sets the rules. Bots fill empty seats.</p>
 </div>
 <button class="action" id="play"><span>Enter arena</span><svg width="39" height="26" viewBox="0 0 42 26"><path fill="currentColor" d="M0 0H12L22 13L12 26H0L10 13ZM18 0H30L40 13L30 26H18L28 13Z"/></svg></button>
 <button id="range" class="small"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.3"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/></svg>Firing range</button>

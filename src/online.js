@@ -80,11 +80,11 @@ const Online = (() => {
       const {id,state,ack}=packet;
       Arena.select(state.map);
       const resetView=phase!=='live'||frame?.epoch!==packet.epoch||frame?.id!==id;
-      const continuous=!resetView&&state.phase==='live'&&frame.state.phase==='live';
+      const continuous=!resetView&&!state.waitingForPlayers&&state.phase==='live'&&frame.state.phase==='live';
       previous=continuous?visual:null;
       const next={...state.players[id]};
       if(phase!=='live'){inflight=0;lastSuccess=seq;delayed=false}
-      if(state.phase!=='lobby'||state.host!==id)startPending=false
+      if(state.waitingForPlayers||state.phase!=='lobby'||state.host!==id)startPending=false
       phase='live';
       if(!continuous||!next.hp){presses={};lastInput={};posted=null;evadeInput=null;}
       pending=continuous&&next.hp>0?pending.filter(cmd=>cmd.seq>ack):[];
@@ -147,12 +147,12 @@ const Online = (() => {
         nextStart=performance.now()+2200
         post({seq:++seq,input:{},begin:true})
       }
-      if(!startPending&&options?.lobby&&(frame.state.phase!=='live'||!predicted.hp)&&!inflight&&performance.now()>=nextPing){
+      if(!startPending&&options?.lobby&&(frame.state.waitingForPlayers||frame.state.phase!=='live'||!predicted.hp)&&!inflight&&performance.now()>=nextPing){
         // Keep pings fresh for the lobby and spectators without sending movement.
         nextPing=performance.now()+1000
         post({seq:++seq,input:{},ping:true})
       }
-      if(frame.state.phase!=='live')return;
+      if(frame.state.waitingForPlayers||frame.state.phase!=='live')return;
       age++;
       if(predicted.hp>0){
         const cmd={seq:++seq,input:{...(input||{yaw:predicted.yaw,pitch:predicted.pitch})}};
@@ -175,7 +175,7 @@ const Online = (() => {
     }
     open();
     function begin(){
-      if(closed||phase!=='live'||!frame||frame.state.phase!=='lobby'||frame.state.host!==frame.id||startPending)return;
+      if(closed||phase!=='live'||!frame||frame.state.waitingForPlayers||frame.state.phase!=='lobby'||frame.state.host!==frame.id||startPending)return;
       startPending=true
       nextStart=performance.now()+2200
       post({seq:++seq,input:{},begin:true});

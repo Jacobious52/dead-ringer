@@ -1,16 +1,18 @@
 # Dead Ringer
 
-Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose one to three opponents and a difficulty. Each round starts unarmed. The last player or team standing scores a point. First to five wins. At 90 seconds the highest total surviving health wins. Ties are draws.
+Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose one to three opponents and a difficulty. Select **Bots → Off** to explore the map alone with unlimited time and automatic respawns. Each round starts unarmed. The last player or team standing scores a point. First to five wins. At 90 seconds the highest total surviving health wins. Ties are draws.
 
 ## Play with friends
 
 1. Open [the Sydney server](https://dead-ringer-ontrp.ondigitalocean.app/?online) and enter a callsign. Pick Free for all or 2 vs 2, an arena or rotation, bot difficulty and an arsenal. The HTTPS menu generates a room code.
 2. Select **Join room** to claim the host seat. Press **I** in the lobby and share the copied link. You can also copy the link from the menu. Friends enter their own names and click **Join room**.
 3. The first person in sets the rules. In 2 vs 2, the first and third seats are Frost, the second and fourth Ember. Teammates share points and are immune to friendly fire. Join in the preferred order.
-4. The host presses **Enter** to start a three-second countdown. Bots fill gaps. A late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
+4. The host presses **Enter** to start a three-second countdown. With bots enabled, a late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
 5. Press **P** for controls or to leave. Online matches keep running. After match point, everyone returns to the lobby for a rematch. An empty active invite room pauses for up to 25 seconds to survive simultaneous connection loss.
 
-Hold **Tab** for wins, kills, deaths, player ping, your reconnect count and input delays. Each player reports their recent input round-trip time. Lobby and spectator pings refresh once a second. A lost stream retries for up to 22 seconds. A bot can take over the disconnected seat while others play.
+For a human-only game choose **Bots → Off** before joining a new room and share that invite. Two opponents can start, including one per side in team mode. Extra players joining mid-round spectate until the next round. If one side disconnects, play pauses until an opponent returns. A replacement starts the current round again.
+
+Hold **Tab** for wins, kills, deaths, player ping, your reconnect count and input delays. Each player reports their recent input round-trip time. Lobby and spectator pings refresh once a second. A lost stream retries for up to 22 seconds. With bots enabled, a bot can take over the disconnected seat while others play.
 
 Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game server after one warm-up. The in-match latency readout measures actual input requests. Room codes are invitations. Anyone with the link can join an available seat. For a different mode, start another room.
 

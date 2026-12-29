@@ -41,11 +41,28 @@ function poseBuffer(){
 function createRoom(onEmpty=()=>{},settings={}){
   const clients=new Map(),poses=poseBuffer();
   let state,brains,tick,rematch,epoch=0,idleTicks=0,returns=0;
+  // Preserve slot indices for hit tests, player inputs and reconnects.
+  // Vacant slots have no health, model, or controller.
+  const noBots=settings.noBots===true,departed=new Map();
+  function syncSeats(){
+    if(!noBots)return;
+    const sides=new Set();
+    for(const p of state.players){
+      p.absent=!clients.has(p.id);
+      if(p.absent){p.hp=0;continue;}
+      if(state.phase==='lobby'||state.phase==='countdown')p.hp=100;
+      sides.add(state.teams?p.team:p.id);
+    }
+    state.waitingForPlayers=sides.size<2;
+    if(state.waitingForPlayers&&state.phase==='countdown')state.phase='lobby';
+  }
   function restart(){
     state=Sim.create(4,{...settings,seed:settings.wild?randomBytes(4).readUInt32LE():12345});
     if(settings.lobby)state.phase='lobby';
     state.level=settings.level??1;
-    brains=state.players.map(()=>Bots.create(state.level));
+    state.noBots=noBots;
+    brains=noBots?null:state.players.map(()=>Bots.create(state.level));
+    departed.clear();syncSeats();
     tick=0;rematch=360;epoch++;poses.clear();poses.record(tick,state.players);
   }
   function send(c){
@@ -80,10 +97,35 @@ function createRoom(onEmpty=()=>{},settings={}){
       if(require.main===module)console.info('Client rejoined',state.phase,options.reason||'unknown','round',state.round);
     }
     const c={id:slot.id,name:options.name,token:randomBytes(24).toString('hex'),res,events:[],stalls:0,ack:-1,seq:-1,last:tick,input:empty(slot),press:{}};
+    const wasWaiting=state.waitingForPlayers;
     clients.set(c.id,c);
+    if(noBots){
+      const saved=departed.get(slot.id);
+      const resume=preferred===slot.id&&saved&&saved.round===state.round;
+      if(resume)state.players[slot.id]=saved.player;
+      else if(state.phase==='live'||state.phase==='end'){
+        slot.death=null;slot.waiting=true;
+        slot.hp=0;
+        slot.kills=slot.deaths=0;
+        slot.score=state.teams?state.players.find(p=>p.team===slot.team&&!p.absent&&p!==slot)?.score||0:0;
+      }
+      departed.delete(slot.id);
+      syncSeats();
+      if(wasWaiting&&!state.waitingForPlayers&&state.phase==='live'&&!resume){
+        // A new opponent replaces a departed player. Restart this round
+        // with a fair spawn instead of awarding a point for an empty seat.
+        Sim.reset(state,false);departed.clear();syncSeats();
+        state.phase='countdown';state.time=3;epoch++;poses.clear();
+      }
+    }
     res.once('close',()=>{
       clients.delete(c.id);
-      brains[c.id]=Bots.create(state.level);
+      if(noBots){
+        const player=state.players[c.id];
+        departed.set(c.id,{round:state.round,player});
+        state.players[c.id]={...player,hp:0,absent:true,swing:null,guard:false};
+        syncSeats();
+      }else brains[c.id]=Bots.create(state.level);
       // Pause an empty ongoing invite room so a shared connection loss
       // does not reset the match. Lobby departures still free it at once.
       if(!clients.size){
@@ -105,9 +147,10 @@ function createRoom(onEmpty=()=>{},settings={}){
     if(packet.ping)return 204;
     if(packet.begin&&state.phase==='lobby'){
       if(clients.keys().next().value!==c.id)return 403;
+      if(state.waitingForPlayers)return 204;
       state.phase='countdown';state.time=3;c.seq=seq;return 204;
     }
-    if(state.phase!=='live')return 204;
+    if(state.phase!=='live'||state.waitingForPlayers)return 204;
     const previous=c.seq;
     c.seq=seq;c.last=tick;
     c.input=command(input,state.players[c.id]);
@@ -134,16 +177,16 @@ function createRoom(onEmpty=()=>{},settings={}){
       return;
     }
     tick++;
-    if(state.phase==='lobby'||state.phase==='countdown'){
+    if(state.phase==='lobby'||state.phase==='countdown'||(state.phase==='live'&&state.waitingForPlayers)){
       if(state.phase==='countdown'&&(state.time-=DT)<=0){
         state.phase='live';state.time=90;epoch++;poses.clear();poses.record(tick,state.players);
       }
-      if(tick%6===0||state.phase==='live')for(const c of clients.values())send(c);
+      if(tick%6===0||state.phase==='live'&&!state.waitingForPlayers)for(const c of clients.values())send(c);
       return;
     }
     const inputs=state.players.map(p=>{
       const c=clients.get(p.id);
-      if(!c)return state.phase==='live'?Bots.think(brains[p.id],state,p.id,DT):{};
+      if(!c)return !noBots&&state.phase==='live'?Bots.think(brains[p.id],state,p.id,DT):{};
       c.ack=c.seq;
       const input=tick-c.last>24?empty(p):{...c.input,...c.press};
       if(Number.isSafeInteger(c.viewTick)&&c.viewTick<=c.last&&c.viewTick>=0){
@@ -154,7 +197,14 @@ function createRoom(onEmpty=()=>{},settings={}){
     });
     const round=state.round;
     const events=Sim.step(state,inputs,DT);
-    if(state.round!==round){epoch++;poses.clear();}
+    if(state.round!==round){
+      epoch++;poses.clear();departed.clear();syncSeats();
+      if(noBots&&state.teams){
+        for(const p of state.players)if(!p.absent){
+          p.score=Math.max(...state.players.filter(q=>q.team===p.team).map(q=>q.score));
+        }
+      }
+    }
     poses.record(tick,state.players);
     if(state.phase==='over'&&--rematch<=0)restart();
     for(const c of clients.values()){
@@ -225,6 +275,7 @@ function handler(room){
         lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
         wild:params.get('loot')==='wild',rotate:params.get('map')==='rotate',
         map:params.get('map')==='rotate'?1:Math.max(0,clamp(Number(params.get('map')),Arena.maps.length-1)|0),
+        noBots:params.get('skill')==='off',
         level:['0','1','2'].includes(params.get('skill'))?Number(params.get('skill')):1
       };
       return room.joinRoom(res,code,/^[0-3]$/.test(seat)?Number(seat):undefined,options);
