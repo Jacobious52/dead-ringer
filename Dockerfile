@@ -5,6 +5,7 @@ RUN npm ci --ignore-scripts --omit=dev --no-audit --no-fund
 COPY build.cjs server.cjs ./
 COPY src/ ./src/
 COPY music/ ./music/
+ARG BUILD_COMMIT
 RUN node build.cjs --hosted
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080
 USER node

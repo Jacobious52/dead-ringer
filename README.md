@@ -1,11 +1,11 @@
 # Dead Ringer
 
-Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose one to three opponents and a difficulty. Select **Bots → Off** and **Grunts → Off** to explore the map alone with unlimited time and automatic respawns. Each round starts unarmed. The last player or team standing scores a point. First to five wins. At 90 seconds the highest total surviving health wins. Ties are draws.
+Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose **Practice**. Bots start off. Choose a difficulty to play against bots. In Free for all, **Lobby size** counts you and the bots. Teams is always 2 vs 2. Select **Bots → Off** and **Grunts → Off** to explore the map alone with unlimited time and automatic respawns. Each round starts unarmed. The last player or team standing scores a point. First to five wins. At 90 seconds the highest total surviving health wins. Ties are draws.
 
 ## Play with friends
 
-1. Open [the Sydney server](https://dead-ringer-ontrp.ondigitalocean.app/?online) and enter a callsign. Pick Free for all or 2 vs 2, an arena or rotation, bot difficulty, an arsenal and a Twist. The HTTPS menu generates a room code.
-2. Select **Join room** to claim the host seat. Select **Copy link** or press **I** in the lobby and share the copied link. You can also copy the link from the menu. Friends enter their own names and click **Join room**.
+1. Open [the Sydney server](https://dead-ringer-ontrp.ondigitalocean.app/?online) and select **Host**. Enter a callsign. Pick Free for all or 2 vs 2, an arena or rotation, bot difficulty, an arsenal and a Twist. Host generates a room code.
+2. Select **Create room** to claim the host seat. Select **Copy link** or press **I** in the lobby and share the copied link. You can also copy the link from the menu. Friends enter their own names and click **Join room**.
 3. The first person in sets the rules. In 2 vs 2, the first and third seats are Frost, the second and fourth Ember. Teammates share points and are immune to friendly fire. Join in the preferred order.
 4. The host clicks **Start match** or presses **Enter** to start a three-second countdown. With bots enabled, a late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
 5. Press **P** for controls or to leave. Online matches keep running. After match point, everyone returns to the lobby for a rematch. An empty active invite room pauses for up to 25 seconds to survive simultaneous connection loss.
@@ -31,7 +31,7 @@ Shoot through glass, break crates and doors to open routes, or detonate barrels 
 
 **Arena** chooses where you play. **Shuffle all 19** starts on a random arena and visits each one once before reshuffling. **All 19 in order** starts at Last Train. Both move one arena per round and continue through rematches in the same room or local session. A new room starts a new rotation. Choose a named arena to stay there.
 
-**Arsenal** chooses weapons independently. **Wild · Themed weapons** draws from the arena’s signature weapons plus modified classics. **All weapons · Random** draws from the full catalogue on every arena.
+**Arsenal** chooses weapons independently. **Map weapons** draws from the arena’s signature weapons plus modified classics. **All weapons · Random** draws from the full catalogue on every arena.
 
 - **Last Train** — Watch for the track signal and jump just before the train reaches you. Board through the carriage doors, take the elevated crossing or flank through ticketing, maintenance and service tunnels.
 - **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. The chapel, prison, buttery and armoury connect the two levels.
@@ -55,7 +55,7 @@ Shoot through glass, break crates and doors to open routes, or detonate barrels 
 
 Hold left click with the War Axe to chain a sweep, rising backhand and grounded overhead chop. Right click leaps and slams. Use **9** in the firing range to equip the axe.
 
-**Classic** preserves the original five weapons and their positions. **Wild** deals different openings by arena, with 9–14 weapon pads per round. **All** shuffles the full catalogue into a different subset each round. **Melee**, **Guns** and **Magic** restrict the deck. All five non-Classic modes give each spawn a different offensive weapon. A depleted pad recharges in 16 seconds, or 22 for high damage weapons. The ring fills as it charges. In non-Classic matches a weapon stays unavailable while carried, stowed or lying on the ground. Dropped weapons expire after 12 seconds. Each variant keeps its modifier when swapped or dropped. Enable Gameplay hints to see alternate attacks. In **Firing range** use **1–5** then **M** to cycle variants.
+**Classic** preserves the original five weapons and their positions. **Map weapons** deals different openings by arena, with 9–14 weapon pads per round. **All** shuffles the full catalogue into a different subset each round. **Melee**, **Guns** and **Magic** restrict the deck. All five non-Classic modes give each spawn a different offensive weapon. A depleted pad recharges in 16 seconds, or 22 for high damage weapons. The ring fills as it charges. In non-Classic matches a weapon stays unavailable while carried, stowed or lying on the ground. Dropped weapons expire after 12 seconds. Each variant keeps its modifier when swapped or dropped. Enable Gameplay hints to see alternate attacks. In **Firing range** use **1–5** then **M** to cycle variants.
 
 | Base | Variants |
 | --- | --- |

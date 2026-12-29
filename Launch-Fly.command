@@ -17,7 +17,8 @@ apps="$(fly apps list --org "$org" --quiet)"
 if ! printf '%s\n' "$apps" | grep -Fxq "$app"; then
   fly apps create "$app" --org "$org"
 fi
-fly deploy --app "$app" --remote-only --ha=false
+revision="$(git rev-parse HEAD 2>/dev/null || true)"
+fly deploy --app "$app" --remote-only --ha=false --build-arg "BUILD_COMMIT=$revision"
 fly status --app "$app"
 base="https://$app.fly.dev"
 curl -fsS --retry 8 --retry-delay 2 --max-time 15 "$base/healthz" >/dev/null

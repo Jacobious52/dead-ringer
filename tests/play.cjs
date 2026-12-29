@@ -12,9 +12,11 @@ function session(botInput,host){
    return {parentElement:{},firstElementChild:{},hidden:true,classList:{toggle:(key,v)=>active=v,contains:()=>active},style:{},children:[],value:'10',setAttribute(k,v){this[k]=v},removeAttribute:noop,addEventListener:on,getContext:()=>ctx,requestPointerLock(){doc.pointerLockElement=this;listeners.pointerlockchange()}}
  }
  const doc={getElementById:id=>elements[id]??=element(),addEventListener:on,exitPointerLock(){this.pointerLockElement=null;listeners.pointerlockchange()}}
- for(const id of ['level','count'])doc.getElementById(id).children=Array.from({length:id==='level'?4:3},element)
  doc.getElementById('arena').value='0'
  const html=fs.readFileSync(path.join(__dirname,'../src/shell.html'),'utf8')
+ for(const [,id,buttons] of html.matchAll(/<div class="choices" id="(\w+)"[^>]*>(.*?)<\/div>/g)){
+   doc.getElementById(id).children=Array.from(buttons.matchAll(/<button value="([^"]+)"/g),([,value])=>({...element(),value}))
+ }
  doc.getElementById('fov').value=html.match(/id="fov"[^>]*value="(\d+)"/)[1]
  const code='const Path2D=class {};\n'+['arena','sim','bots','render','models','ragdoll','kit','wild'].map(src).join('\n;\n')+`
  if(botInput)Bots.think=botInput
@@ -40,6 +42,101 @@ function session(botInput,host){
  function click(button,down=true){listeners[down?'mousedown':'mouseup']({button})}
  return {api,run,tones,draws,labels,click,tap,press,elements,move:(movementX,movementY)=>listeners.mousemove({movementX,movementY})}
 }
+function botMatch(input){
+ const client=session(input)
+ client.elements.practice.onclick()
+ client.elements.level.children[1].onclick()
+ client.elements.grunts.children[1].onclick()
+ return client
+}
+test('Practice starts solo by default and lobby size counts the player',()=>{
+ const {elements,api}=session()
+ elements.practice.onclick()
+ assert.equal(elements.level.children[0]['aria-pressed'],true)
+ for(const group of [elements.count,elements.rules]){
+   assert.ok(!group.parentElement.hidden)
+   assert.ok(group.children.every(button=>button.disabled))
+ }
+ elements.play.onclick()
+ assert.equal(api.s.solo,true)
+ for(const size of [2,3,4]){
+   const {elements,api}=botMatch()
+   assert.ok(elements.count.children.every(button=>!button.disabled))
+   elements.count.children[size-2].onclick()
+   elements.play.onclick()
+   assert.equal(api.s.players.length,size)
+ }
+})
+test('fixed team size and solo practice preserve the free-for-all selection',()=>{
+ const {elements}=botMatch()
+ const {rules,count,level}=elements
+ count.children[1].onclick()
+ rules.children[1].onclick()
+ assert.ok(count.children.every(button=>button.disabled))
+ assert.equal(count.children[2]['aria-pressed'],true)
+ level.children[0].onclick()
+ assert.ok(count.children.every(button=>!button['aria-pressed']))
+ level.children[1].onclick()
+ rules.children[0].onclick()
+ assert.equal(count.children[1]['aria-pressed'],true)
+ assert.equal(count.children[1].disabled,false)
+})
+test('host buttons update the shared settings and preserve skill numbers',()=>{
+ const host={url:new URL('https://game.example/'),history:{replaceState(_,__,url){host.link=url.href}}}
+ const {elements}=session(null,host)
+ elements.hostGame.onclick()
+ const params=()=>new URL(host.link).searchParams
+ assert.equal(params().get('skill'),'off')
+ elements.rules.children[1].onclick()
+ elements.grunts.children[1].onclick()
+ assert.equal(params().get('mode'),'teams')
+ assert.equal(params().get('grunts'),'off')
+ for(const skill of [0,1,2]){
+   elements.level.children[skill+1].onclick()
+   assert.equal(params().get('skill'),String(skill))
+ }
+})
+test('leaving an invite restores local defaults once',()=>{
+ const host={url:new URL('https://game.example/?room=TEST&mode=teams&skill=2&grunts=off'),history:{replaceState(){}}}
+ const {elements}=session(null,host)
+ assert.equal(elements.level.value,'2')
+ elements.modeBack.onclick()
+ elements.practice.onclick()
+ assert.equal(elements.level.value,'off')
+ assert.equal(elements.rules.value,'ffa')
+ assert.equal(elements.grunts.value,'on')
+ elements.level.children[1].onclick()
+ elements.modeBack.onclick()
+ elements.practice.onclick()
+ assert.equal(elements.level.value,'0')
+})
+test('Join, Host and Practice open setup while Firing Range starts immediately',()=>{
+ const host={url:new URL('https://game.example/'),history:{replaceState(_,__,url){host.link=url.href}}}
+ const {elements,api}=session(null,host)
+ assert.equal(elements.modes.hidden,false)
+ assert.equal(elements.setup.hidden,true)
+ elements.hostGame.onclick()
+ assert.match(elements.code.value,/^[A-Z2-9]{6}$/)
+ assert.equal(elements.matchSettings.hidden,false)
+ assert.equal(elements.rooms.hidden,false)
+ elements.modeBack.onclick()
+ assert.equal(host.link,'https://game.example/')
+ elements.joinGame.onclick()
+ assert.equal(elements.code.value,'')
+ assert.equal(elements.matchSettings.hidden,true)
+ assert.equal(elements.rooms.hidden,false)
+ elements.modeBack.onclick()
+ elements.practice.onclick()
+ assert.equal(elements.setupTitle.textContent,'Practice')
+ assert.equal(elements.rooms.hidden,true)
+ assert.equal(elements.matchSettings.hidden,false)
+ elements.modeBack.onclick()
+ assert.equal(api.s,null)
+ elements.range.onclick()
+ assert.equal(elements.setup.hidden,true)
+ assert.equal(api.s.training,true)
+ assert.equal(api.s.players[0].weapon,'pistol')
+})
 test('field of view changes the resting camera and keeps pistol zoom fixed',()=>{
  const {elements,run,draws,click}=session()
  elements.range.onclick();run(13)
@@ -55,7 +152,7 @@ test('field of view changes the resting camera and keeps pistol zoom fixed',()=>
  assert.equal(draws.at(-1).fov,48)
 })
 test('FOV input redraws the paused scene without ticking the match',()=>{
- const {api,elements,run,draws,tap}=session()
+ const {api,elements,run,draws,tap}=botMatch()
  elements.play.onclick();run(90)
  tap('KeyP')
  const before=JSON.stringify(api.s),cam=draws.at(-1).cam
@@ -134,7 +231,7 @@ test('all five range weapons fire; double barrel consumes two, target movement a
  click(0);run(12);assert.ok(tones.some(a=>a[0]==='slash'&&a[4].counter))
 })
 test('duel controls auto-equip and hold right for aiming; release and fire',()=>{
- const {api,run,press,click,elements}=session()
+ const {api,run,press,click,elements}=botMatch()
  elements.play.onclick();run(74);press('KeyW');run(25);press('KeyW','keyup')
  assert.equal(api.s.players[0].weapon,'pistol')
  click(2);run(11);assert.equal(api.ads,1);click(2,false);run(10)
@@ -142,7 +239,7 @@ test('duel controls auto-equip and hold right for aiming; release and fire',()=>
  click(0);run(2);click(0,false);assert.equal(api.s.players[0].ammo,17)
 })
 test('a lethal bot hit renders the countdown and starts the next round',()=>{
- const {api,run,labels,elements,draws}=session(()=>({yaw:Math.PI,pitch:0,fire:true}))
+ const {api,run,labels,elements,draws}=botMatch(()=>({yaw:Math.PI,pitch:0,fire:true}))
  elements.play.onclick()
  run(75)
  const [player,bot]=api.s.players
@@ -169,7 +266,7 @@ test('a lethal bot hit renders the countdown and starts the next round',()=>{
  assert.equal(api.s.players[1].score,1)
 })
 test('confirmed damage follows the player’s shots, including the winning shot before the scoreboard',()=>{
- const {api,run,click,elements,tones,labels,move}=session(()=>({yaw:Math.PI}))
+ const {api,run,click,elements,tones,labels,move}=botMatch(()=>({yaw:Math.PI}))
  elements.play.onclick();run(75)
  const [p,q]=api.s.players
  move(-p.yaw/.0022,0)
@@ -377,7 +474,7 @@ test('impact pause holds only the sword pose then carries through to recovery',(
  assert.equal(api.swingTime,undefined)
 })
 test('music follows the played map, ducks while paused and stops on quit or practice',()=>{
- const {api,run,elements,press}=session()
+ const {api,run,elements,press}=botMatch()
  elements.music.value='40'
  elements.play.onclick();run(75)
  assert.deepEqual(api.track,{map:api.s.map,level:.4})
@@ -418,7 +515,7 @@ test('Tab shows human pings, scores and round without debug counters',()=>{
 })
 test('winning at running speed stops footsteps and view bob while W is held',()=>{
  for(const score of [0,4]){
-   const {api,press,elements,run,tones,draws}=session(()=>({}))
+   const {api,press,elements,run,tones,draws}=botMatch(()=>({}))
    elements.play.onclick();run(76);press('KeyW');run(25)
    const p=api.s.players[0]
    p.score=score
@@ -435,7 +532,7 @@ test('Off is included in the share URL and the room request and hides vacant sea
  const host={url:new URL('https://game.example/?room=PLAY&mode=ffa&map=rotate&loot=wild'),history:{replaceState(_,__,url){host.link=url.href}},
    online:{connect(receive,fail,room,opts){host.receive=receive;host.opts=opts;return {tick(){},status:()=>({phase:'live',humans:2})}}}}
  const {elements,api,labels,press,run}=session(null,host)
- elements.level.children[3].onclick();elements.level.onclick()
+ elements.level.children[0].onclick()
  assert.equal(new URL(host.link).searchParams.get('skill'),'off')
  elements.play.onclick()
  assert.equal(host.opts.skill,'off')
@@ -456,9 +553,9 @@ test('Off is included in the share URL and the room request and hides vacant sea
 })
 test('Off in local play allows untimed solo exploration with respawn',()=>{
  const {elements,api,run}=session(()=>assert.fail('bot should never act'))
- elements.rules.value='teams'
- elements.level.children[3].onclick()
- assert.ok(elements.count.parentElement.hidden)
+ elements.rules.children[1].onclick()
+ elements.level.children[0].onclick()
+ assert.ok(elements.count.children.every(button=>button.disabled))
  elements.play.onclick();run(80)
  assert.equal(api.s.players.length,1)
  assert.equal(api.s.phase,'live')
@@ -496,7 +593,7 @@ test('stamina is visible while winded and clears on a full refill, even with hin
  assert.ok(!labels.includes('STAMINA'));assert.doesNotMatch(api.label,/Stamina/)
 })
 test('both carried weapons are visible and switch places with Q',()=>{
- const {api,run,tap,elements,labels}=session(()=>({}))
+ const {api,run,tap,elements,labels}=botMatch(()=>({}))
  elements.play.onclick();run(77)
  const p=api.s.players[0]
  Object.assign(p,{weapon:'rifle',ammo:20,backup:'knife',backupAmmo:5})
@@ -524,8 +621,8 @@ test('hints default to off, firing range equips all new tools, jetpack coasts on
  assert.ok(!labels.some(s=>/WALL RUN|RMB|SCROLL/.test(s)))
 })
 test('the local camera can possess and release a living grunt during a fight',()=>{
- const {api,run,tap,press,elements}=session(()=>({}))
- elements.grunts.value='on';elements.count.children[2].onclick();elements.play.onclick();run(78)
+ const {api,run,tap,press,elements}=botMatch(()=>({}))
+ elements.grunts.children[0].onclick();elements.count.children[2].onclick();elements.play.onclick();run(78)
  api.s.players[0].hp=0;tap('KeyG');run(4)
  const p=api.s.players[0],g=api.s.grunts.find(g=>g.id===p.possessing)
  assert.equal(g.owner,0);assert.match(api.label,/Possessing grunt/)
@@ -557,7 +654,7 @@ test('range cycles all field gear and fires the six new weapons, including a sta
  assert.equal(draws.at(-1).cam.bloom,false)
 })
 test('death camera can be skipped without delaying the round',()=>{
- const {api,run,labels,elements,draws}=session(()=>({yaw:Math.PI,pitch:0,fire:true}))
+ const {api,run,labels,elements,draws}=botMatch(()=>({yaw:Math.PI,pitch:0,fire:true}))
  elements.killcam.checked=false
  elements.play.onclick();run(75)
  Object.assign(api.s.players[0],{x:0,z:-10,hp:1})
@@ -570,8 +667,8 @@ test('death camera can be skipped without delaying the round',()=>{
 test('new biome previews and solo play draw finite geometry with animated traversal cues',()=>{
  for(const map of [6,7,8]){
    const {api,run,elements,draws}=session()
-   elements.arena.value=String(map);elements.grunts.value='on';elements.loot.value='wild'
-   elements.level.children[3].onclick();run(4);elements.play.onclick();run(85)
+   elements.arena.value=String(map);elements.grunts.children[0].onclick();elements.loot.value='wild'
+   elements.level.children[0].onclick();run(4);elements.play.onclick();run(85)
    assert.equal(api.s.map,map)
    assert.ok(api.s.grunts.length>0)
    assert.ok(draws.at(-1).cam.bloom)
@@ -636,7 +733,7 @@ test('guard drill shows the opponent blocking, with axe leap and unarmed shove p
  }
 })
 test('local rematches advance the current shuffle instead of starting over',()=>{
- const {api,run,tap,elements}=session(()=>({}))
+ const {api,run,tap,elements}=botMatch(()=>({}))
  elements.arena.value='shuffle';elements.play.onclick();run(78)
  const next=api.s.route[1]
  api.s.players[0].score=4;api.s.players[1].hp=0;run(2)

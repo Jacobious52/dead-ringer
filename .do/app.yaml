@@ -15,6 +15,10 @@ services:
       deploy_on_push: false
     source_dir: /
     dockerfile_path: Dockerfile
+    envs:
+      - key: BUILD_COMMIT
+        scope: BUILD_TIME
+        value: ${_self.COMMIT_HASH}
     http_port: 8080
     instance_count: 1
     instance_size_slug: apps-s-1vcpu-0.5gb
