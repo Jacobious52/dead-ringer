@@ -3,7 +3,7 @@
 const SFX=(()=>{
   const rate=32000, pi2=2*Math.PI, cache=new Map()
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
-  let ctx, master, bus, room, volumeSetting=.56
+  let ctx, master, bus, roomSend, volumeSetting=.56
   const random=(a,b)=>a+Math.random()*(b-a)
 
   // Stereo stone hall. Distinct early paths establish the scale, followed
@@ -51,7 +51,8 @@ const SFX=(()=>{
         return a<.56?x:Math.sign(x)*(.56+.40*Math.tanh((a-.56)/.40))
       })
       bus.connect(ceiling);ceiling.connect(master);master.connect(ctx.destination)
-      room=hall()
+      roomSend=ctx.createGain()
+      roomSend.connect(hall())
       // Avoid constructing every sound on the start-button gesture.
       const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal','smg','rifle','sniper','knife','bomb','tome','axe','chop','pin','fragment','nova']
       const warm=()=>{ if(queue.length){sample(queue.shift());setTimeout(warm,55)} }
@@ -65,6 +66,11 @@ const SFX=(()=>{
     if(master)master.gain.setTargetAtTime(volumeSetting,ctx.currentTime,.01)
   }
 
+  // A single impulse response for the scene. Only the reflections follow
+  // the enclosure, so crossing a doorway won't pump the dry mix.
+  function enclosure(amount){
+    if(roomSend)roomSend.gain.setTargetAtTime(.22+clamp(amount,0,1)*1.23,ctx.currentTime,.095)
+  }
   function sample(key,variant=0){
     const cacheKey=key+'-'+variant
     if(cache.has(cacheKey))return cache.get(cacheKey)
@@ -579,6 +585,48 @@ const SFX=(()=>{
         air(0,.138,.42,490,4800,.026,6,.21)
         ring(.001,.11,.24,2450,411,.023,.01)
         break
+      case 'glassBreak':
+        level=.59;wet=.32
+        air(0,.13,.51,1600,12600,.001)
+        for(let j=0;j<15;j++){
+          const t=.006+j*j*.0022
+          metal(t,.54/(1+.21*j),random(1400,4100),random(.08,.34))
+        }
+        break
+      case 'woodBreak':
+        level=.66;wet=.27
+        thud(0,.7)
+        for(let j=0;j<7;j++){
+          const t=.012+j*random(.025,.04)
+          air(t,.08,.46/(1+j*.14),430,5600,.0005)
+          ring(t,.14,.38,random(300,740),random(86,230),.017)
+        }
+        debris(.125,.55,9)
+        break
+      case 'metalBreak':
+        level=.65;wet=.37
+        thud(0,.68)
+        metal(.002,.82,226,.52);metal(.094,.5,480,.28)
+        bolt(.188,.35,.8);debris(.097,.58,10)
+        break
+      case 'danger':
+        level=.37;wet=.045
+        for(const t of [0,.079]){
+          ring(t,.067,.41,730,1250,.031,.006)
+          ring(t,.061,.15,1460,2500,.03,.005)
+        }
+        break
+      case 'mantle':
+        level=.58;wet=.16
+        air(0,.19,.37,190,3400,.013)
+        thud(.013,.44);thud(.047,.37)
+        air(.063,.16,.32,560,2400,.032)
+        break
+      case 'stepMetal':
+      case 'stepWood':
+      case 'stepIce':
+      case 'stepEarth':
+      case 'stepWater':
       case 'step':
       case 'land':
       case 'jump':
@@ -591,7 +639,24 @@ const SFX=(()=>{
         air(.002,.065,land?.27:.105,420,3200,.003)
         air(toe,.14,jump?.35:.22,220,2270,.017)
         air(toe-.003,.117,.22,180,730,.003)
-        debris(toe,.063,3)
+        if(key==='stepMetal'){
+          metal(.004,.37,484,.16);metal(toe,.22,971,.082)
+          ring(.004,.21,.34,193,168,.036)
+        }else if(key==='stepWood'){
+          ring(.002,.16,.41,271,202,.024)
+          ring(toe,.086,.29,510,382,.017)
+          air(toe,.066,.12,610,1800)
+        }else if(key==='stepIce'){
+          metal(.003,.19,2110,.109)
+          air(toe,.185,.27,1550,8870,.021)
+          debris(.024,.19,5)
+        }else if(key==='stepEarth'){
+          air(.008,.162,.35,310,3600,.018)
+          debris(toe,.22,7)
+        }else if(key==='stepWater'){
+          air(.019,.197,.46,490,5500,.028)
+          for(let j=0;j<5;j++)ring(toe+j*.026,.052,.14,random(310,730),random(880,1990),.019,.003)
+        }else debris(toe,.063,3)
         if(land)bolt(.043,.188,.49)
         break
       }
@@ -674,7 +739,11 @@ const SFX=(()=>{
     if(!ctx||!volumeSetting||!gain)return
     const dist=opts.local&&kind!=='boom'?0:Math.max(0,opts.distance||0)
     let key=kind
-    if(kind==='deploy')key=({orbit:'portal',chrono:'crystal',spring:'draw',tar:'land'})[w]||'fissure'
+    if(kind==='breakProp')key=opts.material==='glass'?'glassBreak':opts.material==='wood'?'woodBreak':'metalBreak'
+    else if(kind==='step')key=({metal:'stepMetal',wood:'stepWood',ice:'stepIce',earth:'stepEarth',water:'stepWater'})[opts.material]||'step'
+    else if(kind==='jump'&&opts.mantle)key='mantle'
+    else if(kind==='jump'&&opts.playerKick!=null)key='kick'
+    else if(kind==='deploy')key=({orbit:'portal',chrono:'crystal',spring:'draw',tar:'land'})[w]||'fissure'
     else if(kind==='jump'&&opts.travel)key=({portal:'portal',boost:'dash',stream:'jet'})[opts.travel]||'jump'
     else if(kind==='impact'&&w==='disc')key='metal'
     else if(kind==='magic'&&w==='tome'&&opts.mod==='frost')key='crystal'
@@ -704,12 +773,13 @@ const SFX=(()=>{
     else if((kind==='pickup'||kind==='swap')&&['axe','knife','sword'].includes(w))key='draw'
     else if(kind==='jump'&&opts.kick)key='kick'
     else if(kind==='land'&&opts.force)gain*=clamp(opts.force/12,.63,1.21)
-    const varied=['step','wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment'].includes(key)
+    const varied=kind==='step'||['wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment'].includes(key)
     const voice=sample(key,key==='knife'&&opts.alt?1:varied?Math.floor(Math.random()*3):0)
     if(!voice)return
     const src=ctx.createBufferSource(), g=ctx.createGain(), pos=ctx.createStereoPanner(), send=ctx.createGain()
     src.buffer=voice.buffer
     let pitch=key==='bell'?1:kind==='step'?random(.82,1.19):random(.946,1.061)
+    if(kind==='step')pitch*=opts.grunt?1.42:opts.sprinting?.91:1
     if(opts.mod&&(kind==='shoot'||kind==='slash')){
       pitch*=({arc:1.24,bank:1.1,leech:.85,fan:1.32,slug:.76,frost:1.18,dragon:.92,cyclone:.81,
         swarm:1.31,mine:.83,vortex:.76,seeker:1.13,blink:1.24,storm:1.09,blood:.88,quake:.69,
@@ -737,15 +807,15 @@ const SFX=(()=>{
     g.gain.value=voice.level*clamp(gain,0,1.35)*(opts.occluded?.65:1)
     src.connect(g)
     let last=g
-    if(opts.occluded||dist>3){
+    if(opts.occluded||opts.behind||dist>3){
       const filter=ctx.createBiquadFilter()
       filter.type='lowpass';filter.Q.value=-3
-      filter.frequency.value=opts.occluded?1250:Math.max(2400,15000/(1+dist*.11))
+      filter.frequency.value=opts.occluded?(kind==='step'?820:1250):Math.max(2400,(opts.behind?7800:15000)/(1+dist*.11))
       g.connect(filter); last=filter
     }
     last.connect(pos);pos.connect(bus)
     send.gain.value=voice.wet*(1+Math.min(.5,dist*.02))
-    last.connect(send);send.connect(room)
+    last.connect(send);send.connect(roomSend)
     src.start()
   }
   // Bypass the weapon compressor and the stone hall. Only the active map
@@ -825,5 +895,5 @@ const SFX=(()=>{
     const rateTarget=boost?1.06+clamp(vy*.018,-.3,.31):.66
     if(rateTarget!==engine.speed){src.playbackRate.setTargetAtTime(rateTarget,now,.088);engine.speed=rateTarget}
   }
-  return {init,play,volume,music,flight}
+  return {init,play,volume,music,flight,enclosure}
 })()

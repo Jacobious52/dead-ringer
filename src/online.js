@@ -17,7 +17,7 @@ const Online = (() => {
     let useSocket=typeof WebSocket==='function'&&typeof location!=='undefined'&&/^https?:$/.test(location.protocol);
     const receipts=new Map();
     function status(){
-      return {bufferMs:Math.round(buffer*dt*1000),jitterMs:Math.round(jitter*dt*1000),phase,transport:useSocket?'ws':'http',rtt,reconnects,lastDrop,delays,delayed,humans:frame?.humans.length||0,slots:4};
+      return {correctionCm:Math.round(100*correction),snaps,bufferMs:Math.round(buffer*dt*1000),jitterMs:Math.round(jitter*dt*1000),phase,transport:useSocket?'ws':'http',rtt,reconnects,lastDrop,delays,delayed,humans:frame?.humans.length||0,slots:4};
     }
     function dispose(){
       clearTimeout(watchdog);clearTimeout(retry);
@@ -94,7 +94,7 @@ const Online = (() => {
     // All time here is measured in simulation ticks, including in replays.
     const snapshots=[],barriers=new Map();
     let step=0,cursor=0,phaseOffset=0,lastArrival=0,jitter=0,buffer=3,rate=1,viewTick=0;
-    let priorLocal,ackedInput;
+    let priorLocal,ackedInput,cycleTime,correction=0,snaps=0;
     function enqueue(packet,continuous){
       const {tick,state}=packet;
       const last=snapshots.at(-1);
@@ -191,6 +191,9 @@ const Online = (() => {
         return local;
       });
       const visual={...state,players};
+      // Align hazards with local movement, or the interpolated world when spectating.
+      if(cycleTime!=null)visual.cycleTime=predicted.hp?cycleTime+((fraction??1)-1)*dt:
+        state.cycleTime+(at-frame.tick)*dt;
       if(state.grunts?.length)visual.grunts=state.grunts.map((g,i)=>remote(g,i,'grunts'));
       if(state.rockets?.length)visual.rockets=state.rockets.map(r=>{
         if(r.uid==null)return r;
@@ -206,11 +209,12 @@ const Online = (() => {
     }
     function receive(packet){
       const {id,state,ack}=packet;
-      Arena.select(state.map);
+      Arena.select(state.map,state.integrity);
       const resetView=phase!=='live'||frame?.epoch!==packet.epoch||frame?.id!==id;
       const continuous=!resetView&&!state.waitingForPlayers&&!frame.state.waitingForPlayers&&state.phase==='live'&&frame.state.phase==='live';
       enqueue(packet,continuous);
       const next={...state.players[id]};
+      cycleTime=state.cycleTime;
       if(phase!=='live'){inflight=0;lastSuccess=seq;delayed=false}
       if(state.waitingForPlayers||state.phase!=='lobby'||state.host!==id)startPending=false
       phase='live';
@@ -231,14 +235,17 @@ const Online = (() => {
             held--;continue;
           }
           held=0;
-          Sim.predict(next,input,dt,undefined,state.fields);
+          if(cycleTime!=null)cycleTime+=dt;
+          Sim.predict(next,input,dt,undefined,state.fields,state.players,cycleTime);
         }
       }else pending=[];
+      correction=0;
       if(continuous&&next.hp&&predicted.hp&&barriers.get(id)!==packet.tick){
         // Correct physics now. Blend small visual errors, but never
         // interpolate across a recall, blink, respawn or round reset.
+        correction=Math.hypot(predicted.x-next.x,predicted.y-next.y,predicted.z-next.z);
         for(const k of ['x','y','z'])offset[k]+=predicted[k]-next[k];
-        if(Math.hypot(offset.x,offset.y,offset.z)>1.35){offset=zero();priorLocal=null;}
+        if(Math.hypot(offset.x,offset.y,offset.z)>1.35){snaps++;offset=zero();priorLocal=null;}
       }else{offset=zero();priorLocal=null;}
       predicted=next;frame=packet;
       display(packet.events,resetView);
@@ -317,7 +324,8 @@ const Online = (() => {
           priorLocal=localPose();
           pending.push(cmd);
           if(pending.length>30)pending.shift();
-          Sim.predict(predicted,cmd.input,dt,undefined,frame.state.fields);
+          if(cycleTime!=null)cycleTime+=dt;
+          Sim.predict(predicted,cmd.input,dt,undefined,frame.state.fields,frame.state.players,cycleTime);
         }
         for(const k of actions)if(cmd.input[k]&&!lastInput[k])presses[k]=seq;
         if(cmd.input.slide&&!lastInput.slide){
@@ -344,7 +352,11 @@ const Online = (() => {
       nextStart=performance.now()+2200
       post({seq:++seq,input:{},begin:true});
     }
-    return {tick,render,close,status,begin};
+    function pick(k){
+      if(closed||phase!=='live'||frame?.state.phase!=='draft'||frame.state.votes[frame.id]!==-1)return;
+      post({seq:++seq,input:{},pick:k,round:frame.state.round});
+    }
+    return {tick,render,close,status,begin,pick};
   }
   return {connect};
 })();

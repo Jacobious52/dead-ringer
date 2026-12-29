@@ -1,7 +1,7 @@
 // Exercise real synthesis under Node. The Web Audio graph itself runs in-browser.
 const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict')
 const source=fs.readFileSync(path.join(__dirname,'../src/audio.js'),'utf8')
-const output=[],levels=[],pans=[]
+const output=[],levels=[],pans=[],bands=[],reflections=[]
 const param=()=>({value:0,setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){}})
 class Context {
   sampleRate=48000;destination={};state='running';currentTime=0
@@ -12,16 +12,19 @@ class Context {
   }
   createBufferSource(){return {playbackRate:param(),connect(g){this.level=g.gain.value},start(){output.push(this.buffer);levels.push(this.level)}}}
   createWaveShaper(){return {connect(){}}}
-  createGain(){return {gain:param(),connect(){}}}
+  createGain(){return {gain:{...param(),setTargetAtTime(v,t,k){reflections.push([v,k])}},connect(){}}}
   createDynamicsCompressor(){return {threshold:param(),knee:param(),ratio:param(),attack:param(),release:param(),connect(){}}}
   createConvolver(){return {connect(){}}}
   createStereoPanner(){const pan=param();pan.linearRampToValueAtTime=(v,t)=>pans.push([v,t]);return {pan,connect(){}}}
-  createBiquadFilter(){return {frequency:param(),Q:param(),connect(){}}}
+  createBiquadFilter(){const frequency=param();bands.push(frequency);return {frequency,Q:param(),connect(){}}}
 }
 const SFX=new Function('window','setTimeout',source+'\nreturn SFX')({AudioContext:Context},()=>{})
 SFX.volume(.67)
 SFX.init()
 const cues=[['breakGuard','hammer']]
+for(const material of ['wood','metal','glass'])cues.push(['breakProp',null,{material}])
+for(const material of ['stone','metal','wood','water','earth','ice'])cues.push(['step',null,{material}])
+cues.push(['danger',null],['jump',null,{mantle:true}])
 for(const w of 'elephant microwave crossbow minigun blower flail fish hammer scroll wand staff'.split(' '))cues.push(['shoot',w])
 for(const w of ['storm','chrono','spring','tar','mortar','tow'])cues.push(['shoot',w])
 for(const w of ['chrono','spring','tar'])cues.push(['deploy',w])
@@ -80,6 +83,18 @@ SFX.play('flyby','rocket',1,-.8,{strength:0})
 SFX.play('flyby','rocket',1,.8,{strength:1})
 assert.ok(levels.at(-1)>levels.at(-2))
 assert.deepEqual(pans.slice(-4),[[-.8,.028],[-.8*.31,.24],[.8,.028],[.8*.31,.24]])
+SFX.enclosure(0);SFX.enclosure(1)
+assert.ok(reflections.at(-1)[0]>reflections.at(-2)[0]*3)
+assert.ok(reflections.at(-1)[1]>.05)
+const materialVoices=new Set()
+for(const material of ['stone','metal','wood','water','earth','ice']){
+ SFX.play('step',null,1,0,{material})
+ materialVoices.add(output.at(-1))
+}
+assert.equal(materialVoices.size,6)
+for(const opts of [{},{behind:true},{occluded:true}])SFX.play('step',null,1,-.55,{distance:6,...opts})
+assert.ok(bands.at(-1).value<bands.at(-2).value&&bands.at(-2).value<bands.at(-3).value)
+assert.ok(levels.at(-1)<levels.at(-2))
 const before=output.length
 SFX.volume(0);SFX.play('shoot','shotgun')
 assert.equal(output.length,before)

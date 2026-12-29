@@ -36,9 +36,17 @@ const Arena = (() => {
 
   const maps=[{name:'Bell Foundry',boxes,spawns,pickups,lights,hazards:[]}];
   let index=0;
-  function select(n){
+  let activeBoxes=boxes,mask=-1;
+  function select(n,integrity){
+    const prior=index;
     index=Number.isInteger(n)&&n>=0&&n<maps.length?n:0;
-    return maps[index];
+    const world=maps[index];
+    const bits=integrity?integrity.reduce((k,h,i)=>h?k|(1<<i):k,0):0;
+    if(prior!==index||bits!==mask){
+      mask=bits;
+      activeBoxes=bits?world.boxes.concat(world.props.filter(b=>integrity[b.slot])):world.boxes;
+    }
+    return world;
   }
 
   // Last Train. A station hall cut into the rock, two parallel side routes,
@@ -1886,6 +1894,192 @@ const Arena = (() => {
   maps.push(metro(),fort(),works(),district(false),district(true),expedition(6),expedition(7),expedition(8));
   for(let id=9;id<=18;id++)maps.push(atlas(id))
 
+  // Collision templates are immutable. Only the remaining hit points travel on the wire.
+  const sites=[
+    [['door',-1,7,0],['glass',6,-4,1],['crate',-10,1,0],['barrel',7,5,0]], // Bell Foundry
+    [['door',17,-4,0],['glass',-13,-7,1],['crate',4,13,0],['barrel',6,-14,0],['barrel',-14,7,1],['crate',17,5,0]], // Last Train
+    [['door',-5,-13,0],['glass',-3,10,1],['crate',13,-10,1],['barrel',-14,-4,0],['barrel',10,10,1],['crate',1,-18,0]], // Crownfall
+    [['door',-15,2,1],['glass',16,-2,1],['crate',-8,-11,0],['barrel',3,17,0],['barrel',8,-11,0],['crate',-11,7,1]], // Afterburn
+    [['door',9,10,0],['glass',-9,-12,0],['crate',-7,13,1],['barrel',13,-4,1],['barrel',-12,-4,1],['crate',7,16,0]], // Frostline
+    [['door',7,-12,1],['glass',-11,2,1],['crate',14,2,1],['barrel',-8,-12,1],['barrel',-1,13,0],['crate',13,-8,0]], // Night Market
+    [['door',-19,-1,0],['glass',8,9,1],['crate',0,-16,1],['barrel',-7,12,1],['barrel',13,-2,1],['crate',-8,-9,1]], // Sunken Choir
+    [['door',2,14,1],['glass',1,-14,1],['crate',-14,3,0],['barrel',10,3,0],['barrel',-5,-14,1],['crate',-6,9,1]], // Switchback
+    [['door',11,-7,0],['glass',-9,-8,1],['crate',7,11,1],['barrel',7,-12,0],['barrel',-11,8,0],['crate',11,3,0]], // Parallax
+    [['door',-12,-19,0],['glass',-4,16,0],['crate',12,-12,0],['barrel',-7,3,1],['barrel',13,11,1],['crate',-3,-15,1]], // Sky Temple
+    [['door',-8,9,1],['glass',8,-9,1],['crate',-14,-9,1],['barrel',5,16,0],['barrel',11,-16,1],['crate',-16,9,1]], // Tomb of the Sun
+    [['door',18,7,0],['glass',-9,-19,0],['crate',-5,14,1],['barrel',14,-6,0],['barrel',-18,-4,0],['crate',11,13,1]], // Hollow House
+    [['door',4,-17,0],['glass',-11,11,0],['crate',16,1,0],['barrel',-12,-10,1],['barrel',4,17,0],['crate',11,-13,0]], // Starliner
+    [['door',-22,11,0],['glass',5,12,0],['crate',-3,-17,0],['barrel',-9,11,1],['barrel',16,-4,1],['crate',-14,-8,0]], // Open Wide
+    [['door',9,15,0],['glass',9,-16,0],['crate',-18,7,0],['barrel',16,7,1],['barrel',-9,-15,0],['crate',-9,16,0]], // Cold Storage
+    [['door',20,-12,0],['glass',-18,-14,0],['crate',13,13,1],['barrel',1,-19,1],['barrel',-10,12,0],['crate',21,5,1]], // Inferno
+    [['door',-12,-15,0],['glass',2,20,1],['crate',11,-15,0],['barrel',-17,3,0],['barrel',15,11,1],['crate',-5,-16,0]], // The Pit
+    [['door',-8,14,1],['glass',11,-7,1],['crate',-17,-7,0],['barrel',7,15,1],['barrel',4,-16,0],['crate',-15,8,1]], // Hexspire
+    [['door',22,5,1],['glass',-2,-19,1],['crate',-4,17,0],['barrel',13,-8,1],['barrel',-19,-1,0],['crate',12,12,1]], // Mirewood
+  ];
+  const profile={glass:[2,2.3,.12,9,'glass'],door:[1.93,2.48,.22,54,'wood'],
+    barrel:[1,1.33,1,22,'metal'],crate:[1.45,1.42,1.45,65,'wood']};
+  for(const [i,map] of maps.entries()){
+    map.props=sites[i].map(([kind,x,z,side],slot)=>{
+      const [w,h,d,hp,material]=profile[kind];
+      return {kind,x,y:h/2,z,w:side?d:w,h,d:side?w:d,side,hp,slot,material};
+    });
+  }
+  // Environmental motion uses the round clock, never a wall clock or a
+  // client RNG. All three effects are forces, so bullets can pass through.
+  const track=31.75;
+  function train(t,side){
+    const phase=t%9,pass=Math.floor(t/9),dir=pass%2?-side:side;
+    return {pass,dir,x:dir*(phase-6)*17,warning:phase>3.1&&phase<7.35};
+  }
+  function tide(t){
+    const phase=t%14;
+    return .65*Math.max(0,Math.min(1,(phase-4)/1.5,(11-phase)/1.5));
+  }
+  const floodHeight=s=>s.map===6&&s.destructible&&!s.training?tide(s.cycleTime||0):0;
+  const submerged=(p,h)=>h>0&&p.y<h&&Math.abs(p.x)<19.9&&Math.abs(p.z)<31.9;
+  const inFlood=(s,p)=>submerged(p,floodHeight(s));
+  function suction(t){
+    const phase=t%12;
+    return Math.max(0,Math.min(1,(phase-4.5)*2,(8.5-phase)*2));
+  }
+  function environment(p,t,dt,events){
+    if(!(t>0))return;
+    const x=Math.abs(p.x),z=Math.abs(p.z);
+    const cue=kind=>events?.push({type:'environment',kind,id:p.id,x:p.x,y:p.y,z:p.z});
+    if(index===1&&z>26&&x<20){
+      const side=Math.sign(p.z),car=train(t,side);
+      if(car.warning&&p.trainAlarm!==car.pass){
+        p.trainAlarm=car.pass;cue('signal');
+      }
+      if(p.trainPass===car.pass||p.y>=1.24)return;
+      const rad=.36*(p.scale||1),ahead=(p.x-car.x)*car.dir;
+      if(Math.abs(z-track)>.95+rad||ahead>2.5+rad||ahead< -2.5-rad-17*dt)return;
+      p.trainPass=car.pass;
+      // Launch toward the inside of the corridor, out of the next car.
+      p.vx=car.dir*18;p.vz=-side*7;p.vy=Math.max(p.vy,13.3);
+      p.impulse=.28;p.airTime=.15;p.ground=p.slide=false;
+      p.jumpQueue=p.slideTime=p.dash=p.wall=p.wallGrace=0;
+      cue('train');
+    }else if(index===6){
+      const h=tide(t),pass=Math.floor(t/14);
+      if(!submerged(p,h))return;
+      if(p.tidePass!==pass){p.tidePass=pass;cue('tide');}
+      p.burn=0;
+      return {x:0,z:(pass%2?-1:1)*5.5*Math.min(h,h-p.y)};
+    }else if(index===12&&x>17&&x<24&&z<9&&p.y<3.8){
+      const pass=Math.floor(t/12),power=suction(t);
+      if(t%12>2.7&&t%12<8.5&&p.ventAlarm!==pass){
+        p.ventAlarm=pass;cue('vent');
+      }
+      if(!power)return;
+      const dx=24*Math.sign(p.x)-p.x;
+      const strength=power*7.5/Math.max(1,Math.hypot(dx,p.z));
+      return {x:dx*strength,z:-p.z*strength};
+    }
+  }
+  function weather(g,s,offset=0){
+    if(!s.destructible||s.training||s.cycleTime==null)return;
+    const t=Math.max(0,s.cycleTime+offset),B=(...a)=>g.box(...a);
+    const aqua='#66e7ff',amber='#ffc443',red='#ff5231',dark='#243147';
+    if(s.map===1)for(const side of sides){
+      const z=side*track,{x,dir,warning}=train(t,side);
+      const flash=warning?(Math.sin(t*14)>0?amber:red):'#567782';
+      for(const sign of sides){
+        B(0,.026,z+sign*.72,36,.036,.1,flash,warning?4:2);
+        for(let i=-4;i<=4;i++){
+          const cx=i*3.9+dir*(warning?.4*Math.sin(t*10-i*dir):0);
+          B(cx,.032,z+sign*.24,.65,.034,.09,flash,warning?4:2,sign*dir*.83);
+        }
+      }
+      if(Math.abs(x)>22)continue;
+      g.group([x,0,z],dir===1?0:Math.PI,0,0,1,()=>g.instance('express',m=>{
+        m.box(0,.68,0,4.94,1.12,1.86,'#2996ce',11);
+        for(const k of sides){
+          m.box(0,.31,k*.93,5,.11,.05,aqua,4);
+          m.box(0,1.2,k*.9,4.94,.08,.08,aqua,4);
+          for(let i=-2;i<=2;i++){
+            m.box(i*.93,.87,k*.929,.79,.38,.04,'#94f4ff',11);
+            m.box(i*.93-.42,.86,k*.943,.039,.6,.05,aqua,4);
+          }
+          m.box(2.485,.68,k*.59,.05,.24,.4,'#fff7ce',4);
+          m.box(-2.485,.68,k*.59,.05,.18,.35,red,4);
+        }
+        m.box(2.484,1.01,0,.057,.17,1.68,aqua,4);
+      }));
+    }else if(s.map===6){
+      const h=tide(t),dir=Math.floor(t/14)%2?-1:1;
+      if(t%14>2&&t%14<4)for(const k of sides)for(const l of sides){
+        const y=1.5*((t*1.6)%1);
+        g.cyl(k*3.1,y,l*6.3,1.4,1.4,.045,16,aqua,4);
+      }
+      if(h<.015)return;
+      B(0,h-.012,0,39.8,.024,63.8,'#16b7cb',11);
+      for(let i=0;i<72;i++){
+        const x=35.5*(i*.618%1)-17.75,z=dir*((i*23.31+t*3.575)%62-31);
+        B(x,h+.009,z,1+.57*Math.sin(i+t*2),.014,.058,aqua,i%3?11:4);
+      }
+    }else if(s.map===12)for(const side of sides){
+      const power=suction(t),alarm=t%12>2.7&&t%12<8.5;
+      const color=power?red:alarm&&Math.sin(t*14)>0?amber:aqua;
+      B(side*23.93,1.83,0,.17,3.6,3.6,dark,2);
+      for(let j=-4;j<=4;j++)B(side*23.8,1.83+.36*j,0,.12,.09,3.3,'#7e91a8',2);
+      for(const k of sides){
+        B(side*23.81,1.83,1.72*k,.12,3.58,.087,color,4);
+        B(side*23.81,1.83+1.72*k,0,.12,.087,3.5,color,4);
+        B(side*20.5,.025,8.95*k,6.91,.037,.1,color,4);
+      }
+      if(power)for(let j=0;j<28;j++){
+        const f=(j*.382+t*1.51)%1,a=j*12.41;
+        const y=.5+2.7*(j*.271%1),z=Math.sin(a)*8.4;
+        const at=u=>[side*(17+6.68*u),y,z*(1-.85*u)];
+        g.bar(at(f),at(Math.min(1,f+.115*power)),.028,.028,'#aff7ff',4);
+      }
+    }
+  }
+  function scenery(g,integrity){
+    if(!integrity)return;
+    for(const b of maps[index].props){
+      const health=integrity[b.slot];
+      if(!health)continue;
+      const damaged=health<b.hp;
+      g.group([b.x,b.y,b.z],b.side?Math.PI/2:0,0,0,1,()=>g.instance('cover/'+b.kind+damaged,m=>{
+        const B=(...a)=>m.box(...a),bar=(a,z,r,col,mat)=>m.bar(a,z,r,r,col,mat);
+        const [w,h,d]=profile[b.kind],iron='#243142',rim='#8796a6',lit='#ffda71';
+        if(b.kind==='barrel'){
+          m.cyl(0,0,0,.48,.48,1.3,12,'#cf3426',2);
+          for(const y of [-.59,-.29,.29,.59])m.cyl(0,y,0,.504,.504,.07,12,iron,2);
+          m.cyl(.19,.658,.1,.087,.087,.04,8,lit,4);
+          for(let i=0;i<4;i++)m.group([0,0,0],i*Math.PI/2,0,0,1,()=>{
+            B(0,0,.478,.33,.33,.027,lit,4,0,Math.PI/4);
+            B(0,.038,.499,.046,.15,.015,iron);B(0,-.092,.499,.05,.045,.015,iron);
+          });
+          return;
+        }
+        const glass=b.kind==='glass',door=b.kind==='door';
+        B(0,0,0,w-.052,h-.06,d-.028,glass?'#64cfea':door?'#773827':'#925935',glass?11:3);
+        for(const side of [-1,1]){
+          B(side*(w/2-.04),0,0,.08,h-.009,d+.01,iron,2);
+          B(0,side*(h/2-.064),0,w-.16,.098,d+.022,glass?rim:iron,2);
+          const z=side*(d/2+.009);
+          if(glass){
+            for(let i=-2;i<=2;i++)B(i*.34,.12,z,.21,.045,.02,'#b9fcff',4,0,.45);
+            bar([-.86,.54,z],[-.43,1,z],.035,'#cbffff',4);
+            bar([-.59,.58,z],[-.38,.8,z],.018,'#cbffff',4);
+          }else{
+            bar([-.42*w,-.4*h,z],[.42*w,.4*h,z],.094,'#d0904f',3);
+            if(door){
+              B(.67,0,z,.15,.33,.075,iron,2);B(.58,0,z*1.43,.26,.054,.065,lit,2);
+              for(const y of [-.78,.78])B(-.58,y,z,.58,.085,.056,rim,2);
+            }else B(0,0,z*1.089,.29,.29,.045,iron,2,0,Math.PI/4);
+            for(const y of [-1,1])B(0,y*(h/2-.18),z,.47,.045,.032,lit,4);
+            if(damaged)for(let i=-1;i<=1;i++)
+              bar([0,0,z+side*.1],[i*w*.32,(i?.28:-.35)*h,z+side*.1],.04,'#2b1918',0);
+          }
+        }
+      }));
+    }
+  }
+
   function build(g) {
     if(index>0)return maps[index].draw(g);
     const {sin,cos,PI:P,sqrt} = Math;
@@ -2187,9 +2381,9 @@ const Arena = (() => {
     }
   }
   return {
-    maps,select,bell,build,
+    maps,select,bell,build,scenery,environment,weather,floodHeight,inFlood,
     get extent(){return maps[index].extent||18},get ceiling(){return maps[index].ceiling||10},
-    get index(){return index},get boxes(){return maps[index].boxes},get spawns(){return maps[index].spawns},
+    get index(){return index},get boxes(){return activeBoxes},get spawns(){return maps[index].spawns},
     get pickups(){return maps[index].pickups},get lights(){return maps[index].lights},
     get hazards(){return maps[index].hazards}
   };

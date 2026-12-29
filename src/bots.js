@@ -158,7 +158,7 @@ const Bots = (() => {
   function route(){
     if(!paths.has(Arena.index)){
       if(typeof document!=='undefined'&&paths.size>=3)paths.delete(paths.keys().next().value);
-      paths.set(Arena.index,bake(Arena.boxes));
+      paths.set(Arena.index,bake(Arena.maps[Arena.index].boxes));
     }
     nav=paths.get(Arena.index);
   }
@@ -339,7 +339,7 @@ const Bots = (() => {
   }
 
   function think(b,s,id,dt=1/60) {
-    Arena.select(s.map);route();
+    Arena.select(s.map,s.integrity);route();
     const p=s.players[id];
     const out={forward:0,strafe:0,yaw:p.yaw,pitch:p.pitch,jump:false,slide:false,fire:false,alt:false,use:false,swap:false};
     if (s.phase!=='live' || p.hp<=0) return out;
@@ -413,6 +413,16 @@ const Bots = (() => {
     out.forward=(dx*sin+dz*cos)/len;
     out.strafe=(dx*cos-dz*sin)/len;
     out.slide=b.slideTime>0;
+    // Route across the static floor plan. Breach an obstructing panel
+    // rather than regenerating every bot's navigation graph on each hit.
+    if(s.integrity&&out.forward>.4&&p.ground&&!out.fire){
+      const ahead=Arena.maps[s.map].props.find(v=>s.integrity[v.slot]&&Math.abs(p.y-v.y)<1.6&&
+        Math.abs(p.x+sin*1.15-v.x)<v.w/2+.8&&Math.abs(p.z+cos*1.15-v.z)<v.d/2+.8);
+      if(ahead){
+        out.jump=ahead.h<1.6;
+        if(!out.jump){out.yaw=Math.atan2(ahead.x-p.x,ahead.z-p.z);out.pitch=-.16;out.alt=false;out.fire=true;}
+      }
+    }
     // Close open ground, but save a reserve for the next chase.
     out.sprint=out.forward>.8&&!out.slide&&!out.jump&&!out.alt&&!out.fire&&
       (len>4||d>8&&d<Infinity&&b.clear)&&p.stamina>(p.sprinting?.18:.65);

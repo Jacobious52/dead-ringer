@@ -409,15 +409,14 @@ const Models=(()=>{
      for(let j=0;j<5;j++)b(-.085,-.022,.27+j*.061,.039,.136,.042,j%2?gold:ivory,2)
      b(0,.138,1.038,.018,.051,.031,c,4)
      for(const a of [-1,1])b(a*.046,.141,.109,.029,.048,.043,ebony,2)
-     b(.091,.054,.022,.13,.022,.034,silver,2)
-     b(.164,.062,.022,.041,.051,.05,gold,2)
+     if(!spun)lever(g,0,0)
    }else if(type==='crossbow'){
      b(0,.013,.238,.109,.122,.733,leather,2)
      b(0,.079,.264,.025,.016,.73,gold,2)
      for(const a of [-1,1]){
        g.bar([0,.02,.538],[a*.327,.04,.457],.055,.055,iron,2)
        g.bar([a*.327,.04,.457],[a*.474,.046,.511],.041,.044,gold,2)
-       g.bar([a*.474,.046,.511],[0,.116,-.071],.009,.009,ivory)
+       if(!spun)g.bar([a*.474,.046,.511],[0,.116,-.071],.009,.009,ivory)
        b(.057*a,.061,.19,.019,.022,.573,c,4)
      }
      if(!spun)boltMesh(g)
@@ -442,6 +441,30 @@ const Models=(()=>{
      g.cyl(0,0,.845,.089,.149,.16,10,gold,2,Math.PI/2)
      tube(0,0,.94,.151,.051,iron)
    }
+ }
+ // Unlock the bolt by rotating the handle before drawing it back.
+ // All anchors are local to the receiver, including the hand position.
+ function boltAction(age,elephant){
+   const t=age/(elephant?.76:1)
+   const lift=ease((t-.166)/.12)*(1-ease((t-.803)/.112))
+   const slide=ease((t-.277)/.19)*(1-ease((t-.611)/.192))
+   const grasp=ease((t-.082)/.108)*(1-ease((t-.877)/.165))
+   return {lift,slide,grasp}
+ }
+ function lever(g,lift,slide,long=false){
+   const knob=[.18-.058*lift,(long?.013:.055)+lift*.105,(long?.1:.022)-.205*slide]
+   g.bar([.065,.031,knob[2]],knob,.027,.03,long?gold:silver,2)
+   g.box(...knob,.049,.052,.051,long?iron:gold,2,0,lift*.785)
+   return knob
+ }
+ function stringBow(g,age,loaded){
+   // Releasing the string snaps it forwards, then the stirrup runs it back.
+   const pull=loaded?ease((age-.142)/.324):0
+   const z=-.071+.561*(1-pull)*ease(age/.042)
+   for(const s of [-1,1])g.bar([s*.474,.046,.511],[0,.116,z],.009,.009,ivory)
+   g.box(0,.116,z,.032,.033,.026,ebony,2)
+   const feed=ease((age-.4)/.206)
+   if(loaded&&feed>0)g.group([-.105*(1-feed),.18*(1-feed),.03*(1-feed)],0,0,0,feed,()=>g.instance('bolt',boltMesh))
  }
  function boltMesh(g){
    barrel(g,0,.114,.313,.011,.763,silver)
@@ -881,9 +904,10 @@ const Models=(()=>{
  }
  function cast(g,t,x,y,tilt,age,alt){
    const released=ease(age/.094)*(1-ease((age-.115)/.49)),c=alt&&released?blue:tones.tome
-   const book=[x-.194,y-.268+.022*Math.cos(t*3)-.067*released,.659]
+   const ward=alt?released:0
+   const book=[x-.194+.085*ward,y-.268+.022*Math.cos(t*3)-.067*released+.148*ward,.659+.064*ward]
    wrist(g,[book[0]-.059,book[1]-.084,.58],[-.395,-.588,.21],.53,-1)
-   g.group(book,.213,-.48,-.06+tilt,.9,()=>{
+   g.group(book,.213-.22*ward,-.48-.625*ward,-.06+tilt,.9,()=>{
      weapon(g,'tome')
      // Turn a leaf on each cast.
      if(age<.52){
@@ -895,7 +919,7 @@ const Models=(()=>{
      }
      g.group([0,.138+.015*Math.sin(4*t),0],0,0,0,.5+.33*released,()=>wisp(g,t,c))
    })
-   const palm=[.284+x-.172*released,y-.238+.086*released,.49+.328*released]
+   const palm=[.284+x-.172*released+.17*ward,y-.238+.086*released+.12*ward,.49+.328*released-.183*ward]
    hand(g,palm,1,.25*(1-released),released,.56,tilt-.36)
    for(let i=0;i<9;i++){
      const a=i*.698+t*2,r=.064+.091*released
@@ -903,18 +927,20 @@ const Models=(()=>{
    }
  }
  function throwing(g,p,t,x,y,tilt,age,alt){
-   const bomb=p.weapon==='bomb',flask=p.weapon==='flask',period=flask?.98:bomb?.83:alt?.58:.28
+   const bomb=p.weapon==='bomb',flask=p.weapon==='flask',period=Sim.stats[p.weapon].cd
    const reach=ease(age/.073)*(1-ease((age-.084)/(period*.58)))
-   const reset=ease((age-.096)/(period*.45))*(1-ease((age-period*.61)/(period*.39)))
-   const pos=[x+.247-.158*reach,y-.227+.142*reach-.26*reset,.537+.327*reach]
+   const reset=ease((age/period-.27)/.27)*(1-ease((age/period-.54)/.46))
+   // A short lob is underhand, the three-knife fan sweeps across the body.
+   const lob=alt&&(bomb||flask),fan=alt&&!lob
+   const pos=[x+.247-(fan?.33:.158)*reach,y-.227+(lob?-.079:.142)*reach-.32*reset,.537+(lob?.187:.327)*reach]
    const holding=age>=period*.54&&p.ammo!==0
-   if(!holding)hand(g,[pos[0],pos[1]-.089,pos[2]],1,0,reach,.3,tilt)
+   if(!holding)hand(g,[pos[0],pos[1]-.089,pos[2]],1,0,reach,.3,tilt+(lob?1.12:fan?-.72:0)*reach)
    else if(flask){
      wrist(g,[pos[0],pos[1]-.108,pos[2]],[.46,-.51,.17],tilt-.31)
-     g.group(pos,t*.63,-.07,tilt-.18,.81,()=>weapon(g,'flask'))
+     g.group(pos,.26+.032*Math.sin(t*3),-.07-.39*reset,tilt-.18,.81,()=>weapon(g,'flask'))
    }else if(bomb){
      wrist(g,[pos[0],pos[1]-.103,pos[2]],[.46,-.51,.17],tilt-.33)
-     g.group(pos,t*.65,-.16,tilt,.795,()=>{weapon(g,'bomb');fuse(g,t)})
+     g.group(pos,-.38+.047*Math.sin(t*3),-.16+.29*reset,tilt,.795,()=>{weapon(g,'bomb');fuse(g,t)})
    }else{
      wrist(g,pos,[.46,-.51,.17],tilt-.33)
      g.group(pos,-.26,-.91,-.45+tilt,1,()=>weapon(g,'knife'))
@@ -926,12 +952,64 @@ const Models=(()=>{
        g.group([spare[0]+i*.04,spare[1],spare[2]],-.25+i*.57,-.44-i*.13,.23,.86,()=>weapon(g,'knife'))
    }
  }
+ // The hand leads the muzzle on a draw. A swap first holsters the old
+ // weapon, then brings the new one across the body from the opposite hip.
+ // Nothing here extends the combat cooldown or delays a buffered attack.
+ const carry={
+   short:  {cant:-.48,drop:.075,tuck:.044,roll:.29,snap:.14},
+   long:   {cant:-.49,drop:.059,tuck:.047,roll:.22,snap:.21},
+   heavy:  {cant:-.28,drop:.042,tuck:.029,roll:.13,snap:.31},
+   blade:  {cant:.16,drop:.038,tuck:.032,roll:-.23,snap:.21},
+   thrown: {cant:.2,drop:.045,tuck:.043,roll:-.34,snap:.14},
+   magic:  {cant:.08,drop:.052,tuck:.028,roll:-.13,snap:.26}
+ }
+ function handling(w){
+   if(w==='pistol'||w==='smg')return carry.short
+   if(w==='rifle'||w==='sniper'||w==='shotgun'||w==='crossbow'||w==='elephant')return carry.long
+   if(Sim.stats[w].blade||w==='fists')return carry.blade
+   if(w==='bomb'||w==='flask'||w==='knife')return carry.thrown
+   if(w==='tome'||w==='wand'||w==='staff'||w==='scroll')return carry.magic
+   return carry.heavy
+ }
+ function carryPose(w,phase,switching,motion,swing){
+   const h=handling(w),ads=motion.ads||0,age=motion.age??2
+   // Conceal the handover below frame. Cancel it as soon as a shot,
+   // a block or a blade windup actually begins.
+   const ready=(1-ads)*(1-(motion.guard||0))*(1-(motion.bind||0))
+   const holster=motion.holster
+   const progress=1-ease(switching)
+   const lift=(1-ease(progress/.79))*ready
+   const settle=Math.sin(Math.PI*ease((progress-.49)/.51))*ready
+   const side=motion.swapping&&!holster?-1:1
+   const pace=motion.sprint||0
+   const action=swing?1-ease(swing.t/(swing.windup||.05))+ease((swing.t-swing.total+.13)/.13):ease((age-.105)/h.snap)
+   const run=pace*ready*action*(1-lift)
+   const step=run*Math.sin(phase),sway=run*Math.cos(phase)
+   const x=side*(.172*lift-.025*settle)+.026*sway
+   const y=-.51*lift+.026*settle-h.drop*run-.012*run*Math.cos(phase*2)
+   const z=.03*settle-.042*lift-h.tuck*run+.022*step
+   const yaw=side*(.39*lift-.093*settle)+h.cant*run+.033*step
+   const pitch=(h===carry.blade?.98:.53)*lift-.074*settle+.143*run+.03*step
+   const roll=side*(.71*lift-.16*settle)+h.roll*run+.081*sway
+   return {x,y,z,yaw,pitch,roll,run}
+ }
  function view(p,t,bob,kick,switching,sway,motion={}){
    const g=new Graphics.Mesh(),w=p.weapon
-   const {age=2,roll=0,raise=0,ads=0,tilt=0,guard=0,clash=0,heavy=false,swing=p.swing}=motion
+   const {age=2,roll=0,raise=0,ads=0,guard=0,clash=0,heavy=false,swing=p.swing}=motion
+   if(!motion.holster){
+     if(age<.3||swing||p.guard||p.bind)switching=0
+     if(switching&&motion.previous){
+       // 42 ms of the 167 ms swap, before the new grip rises into view.
+       if(switching>.75)return view(motion.previous,t,bob,0,(1-switching)*4,sway,
+         {...motion,previous:null,holster:true,swing:null,ads:0,age:2})
+       switching/=.75
+     }
+   }
+   const carry=carryPose(w,t,switching,motion,swing)
+   const tilt=(motion.tilt||0)+carry.roll
    const walk=(1-ads)*bob
-   const dx=Math.sin(t)*.014*walk-sway*(1-ads)+(motion.shift||0)*(1-ads)
-   const dy=Math.cos(t*2)*.009*walk-switching*.331+raise*(1-ads)
+   const dx=Math.sin(t)*.014*walk-sway*(1-ads)+(motion.shift||0)*(1-ads)+carry.x
+   const dy=Math.cos(t*2)*.009*walk+carry.y+raise*(1-ads)
    const jolt=Math.sin(Math.PI*clash)
    if(w==='fists'){
      const u=swing?Math.min(1,swing.t/(swing.total||.42)):0
@@ -945,18 +1023,23 @@ const Models=(()=>{
        const open=swing?.shove?attack:0
        const pull=s===1||swing?.shove?load:.46*reach
        const x=(.278-.191*attack+.042*open+.145*brace+.027*pull)*s+dx
-       const y=-.339+dy+.177*attack+.10*brace+.024*s*Math.sin(t)*walk+.007*Math.sin(phase*2.9+s)
-       const z=.537-.062*pull+.328*attack+.043*s*Math.cos(t)*walk+.037*brace
-       hand(g,[x,y,z],s,curl,attack,brace+open,tilt+.034*Math.cos(phase*2.7+s))
+       const y=-.339+dy+.177*attack+.10*brace+(.024+.076*carry.run)*s*Math.sin(t)*walk+.007*Math.sin(phase*2.9+s)
+       const z=.537-.062*pull+.328*attack+(.043+.084*carry.run)*s*Math.cos(t)*walk+.037*brace
+       hand(g,[x,y,z],s,curl+.27*carry.run,attack,brace+open,tilt+.034*Math.cos(phase*2.7+s))
      }
    }else if(w==='tome'){
      cast(g,motion.clock||0,dx,dy,tilt,age,heavy)
    }else if(w==='knife'||w==='bomb'||w==='flask'){
      throwing(g,p,motion.clock||0,dx,dy,tilt,age,heavy)
    }else if(['wand','staff','scroll'].includes(w)){
-     const clock=motion.clock||0,cast=ease(age/.067)*(1-ease((age-.067)/.35)),scroll=w==='scroll'
-     const grip=[dx+.224-.088*cast,dy-.19+.041*cast,.59+.185*cast]
-     g.group(grip,-.285,-(scroll?.56:w==='wand'?.47:.67)+cast*.49,tilt-.11+.24*cast,scroll?.84:1,()=>{
+     const clock=motion.clock||0,scroll=w==='scroll',wand=w==='wand'
+     const cast=ease(age/.067)*(1-ease((age-.067)/(scroll?.63:wand?.26:.39)))
+     const sweep=Math.sin(Math.PI*ease(age/(scroll?.58:wand?.24:.37)))*(heavy?-1:1)
+     const grip=[dx+.29-.14*cast+(scroll?-.19:wand?.091:-.047)*sweep,
+       dy-.22+.071*cast+(wand?.065:-.035)*sweep,.59+(heavy?-.06:.185)*cast+carry.z]
+     const yaw=-.149-.136*cast+carry.yaw+(wand?.33:scroll?.42:.13)*sweep+(wand?.075:0)*(1-cast)
+     const pitch=-(scroll?.56:wand?.47:.67)+cast*(scroll?.16:heavy?-.247:.49)+carry.pitch
+     g.group(grip,yaw,pitch,tilt-.11+.24*cast+(scroll?.86:wand?-.52:.39)*sweep,scroll?.84:1,()=>{
        weapon(g,w)
        g.emitter=g.transform([0,0,scroll?0:w==='wand'?.674:.936])
        for(let j=0;j<7;j++){
@@ -970,9 +1053,10 @@ const Models=(()=>{
      const axe=w==='axe'||w==='hammer'
      const bind=Math.min(1,motion.bind||0),now=motion.clock||0
      const pose=bladePose(swing,guard,axe,w)
-     const [x,y,z,ry,rx,rz]=blend(pose,[.238,-.174+.009*Math.sin(now*83),.529,-1.117,-.423,-.66+.031*Math.sin(now*68)],bind)
+     const [x,y,z,yaw,pitch,rz]=blend(pose,[.238,-.174+.009*Math.sin(now*83),.529,-1.117,-.423,-.66+.031*Math.sin(now*68)],bind)
+     const ry=yaw+carry.yaw,rx=pitch+carry.pitch
      const brace=ease(guard)
-     const grip=[x+dx*(1-.76*brace),y+dy*(1-.74*brace)-jolt*.027,z-jolt*(.055+.042*brace)]
+     const grip=[x+dx*(1-.76*brace),y+dy*(1-.74*brace)-jolt*.027,z+carry.z-jolt*(.055+.042*brace)]
      g.group(grip,ry,rx-.13*jolt,rz+tilt,1,()=>{
         if(w==='flail'){
           const extend=swing?Math.sin(Math.PI*ease(swing.t/(swing.windup*2+swing.active))):0
@@ -1004,21 +1088,58 @@ const Models=(()=>{
      const sniper=w==='sniper',smg=w==='smg',rifle=w==='rifle',modern=smg||rifle||sniper
      if(sniper&&ads>=.86)return g
      const f=sniper?.704:modern?.82:big?.77:shot?.81:.87
-     const rest=modern?[sniper?.26:.206,sniper?-.259:-.224,sniper?.794:.679,-.148,-.076,-.101]:[big?.293:.221,-(big?.239:.212),big?.747:shot?.645:.553,-.158,-.106,-.065]
-     const sight=modern?[0,-(sniper?.206:.17)*f,sniper?.513:.619,0,0,0]:[0,-(mag?.108:shot?.117:.272)*f,mag?.49:shot?.59:.712,0,0,0]
+     const rest=modern?[sniper?.26:.206,sniper?-.259:-.224,sniper?.794:.679,-.148,-.076,-.101]:[big?.307:.221,-(big?.275:.212),big?.747:shot?.645:.553,-.158,-(big?.068:.106),-.065]
+     const sight=modern?[0,-(sniper?.206:.17)*f,sniper?.513:.619,0,0,0]:[0,-(mag?.108:shot?.117:w==='elephant'?.176:w==='crossbow'?.156:.272)*f,mag?.49:shot?.59:.712,0,0,0]
      let [x,y,z,ry,rx,rz]=blend(rest,sight,ads)
-     const rocket=w==='rocket',pull=w==='gravity'&&heavy
+     const rocket=w==='rocket',pull=w==='gravity'&&heavy,elephant=w==='elephant',bow=w==='crossbow'
      const cycle=rocket?ease((age-.11)/.19)*(1-ease((age-.42)/.17)):0
      const draw=pull?ease(age/.16)*(1-ease((age-.16)/.28)):0
-     const strength=w==='elephant'?1.62:w==='minigun'?.165:w==='blower'||w==='microwave'?.09:w==='mortar'?1.42:w==='storm'?.46:w==='chrono'?.21:smg?.27:rifle?.397:sniper?1.22:mag?.71:shot?(heavy?1.28:1):rocket?1.16:pull?-.78:1.03
-     const k=(kick*strength+(rocket?.28*(1-ease(age/.24)):0))*(1-ads*.55)
-     const bolt=sniper?ease((age-.247)/.205)*(1-ease((age-.602)/.188)):0
-     const crank=(cycle+bolt)*(1-.87*ads)
-     const pos=[x+dx+.018*k*roll-.061*draw,y+dy+.055*k-.025*pump-.052*crank,z-.125*k-.107*draw]
-     ry+=.033*k*roll+switching*.31
-     rx+=-.285*k+.115*pump+switching*.57+.107*crank-.095*draw
-     rz+=.113*roll*k+tilt*(1-ads)-.21*pump+switching*.46-.24*crank+.32*draw
+     const strength=elephant?1.62:w==='minigun'?.165:w==='blower'||w==='microwave'?.09:w==='mortar'?1.42:w==='storm'?.46:w==='chrono'?.21:smg?.27:rifle?.397:sniper?1.22:mag?.71:shot?(heavy?1.28:1):rocket?1.16:pull?-.78:bow?.33:1.03
+     // The weapon moves back first. The muzzle rises a few frames later,
+     // then settles past the resting angle as the support arm catches it.
+     const after=shot||sniper||elephant||rocket||w==='mortar'?.275:mag?.143:rifle||smg?.072:.186
+     const shoulder=1-ads*.55
+     const surge=(1-ease(age/after))*strength*shoulder
+     const k=kick*strength*shoulder*.77+.23*surge
+     const rise=surge*ease(age/(after*.3))
+     const catchUp=strength*shoulder*Math.sin(Math.PI*ease((age-after*.52)/after))
+     const bolt=sniper||elephant?boltAction(age,elephant):null
+     const cock=bow?ease((age-.06)/.13)*(1-ease((age-.41)/.19)):0
+     const crank=(cycle+(bolt?.grasp||0)+cock)*(1-.87*ads)
+     const pos=[x+dx+.018*k*roll-.061*draw-.063*crank,
+       y+dy+.038*k+.025*rise-.019*catchUp-.025*pump-.038*crank,
+       z+carry.z-.117*k-.107*draw+.021*catchUp]
+     ry+=.033*k*roll+carry.yaw+.064*crank
+     rx+=-.202*k-.144*rise+.069*catchUp+.115*pump+carry.pitch+.085*crank-.095*draw
+     rz+=.113*roll*k+tilt*(1-ads)-.21*pump+(bolt?.38:-.24)*crank+.32*draw
+     if(w==='minigun'||w==='microwave'||w==='blower'){
+       const pulse=1-ease(age/.157),phase=(motion.clock||0)*49
+       const intake=w==='blower'&&heavy
+       // Thrust pushes out. Vacuum pulls the nose forward against the wrist.
+       pos[2]+=(intake?.113:-.047)*pulse
+       pos[1]+=.007*Math.sin(phase)*pulse
+       rz+=((intake?.26:w==='microwave'&&heavy?-.35:-.087)+.025*Math.cos(phase))*pulse
+     }
+     if(w==='tow'||w==='disc'||w==='storm'||w==='tar'||w==='spring'||w==='chrono'||w==='orbit'){
+       const travel=Math.sin(Math.PI*ease(age/Sim.stats[w].cd))
+       if(w==='tow'){
+         pos[2]+=(heavy?.166:-.103)*travel
+         ry+=(heavy?-.146:.162)*travel
+       }else if(w==='disc'){
+         rz-=(heavy?.68:.34)*travel
+         pos[0]-=.096*travel
+       }else if(w==='storm'){
+         rz+=travel*(heavy?.77:.128)*Math.sin(58*age)
+       }else if(w==='tar'||w==='spring'){
+         rx+=w==='spring'?Math.sin(38*age)*.18*travel:.22*travel
+         pos[2]-=.087*travel
+       }else{
+         rz+=(w==='chrono'?.63:-.56)*travel
+         pos[1]-=.079*travel
+       }
+     }
      const pt=a=>Graphics.add(pos,Graphics.rotate(Graphics.mul(a,f),ry,rx,rz))
+     let knob
      const emitter={storm:[0,.036,.702],microwave:[0,0,.935],blower:[0,0,.967],tow:[0,0,.63],gravity:[0,0,.64]}[w]
      if(emitter)g.emitter=pt(emitter)
      g.group(pos,ry,rx,rz,f,()=>{
@@ -1029,10 +1150,11 @@ const Models=(()=>{
          g.group([0,0,-.093*Math.sin(Math.PI*ease(age/.114))],0,0,0,1,()=>weapon(g,w,p.mod))
          g.box(0,-.052,.09,.101,.046,.173,iron,2)
        }else{
-         if(w==='minigun'||w==='crossbow'){
+         if(w==='minigun'||bow||elephant){
            g.instance('frame-'+w,m=>workshopGun(m,w,true))
-           if(w==='minigun')g.group([0,0,0],0,0,(motion.clock||0)*((p.spin||0)>.01?17:0),1,()=>g.instance('spindle',spindle))
-           else if(age>.14&&p.ammo)g.group([0,.18*(1-ease((age-.14)/.5)),0],0,0,0,1,()=>g.instance('bolt',boltMesh))
+           if(w==='minigun')g.group([0,0,0],0,0,motion.rotor??(motion.clock||0)*22*(p.spin||0),1,()=>g.instance('spindle',spindle))
+           else if(bow)stringBow(g,age,p.ammo!==0)
+           else knob=lever(g,bolt.lift,bolt.slide)
          }else if(w==='disc'){
            g.instance('ripsaw-frame',m=>tool(m,w,false))
            const load=ease(age/.39)
@@ -1055,12 +1177,9 @@ const Models=(()=>{
            })
          }
          if(modern){
-           const slide=sniper?bolt:Math.sin(Math.PI*ease(age/.064))
+           const slide=sniper?bolt.slide:Math.sin(Math.PI*ease(age/.064))
            g.box(.075,.014,.106-.196*slide,.029,.051,.109,ebony,2)
-           if(sniper){
-             g.bar([.068,.024,.1-.207*slide],[.18,.066*slide,.1-.207*slide],.021,.021,gold,2)
-             g.box(.18,.066*slide,.1-.207*slide,.052,.053,.053,iron,2,0,.785)
-           }
+           if(sniper)knob=lever(g,bolt.lift,slide,true)
          }
          if(shot){
            for(let j=0;j<9;j++)g.box(0,-.069,.29+j*.028-pump*.123,.233,.089,.024,j%2?'#583226':'#9f5432',0)
@@ -1078,14 +1197,25 @@ const Models=(()=>{
        }
        if(!pull)flashCone(g,w,1-age/(rocket?.095:shot?.064:.046),heavy,p.mod)
      })
-     wrist(g,pt([0,-.135,0]),[.392,-.531,.12],rz)
-     if(!mag)wrist(g,pt([-.05,big?-.176:-.115,rocket?.347-.145*cycle:smg?.256:.422-pump*.123]),[-.295,-.489,.22],rz+.34,-1)
-     const eject=sniper?age-.402:age
-     if((mag||shot||modern)&&eject>=0&&eject<.37){
+     const grip=[0,-.135,0]
+     if(knob){
+       const hand=blend(grip,knob,bolt.grasp)
+       hand[0]+=.086*Math.sin(Math.PI*bolt.grasp)
+       wrist(g,pt(hand),[.392,-.531,.12],rz-.63*bolt.grasp)
+     }else wrist(g,pt(grip),[.392,-.531,.12],rz)
+     if(!mag){
+       const support=[-.05,big?-.176:-.115,rocket?.347-.145*cycle:smg?.256:.422-pump*.123]
+       const pullBack=bow?ease((age-.139)/.324):0
+       const hand=bow?blend(support,[-.052,.114,.482-.538*pullBack],cock):support
+       if(bow)hand[0]-=.086*Math.sin(Math.PI*cock)
+       wrist(g,pt(hand),[-.295,-.489,.22],rz+.34-.87*cock,-1)
+     }
+     const eject=sniper?age-.402:elephant?age-.303:shot?age-.308:age
+     if((mag||shot||modern||elephant||w==='minigun')&&eject>=0&&eject<.37){
        const a=eject
        for(let i=0;i<(shot&&heavy?2:1);i++){
-         const q=pt([.072+a*(2.9+i*1.1),.035+1.63*a-7.6*a*a,.092-a*1.1])
-         g.group(q,a*30,a*40,i+a*10,shot?1.5:1,()=>{
+         const q=pt([.072+a*(2.9+i*1.1),.035+1.63*a-7.6*a*a,.092-a*.52])
+         g.group(q,a*30,a*40,i+a*10,shot?1.5:elephant?1.8:1,()=>{
            barrel(g,0,0,0,.014,.067,shot?'#ad281c':gold)
            barrel(g,0,0,-.032,.016,.014,ivory)
          })
@@ -1093,6 +1223,23 @@ const Models=(()=>{
      }
    }
    return g
+ }
+ // Position the held weapon and both wrists in chest space. Same timing
+ // as the local model, without transmitting any extra pose data.
+ function remoteCarry(p,reaction,walk){
+   const w=p.weapon,h=handling(w),age=reaction.shotAge??2
+   const aim=p.aim||0,run=p.sprinting?(1-aim)*ease((age-.11)/h.snap):0
+   const lift=(1-ease((reaction.drawAge??2)/.145))*(1-aim)*ease(age/.1)
+   const kick=(1-ease(age/(h===carry.short?.115:.25)))*(w==='elephant'||w==='mortar'?1.5:h===carry.short?.64:1)
+   const cast=h===carry.magic||h===carry.thrown
+   const reach=cast?ease(age/.072)*(1-ease((age-.072)/.25)):0
+   const hold=[.07+.105*lift+.039*walk*run,1.275+.081*aim-.18*run-.32*lift+.065*reach,.49-.085*kick+.22*reach]
+   const yaw=h.cant*run+.44*lift,rx=-p.pitch-.154*kick+.26*run+.52*lift,rz=.44*lift+h.roll*run
+   const point=v=>Graphics.add(hold,Graphics.rotate(v,yaw,rx,rz))
+   const pump=w==='shotgun'?.123*Math.sin(Math.PI*ease((age-.19)/.41)):0
+   const hand=point([.017,-.106,0])
+   const left=cast||w==='pistol'?[-.21,1.155+.06*reach,.388+.12*reach]:point([-.083,-.11,.284-pump])
+   return {hold,yaw,rx,rz,hand,left,age}
  }
  function enemy(g,p,t,flinch,dead,reaction={}){
    const c=flinch?'#fff9de':teams[p.id],b=g.box.bind(g),glow=flinch?4:0
@@ -1102,6 +1249,7 @@ const Models=(()=>{
    const fall=dead?ease((reaction.deathAge??1)/.34):0
    const recoil=Math.sin(Math.PI*ease((reaction.age??1)/.225))
    const head=reaction.zone==='head', body=reaction.zone==='body'
+   const ranged=p.weapon!=='fists'&&!Sim.stats[p.weapon]?.blade?remoteCarry(p,reaction,walk):null
    g.group([p.x,p.y+.23*fall,p.z],p.yaw,-Math.PI*.49*fall,0,p.scale||1,()=>{
      let h=p.slide?.58:1
      for(let s of [-1,1]){
@@ -1122,24 +1270,30 @@ const Models=(()=>{
        b(0,1.22,.246,.087,.09,.025,ivory,4,0,.785)
        b(0,.918,0,.514,.089,.38,gold,2)
        b(0,1.454,0,.39,.091,.4,iron,2)
+       const helmet=()=>{
        g.cyl(0,1.637,0,.24,.203,.342,8,c,glow)
        g.cyl(0,1.83,0,.203,.083,.084,8,gold,2)
        b(0,1.638,.164,.403,.145,.156,ebony,2)
        b(0,1.646,.247,.305,.041,.027,head&&recoil>0?hot:ivory,4)
        for(let s of [-1,1]) b(.214*s,1.652,.042,.068,.135,.115,iron,2)
+       }
+       if(p.mutation==='heads')g.group([0,-1.46*.8,0],0,0,0,1.8,helmet)
+       else helmet()
        for(let s of [-1,1]){
          b(.33*s,1.31,0,.233,.235,.4,c,glow)
          b(.33*s,1.391,0,.243,.06,.423,gold,2)
          g.bar([.33*s,1.28,.06],[.29*s,1.01,.21],.165,.154,ebony,2)
          if(p.weapon==='fists'){
            const hit=p.swing&&(s===1||p.swing.shove)?Math.sin(Math.PI*ease(p.swing.t/.27)):0
-           const fist=[s*(.245-.153*hit),1.135+.171*hit,.39+.43*hit]
+           const pace=p.sprinting&&!p.swing?s*walk:0
+           const fist=[s*(.245-.153*hit),1.135+.171*hit+.078*pace,.39+.43*hit+.207*pace]
            g.bar([.29*s,1.01,.21],fist,.15,.144,iron,2)
            b(...fist,.173,.191,.179,leather)
            b(fist[0],fist[1]-.073,fist[2]+.086,.178,.047,.018,ivory,2)
-         }else if(!Sim.stats[p.weapon]?.blade){
-           g.bar([.29*s,1.01,.21],[.11*s,1.2,.46],.153,.152,iron,2)
-           b(.11*s,1.2,.46,.171,.183,.19,leather)
+         }else if(ranged){
+           const hand=s<0?ranged.left:ranged.hand
+           g.bar([.29*s,1.01,.21],hand,.153,.152,iron,2)
+           b(...hand,.171,.183,.19,leather)
          }
        }
        if(p.mirror)for(let j=0;j<3;j++){
@@ -1165,9 +1319,12 @@ const Models=(()=>{
          }
        }
        if(Sim.stats[p.weapon]?.blade){
-         const [x,y,z,ry,rx,rz]=p.bind?[.29,-.13+.012*Math.sin(70*t),.79,-.83,-.42,-.66]:
+         const [x,y,z,yaw,pitch,rz]=p.bind?[.29,-.13+.012*Math.sin(70*t),.79,-.83,-.42,-.66]:
            bladePose(p.swing,brace,p.weapon==='axe'||p.weapon==='hammer',p.weapon)
-         const loc=[x*(.6+.49*set),1.4+y+.196*set,z*.9]
+         const free=p.bind||p.swing?0:1-set
+         const lift=free*(1-ease((reaction.drawAge??2)/.143)),pace=p.sprinting?walk*free:0
+         const ry=yaw+.41*lift+.085*pace,rx=pitch+.61*lift+.078*pace
+         const loc=[x*(.6+.49*set),1.4+y+.196*set-.28*lift+.064*pace,z*.9+.073*pace]
          const offhand=(-.114+(stances[p.weapon].hold+.114)*set)*1.22
          const left=Graphics.add(loc,Graphics.rotate([0,0,offhand],ry,rx,rz))
          for(const s of [-1,1]){
@@ -1180,11 +1337,18 @@ const Models=(()=>{
            else if(p.weapon==='fish')fish(g,t)
            else weapon(g,p.weapon,p.mod)
          })
-       }else if(p.weapon!=='fists'){
-         const k=Math.max(0,1-(reaction.shotAge??2)*7)
-         g.group([.07,1.275+.081*(p.aim||0),.49-.092*k],0,-p.pitch-.136*k,0,1,()=>{
+       }else if(ranged){
+         const {hold,yaw,rx,rz,age}=ranged
+         const k=Math.max(0,1-age*7)
+         g.group(hold,yaw,rx,rz,1,()=>{
             if(p.weapon==='tome')g.group([0,0,.051],0,-.51,0,1,()=>{weapon(g,'tome');g.group([0,.213,0],0,0,0,.69,()=>wisp(g,t,tones.tome))})
-            else if(p.weapon==='knife')g.group([.095,0,0],0,-.733,0,1,()=>weapon(g,'knife'))
+            else if(handling(p.weapon)===carry.thrown){
+              if(age>Sim.stats[p.weapon].cd*.54&&p.ammo!==0)g.group([.025,0,0],0,p.weapon==='knife'?-.733:0,0,1,()=>weapon(g,p.weapon))
+            }
+            else if(p.weapon==='minigun'){
+              g.instance('frame-minigun',m=>workshopGun(m,'minigun',true))
+              g.group([0,0,0],0,0,p.spin?t*22:0,1,()=>g.instance('spindle',spindle))
+            }
             else weapon(g,p.weapon,p.mod)
             if(k>.64&&p.weapon!=='fists')flashCone(g,p.weapon,k,false,p.mod)
          })

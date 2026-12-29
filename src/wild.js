@@ -18,8 +18,13 @@ const Wild=(()=>{
  const {add,mul,sub,unit,cross}=Graphics
  const name=(type,mod)=>type==='spikes'?'Spike trap':Sim.modInfo[mod]?.name||Models.names[type]||type
  const color=(type,mod)=>type==='spikes'?equipment.spikes.color:Sim.modInfo[mod]?.color||Models.tones[type]||'#ffffff'
- let spells=[]
- function reset(){spells=[]}
+ let spells=[],reaction
+ const reactions={
+   shatter:['ICE SHATTER','#91e5ff','FROZEN'],
+   conduct:['LIVE WATER','#75fff4','DYNAMO'],
+   rupture:['ZERO-G BURST','#ffd15c','ORBIT']
+ }
+ function reset(){spells=[];reaction=null}
  function rangeMod(p){
    if(!Sim.mods[p.weapon]){toast('Select a weapon first',.7);return}
    const list=['',...Sim.mods[p.weapon]]
@@ -63,6 +68,16 @@ const Wild=(()=>{
    }
    if(e.type!=='magic'||!Sim.modInfo[e.mod])return
    const end=Number.isFinite(e.tx)?[e.tx,e.ty,e.tz]:point
+   if(reactions[e.combo]){
+     if(local||e.target===me||e.affected?.includes(me))reaction={data:reactions[e.combo],at:clock}
+     if(e.combo==='shatter'||e.combo==='rupture'){
+       const ice=e.combo==='shatter',c=reactions[e.combo][1]
+       if(particles.length<125)burst(point,ice?17:24,c,ice?9:14)
+       spells.push({point,end,area:true,tint:c,mod:e.combo,radius:e.radius,at:clock,life:ice?.29:.42})
+       if(ice&&e.target===me)chill=.5
+       return
+     }
+   }
    if(particles.length<125)burst(end,7,tint,4)
    if(local&&(e.mod==='warp'||e.mod==='blink')){shock=7;chill=.47}
    const area=hypot(...sub(end,point))<.1
@@ -233,6 +248,52 @@ const Wild=(()=>{
  function indicators(p,W,H,X,Y){
    if(!p.hp)return
    const zero=p.zeroG
+   // Status cues stay in the periphery. Different shapes are readable
+   // against bright and dark maps and without relying on colour alone.
+   if(p.frost>0||p.burn>0||p.stealth>0||p.stun>0||p.cookUntil>state.elapsed){
+     ctx.save()
+     for(const side of [-1,1]){
+       ctx.save();ctx.translate(side<0?0:W,Y);ctx.scale(-side,1)
+       if(p.frost>0){
+         ctx.globalAlpha=.77*min(1,p.frost*4)
+         for(let j=-4;j<=4;j++){
+           const y=j*H*.064,k=12+(j*j*7)%31
+           ctx.beginPath();ctx.moveTo(0,y-17);ctx.lineTo(k,y-7);ctx.lineTo(0,y+13)
+           ctx.fillStyle=j%2?'#62ceff':'#acf2ff';ctx.fill()
+           ctx.beginPath();ctx.moveTo(0,y+4);ctx.lineTo(k*.54,y-5);ctx.lineTo(k,y-7)
+           ctx.strokeStyle='#e6f9ff';ctx.lineWidth=2;ctx.stroke()
+         }
+       }
+       if(p.stealth>0){
+         ctx.globalAlpha=.7*min(1,p.stealth*2)
+         for(let j=-6;j<=6;j++)rect(8+sin(clock*4+j)*5,j*H*.05,18+j%3*5,2,equipment.stealth.color)
+       }
+       if(p.burn>0){
+         ctx.globalAlpha=.86*min(1,p.burn*3)
+         for(let j=0;j<11;j++){
+           const t=(clock*.74+j*.37)%1,x=13+(j*13)%38,y=Y*(.74-t*.95)
+           ctx.beginPath();ctx.moveTo(x-4,y);ctx.lineTo(x+4,y);ctx.lineTo(x+sin(j)*8,y-25*(1-t))
+           ctx.fillStyle=j%2?'#ff612d':'#ffbc32';ctx.fill()
+         }
+       }
+       if(p.cookUntil>state.elapsed){
+         ctx.globalAlpha=min(1,(p.cookUntil-state.elapsed)*3)
+         for(let j=0;j<8;j++)rect(19,j*10-38,18,6,j<p.cooked?'#cbff38':'#14222bb8')
+       }
+       ctx.restore()
+     }
+     if(p.stun>0){
+       ctx.globalAlpha=min(1,p.stun*11);ctx.translate(X,Y)
+       ctx.strokeStyle='#ffe58b';ctx.lineWidth=3
+       for(let j=0;j<3;j++){
+         const a=clock*7+j*2*PI/3
+         ctx.save();ctx.translate(38*cos(a),-47+6*sin(a));ctx.rotate(a)
+         ctx.beginPath();ctx.moveTo(-6,0);ctx.lineTo(6,0);ctx.moveTo(0,-6);ctx.lineTo(0,6);ctx.stroke()
+         ctx.restore()
+       }
+     }
+     ctx.restore()
+   }
    if(p.jet&&(p.thrust||p.glide)||zero){
      const c=zero?'#79ecff':p.glide?'#b9e5ff':'#ffbe55'
      ctx.save()
@@ -261,7 +322,7 @@ const Wild=(()=>{
      ctx.restore()
    }
    if(p.grunt&&p.wind>0){
-     ctx.beginPath();ctx.arc(X,Y,31,-PI/2,-PI/2+2*PI*clamp(1-p.wind/.5,0,1));ctx.strokeStyle='#ff904d';ctx.lineWidth=3;ctx.stroke()
+     ctx.beginPath();ctx.arc(X,Y,31,-PI/2,-PI/2+2*PI*clamp(1-p.wind/Sim.claws.wind,0,1));ctx.strokeStyle='#ff904d';ctx.lineWidth=3;ctx.stroke()
    }
  }
  const statusIcons=typeof Path2D==='undefined'?{}:Object.fromEntries(Object.entries({
@@ -279,6 +340,12 @@ const Wild=(()=>{
    RECALL:'M-8 0A8 8 0 1 1-5 6M-9-6L-8 1L-2-2M0-4V4M-4 0H4',
    ARMOUR:'M-9-6L-4-9Q0-2 4-9L9-6L6 8H-6ZM-4 1H4',
    SPRINT:'M-9-6L-3 0L-9 6M-2-6L4 0L-2 6M5-6L11 0L5 6',
+   FUSE:'M0-5A7 7 0 1 0 .1-5ZM0-5V-9H6M8-7L10-5',
+   HEAT:'M-8 8Q-12 3-8 0Q-4-3-8-8M0 8Q-4 3 0 0Q4-3 0-8M8 8Q4 3 8 0Q12-3 8-8',
+   STUN:'M0-10L3-3L10 0L3 3L0 10L-3 3L-10 0L-3-3Z',
+   ORBIT:'M-9 0A9 9 0 1 0 9 0A9 9 0 1 0-9 0ZM-10 6L10-6',
+   PULL:'M-10 0H10M-6-5L-1 0L-6 5M6-5L1 0L6 5',
+   TAR:'M-10-5Q-5-9 0-5Q5-1 10-5M-10 1Q-5-3 0 1Q5 5 10 1M-10 7Q-5 3 0 7Q5 11 10 7',
    FROZEN:'M0-10V10M-9-5L9 5M-9 5L9-5',
    BURNING:'M-1-10Q9-1 6 5Q0 14-7 5L-6-4L-3 0Z'
  }).map(([k,v])=>[k,new Path2D(v)]))
@@ -368,6 +435,14 @@ const Wild=(()=>{
        for(let i=0;i<count;i++)g.bar(seg(i),seg(i+1),.052,.045,i%2?equipment.leash.color:goldTrim,4)
      }
      if(p.id===me||p.stealth)continue
+     if(p.cookUntil>state.elapsed||p.stun>0){
+       const stunned=p.stun>0,n=stunned?3:p.cooked
+       for(let i=0;i<n;i++){
+         const a=2*PI*i/(stunned?3:8)+clock*(stunned?5:2)
+         const y=p.y+p.eye+(stunned?.52:.3)+.037*sin(a*2)
+         g.box(p.x+.38*sin(a),y,p.z+.38*cos(a),.135,.055,.06,stunned?'#ffe58b':'#cbff38',4,a,0,stunned?.78:0)
+       }
+     }
      if(p.shield)g.group([p.x,p.y,p.z],p.yaw,0,0,p.scale||1,()=>{
        g.group([p.shieldUp?-.061:-.476,(p.slide?.64:1.04),p.shieldUp?.59:.19],p.shieldUp?0:-.64,0,0,p.shieldUp?1.83:1.04,()=>buckler(g,p.shield))
      })
@@ -398,9 +473,20 @@ const Wild=(()=>{
    for(const w of spells){
      const {point,end,area,tint,mod}=w,u=(clock-w.at)/w.life,v=1-u
      if(area){
-       const r=(mod==='quake'||mod==='nova'?4:1.4)*(1-v*v)+.09
+       if(mod==='shatter'){
+         for(let i=0;i<10;i++){
+           const a=i*2.4,r=(.93+.2*(i%3))*(1-v*v)
+           g.cyl(end[0]+r*sin(a),end[1]+u*(i%4)-3*u*u,end[2]+r*cos(a),.087*v,.005,.39*v,4,i%2?tint:'#d2faff',4,a-u*4,i+u*6)
+         }
+         continue
+       }
+       const r=(w.radius||(mod==='quake'||mod==='nova'?4:1.4))*(1-v*v)+.09
        const pt=i=>[end[0]+r*sin(i*PI/10),end[1]+.09+.2*v*cos(i*PI/5),end[2]+r*cos(i*PI/10)]
        for(let i=0;i<20;i++)if(i%5)g.bar(pt(i),pt(i+1),.058*v,.076*v,tint,4)
+       if(mod==='rupture'){
+         const arc=i=>[end[0]+r*cos(i*PI/10),end[1]+r*sin(i*PI/10),end[2]]
+         for(let i=0;i<20;i++)if(i%5)g.bar(arc(i),arc(i+1),.081*v,.081*v,'#93faff',4)
+       }
      }else{
        const attached=w.emit&&cam.emitter&&cam.shooter===w.id&&cam.weapon===w.weapon
        const start=attached&&w.emit===1?cam.emitter:point
@@ -541,6 +627,19 @@ const Wild=(()=>{
      }
      y-=28
    }
+   if(reaction&&clock-reaction.at<1.1){
+     const [label,c,glyph]=reaction.data
+     status(label,null,c,glyph)
+   }
+   if(typeof Arena!=='undefined'&&Arena.inFlood?.(state,p))status('WET  /  CONDUCTIVE',null,'#75fff4','TAR')
+   const attached=state.fields?.find(b=>b.weapon==='crossbow'&&b.target===p.id)
+   if(attached)status('BOLT ATTACHED',attached.life/.75,'#ff815a','FUSE')
+   if(p.stun>0)status('STUNNED',p.stun/.68,'#ffe58b','STUN')
+   if(p.cookUntil>state.elapsed)status('HEAT   ×'+p.cooked,(p.cookUntil-state.elapsed)/1.6,'#cbff38','HEAT')
+   if(p.zeroG)status(hints?'SHOOT TO MOVE':'ZERO GRAVITY',null,'#79ecff','ORBIT')
+   if(p.drawTime>0)status(p.grapple?'GRAPPLING':'PULLED',null,'#c59bff','PULL')
+   if(p.ground&&state.fields?.some(b=>b.weapon==='tar'&&abs(p.y-b.y)<.45&&
+     hypot(p.x-b.x,p.y-b.y,p.z-b.z)<b.radius&&Sim.visible(b,{x:p.x,y:p.y+.28,z:p.z})))status('SLICK',null,'#c799ff','TAR')
    if(!p.grunt&&p.stamina<1){
      const color=p.winded?'#ff8862':p.sprinting?'#59f1ff':'#99f4c8'
      const meterY=y+7

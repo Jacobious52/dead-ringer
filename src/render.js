@@ -144,6 +144,8 @@ const Graphics=(()=>{
    vec2 uv=an.y>max(an.x,an.z)?P.xz:an.x>an.z?P.zy:P.xy;
    // Fade subpixel texture detail as the projected footprint widens.
    vec2 footprint=fwidth(uv);
+   // Screen-door transmission lets the scene show through thin safety glass.
+   if(M==11. && mod(gl_FragCoord.x+gl_FragCoord.y,3.)>0.5)discard;
    float span=max(footprint.x,footprint.y);
    float tex=1.+(noise(uv*3.)-.5)*.12*(1.-smoothstep(.12,.42,span))
               +(hash(floor(uv*55.))-.5)*.09*(1.-smoothstep(.008,.032,span));

@@ -459,3 +459,24 @@ test('an online shuffle is owned by the host, independent of the arsenal and sha
  assert.equal(new Set(a.state.route).size,19)
  assert.equal(b.state.map,a.state.route[0])
 })
+
+test('mixed lobby drafts use host rules, one vote per player, shared builds and a new epoch',async t=>{
+  const {add,play,requests,lobby,streams}=harness(t)
+  const a=await add('DECK',{skill:'off',extras:'chaos',map:0})
+  const b=await add('DECK',{extras:'standard'})
+  assert.equal(b.state.extras,'chaos')
+  assert.equal(a.state.mutation,b.state.mutation)
+  const epoch=streams[0].packet.epoch
+  for(let i=0;i<6100&&a.state.phase!=='draft';i++)lobby.advance()
+  assert.equal(a.state.phase,'draft')
+  const left=a.state.offers[0][2],right=b.state.offers[1][1]
+  a.net.pick(2);a.net.pick(0);b.net.pick(1)
+  assert.ok(requests.some(r=>r.packet.pick===2))
+  await play(6,()=>({}))
+  assert.deepEqual(a.state.votes,[2,1,-1,-1])
+  await play(32,()=>({}))
+  assert.equal(a.state.round,2)
+  assert.ok(streams[0].packet.epoch>epoch)
+  assert.deepEqual(b.state.builds,[[left],[right],[],[]])
+  assert.deepEqual(a.state.builds,b.state.builds)
+})

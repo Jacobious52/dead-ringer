@@ -28,7 +28,7 @@ function session(botInput,host){
    draws.push({cam,fov})
  }
  `+src('game')+`
- return {loop,get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
+ return {loop,get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
  let i=0
  const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host','time',code)(doc,on,tones,draws,assert.ok,botInput,host,()=>i*1000/60)
@@ -644,4 +644,72 @@ test('leash status distinguishes armed, reeling and being pulled even without hi
  api.s.players[1].tether={id:0,life:2}
  run(2)
  assert.ok(labels.includes('LEASHED'))
+})
+function feedbackSession(){
+ const host={url:new URL('https://game.example/?room=TEST'),history:{replaceState(){}},
+   online:{connect(receive){host.receive=receive;return {tick(){},status:()=>({phase:'live',humans:3})}}}}
+ const client=session(null,host)
+ client.elements.play.onclick()
+ const s=host.create(3)
+ Object.assign(s.players[0],{x:0,z:-10,yaw:0})
+ const send=(events=[],reset=false)=>host.receive(s,events,0,[0,1,2],reset)
+ send([],true)
+ return {...client,s,send}
+}
+test('explosive indicators follow threatening trajectories, ignore cover, stasis and allies, and prioritise a stuck bolt',()=>{
+ const {api,s,run,tones,labels}=feedbackSession()
+ const r={x:3,y:1,z:-10,vx:18,vy:0,vz:0,id:1,life:1.3}
+ s.rockets=[r];run(5)
+ assert.doesNotMatch(api.label,/Incoming explosive/)
+ r.vx=-18;r.suspended=true;run(5)
+ assert.doesNotMatch(api.label,/Incoming explosive/)
+ r.suspended=false;s.players[0].team=s.players[1].team=1;run(5)
+ assert.doesNotMatch(api.label,/Incoming explosive/)
+ s.players[1].team=0
+ Object.assign(r,{x:14,z:-8.6,vx:-32});run(5)
+ assert.doesNotMatch(api.label,/Incoming explosive/)
+ Object.assign(r,{x:3,z:-10,vx:-18});run(12)
+ assert.match(api.label,/Incoming explosive/)
+ const alarms=tones.filter(a=>a[0]==='danger')
+ assert.equal(alarms.length,1);assert.ok(alarms[0][3]>.7)
+ s.fields.push({weapon:'crossbow',id:1,x:0,y:1,z:-10,target:0,radius:.2,life:.6});run(5)
+ assert.ok(labels.includes('BOLT ATTACHED'));assert.match(api.label,/Explosive bolt attached/)
+ s.fields=[];s.rockets=[];run(5);assert.doesNotMatch(api.label,/Explosive|Incoming/)
+})
+test('concurrent incoming shots retain their original bearings and merge same-shot pellets',()=>{
+ const {s,api,send,run}=feedbackSession()
+ Object.assign(s.players[1],{x:-3,z:-10});Object.assign(s.players[2],{x:3,z:-10})
+ const hit={type:'hit',id:1,target:0,x:0,y:1,z:-10,damage:9,weapon:'shotgun'}
+ send([hit,hit,{...hit,id:2}]);run(2)
+ assert.equal(api.bearings.length,2);assert.equal(api.bearings[0].amount,18)
+ s.players[1].x=4;run(2);assert.ok(api.bearings[0].angle<0&&api.bearings[1].angle>0)
+ send([{...hit,type:'pressure',x:-4,id:2,weapon:'rocket',strength:.4},{...hit,id:2,weapon:'rocket'}])
+ assert.ok(api.bearings.at(-1).angle<0&&api.bearings.at(-1).kind==='blast')
+ run(53);assert.equal(api.bearings.length,0)
+})
+test('remote sprint footfalls use distance, side, floor and cover and never reveal a cloaked rival',()=>{
+ const {s,run,tones}=feedbackSession(),actor=s.players[1]
+ function cross(x,z){
+   Object.assign(actor,{x,z,vx:12,sprinting:true})
+   for(let i=0;i<17;i++){actor.x+=.2;run(1)}
+ }
+ const steps=()=>tones.filter(a=>a[0]==='step')
+ cross(-6,-10)
+ assert.equal(steps().length,1)
+ const left=steps()[0];assert.ok(left[3]<-.7&&left[4].sprinting&&!left[4].occluded)
+ assert.equal(left[4].material,'stone')
+ cross(11,-8.6)
+ const right=steps().at(-1);assert.ok(right[3]>.7&&right[4].occluded&&right[2]<left[2])
+ const n=steps().length
+ actor.stealth=1;cross(-6,-10);assert.equal(steps().length,n)
+})
+test('microwave stacks, stuns, burning, frost and pull cues clear on expiry',()=>{
+ const {s,run,labels}=feedbackSession(),p=s.players[0]
+ Object.assign(p,{stun:.6,frost:1,burn:1,cookUntil:1.5,cooked:5,drawTime:.2})
+ run(1)
+ const cues=['HEAT   ×5','BURNING','FROZEN','STUNNED','PULLED']
+ for(const c of cues)assert.ok(labels.includes(c))
+ Object.assign(p,{stun:0,frost:0,burn:0,drawTime:0});s.elapsed=1.55
+ labels.length=0;run(1)
+ for(const c of cues)assert.ok(!labels.includes(c))
 })
