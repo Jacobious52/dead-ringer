@@ -66,7 +66,8 @@ const Wild=(()=>{
    if(particles.length<125)burst(end,7,tint,4)
    if(local&&(e.mod==='warp'||e.mod==='blink')){shock=7;chill=.47}
    const area=hypot(...sub(end,point))<.1
-   spells.push({point,end,area,tint,mod:e.mod,at:clock,life:area?.35:.22})
+   spells.push({point,end,area,tint,mod:e.mod,weapon:e.weapon,id:e.id,emit:e.emit,
+     at:clock,life:area?.35:e.weapon==='microwave'?.14:.22})
  }
  function buckler(g,hp){
    const c=hp>48?'#5acbff':hp>22?'#ffbf47':'#ff574c'
@@ -281,6 +282,57 @@ const Wild=(()=>{
    FROZEN:'M0-10V10M-9-5L9 5M-9 5L9-5',
    BURNING:'M-1-10Q9-1 6 5Q0 14-7 5L-6-4L-3 0Z'
  }).map(([k,v])=>[k,new Path2D(v)]))
+ // Open, tapered strips avoid the square end caps of solid beams.
+ // Face the observer even when the shot is nearly parallel to the lens.
+ function ribbon(g,cam,start,end,w,u){
+   const eye=[cam.x||0,cam.y||0,cam.z||0],axis=sub(end,start),length=hypot(...axis)
+   if(length<.025)return
+   const dir=unit(axis),right=unit(cross(dir,abs(dir[1])>.94?[0,0,1]:[0,1,0])),up=cross(right,dir)
+   const zap=w.mod==='arc'||w.mod==='storm',heat=w.weapon==='microwave',fade=1-u
+   const tint=heat?(w.mod==='nova'?'#ff9528':'#baff32'):w.tint
+   const radial=(p,r,a)=>add(p,add(mul(right,r*cos(a)),mul(up,r*sin(a))))
+   const at=f=>add(start,mul(axis,f))
+   function strip(a,b,wa,wb,c){
+     const n=cross(sub(b,a),sub(eye,a))
+     const side=hypot(...n)>.000001?unit(n):right
+     const l=mul(side,wa),r=mul(side,wb)
+     g.quad(sub(a,l),add(a,l),add(b,r),sub(b,r),c,4)
+   }
+   const span=min(1,length/4),phase=Math.floor(u*5),count=zap?16:13
+   let last=start
+   for(let i=1;i<=count;i++){
+     // Put more detail near the muzzle, where the eye sees the widest arc.
+     const t=i/count,f=t*(.32+.68*t)
+     const a=zap?i*8.57+phase*1.72:w.emit===-1?f*12-u*9:f*12+u*9
+     const bend=span*sin(t*PI)*(.55+.45*fade)
+     const r=heat?.054:zap?.265+.103*cos(i*4+phase):.176
+     const next=i===count?end:radial(at(f),r*bend,a)
+     const width=(heat?.032:zap?.024:.019)*fade*(.58+f)
+     const wa=i===1?0:width,wb=i===count?0:width
+     strip(last,next,wa,wb,tint)
+     // The inner filament sits slightly closer to the eye to avoid z-fighting.
+     const front=p=>add(p,mul(unit(sub(eye,p)),.006))
+     strip(front(last),front(next),wa*.39,wb*.39,'#fffdeb')
+     if(zap&&i%4===3&&i<count-1){
+       const branch=radial(at(f+.035),bend*.47,a+.63)
+       strip(next,branch,width*.72,width*.47,tint)
+       strip(branch,radial(at(f+.094),bend*.65,a+.32),width*.47,0,tint)
+     }
+     last=next
+   }
+   if(heat||w.weapon==='blower'){
+     // Broken wavefronts give depth even with a stationary target dead ahead.
+     for(let j=0;j<3;j++){
+       const t=(u*.92+j/3)%1,f=w.emit===-1?1-t:t
+       const center=at(f*f),size=span*(.105+.53*f)*(heat?1:1.48)
+       for(let k=0;k<18;k++){
+         if(k%6===5)continue
+         const a=k*PI/9+u*4+j
+         strip(radial(center,size,a),radial(center,size,a+PI/9),.013*fade,.009*fade,k%6?tint:'#fffdeb')
+       }
+     }
+   }
+ }
  function draw(g,cam){
    fields(g)
    for(const q of state.gear||[]){
@@ -350,15 +402,10 @@ const Wild=(()=>{
        const pt=i=>[end[0]+r*sin(i*PI/10),end[1]+.09+.2*v*cos(i*PI/5),end[2]+r*cos(i*PI/10)]
        for(let i=0;i<20;i++)if(i%5)g.bar(pt(i),pt(i+1),.058*v,.076*v,tint,4)
      }else{
-       const axis=sub(end,point),side=unit(cross(axis,abs(axis[0])<abs(axis[2])?[1,0,0]:[0,0,1])),up=unit(cross(side,axis))
-       const zap=mod==='arc'||mod==='storm'
-       let last=point
-       for(let i=1;i<=13;i++){
-         const f=i/13,r=sin(f*PI)*v*(zap?.24:.159),a=f*10+u*8
-         const next=add(add(add(point,mul(axis,f)),mul(up,r*sin(zap?i*8+Math.floor(u*5):a))),mul(side,r*cos(zap?i*5:a)))
-         g.bar(last,next,.053*v,.039*v,i%4===2?'#fffced':tint,4)
-         last=next
-       }
+       const attached=w.emit&&cam.emitter&&cam.shooter===w.id&&cam.weapon===w.weapon
+       const start=attached&&w.emit===1?cam.emitter:point
+       const finish=attached&&w.emit===-1?cam.emitter:end
+       ribbon(g,cam,start,finish,w,u)
      }
    }
  }

@@ -17,7 +17,7 @@ function session(botInput,host){
  const code='const Path2D=class {};\n'+['arena','sim','bots','render','models','ragdoll','kit','wild'].map(src).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
- const history=host?.history,Online=host?.online,document=doc,localStorage={getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>0}
+ const history=host?.history,Online=host?.online,document=doc,localStorage={getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>time()}
  const SFX={init(){},volume(){},music(map,level){this.track={map,level}},play(...a){recordings.push(a)}}
  Graphics.init=()=> (cam,g,gun,t,players,flash,fov)=>{
    for(const mesh of [g,gun])if(mesh){
@@ -30,10 +30,10 @@ function session(botInput,host){
  `+src('game')+`
  return {loop,get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
- const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host',code)(doc,on,tones,draws,assert.ok,botInput,host)
+ let i=0
+ const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host','time',code)(doc,on,tones,draws,assert.ok,botInput,host,()=>i*1000/60)
  const press=(code,action='keydown')=>listeners[action]({code,preventDefault:noop})
  const tap=code=>{press(code);press(code,'keyup')}
- let i=0
  function run(n){while(n--)api.loop(++i*1000/60)}
  function click(button,down=true){listeners[down?'mousedown':'mouseup']({button})}
  return {api,run,tones,draws,labels,click,tap,press,elements,move:(movementX,movementY)=>listeners.mousemove({movementX,movementY})}
@@ -510,4 +510,33 @@ test('range loadout opens from pause and R operates gear without restarting',()=
  press('KeyR','keyup');run(2)
  tap('KeyP');elements.rangeKit.value='spikes';elements.rangeKit.onchange()
  tap('KeyR');run(3);assert.equal(api.s.traps[0].mod,'spikes')
+})
+
+test('two distinct taps use the C movement, including arrows and a held cross direction',()=>{
+ const {elements,api,run,tap,press}=session()
+ elements.range.onclick()
+ for(const [key,expected] of Object.entries({KeyA:'left',KeyD:'right',KeyW:'slide',KeyS:'back',
+   ArrowUp:'slide',ArrowLeft:'left',ArrowRight:'right',ArrowDown:'back'})){
+   tap('KeyR')
+   const p=api.s.players[0]
+   tap(key);run(7)
+   assert.equal(p.evade,'')
+   if(expected==='left')press('KeyW')
+   tap(key);run(2)
+   assert.equal(p.evade,expected,key)
+   assert.equal(p.yaw,0);assert.equal(p.pitch,0)
+   press('KeyW','keyup')
+ }
+})
+test('holding arrows looks, long gaps and menu transitions cancel taps, disabling leaves C usable',()=>{
+ const {elements,api,run,tap,press}=session()
+ elements.range.onclick()
+ const p=api.s.players[0]
+ press('ArrowRight');run(11);press('ArrowRight','keyup')
+ assert.ok(p.yaw>.05&&!p.evade)
+ tap('KeyD');run(18);tap('KeyD');run(1);assert.equal(p.evade,'')
+ tap('KeyP');elements.back.onclick();tap('KeyD');run(1);assert.equal(p.evade,'')
+ elements.doubleTap.checked=false
+ tap('KeyA');run(4);tap('KeyA');run(1);assert.equal(p.evade,'')
+ press('KeyA');tap('KeyC');run(1);assert.equal(p.evade,'left')
 })

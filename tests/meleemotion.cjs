@@ -79,3 +79,20 @@ test('a returning blade passes below aim instead of making a second cut',()=>{
     if(s.side===1)assert.ok(crossed)
   }
 })
+
+test('the rail hammer braces across the sightline and returns to its upright rest',()=>{
+ const p=Sim.create(2).players[0]
+ Object.assign(p,{weapon:'hammer',ammo:-1})
+ const tip=guard=>{
+   const view=Models.view(p,0,0,0,0,0,{guard})
+   const head=view.instances.find(part=>part.d.length>0)
+   return Graphics.add(head.o,Graphics.mul(head.c,.85))
+ }
+ const rest=tip(0),brace=tip(1)
+ assert.ok(rest[0]>.25&&rest[1]>.18)
+ assert.ok(brace[0]<-.4&&Math.abs(brace[1])<.09)
+ assert.ok(brace[2]>.51)
+ const scene=new Graphics.Mesh()
+ Models.enemy(scene,{...p,guard:true},1,false,false)
+ assert.ok(scene.packed().every(Number.isFinite))
+})

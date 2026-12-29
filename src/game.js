@@ -147,7 +147,23 @@ let endTime=0,visibleSince=0,uiMessage='',warmup=0,spectating=-1,showStats=false
 function roster(){return state.noBots?state.players.filter(a=>humans.includes(a.id)):state.players}
 function humanName(id){return state?.noBots&&!humans.includes(id)?'OPEN':range&&id!==me?'TARGET':id===me?'YOU':humans.includes(id)?state?.names?.[id]||'PLAYER '+(id+1):['SLAG','CINDER','ANVIL','HEX'][id]}
 function toast(msg,duration=1.5){notice=msg;noticeTime=duration}
-function clearInput(){keys={};press={}}
+const directions={KeyW:[1,0],KeyS:[-1,0],KeyA:[0,-1],KeyD:[0,1],
+  ArrowUp:[1,0],ArrowDown:[-1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}
+const tapWindow=235
+let lastTap={},evadeTap=null,lookAfter={}
+function clearTaps(){lastTap={};evadeTap=null;lookAfter={}}
+function clearInput(){keys={};press={};clearTaps()}
+function directionDown(code){
+ const now=performance.now(),arrow=code.startsWith('Arrow')
+ if(!$('doubleTap').checked)return
+ const second=now-lastTap[code]<=tapWindow
+ // A short arrow tap should not turn the camera before the second tap.
+ if(arrow)lookAfter[code]=second?Infinity:now+105
+ if(second){
+   evadeTap=directions[code]
+   lastTap={}
+ }else lastTap[code]=now
+}
 function settings(){
  muted=+$('volume').value===0
  SFX.volume(+$('volume').value/100)
@@ -159,7 +175,7 @@ $('full').onclick=async()=>{
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('full').title='Use your browser’s fullscreen shortcut'}
 }
 const hintsOn=()=>$('hints').checked!==false
-for(const key of ['hints','breakup','bloom','killcam']){
+for(const key of ['hints','breakup','bloom','killcam','doubleTap']){
  const toggle=$(key)
  try{const saved=localStorage.getItem('dr.'+key);toggle.checked=key==='hints'?saved==='on':saved!=='off'}catch{}
  toggle.onchange=()=>{try{localStorage.setItem('dr.'+key,toggle.checked?'on':'off')}catch{}}
@@ -174,7 +190,7 @@ settings()
 function mouseLock(){
  freeAim=false
  if(locked)return
- const fallback=()=>{if(playing&&!paused&&!locked){freeAim=true;toast('Mouse capture unavailable  /  Move mouse or use arrow keys',4)}}
+ const fallback=()=>{if(playing&&!paused&&!locked){freeAim=true;toast('Mouse capture unavailable  /  Move mouse or hold arrow keys',4)}}
  try{canvas.requestPointerLock({unadjustedMovement:true})?.catch(()=>canvas.requestPointerLock())?.catch(fallback)}catch{fallback()}
 }
 function launchRoom(){
@@ -228,6 +244,7 @@ function clearMotion(){
  confirmation=null;flashes=[];react=[];marks=[];fall=[]
 }
 function resetCamera(){
+ clearTaps()
  clearMotion()
  setWorld(state)
  const p=state.players[me]
@@ -357,6 +374,10 @@ addEventListener('keydown',e=>{
  if(e.shiftKey&&/^Key[WASD]$/.test(e.code)&&!keys.ShiftLeft&&!keys.ShiftRight){
    keys.modifier=true
  }
+ if(!e.repeat&&!keys[e.code]&&directions[e.code]&&state?.phase==='live'&&!state.waitingForPlayers&&warmup<=0&&state.players[me]?.hp){
+   directionDown(e.code)
+ }
+ if(e.code==='KeyC')lastTap={}
  if(e.code==='Backquote'&&!e.repeat)showStats=!showStats
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
  if(!e.repeat)press[e.code]=true
@@ -364,6 +385,7 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>{
  keys[e.code]=false
+ delete lookAfter[e.code]
  if(!e.shiftKey||e.code.startsWith('Shift')||!(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD))keys.modifier=false
 })
 addEventListener('blur',()=>{if(playing&&!paused)panel()})
@@ -395,11 +417,17 @@ addEventListener('wheel',e=>{
 addEventListener('contextmenu',e=>e.preventDefault())
 function commands(){
  const k=n=>!!(keys[n]||press[n])
- yaw+=(k('ArrowRight')-k('ArrowLeft'))*.046
- pitch=clamp(pitch+(k('ArrowUp')-k('ArrowDown'))*.031,-1.52,1.52)
+ const now=performance.now()
+ const arrow=code=>!!keys[code]&&now>=(lookAfter[code]??0)
+ yaw+=(arrow('ArrowRight')-arrow('ArrowLeft'))*.046
+ pitch=clamp(pitch+(arrow('ArrowUp')-arrow('ArrowDown'))*.031,-1.52,1.52)
+ // Send exactly the same press and axes as C + direction. This also lets
+ // the network's existing input-edge recovery preserve a one-tick flick.
+ const tap=evadeTap
+ evadeTap=null
  const firearm=!!Sim.stats[state.players[me].weapon].ads,right=k('right')||k('KeyX')
- const packet={forward:k('KeyW')-k('KeyS'),strafe:k('KeyD')-k('KeyA'),yaw:yaw+sideKick,pitch:clamp(pitch+punch,-1.55,1.55),aim:firearm&&right,
-  fire:k('fire')||k('KeyF'),alt:(!firearm&&right)||k('alt')||k('KeyV'),jump:k('Space'),sprint:k('ShiftLeft')||k('ShiftRight')||k('modifier'),slide:k('KeyC'),swap:k('KeyQ'),use:k('KeyE'),gear:k('KeyR'),possess:!range&&k('KeyG')}
+ const packet={forward:tap?tap[0]:k('KeyW')-k('KeyS'),strafe:tap?tap[1]:k('KeyD')-k('KeyA'),yaw:yaw+sideKick,pitch:clamp(pitch+punch,-1.55,1.55),aim:firearm&&right,
+  fire:k('fire')||k('KeyF'),alt:(!firearm&&right)||k('alt')||k('KeyV'),jump:k('Space'),sprint:k('ShiftLeft')||k('ShiftRight')||k('modifier'),slide:!!tap||k('KeyC'),swap:k('KeyQ'),use:k('KeyE'),gear:k('KeyR'),possess:!range&&k('KeyG')}
  press={}
  return packet
 }
@@ -1548,11 +1576,19 @@ function frame(dt){
     }
     Models.enemy(g,live?pose(a):{...a,walk:0,wall:0},t,glint[a.id]>clock,!a.hp,sample)
  }
- effects(g,cam,fxStep)
  const gun=vp.hp?vp.grunt?gruntHands(vp,walk):Models.view(vp,stepPhase,walk,kick,switching,look,motion):null
  if(gun&&vp.shieldUp)Wild.shieldView(gun,vp)
  const fov=74+min(13,max(0,speed-8)*.65+burstFov)*force
  const viewAngle=watching?(cam.zoom||72):shock*force+fov+((adsFov[vp.weapon]||74)-fov)*aimed
+ // View models render with a narrower lens. Match the projected muzzle
+ // on the world pass, including the actual swing, recoil, sway and roll.
+ if(gun?.emitter&&!watching){
+   const [x,y,z]=gun.emitter
+   const scale=Math.tan(viewAngle*PI/360)/Math.tan((64-4*aimed)*PI/360)
+   cam.emitter=Graphics.add([cam.x,cam.y,cam.z],Graphics.rotate([x*scale,y*scale,z],cam.yaw,-cam.pitch,cam.roll))
+   cam.shooter=vp.id;cam.weapon=vp.weapon
+ }
+ effects(g,cam,fxStep)
  cam.bloom=$('bloom').checked
  cam.contact=contactFrame(cam,viewAngle,force)
  render(cam,g,gun,t,shadows,flash,viewAngle,64-4*aimed)

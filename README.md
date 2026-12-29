@@ -105,11 +105,11 @@ Aim with your feet planted to brace a heavy shot. Firing in midair pushes you ba
 | Move and look | WASD and mouse |
 | Jump, wall kick | Space. Jump alongside a wall while moving forward to wall-run, then jump again to kick off. |
 | Sprint | Hold Shift while moving forward for 20% extra ground speed. |
-| Slide | W + C. Steer with movement keys and jump to carry speed. |
-| Side dash / backstep | A, D or S + C. Release and tap again after the bar above health refills. |
+| Slide | W + C, double-tap W or double-tap ↑. Steer with movement keys and jump to carry speed. |
+| Side dash / backstep | A, D or S + C, or double-tap A, D, S or the matching arrow. Release and tap again after the bar above health refills. |
 | Attack | Left mouse or F |
 | Aim down sights | Hold right mouse or X with the Magnum, Double Barrel, Hellfire, SMG, rifle or Longshot |
-| Guard, pull or shove | Hold right mouse or X with the Bellblade, Gravity Well or gauntlets |
+| Guard, pull or shove | Hold right mouse or X to guard with the Bellblade, Rail Hammer, Iron Comet or Holy Mackerel. Gravity Well pulls, gauntlets shove and the War Axe leaps. |
 | Fire both barrels | Middle mouse or V |
 | Pick up | Walk through the first weapon. Press E close to subsequent weapons. |
 | Swap | Q or scroll the wheel |
@@ -121,11 +121,11 @@ Aim with your feet planted to brace a heavy shot. Firing in midair pushes you ba
 
 Gameplay hints start off and dismemberment starts on. Change either in Quick options. Settings persist locally. The blue wall meter and movement cooldown still work with hints disabled. Lethal hits to a head, arm or leg separate that part of the fallen fighter. Explosions and heavy blade finishes can also separate pieces. These effects never influence hit detection.
 
-If the browser denies mouse capture, click inside the arena again or use the arrow keys to look around.
+If the browser denies mouse capture, click inside the arena again or hold the arrow keys to look around.
 
 ## Movement and knockback
 
-Forward diagonals start a turning slide. Backward diagonals give a backstep. Dashes leave you standing and able to shoot. All four moves share a 720 ms cooldown. Tap slide up to 155 ms before landing to slide on contact. Steer while sliding, jump out of the slide, then run along a wall with forward held. The cyan meter shows which side the wall is on and how much run time remains. You can kick off for 115 ms after leaving a wall run. A slide preserves a stronger existing shotgun or rocket launch. The backtick speed readout helps compare routes.
+Double-tap the same direction within 235 ms to evade. To disable this shortcut, open **P → Quick options → Double-tap to slide / dash**. C works either way. Forward diagonals start a turning slide. Backward diagonals give a backstep. Dashes leave you standing and able to shoot. All four moves share a 720 ms cooldown. Tap slide up to 155 ms before landing to slide on contact. Steer while sliding, jump out of the slide, then run along a wall with forward held. The cyan meter shows which side the wall is on and how much run time remains. You can kick off for 115 ms after leaving a wall run. A slide preserves a stronger existing shotgun or rocket launch. The backtick speed readout helps compare routes.
 
 Lethal hits launch the victim based on their velocity and the weapon. A brief third-person view follows your fall before the scoreboard or spectating. Everyone receives the same starting impulse. Each browser simulates the limbs locally, so their motion cannot change hits, scores or movement.
 

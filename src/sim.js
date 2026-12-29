@@ -319,8 +319,11 @@ const Sim = (() => {
     p.scale=size;
     if(size===1&&goal===1)delete p.scale;
   }
-  function magic(p,events,at,to=at,mod=p.mod,weapon=p.weapon){
-    fx(events,'magic',p,at,{mod,weapon,tx:to.x,ty:to.y,tz:to.z});
+  function magic(p,events,at,to=at,mod=p.mod,weapon=p.weapon,emit=0){
+    // Only the segment touching the caster should follow their view model.
+    // Chained hits, fields and teleports stay at their world coordinates.
+    const e=fx(events,'magic',p,at,{mod,weapon,tx:to.x,ty:to.y,tz:to.z});
+    if(e&&emit)e.emit=emit;
   }
   function trap(s,p,at,mod,weapon){
     s.traps??=[];
@@ -1102,7 +1105,7 @@ const Sim = (() => {
           const struck=new Set();
           for(const n of [0,-1,1,-2,2]){
             const bolt=trace(s,eye(p),dir(p.yaw+n*.23,p.pitch),p.id,a.heavy?17:10,.26);
-            magic(p,events,eye(p),bolt.at);
+            magic(p,events,eye(p),bolt.at,p.mod,a.weapon,1);
             if(bolt.victim&&!bolt.victim.guard&&!struck.has(bolt.victim)){
               struck.add(bolt.victim);
               hurt(p,bolt.victim,'sword',a.heavy?43:27,events,bolt.at,bolt.zone);
@@ -1220,13 +1223,13 @@ const Sim = (() => {
     if(nova){
       magic(p,events,o);
       for(const b of s.fields){
-        if(distance(o,b)<7&&visible(o,b)){magic(p,events,o,b);b.life=0;}
+        if(distance(o,b)<7&&visible(o,b)){magic(p,events,o,b,p.mod,p.weapon,1);b.life=0;}
       }
     }
     if(!pull&&(p.mod==='void'||p.mod==='web')){
       const at=add(o,d,clamp(ray.t-.11,.01,10));
       trap(s,p,at,p.mod,'gravity');
-      magic(p,events,o,at);
+      magic(p,events,o,at,p.mod,p.weapon,1);
     }
     for(const q of actors(s)){
       if(q.id===p.id||!q.hp||sameTeam(p,q))continue;
@@ -1329,7 +1332,7 @@ const Sim = (() => {
     const hit=secondary?o:ray.at,seed=secondary?6:1.45;
     const wave=[{at:hit,r:seed}],used=new Set();
     if(!secondary){
-      magic(p,events,o,hit,'arc','storm');
+      magic(p,events,o,hit,'arc','storm',1);
       // Conduct even when the beam goes clean through a suspended field.
       for(const b of s.fields){
         const t=clamp((b.x-o.x)*d.x+(b.y-o.y)*d.y+(b.z-o.z)*d.z,0,ray.t);
@@ -1354,7 +1357,7 @@ const Sim = (() => {
       const center=point(q,q.eye*.68),direct=!secondary&&q===ray.victim;
       const origin=wave.find(a=>distance(center,a.at)<a.r&&visible(center,a.at));
       if(!origin&&!direct)continue;
-      magic(p,events,origin?.at||hit,center,'arc','storm');
+      magic(p,events,origin?.at||hit,center,'arc','storm',origin?.at===o?1:0);
       const power=secondary?37:direct?stats.storm.damage:15;
       kick(q,unit(o,center),secondary?11:1.5,secondary?5:0);
       hurt(p,q,'storm',power*(q.guard?.38:1),events,direct?hit:center,direct?ray.zone:'body',{direct});
@@ -1398,7 +1401,7 @@ const Sim = (() => {
       return gap<13&&dot(d,unit(o,at))>.78&&visible(o,at)?1-gap/15:0;
     };
     const end=add(o,d,walls(o,d,13));
-    magic(p,events,pull?end:o,pull?o:end,'cyclone','blower');
+    magic(p,events,pull?end:o,pull?o:end,'cyclone','blower',pull?-1:1);
     kick(p,d,pull?.53:-1.08);
     for(const q of actors(s)){
       if(!q.hp||q===p||sameTeam(p,q))continue;
@@ -1432,7 +1435,7 @@ const Sim = (() => {
         if(r.id===p.id||sameTeam(p,s.players[r.id])||distance(o,r)>14||!visible(o,r))continue;
         const caster=s.players[r.id],axis=caster.hp?unit(r,eye(caster)):d;
         Object.assign(r,{weapon:'tome',mod:'',id:p.id,passed:0,returned:true,life:1.5,vx:axis.x*20,vy:axis.y*20,vz:axis.z*20});
-        magic(p,events,o,r,'swarm',w);
+        magic(p,events,o,r,'swarm',w,1);
       }
       magic(p,events,o,o,'swarm',w);return;
     }
@@ -1444,13 +1447,13 @@ const Sim = (() => {
         if(ice?!a.frost:!(a.cookUntil>s.elapsed))continue;
         const power=ice?71:12+a.cooked*9;
         a.frost=a.cooked=a.cookUntil=0;
-        magic(p,events,o,point(a,1),ice?'frost':'nova',w);
+        magic(p,events,o,point(a,1),ice?'frost':'nova',w,1);
         kick(a,unit(p,a),ice?10:15,9);
         hurt(p,a,w,power,events,point(a,1),'body',{heavy:true});
       }
       return;
     }
-    magic(p,events,o,ray.at,mod,w);
+    magic(p,events,o,ray.at,mod,w,1);
     if(w==='microwave')ignite(s,p,add(ray.at,d,-.1),events,1);
     if(ray.bell)ring(s,p,events);
     if(!q||q.guard&&defends(q,d))return;
@@ -1555,7 +1558,7 @@ const Sim = (() => {
       case 'tow': {
         const ray=trace(s,o,d,p.id,info.range,.14),q=ray.victim;
         const at=add(o,d,max(.001,ray.t-.04));
-        magic(p,events,o,at,'web',w);
+        magic(p,events,o,at,'web',w,1);
         if(secondary&&(ray.wall||q||ray.bell)&&ray.t>2){
           kick(p,d,15,6);p.drawTime=.44;p.anchor=at;p.grapple=true;
           fx(events,'grapple',p,at);

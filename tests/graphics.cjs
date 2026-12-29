@@ -90,3 +90,39 @@ test('bloom reuses its targets on map change, resizes on demand and restores the
  assert.equal(fb,null)
  Arena.select(0)
 })
+
+test('caster ribbons begin at the view model without moving chained impacts or remote shots',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'..','src','wild.js'),'utf8')
+ const state=Sim.create(2)
+ const wild=new Function('Sim','Graphics','Models','state',`
+   let clock=0,me=0,particles=[]
+   const {min,max,PI,sin,cos,hypot,abs}=Math,burst=()=>{}
+   ${source}
+   return Wild
+ `)(Sim,Graphics,Models,state)
+
+ for(const weapon of ['storm','microwave','blower','wand','staff','tow']){
+   wild.reset()
+   Sim.reset(state);state.pickups=[]
+   Object.assign(state.players[0],{weapon,cd:0,ammo:Sim.stats[weapon].ammo,x:0,z:-10,yaw:0})
+   Object.assign(state.players[1],{x:0,z:-2})
+   const p=state.players[0]
+   const shot=Sim.step(state,[{fire:true}]).find(e=>e.type==='magic'&&e.emit===1)
+   assert.ok(shot,weapon)
+   const model=Models.view(p,0,0,0,0,0,{age:.03})
+   const emitter=Graphics.add(model.emitter,[0,p.eye,-10])
+   const eye=[shot.x,shot.y,shot.z],target=[shot.tx,shot.ty,shot.tz]
+   function render(event,shooter){
+     wild.reset();wild.event(event)
+     const g=new Graphics.Mesh()
+     wild.draw(g,{x:0,y:p.eye,z:-10,emitter,shooter,weapon})
+     assert.ok(g.data.every(Number.isFinite))
+     return point=>g.data.some((v,i,a)=>i%10===0&&Math.hypot(v-point[0],a[i+1]-point[1],a[i+2]-point[2])<.0001)
+   }
+   const local=render(shot,0)
+   assert.ok(local(emitter)&&local(target)&&!local(eye),weapon)
+   const remote=render(shot,1)
+   assert.ok(remote(eye)&&!remote(emitter))
+   assert.ok(render({...shot,emit:0},0)(eye))
+ }
+})

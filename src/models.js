@@ -688,9 +688,11 @@ const Models=(()=>{
  // and the head carries on moving after the arms begin to slow.
  const ready=[.268,-.232,.513,-.13,-.80,-.29]
  const axeReady=[.277,-.216,.556,.062,-.698,-.41]
- const guardPose=[.238,-.127,.594,-1.19,-.257,-.36]
+ const guardPose=[.264,-.161,.564,-1.32,-.23,-.38]
+ // Bring the haft across the lower sightline, head out on the left.
+ const heavyGuard=[.327,-.187,.608,-1.465,-.206,-.09]
  function bladePose(s,guard=0,axe=s?.weapon==='axe'){
-    const rest=axe?axeReady:blend(ready,guardPose,guard)
+    const rest=blend(axe?axeReady:ready,axe?heavyGuard:guardPose,ease(guard))
     if(!s||s.t>=s.total)return rest
     const {t,windup,active,total,heavy,counter}=s
     const side=s.side||1
@@ -948,6 +950,7 @@ const Models=(()=>{
      const grip=[dx+.224-.088*cast,dy-.19+.041*cast,.59+.185*cast]
      g.group(grip,-.285,-(scroll?.56:w==='wand'?.47:.67)+cast*.49,tilt-.11+.24*cast,scroll?.84:1,()=>{
        weapon(g,w)
+       g.emitter=g.transform([0,0,scroll?0:w==='wand'?.674:.936])
        for(let j=0;j<7;j++){
          const a=clock*3+j*.899,r=.091+cast*.16
          g.box(Math.sin(a)*r,Math.cos(a)*r,scroll?-.1:w==='wand'?.674:.936,.029,.026,.029,tones[w],4,a)
@@ -960,7 +963,8 @@ const Models=(()=>{
      const bind=Math.min(1,motion.bind||0),now=motion.clock||0
      const pose=bladePose(swing,guard,axe)
      const [x,y,z,ry,rx,rz]=blend(pose,[.238,-.174+.009*Math.sin(now*83),.529,-1.117,-.423,-.66+.031*Math.sin(now*68)],bind)
-     const grip=[x+dx,y+dy-jolt*.027,z-jolt*.055]
+     const brace=ease(guard),lift=Math.sin(guard*Math.PI)*.032
+     const grip=[x+dx*(1-.76*brace),y+dy*(1-.74*brace)+lift-jolt*.027,z-jolt*(.055+.042*brace)]
      g.group(grip,ry,rx-.13*jolt,rz+tilt,1,()=>{
         if(w==='flail'){
           const extend=swing?Math.sin(Math.PI*ease(swing.t/(swing.windup*2+swing.active))):0
@@ -972,12 +976,15 @@ const Models=(()=>{
         g.box(0,0,-.218,.105,.106,.095,gold,2,0,.785)
         g.box(0,0,-.259,.077,.079,.045,tones.sword,4,0,.785)
      })
+     if(w==='sword'&&p.mod==='storm')g.emitter=Graphics.add(grip,Graphics.rotate([0,0,.48],ry,rx-.13*jolt,rz+tilt))
      const arc=(x-.268)*.21
      wrist(g,grip,[.45+arc,-.56+.12*(y+.232),.17],-.33+.38*rz)
      const support=axe||bind>.2?1:swing?.heavy?
        ease(swing.t/(swing.windup*.57))*(1-ease((swing.t-swing.total+.13)/.13)):guard
      if(support>.001){
-       const anchor=Graphics.add(grip,Graphics.rotate([0,0,axe?-.162:-.137],ry,rx-.13*jolt,rz+tilt))
+       // Slide the support hand up the haft as the right arm raises it.
+       const hold=axe?-.162+.65*ease(guard):-.137
+       const anchor=Graphics.add(grip,Graphics.rotate([0,0,hold],ry,rx-.13*jolt,rz+tilt))
        const left=blend([-.27,-.56,.41],anchor,support)
        wrist(g,left,[-.28+arc,-.525,.155],.27+.29*rz,-1)
      }
@@ -1003,6 +1010,8 @@ const Models=(()=>{
      rx+=-.285*k+.115*pump+switching*.57+.107*crank-.095*draw
      rz+=.113*roll*k+tilt*(1-ads)-.21*pump+switching*.46-.24*crank+.32*draw
      const pt=a=>Graphics.add(pos,Graphics.rotate(Graphics.mul(a,f),ry,rx,rz))
+     const emitter={storm:[0,.036,.702],microwave:[0,0,.935],blower:[0,0,.967],tow:[0,0,.63],gravity:[0,0,.64]}[w]
+     if(emitter)g.emitter=pt(emitter)
      g.group(pos,ry,rx,rz,f,()=>{
        // Fixed barrel, reciprocating slide, and aligned front/rear sights.
        if(mag){
@@ -1111,8 +1120,10 @@ const Models=(()=>{
          b(.33*s,1.31,0,.233,.235,.4,c,glow)
          b(.33*s,1.391,0,.243,.06,.423,gold,2)
          g.bar([.33*s,1.28,.06],[.29*s,1.01,.21],.165,.154,ebony,2)
-         g.bar([.29*s,1.01,.21],[.11*s,1.2,.46],.153,.152,iron,2)
-         b(.11*s,1.2,.46,.171,.183,.19,leather)
+         if(!Sim.stats[p.weapon]?.blade){
+           g.bar([.29*s,1.01,.21],[.11*s,1.2,.46],.153,.152,iron,2)
+           b(.11*s,1.2,.46,.171,.183,.19,leather)
+         }
        }
        if(p.mirror)for(let j=0;j<3;j++){
          const a=t*3+j*2.094
@@ -1126,7 +1137,13 @@ const Models=(()=>{
          const [x,y,z,ry,rx,rz]=p.bind?[.29,-.13+.012*Math.sin(70*t),.79,-.83,-.42,-.66]:
            bladePose(p.swing,p.guard?1:0,p.weapon==='axe'||p.weapon==='hammer')
          const loc=[x*.6,1.4+y,z*.9]
-         g.bar([.29,1.01,.21],loc,.148,.15,iron,2)
+         const offhand=p.guard&&p.weapon==='hammer'?.495:-.114
+         const left=Graphics.add(loc,Graphics.rotate([0,0,offhand],ry,rx,rz))
+         for(const s of [-1,1]){
+           const hand=s>0?loc:p.guard||p.bind||p.weapon==='axe'||p.weapon==='hammer'?left:[-.22,1.17,.41]
+           g.bar([.29*s,1.01,.21],hand,.148,.15,iron,2)
+           b(...hand,.153,.153,.159,leather)
+         }
          g.group(loc,ry,rx,rz,1.22,()=>weapon(g,p.weapon,p.mod))
        }else{
          const k=Math.max(0,1-(reaction.shotAge??2)*7)
