@@ -1,0 +1,67 @@
+// Exercise real synthesis under Node. The Web Audio graph itself runs in-browser.
+const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict')
+const source=fs.readFileSync(path.join(__dirname,'../src/audio.js'),'utf8')
+const output=[],levels=[],pans=[]
+const param=()=>({value:0,setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){}})
+class Context {
+  sampleRate=48000;destination={};state='running';currentTime=0
+  createBuffer(channels,length,sampleRate){
+    assert.ok(length>0 && length<sampleRate*4)
+    const pcm=Array.from({length:channels},()=>new Float32Array(length))
+    return {sampleRate,getChannelData(i){return pcm[i]}}
+  }
+  createBufferSource(){return {playbackRate:param(),connect(g){this.level=g.gain.value},start(){output.push(this.buffer);levels.push(this.level)}}}
+  createWaveShaper(){return {connect(){}}}
+  createGain(){return {gain:param(),connect(){}}}
+  createDynamicsCompressor(){return {threshold:param(),knee:param(),ratio:param(),attack:param(),release:param(),connect(){}}}
+  createConvolver(){return {connect(){}}}
+  createStereoPanner(){const pan=param();pan.linearRampToValueAtTime=(v,t)=>pans.push([v,t]);return {pan,connect(){}}}
+  createBiquadFilter(){return {frequency:param(),Q:param(),connect(){}}}
+}
+const SFX=new Function('window','setTimeout',source+'\nreturn SFX')({AudioContext:Context},()=>{})
+SFX.volume(.67)
+SFX.init()
+const cues=[]
+for(const kill of [false,true])for(const headshot of [false,true])cues.push(['confirm','pistol',{kill,headshot,local:true}])
+for(const w of ['pistol','shotgun','sword','gravity','fists','rocket'])cues.push(['shoot',w])
+for(const w of ['shotgun','sword','gravity'])cues.push(['shoot',w,{alt:true,heavy:true}])
+for(const kind of ['boom','slash','guard','parry','bell','hit','hurt','headshot','death','impact','whiz','step','land','jump','wall','slide','swap','pickup','draw','aim','click','empty','victory','defeat','start','end'])cues.push([kind,null])
+cues.push(['slash','sword',{heavy:true,local:true}],['hit','sword'],['impact','pistol',{material:'metal'}],['jump','fists',{kick:true}])
+cues.push(['guard','sword',{clash:true}],['impact','sword',{heavy:true}],['hit','pistol',{zone:'head',damage:60}])
+cues.push(['dash',null,{local:true,side:-1}],['dash',null,{direction:'back'}],['wallStep',null,{side:1}])
+for(const kind of ['slam','return','grapple'])cues.push([kind,'gravity'])
+cues.push(['boom','rocket',{distance:19}],['boom','rocket',{distance:3,occluded:true}],['flyby','rocket',{strength:.8}])
+for(const mod of ['storm','arc','blink','warp','void','web','leech','blood','mine','dragon','quake','nova']){
+  cues.push(['magic','sword',{mod}])
+}
+cues.push(['jet',null],['gear',null])
+for(const [kind,w,opts] of cues){
+  const before=output.length
+  SFX.play(kind,w,1,0,{distance:8,...opts})
+  assert.equal(output.length,before+1,kind)
+  const b=output.at(-1),pcm=b.getChannelData(0)
+  assert.ok(pcm.every(v=>Number.isFinite(v)&&Math.abs(v)<=1))
+  assert.equal(Math.abs(pcm.at(-1)),0)
+  let energy=0
+  for(const v of pcm)energy+=v*v
+  const rms=Math.sqrt(energy/pcm.length)
+  assert.ok(rms>.003 && rms<.55,kind+' '+rms)
+  if(process.env.TRACE)console.log(kind,w,opts||'',Math.round(pcm.length/b.sampleRate*1000)+'ms',Math.round(20*Math.log10(rms))+'dB RMS')
+}
+// A distant blast, even one fired by this player, loses its foreground crack.
+SFX.play('boom','rocket',1,0,{distance:2})
+const close=output.at(-1)
+SFX.play('boom','rocket',1,0,{distance:15,local:true})
+const far=output.at(-1)
+assert.notEqual(close,far)
+SFX.play('boom','rocket',1,0,{distance:2,occluded:true})
+assert.equal(output.at(-1),far)
+assert.ok(levels.at(-1)<levels.at(-2))
+SFX.play('flyby','rocket',1,-.8,{strength:0})
+SFX.play('flyby','rocket',1,.8,{strength:1})
+assert.ok(levels.at(-1)>levels.at(-2))
+assert.deepEqual(pans.slice(-4),[[-.8,.028],[-.8*.31,.24],[.8,.028],[.8*.31,.24]])
+const before=output.length
+SFX.volume(0);SFX.play('shoot','shotgun')
+assert.equal(output.length,before)
+console.log('Audio synthesis checks passed for '+cues.length+' cues and mute.')

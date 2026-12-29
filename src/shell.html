@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dead Ringer — Arena</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffbc46;--cream:#fff3da;--line:#ffffff38;--impact:Impact,'DIN Condensed','Arial Narrow',sans-serif;--mono:'SF Mono',Consolas,monospace}
+body{margin:0;background:#11141b;color:var(--cream);font:600 15px Arial,sans-serif;user-select:none;overflow:hidden}
+canvas,section,.shade,#error{position:fixed;inset:0;width:100%;height:100%}
+[hidden]{display:none!important}
+button{color:inherit;font:inherit;border:0;cursor:pointer;background:none;text-transform:uppercase;transition:background .12s,color .12s}
+button:hover,button:focus-visible{color:var(--gold);outline:1px solid var(--gold)}
+button:active{transform:translateY(1px)}
+svg{display:block}
+#overlay{pointer-events:none}
+#menu{background:linear-gradient(90deg,rgba(6,11,17,.96),rgba(8,12,17,.81) 23%,rgba(9,13,18,.32) 46%,transparent 66%),linear-gradient(0deg,#050913b5,transparent 27%)}
+#home{position:absolute;left:7%;top:49%;transform:translateY(-50%);width:min(44vw,67vh,650px)}
+#logo{width:100%;filter:drop-shadow(0 7px 1px #07090d90)}
+.micro{font:700 clamp(10px,1.53vh,15px) var(--mono);letter-spacing:.16em;text-transform:uppercase;display:flex;align-items:center;gap:12px}
+#rule{margin:2.8vh 0 3.3vh .8%;color:#f6e6cbcc}
+#rule:before{content:'';width:2.6em;height:3px;background:var(--gold)}
+#setup{width:86%;max-width:450px;margin-left:.9%}
+.row{display:flex;align-items:center;justify-content:space-between;height:clamp(36px,6.9vh,65px);border-top:1px solid var(--line);font-size:clamp(12px,1.7vh,18px)}
+.row>span{letter-spacing:.02em}
+.choices{display:flex;height:66%;width:66%;gap:3px}
+.choices button{background:#abbac41d;color:#e1e1df;flex:1;font:700 clamp(10px,1.5vh,15px) var(--mono);padding:0 2px}
+.choices button.active{background:#fff1d9;color:#15181d}
+.action{display:flex;justify-content:space-between;align-items:center;padding:0 6%;width:100%;margin-top:2vh;background:var(--gold);height:clamp(46px,8.5vh,86px);color:#12161a;clip-path:polygon(0 0,100% 0,100% 78%,96% 100%,0 100%);font:italic 900 clamp(21px,3.4vh,39px) var(--impact);letter-spacing:.05em}
+.action:hover,.action:focus-visible{background:var(--cream);color:#050a12}
+#tools{display:flex;gap:10px;position:absolute;top:4.4vh;right:3.3vw}
+.icon,.small{font:700 12px var(--mono);padding:12px;background:#090d16ad;display:flex;align-items:center;gap:9px;letter-spacing:.06em}
+.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#map{position:absolute;bottom:6%;right:4.5%;text-align:right;text-transform:uppercase}
+#map div{color:var(--gold);justify-content:end;margin-bottom:6px}
+#map strong{font:italic 900 clamp(22px,4vh,52px) var(--impact);letter-spacing:.04em;text-shadow:0 1px 8px #101420}
+#help{position:fixed;background:#060a12bb;display:grid;place-items:center;backdrop-filter:blur(7px)}
+.panel{width:min(90vw,540px);background:#121923f5;border-top:4px solid var(--gold);padding:clamp(16px,3vh,36px);max-height:96vh;overflow:auto;box-shadow:0 20px 60px #0009}
+.panel h2{margin:0 0 2vh;text-transform:uppercase;font:italic 900 clamp(28px,5vh,52px) var(--impact);letter-spacing:.03em}
+.panel .row{height:clamp(30px,5vh,51px)}
+kbd{font:700 13px var(--mono);color:var(--gold)}
+input{accent-color:var(--gold)}
+.panel p{color:#c7ccd4;font:14px/1.45 Arial,sans-serif;margin:1.6vh 0}
+#switchMode,#range{width:100%;height:clamp(32px,5vh,52px);margin-top:9px;background:#101923be;border:1px solid var(--line);justify-content:center;letter-spacing:.13em}#switchMode:hover,#range:hover{background:#202a35}.panel .row{gap:10px}.panel .row input{max-width:37%}#quit{width:100%;justify-content:center;margin-top:10px}
+#callsign,#code{width:56%;text-align:right;font:700 18px var(--mono);color:var(--gold);background:#090e18b5;padding:8px;border:1px solid var(--line);letter-spacing:.1em}
+#rooms .small{justify-content:center;border:1px solid var(--line);flex:1}
+#rooms p{font:14px/1.42 Arial,sans-serif;color:#eee5d3;margin:.7em 0}
+#rooms .roomButtons{display:flex;gap:9px}
+#error{padding:8vw;background:#151823;white-space:pre-wrap;overflow:auto;user-select:text;font:16px var(--mono);z-index:9}
+@media(max-aspect-ratio:6/5){#home{width:min(81vw,64vh)}#menu{background:#07101aaa}#map{bottom:2%}#setup{width:100%}}
+
+#home{max-height:96vh;overflow-y:auto;scrollbar-width:thin}
+#logo{width:80%}
+#setup .row{height:clamp(31px,5.65vh,54px)}
+#setup select,#callsign,#code{width:61%;border:1px solid var(--line);border-radius:0;color:var(--cream);background:#121c26ed;font:700 clamp(12px,1.55vh,15px) var(--mono);height:82%;padding:0 10px;text-transform:uppercase}
+#code{color:var(--gold)}
+#setup .choices{width:61%;height:80%}
+#setup .action{height:clamp(44px,7vh,70px)}
+#rooms .small{margin-top:5px;padding:8px}
+#rooms p{font-size:12px;margin:5px 0}
+#setup .row>span{font-size:clamp(12px,1.7vh,17px)}
+#rule{margin:1.6vh .8% 2vh}
+#tools{z-index:1}
+@media(max-height:700px){#logo{width:60%}#home{top:50%}#rooms p{display:none}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<canvas id="overlay"></canvas>
+<section id="menu">
+<div id="home">
+<svg id="logo" viewBox="0 0 524 210" role="img" aria-label="Dead Ringer">
+<defs>
+<path id="D" fill-rule="evenodd" d="M0 0H51L69 16V81L51 98H0ZM24 20V78H39L45 72V26L39 20Z"/>
+<path id="E" d="M0 0H62V20H24V38H57V58H24V78H62V98H0Z"/>
+<path id="A" fill-rule="evenodd" d="M0 98L15 0H58L73 98H48L46 79H26L24 98ZM28 59H44L38 18H34Z"/>
+<path id="R" fill-rule="evenodd" d="M0 0H56L70 14V48L58 59L74 98H47L34 62H24V98H0ZM24 20V43H40L46 38V24L42 20Z"/>
+<path id="I" d="M0 0H26V98H0Z"/>
+<path id="N" d="M0 0H26L48 50V0H71V98H46L23 48V98H0Z"/>
+<path id="G" d="M0 17L17 0H58L70 13V32H46V24L42 20H30L24 26V73L29 78H46V61H35V42H70V98H17L0 81Z"/>
+<mask id="wear"><rect width="530" height="210" fill="white"/><g id="scratch" fill="black"></g></mask>
+</defs>
+<g mask="url(#wear)"><g transform="translate(33 3) skewX(-9) scale(1.12 1)">
+<g fill="#fff1d7"><use href="#D"/><use href="#E" x="77"/><use href="#A" x="145"/><use href="#D" x="225"/></g>
+<g fill="#ffb53a" transform="translate(310 0)">
+<path d="M0 61L42 54V64L0 69ZM1 76L44 70V78L1 84ZM0 90L46 86V94H0Z"/>
+<g transform="translate(41 0) rotate(11 50 50)">
+<path fill="none" stroke="currentColor" stroke-width="8" d="M41 17V12A10 10 0 0 1 61 12V17"/>
+<path fill-rule="evenodd" d="M4 79L4 71Q16 66 17 48Q18 15 50 14Q82 15 83 48Q84 66 96 71V79ZM24 62L32 59Q30 42 43 26Q25 34 24 62Z"/>
+<path d="M36 84H65Q60 107 36 84Z"/>
+</g></g></g>
+<g transform="translate(17 108) skewX(-9) scale(1.225 1)" fill="#fa592c">
+<use href="#R"/><use href="#I" x="79"/><use href="#N" x="113"/><use href="#G" x="192"/><use href="#E" x="270"/><use href="#R" x="340"/>
+</g></g></svg>
+<div class="micro" id="rule">Free for all &nbsp; / &nbsp; First to 5</div>
+<div id="setup">
+<div class="row"><span>Opponents</span><div class="choices" id="count"><button>1</button><button class="active">2</button><button>3</button></div></div>
+<div class="row"><span>Bot skill</span><div class="choices" id="level"><button>Easy</button><button class="active">Normal</button><button>Hard</button></div></div>
+<label class="row"><span>Rules</span><select id="rules"><option value="ffa">Free for all</option><option value="teams">2 vs 2</option></select></label>
+<label class="row"><span>Arena</span><select id="arena"><option value="rotate">Rotate all four</option><option value="0">Bell Foundry</option><option value="1">Rime Citadel</option><option value="2">Cinder Vault</option><option value="3">Skybreaker Relay</option></select></label>
+<label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Wild</option><option value="classic">Classic</option></select></label>
+<div id="rooms" hidden>
+<label class="row"><span>Callsign</span><input id="callsign" autocomplete="off" maxlength="10" placeholder="PLAYER"></label>
+<label class="row">Room code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="OPEN"></label>
+<div class="roomButtons"><button class="small" id="newRoom">New code</button><button class="small" id="copyRoom">Copy link</button></div>
+<p>First in sets the rules. Bots fill empty seats.</p>
+</div>
+<button class="action" id="play"><span>Enter arena</span><svg width="39" height="26" viewBox="0 0 42 26"><path fill="currentColor" d="M0 0H12L22 13L12 26H0L10 13ZM18 0H30L40 13L30 26H18L28 13Z"/></svg></button>
+<button id="range" class="small"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.3"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/></svg>Firing range</button>
+<button class="small" hidden id="switchMode">Multiplayer</button>
+</div></div>
+<div id="tools">
+<button class="icon" id="controls"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M5 9h1m5 0h1m5 0h1M5 12h1m5 0h1m5 0h1m-10 4h8"/></svg>Controls</button>
+<button class="icon" aria-label="Toggle sound" title="Toggle sound" id="sound"><svg viewBox="0 0 24 24"><path d="M3 9V15H7L13 20V4L7 9Z"/><path id="wave" d="M16 9Q19 12 16 15M19 5Q25 12 19 19"/></svg></button>
+<button class="icon" aria-label="Fullscreen" title="Fullscreen" id="full"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
+</div>
+<div id="map"><div class="micro" id="mapNum">Arena &nbsp; 01</div><strong id="mapName">Bell Foundry</strong></div>
+</section>
+<section id="help" hidden>
+<div class="panel"><h2 id="panelTitle">Controls</h2>
+<div class="row">Move / look<kbd>WASD &nbsp; / &nbsp; MOUSE</kbd></div>
+<div class="row">Jump / kick off wall<kbd>SPACE</kbd></div>
+<div class="row">Slide / dash<kbd>SHIFT &nbsp; or &nbsp; C</kbd></div>
+<div class="row">Attack / aim or guard<kbd>LEFT &nbsp; / &nbsp; RIGHT CLICK</kbd></div>
+<div class="row">Fire both barrels<kbd>V &nbsp; or &nbsp; MIDDLE CLICK</kbd></div>
+<div class="row">Pick up / swap slots<kbd>E &nbsp; / &nbsp; Q</kbd></div>
+<div class="row">Pause / release mouse<kbd>ESC</kbd></div>
+<div class="row">Mouse sensitivity<input id="sense" type="range" aria-label="Mouse sensitivity" min="2" max="30" value="10"></div>
+<div class="row">Aim sensitivity<input id="aimSense" type="range" aria-label="Aim sensitivity" min="25" max="135" value="90"></div>
+<div class="row">Camera effects<input id="motion" type="range" aria-label="Camera effects" min="0" max="100" value="70"></div>
+<div class="row">Sound effects<input id="volume" type="range" aria-label="Volume" min="0" max="100" value="60"></div>
+<p>Hold W and tap Shift to slide. Use A, D or S with Shift to dash left, right or back. Jump beside a wall while moving forward, then press Space again to kick off. The blue meter shows time left on the wall.</p>
+<p>Run over your first weapon. Hold right-click to aim, shove, guard or pull. Parry just before a hit, then attack to counter. Chain three sword swings for a heavy finish.</p>
+<button id="back" class="action">Back</button><button id="quit" class="small" hidden>Leave match</button></div>
+</section>
+<div id="error" hidden></div>
+<script>
+window.addEventListener('error',e=>{const el=document.querySelector('#error');el.hidden=false;el.textContent='Dead Ringer  /  '+e.message+'\n'+(e.error?.stack||e.lineno)})
+</script>
+<script>
+'use strict';
+// GAME_CODE
+</script>
+</body></html>

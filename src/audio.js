@@ -1,0 +1,555 @@
+// Procedural foley and weapons. Bake each short mono voice once; at runtime
+// a shared stereo room, distance filtering and dynamics mix the instances.
+const SFX=(()=>{
+  const rate=32000, pi2=2*Math.PI, cache=new Map()
+  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+  let ctx, master, bus, room, volumeSetting=.56
+  const random=(a,b)=>a+Math.random()*(b-a)
+
+  // Stereo stone hall. Distinct early paths establish the scale, followed
+  // by increasingly diffuse, dark reflections. No feedback or infinite tail.
+  function hall(){
+    const ir=ctx.createBuffer(2,Math.floor(ctx.sampleRate*1.42),ctx.sampleRate)
+    for(let channel=0;channel<2;channel++){
+      const a=ir.getChannelData(channel)
+      let low=0,high=0
+      for(let i=0;i<a.length;i++){
+        const t=i/ctx.sampleRate
+        if(t<.033)continue
+        const white=random(-1,1)
+        low+=(white-low)*(.51/(1+t*4))
+        high+=(low-high)*.037
+        a[i]=(low-high)*.052*Math.min((t-.033)*16,1)*Math.exp(-4.3*t)
+      }
+      for(const [j,ms] of [22,36,59,78,114,147].entries()){
+        const start=Math.floor(ctx.sampleRate*(ms+(channel?j%2?-5:6:0))/1000)
+        let v=j%2?-.36:.41
+        for(let k=0;k<25;k++){ a[start+k]+=v/(1+j*.47);v*=.63 }
+      }
+    }
+    const convolver=ctx.createConvolver()
+    convolver.normalize=false
+    convolver.buffer=ir
+    convolver.connect(bus)
+    return convolver
+  }
+  function init(){
+    const Audio=window.AudioContext || window.webkitAudioContext
+    if(!Audio)return
+    if(!ctx){
+      ctx=new Audio({latencyHint:'interactive'})
+      master=ctx.createGain()
+      master.gain.value=volumeSetting
+      // Short attack for groups of explosions. Final soft ceiling catches
+      // simultaneous peaks without forcing everyday sounds through hard clipping.
+      bus=ctx.createDynamicsCompressor()
+      bus.threshold.value=-10; bus.knee.value=8; bus.ratio.value=5
+      bus.attack.value=.003; bus.release.value=.16
+      const ceiling=ctx.createWaveShaper()
+      ceiling.curve=Float32Array.from({length:4097},(_,i)=>{
+        const x=i/2048-1, a=Math.abs(x)
+        return a<.56?x:Math.sign(x)*(.56+.40*Math.tanh((a-.56)/.40))
+      })
+      bus.connect(ceiling);ceiling.connect(master);master.connect(ctx.destination)
+      room=hall()
+      // Avoid constructing every sound on the start-button gesture.
+      const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal']
+      const warm=()=>{ if(queue.length){sample(queue.shift());setTimeout(warm,55)} }
+      setTimeout(warm,60)
+    }
+    if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume()
+  }
+  function volume(v){
+    if(!Number.isFinite(v))return
+    volumeSetting=clamp(v,0,1)
+    if(master)master.gain.setTargetAtTime(volumeSetting,ctx.currentTime,.01)
+  }
+
+  function sample(key,variant=0){
+    const cacheKey=key+'-'+variant
+    if(cache.has(cacheKey))return cache.get(cacheKey)
+    const data=new Float32Array(rate*3)
+    let end=0, level=.55, wet=.25
+    // Band-limited turbulence with independent high and low edges. A moving
+    // band and a decaying envelope separate the crack, expanding gas and body.
+    function air(start,len,gain,hz,top,attack=.001,decay=6,sweep=.35){
+      const offset=Math.round(start*rate), count=Math.round(len*rate)
+      const ratio=Math.pow(sweep,1/count), up=Math.max(1,Math.round(attack*rate))
+      let lo=1-Math.exp(-pi2*hz/rate),hi=1-Math.exp(-pi2*top/rate)
+      let a=0,b=0,g=gain*Math.sqrt(1.7/(hi-lo)),fall=Math.exp(-decay/Math.max(1,count-up))
+      for(let i=0;i<count;i++){
+        const v=Math.random()*2-1
+        a+=(v-a)*lo; b+=(v-b)*hi
+        data[offset+i]+=(b-a)*g*Math.min(1,i/up)
+        if(i>=up)g*=fall
+        lo*=ratio;hi*=ratio
+      }
+      end=Math.max(end,offset+count)
+    }
+    function ring(start,len,gain,hz,last=hz,bend=.025,attack=.001){
+      const offset=Math.round(start*rate), count=Math.round(len*rate)
+      let phase=0, diff=(hz-last)*pi2/rate, base=last*pi2/rate
+      const up=Math.max(1,attack*rate), drift=Math.exp(-1/(rate*bend)), fall=Math.exp(-6/Math.max(1,count-up))
+      for(let i=0;i<count;i++){
+        phase+=base+diff
+        data[offset+i]+=Math.sin(phase)*gain*Math.min(1,i/up)
+        diff*=drift
+        if(i>=up)gain*=fall
+      }
+      end=Math.max(end,offset+count)
+    }
+    // Short steel-on-steel contact with inharmonic modes.
+    function metal(t,g,f,len){
+      air(t,.032,g*.56,1650,9800,.0002)
+      for(const [i,r] of [1,1.49,2.14,3.96,5.17].entries()){
+        if(r*f>12900)break
+        ring(t,len/(1+i*.22),g*.46/(1+i*.5),f*r,f*r*.994,.037,.0004)
+      }
+    }
+    function bolt(t,g,f=1){
+      air(t,.037,g,430,4700,.0005)
+      ring(t,.054,g*.67,807*f,245*f,.006)
+      metal(t+.006,g*.44,1190*f,.085)
+      air(t+.013,.041,g*.38,125,1300)
+    }
+    function debris(t,g,n){
+      for(let j=0;j<n;j++){
+        const time=t+j*random(.019,.041), r=g*random(.45,1)/(1+j*.24)
+        air(time,random(.018,.052),r,600,6400,.0004)
+        ring(time,.034,r*.6,random(450,2450),random(180,490),.003)
+      }
+    }
+    function pressure(t,g,weight){
+      air(t,.047,g*.72,1700,13000,.00035,5)
+      air(t,.136,g*.75,560,6200,.001,5,.17)
+      air(t+.001,.32*weight,g*.88,105,1120,.004,5,.24)
+      air(t+.005,.48*weight,g*.61,38,310,.011,6,.53)
+      ring(t,.18*weight,g*.77,290/weight,85/weight,.009)
+      ring(t+.003,.33*weight,g*.67,133/weight,61/weight,.018,.004)
+    }
+    function thud(t,g){
+      air(t,.11,g,140,1300,.001,6,.27)
+      ring(t,.15,g*.83,176,58,.011,.002)
+    }
+    switch(key){
+      case 'jet':
+        level=.47;wet=.22
+        bolt(0,.31,.57)
+        air(.009,.29,.52,214,3400,.017,3,.26)
+        air(.018,.71,.36,40,970,.063,3,.52)
+        ring(.016,.59,.19,116,413,.11,.043)
+        break
+      case 'gear':
+        level=.48;wet=.32
+        bolt(.003,.63,.57);thud(.011,.45)
+        metal(.084,.47,800,.18)
+        ring(.088,.321,.32,379,1417,.033,.011)
+        break
+      case 'spark':
+        level=.52;wet=.44
+        // Irregular breakdown and after-crackle.
+        for(const [i,t] of [0,.008,.029,.037,.091,.134,.192,.247].entries()){
+          air(t,.03,.79/(1+i*.32),745,10400,.0004,5,.11)
+          ring(t,.042,.44/(1+i*.3),2670-i*165,87,.0045)
+        }
+        air(0,.19,.32,120,1144,.003)
+        break
+      case 'fissure':
+        level=.5;wet=.41
+        thud(0,.61);air(.015,.59,.67,53,641,.024,5,.2)
+        ring(.027,.48,.61,197,40,.049,.006)
+        debris(.079,.51,7)
+        break
+      case 'siphon':
+        level=.35;wet=.27
+        air(0,.226,.33,270,992,.038,3,1.45)
+        ring(.034,.261,.47,118,778,.078,.035)
+        ring(.091,.274,.27,223,1154,.067,.026)
+        break
+      case 'portal':
+        level=.46;wet=.44
+        air(.001,.19,.54,100,2000,.006,5,.08)
+        ring(0,.205,.48,1278,78,.034,.002)
+        air(.021,.387,.27,162,1071,.035,3,2.3)
+        ring(.018,.44,.33,81,687,.15,.022)
+        break
+      case 'crystal':
+        level=.37;wet=.38
+        air(.005,.269,.43,512,4350,.004,4,.33)
+        for(let i=0;i<5;i++)metal(i*i*.01,.44/(1+i*.29),2439-297*i,.25)
+        break
+      case 'pistol':
+        level=.81;wet=.43
+        bolt(0,.39,1.3);pressure(.003,.82,.81)
+        air(.007,.092,.47,950,5300,.0006)
+        air(.034,.21,.29,260,2200,.008)
+        bolt(.069,.33,1.38)
+        metal(.292,.064,2640,.092);metal(.365,.032,3010,.065)
+        break
+      case 'shotgun':
+      case 'double':{
+        const both=key==='double'
+        level=both?.98:.89;wet=.53
+        pressure(0,1.09,1.31)
+        air(.008,.31,.69,190,3200,.006,5,.16)
+        air(.023,.39,.49,80,690,.013)
+        if(both)pressure(.036,.96,1.55)
+        // Receiver opening, extraction, slide and lock.
+        bolt(.258,.56,.67); air(.274,.123,.26,500,3600,.031,3,.6)
+        metal(.32,.22,1200,.15);bolt(.409,.56,.9);bolt(.437,.36,.62)
+        metal(.607,.11,2110,.15);metal(.691,.07,2490,.09)
+        break
+      }
+      case 'rocket':
+        // Chamber kick, gas escaping the muzzle, then the receding motor.
+        level=.86;wet=.32
+        bolt(0,.61,.56);pressure(.005,.75,1.47)
+        ring(.006,.29,.61,178,56,.02)
+        air(.013,.29,.57,250,5750,.018,4,.14)
+        air(.019,.67,.67,65,1250,.049,4,.21)
+        air(.024,.48,.39,900,5420,.06,4,.17)
+        ring(.021,.47,.44,359,67,.062,.016)
+        ring(.033,.45,.16,1360,102,.099,.033)
+        bolt(.414,.27,.63);metal(.466,.16,396,.19)
+        break
+      case 'flyby':
+        // Brief hot jet at closest approach, with a falling engine whistle.
+        level=.73;wet=.15
+        air(0,.31,.67,460,6150,.023,4,.13)
+        air(.004,.47,.69,85,860,.036,5,.29)
+        ring(.003,.34,.28,1450,184,.051,.017)
+        ring(.007,.43,.36,335,61,.064,.024)
+        break
+      case 'boom':
+        level=.96;wet=.49
+        pressure(0,1.16,1.46)
+        air(.014,.61,.94,68,2270,.013,5,.103)
+        air(.033,1.17,.73,41,374,.027,5,.38)
+        ring(.012,.67,.74,108,40,.047,.007)
+        // Second, softer pulse and shower of grit behind the pressure front.
+        thud(.082,.63);ring(.087,.48,.38,162,57,.033)
+        air(.117,.83,.52,100,1080,.022)
+        debris(.066,.36,16)
+        break
+      case 'rumble':
+        // Behind cover or across the hall only the low roll carries.
+        level=.84;wet=.66
+        thud(0,.62);ring(.008,.7,.51,104,48,.042,.009)
+        air(.005,.8,.74,70,960,.009,5,.16)
+        air(.04,1.27,.62,39,330,.038,5,.36)
+        air(.139,.79,.37,91,630,.031)
+        break
+      case 'gravity':
+      case 'pull':{
+        level=.77;wet=.33
+        const pull=key==='pull'
+        for(const [i,f] of [1,1.036,2.76,4.23].entries()){
+          const a=f*(pull?39:480), b=f*(pull?406:42)
+          ring(0,.53,.53/(1+i),a,b,pull?.14:.041,pull?.074:.004)
+        }
+        if(pull){
+          // Suction swells inward, then the coils clamp shut.
+          air(0,.36,.56,96,1180,.149,6,3.3)
+          ring(.017,.35,.35,52,152,.16,.137)
+          thud(.16,.65);metal(.176,.21,687,.17)
+        }else{
+          thud(0,.81);ring(.005,.39,.57,217,41,.027)
+          air(.005,.4,.54,140,2570,.012,4,.1)
+          metal(.123,.18,501,.21)
+        }
+        break
+      }
+      case 'slam':
+        level=.8;wet=.46
+        thud(0,1.05);metal(.002,.46,277,.285)
+        air(.002,.24,.64,210,2820,.003,5,.16)
+        ring(.014,.37,.72,134,53,.021)
+        debris(.027,.43,12)
+        break
+      case 'return':
+        level=.61;wet=.29
+        metal(0,.48,1460,.251)
+        ring(.004,.23,.46,289,1275,.045,.008)
+        ring(.061,.31,.44,1275,135,.039)
+        air(.04,.32,.47,365,4900,.016,5,.14)
+        break
+      case 'grapple':
+        level=.54;wet=.23
+        bolt(.003,.49,1.38);metal(.02,.34,776,.25)
+        ring(.018,.27,.31,1040,185,.083)
+        air(.023,.42,.46,110,1590,.12,4,1.5)
+        break
+      case 'windup':
+      case 'windHeavy':
+        level=.40;wet=.12
+        air(0,key==='windHeavy'?.28:.127,.23,155,1830,.021,4,1.4)
+        bolt(.005,.14,.7)
+        metal(.025,.14,776,.143)
+        break
+      case 'slash':
+      case 'cleave':
+      case 'punch':{
+        const heavy=key==='cleave', blade=key!=='punch'
+        level=heavy?.79:blade?.62:.44; wet=.23
+        air(0,heavy?.347:.231,.54,130,1740,.048,4,.17)
+        air(.012,.231,.37,770,5490,.043,5,.18)
+        ring(0,.213,.24,490,75,.055,.031)
+        if(blade){
+          ring(.015,.25,.16,1840,440,.069,.031)
+          metal(.073,.145,875,.32)
+        }
+        if(heavy)thud(.033,.48)
+        break
+      }
+      case 'guard':
+      case 'parry':
+      case 'clash':
+      case 'metal':
+        level=key==='metal'?.42:.71;wet=.39
+        thud(0,.76)
+        air(.001,.068,.72,815,8200,.0004)
+        metal(0,.69,key==='parry'?1251:812,.49)
+        metal(.012,.33,1761,.37)
+        if(key==='parry')metal(.028,.41,2240,.71)
+        if(key==='clash'){
+          metal(.006,.71,576,.61)
+          air(.033,.17,.33,820,4200,.014)
+          thud(.044,.42)
+        }
+        debris(.016,.17,6)
+        break
+      case 'bell':
+        level=.83;wet=.57
+        pressure(0,.57,1.29)
+        for(const [i,f] of [82,164,197,246,328,441,552,689,883,1081,1328].entries()){
+          const g=.51/(1+i*.3),len=2.9/(1+i*.105)
+          ring(.016,len,g,f,f,.01,.014)
+          ring(.018,len,g*.46,f*1.006,f*1.006,.04,.023)
+        }
+        metal(.005,.48,345,.88)
+        break
+      // Dry, centred hit marker. Offset the transient past the muzzle crack
+      // so it stays audible without turning up the rest of the mix.
+      case 'tag':
+      case 'critical':
+      case 'finish':
+      case 'finishHead':{
+        const high=key==='critical'||key==='finishHead', kill=key==='finish'||key==='finishHead'
+        wet=0; level=kill?.77:.64
+        air(.028,.032,.78,1900,9900,.0004)
+        ring(.029,.071,.61,1640,590,.008,.0004)
+        ring(.036,.077,.32,905,690,.013)
+        if(high){
+          metal(.052,.74,2030,.215)
+          ring(.054,.19,.39,2480,2380,.018)
+        }
+        if(kill){
+          bolt(.096,.67,.88)
+          ring(.097,.25,.81,590,136,.039)
+          metal(.103,.52,846,.25)
+        }
+        break
+      }
+      case 'hit':
+      case 'hurt':
+      case 'headshot':
+      case 'cut':{
+        const head=key==='headshot'
+        level=head?.90:key==='hurt'?.78:.68
+        wet=.15
+        thud(.002,head?1.13:.85)
+        air(0,.064,.57,920,9150,.0005)
+        debris(.006,.32,4)
+        if(key==='hurt') {ring(.007,.27,.47,102,40,.056);air(.011,.139,.49,65,830)}
+        if(head){metal(.004,.68,1350,.205);air(.018,.21,.53,370,4750);bolt(.057,.39,1.76)}
+        if(key==='cut'){air(.009,.22,.49,390,4100,.009);metal(.021,.27,1605,.179)}
+        break
+      }
+      case 'death':
+        level=.82;wet=.29
+        air(.024,.22,.45,248,3460,.006)
+        ring(.015,.48,.69,155,41,.089,.007)
+        thud(.035,.87);debris(.056,.34,9)
+        thud(.279,.55);metal(.327,.19,720,.22)
+        break
+      case 'bladeWall':
+        level=.57;wet=.4
+        thud(0,.7)
+        metal(.003,.53,945,.21)
+        air(.011,.174,.42,510,3700,.003)
+        debris(.032,.26,7)
+        break
+      case 'impact':
+        level=.47;wet=.35
+        air(0,.066,.7,720,7900,.0003)
+        thud(.003,.43);debris(.014,.28,6)
+        break
+      case 'whiz':
+        level=.37;wet=.13
+        air(0,.138,.42,490,4800,.026,6,.21)
+        ring(.001,.11,.24,2450,411,.023,.01)
+        break
+      case 'step':
+      case 'land':
+      case 'jump':
+      case 'kick':{
+        const land=key==='land'||key==='kick', jump=key==='jump'
+        level=land?.61:.43;wet=.23
+        const toe=random(.034,.065)
+        ring(0,.134,land?.7:.38,138,62,.019,.004)
+        air(0,.115,land?.73:.49,74,689,.004)
+        air(.002,.065,land?.27:.105,420,3200,.003)
+        air(toe,.14,jump?.35:.22,220,2270,.017)
+        air(toe-.003,.117,.22,180,730,.003)
+        debris(toe,.063,3)
+        if(land)bolt(.043,.188,.49)
+        break
+      }
+      case 'wall':
+      case 'wallStep':{
+        const entry=key==='wall'
+        level=entry?.74:.51;wet=.25
+        thud(.001,entry?.87:.52)
+        air(.002,.087,.47,310,3600,.003)
+        metal(.01,entry?.43:.26,entry?642:514,.11)
+        air(.026,entry?.26:.125,.32,1050,6600,.009,4,.42)
+        debris(.015,.115,4)
+        break
+      }
+      case 'dash':
+      case 'backstep':{
+        const back=key==='backstep'
+        level=.74;wet=.11
+        thud(.001,.74)
+        air(.002,.18,.76,140,2000,.012,4,.26)
+        air(.021,.186,.44,920,7500,.023,4,.17)
+        ring(.004,.135,.36,back?145:260,52,.031)
+        thud(back?.138:.17,back?.9:.44)
+        if(back)bolt(.148,.24,.66)
+        break
+      }
+      case 'slide':
+        level=.76;wet=.17
+        thud(.002,.92)
+        ring(.006,.243,.45,140,38,.053)
+        air(.006,.47,.59,310,4400,.012,3,.22)
+        air(.023,.385,.54,83,1050,.036,3,.43)
+        for(let i=0;i<9;i++){
+          const at=.037+i*.032
+          air(at,.061,.28-i*.017,1350,8700,.004)
+          if(i%3===0)metal(at,.145,940-i*53,.085)
+        }
+        debris(.018,.18,12)
+        break
+      case 'swap':
+      case 'pickup':
+      case 'draw':
+        level=.52;wet=.18
+        air(0,.21,.22,240,2370,.025)
+        bolt(.024,.42,.85)
+        if(key==='draw'){metal(.046,.47,871,.39);air(.007,.195,.33,1200,6900,.022)}
+        else {bolt(.118,.51,1.09);metal(.122,.14,1780,.164)}
+        break
+      case 'aim':
+        level=.25;wet=.04
+        air(0,.126,.29,130,2100,.03);bolt(.067,.15,.61)
+        break
+      case 'click':
+      case 'empty':
+        level=key==='click'?.26:.42;wet=.04
+        bolt(0,.47,1.42)
+        if(key==='empty')metal(.017,.28,671,.102)
+        break
+      case 'victory':
+      case 'defeat':
+      case 'end':
+      case 'start':
+        level=.51;wet=.44
+        thud(0,.51);bolt(.038,.46,.71)
+        if(key==='victory'||key==='start')metal(.065,.36,607,.52)
+        else ring(.018,.49,.48,197,44,.12)
+        break
+      default:return null
+    }
+    const buffer=ctx.createBuffer(1,end,rate), pcm=buffer.getChannelData(0)
+    let dc=0
+    for(let i=0;i<end;i++){
+      dc+=(data[i]-dc)*.005
+      pcm[i]=Math.tanh((data[i]-dc)*1.14)*Math.min(1,(end-1-i)/160)
+    }
+    const result={buffer,level,wet}
+    cache.set(cacheKey,result)
+    return result
+  }
+  function play(kind,w,gain=1,pan=0,opts={}){
+    if(!ctx||!volumeSetting||!gain)return
+    const dist=opts.local&&kind!=='boom'?0:Math.max(0,opts.distance||0)
+    let key=kind
+    if(kind==='magic')key=({storm:'spark',arc:'spark',blink:'portal',warp:'portal',void:'portal',
+      web:'crystal',leech:'siphon',blood:'siphon',mine:'pickup',dragon:'impact'})[opts.mod]||'fissure'
+    else if(kind==='boom'&&(dist>11||opts.occluded))key='rumble'
+    else if(kind==='flyby')gain*=.37+.63*clamp(opts.strength??1,0,1)
+    else if(kind==='dash'&&opts.direction==='back')key='backstep'
+    else if(kind==='confirm')key=opts.kill?opts.headshot?'finishHead':'finish':opts.headshot?'critical':'tag'
+    else if(kind==='shoot'){
+      if(w==='sword')key=opts.heavy?'windHeavy':'windup'
+      else if(w==='fists')key='punch'
+      else if(w==='shotgun'&&opts.alt)key='double'
+      else if(w==='gravity'&&opts.alt)key='pull'
+      else key=w
+    }else if(kind==='slash'&&opts.heavy)key='cleave'
+    else if(kind==='guard'&&opts.clash)key='clash'
+    else if(kind==='hit'||kind==='hurt'){
+      key=opts.incoming||kind==='hurt'?'hurt':opts.headshot||opts.zone==='head'?'headshot':w==='sword'?'cut':'hit'
+      gain*=opts.damage?clamp(.73+opts.damage*.01,.79,1.22):1
+    }else if(kind==='impact'&&w==='sword')key='bladeWall'
+    else if(kind==='impact'&&opts.material==='metal')key='metal'
+    else if((kind==='pickup'||kind==='swap')&&w==='sword')key='draw'
+    else if(kind==='jump'&&opts.kick)key='kick'
+    else if(kind==='land'&&opts.force)gain*=clamp(opts.force/12,.63,1.21)
+    const varied=['step','wallStep','pistol','hit','hurt','impact','slash','shotgun'].includes(key)
+    const voice=sample(key,varied?Math.floor(Math.random()*3):0)
+    if(!voice)return
+    const src=ctx.createBufferSource(), g=ctx.createGain(), pos=ctx.createStereoPanner(), send=ctx.createGain()
+    src.buffer=voice.buffer
+    let pitch=key==='bell'?1:kind==='step'?random(.82,1.19):random(.946,1.061)
+    if(opts.mod&&(kind==='shoot'||kind==='slash')){
+      pitch*=({arc:1.24,bank:1.1,leech:.85,fan:1.32,slug:.76,frost:1.18,dragon:.92,cyclone:.81,
+        swarm:1.31,mine:.83,vortex:.76,seeker:1.13,blink:1.24,storm:1.09,blood:.88,quake:.69,
+        web:1.31,void:.81,nova:.73,warp:1.16})[opts.mod]||1
+    }
+    if(opts.heavy && (kind==='impact'||kind==='hit'))pitch*=.74
+    if(kind==='slash')pitch*=opts.counter?1.24:opts.heavy?.83:opts.index===2?1.12:opts.index===3?.93:1
+    src.playbackRate.value=pitch
+    const p=clamp(pan,-.94,.94)
+    pos.pan.value=p
+    if(kind==='flyby'){
+      pos.pan.setValueAtTime(p*.48,ctx.currentTime)
+      pos.pan.linearRampToValueAtTime(p,ctx.currentTime+.028)
+      pos.pan.linearRampToValueAtTime(p*.31,ctx.currentTime+.24)
+    }
+    if(kind==='dash'&&opts.local&&opts.side){
+      pos.pan.setValueAtTime(-opts.side*.25,ctx.currentTime)
+      pos.pan.linearRampToValueAtTime(opts.side*.74,ctx.currentTime+.12)
+    }
+    if(kind==='slash'&&opts.local){
+      const side=opts.index===2?-1:1
+      pos.pan.setValueAtTime(-.44*side,ctx.currentTime)
+      pos.pan.linearRampToValueAtTime(.44*side,ctx.currentTime+.11)
+    }
+    g.gain.value=voice.level*clamp(gain,0,1.35)*(opts.occluded?.65:1)
+    src.connect(g)
+    let last=g
+    if(opts.occluded||dist>3){
+      const filter=ctx.createBiquadFilter()
+      filter.type='lowpass';filter.Q.value=-3
+      filter.frequency.value=opts.occluded?1250:Math.max(2400,15000/(1+dist*.11))
+      g.connect(filter); last=filter
+    }
+    last.connect(pos);pos.connect(bus)
+    send.gain.value=voice.wet*(1+Math.min(.5,dist*.02))
+    last.connect(send);send.connect(room)
+    src.start()
+  }
+  return {init,play,volume}
+})()

@@ -1,0 +1,522 @@
+// Forged equipment and articulated armour. Local forward = +Z.
+const Models=(()=>{
+ const iron='#394350',ebony='#171d29',gold='#dc943b',silver='#98abb2',leather='#773723',ivory='#fff0ba',hot='#ff5b15',blue='#58eaff'
+ const tones={pistol:'#ffd570',shotgun:'#ff8b40',gravity:blue,rocket:'#ff3c29',sword:'#99ffbb',fists:ivory}
+ const names={pistol:'Magnum',shotgun:'Double Barrel',gravity:'Gravity Well',rocket:'Hellfire',sword:'Bellblade',fists:'Empty hands'}
+ const teams=['#36e1fa','#ff4234','#b189ff','#fbbb28']
+ const barrel=(g,x,y,z,r,l,c,m=2)=>g.cyl(x,y,z,r,r,l,10,c,m,Math.PI/2)
+ // Runes are machined into the same attachment points on carried and dropped weapons.
+ function weapon(g,type,mod){
+   const variant=mod&&Sim.modInfo[mod]
+   if(mod!=='quake')g.instance(type,m=>makeWeapon(m,type))
+   if(variant)g.instance('rune-'+mod,m=>attachment(m,type,mod,variant.color))
+ }
+ function attachment(g,type,mod,c){
+   const b=g.box.bind(g),tube=(...args)=>barrel(g,...args)
+   if(type==='sword'){
+     if(mod==='quake'){
+       tube(0,0,.46,.058,1.35,leather)
+       for(let j=0;j<8;j++)tube(0,0,.21+j*.092,.065,.035,gold)
+       b(0,0,.92,.58,.187,.26,iron,2)
+       for(const s of [-1,1]){
+         b(.25*s,0,.92,.074,.225,.31,gold,2)
+         b(.203*s,0,.92,.018,.202,.274,c,4)
+         b(.299*s,0,.92,.03,.19,.24,ebony,2)
+       }
+       b(0,0,.92,.14,.216,.14,c,4,Math.PI/4)
+     }else{
+       for(const s of [-1,1]){
+         b(s*.079,0,.668,.012,.039,.81,c,4)
+         for(let i=0;i<3;i++){
+           const z=.335+.173*i
+           if(mod==='storm')b(.088*s,0,z,.024,.034,.171,c,4,s*.44)
+           if(mod==='blood')g.tri([s*.067,0,z],[s*.124,0,z+.145],[s*.067,0,z+.079],c,4)
+           if(mod==='blink')b(.106*s,0,z+.066,.015,.014,.1,c,4)
+         }
+       }
+     }
+     b(0,0,.22,.094,.137,.094,c,4,.785)
+   }else if(type==='pistol'){
+     for(const s of [-1,1]){
+       b(.076*s,.012,.116,.018,.046,.21,ebony,2)
+       b(.088*s,.012,.116,.012,.023,.167,c,4)
+       if(mod==='arc'){
+         for(let i=0;i<4;i++)b(s*.085,.017,.229+.04*i,.026,.069,.016,i%2?c:gold,i%2?4:2)
+       }else if(mod==='fan'){
+         tube(s*.086,-.014,.282,.033,.24,iron)
+         tube(s*.086,-.014,.395,.037,.028,c,4)
+       }else if(mod==='bank'){
+         tube(s*.055,-.024,.256,.052,.09,gold)
+         tube(s*.055,-.024,.26,.056,.054,c,4)
+       }else{
+         g.cyl(s*.095,-.02,.175,.023,.019,.168,7,c,4,-.33)
+         b(s*.095,.047,.151,.046,.033,.045,gold,2)
+       }
+     }
+     b(0,.011,-.103,.044,.044,.01,c,4,0,.785)
+   }else if(type==='shotgun'){
+     for(const s of [-1,1]){
+       const x=.069*s
+       b(.139*s,.01,.334,.022,.041,.457,c,4)
+       if(mod==='frost'){
+         for(let i=0;i<4;i++)g.cyl(.132*s,.042,.19+i*.073,.029,.002,.146,5,c,4,0,-s*.83)
+       }else if(mod==='dragon'){
+         for(let i=0;i<5;i++)b(.143*s,0,.308+.071*i,.032,.14,.033,iron,2,0,0,.38)
+       }else if(mod==='slug'){
+         b(s*.106,.01,.526,.085,.171,.236,ebony,2)
+         b(s*.107,.099,.526,.021,.013,.196,c,4)
+       }else{
+         for(let j=0;j<4;j++)tube(x,.019,.189+j*.115,.083,.018,c,4)
+       }
+       tube(x,.019,.746,.08,.052,c,4)
+     }
+   }else if(type==='rocket'){
+     for(let j=0;j<8;j++){
+       g.group([0,0,0],0,0,j*Math.PI/4,1,()=>{
+         b(0,.17,.266,.028,.024,.201,c,4)
+         if(j%2){
+           if(mod==='swarm')tube(0,.185,.28,.044,.57,iron)
+           if(mod==='seeker')b(0,.189,.116,.086,.046,.114,gold,2)
+           if(mod==='mine')g.cyl(0,.2,.376,.049,.009,.11,6,gold,2)
+           if(mod==='vortex')b(0,.2,.226,.016,.025,.42,c,4,.22)
+         }
+       })
+     }
+     tube(0,0,-.217,.159,.013,c,4)
+   }else if(type==='gravity'){
+     for(let j=0;j<3;j++)g.group([0,0,0],0,0,j*Math.PI*2/3,1,()=>{
+       b(0,-.208,.347,.045,.016,.347,c,4)
+       if(mod==='web')for(let k=0;k<3;k++)g.cyl(0,-.218,.25+.079*k,.036,.002,.124,5,c,4,.38)
+       if(mod==='nova')b(0,-.241,.225,.072,.071,.167,gold,2)
+       if(mod==='warp')b(0,-.219,.415,.094,.015,.079,c,4,.785)
+       if(mod==='void')tube(0,-.22,.307,.047,.285,ebony)
+     })
+     tube(0,0,.493,.118,.037,c,4)
+   }
+ }
+
+ function makeWeapon(g,type){
+   const b=g.box.bind(g),tube=(...args)=>barrel(g,...args)
+   if(type==='fists') return
+   if(type==='sword'){
+     tube(0,0,0,.042,.42,leather)
+     for(let i=-3;i<4;i++)tube(0,0,i*.05,.047,.018,bronze())
+     b(0,0,.2,.48,.075,.069,gold,2)
+     for(let s of [-1,1]){
+       b(.22*s,0,.245,.042,.07,.13,gold,2,s*.45)
+       b(.057*s,0,.65,.033,.033,.88,silver,2)
+       b(.024*s,0,.62,.012,.052,.68,tones.sword,4)
+     }
+     b(0,0,.65,.09,.045,.88,iron,2)
+     for(let j=0;j<4;j++)b(0,0,.35+j*.114,.023,.059,.023,gold,2,.785)
+     b(0,0,.22,.12,.098,.12,gold,2,Math.PI/4)
+     b(0,.055,.22,.063,.02,.063,tones.sword,4,Math.PI/4)
+     g.tri([-.074,0,1.09],[0,0,1.29],[.074,0,1.09],silver,2)
+     return
+   }
+   b(0,-.1,0,.091,.24,.11,leather,3,0,0,.18)
+   b(0,-.22,-.018,.102,.032,.131,gold,2)
+   if(type==='pistol'){
+     b(0,.004,.098,.126,.112,.36,iron,2)
+     b(0,.068,.1,.12,.026,.335,silver,2)
+     for(let s of [-1,1]){
+       b(.051*s,.092,-.055,.022,.035,.038,ebony,2)
+       b(.051*s,.092,-.076,.012,.014,.006,hot,4)
+       b(s*.064,.027,.11,.014,.028,.29,gold,2)
+       for(let i=0;i<4;i++) b(s*.066,.003,-.047+i*.025,.016,.072,.01,ebony,2)
+     }
+     tube(0,.003,.309,.055,.112,iron)
+     tube(0,.003,.366,.063,.015,gold)
+     b(0,.091,.26,.017,.033,.031,hot,4)
+     b(0,0,-.085,.035,.046,.02,gold,2,0,.785)
+   }else if(type==='shotgun'){
+     b(0,-.05,-.14,.17,.14,.35,leather,3,0,0,-.23)
+     b(0,0,.035,.25,.15,.21,gold,2)
+     b(0,0,-.075,.213,.105,.026,iron,2)
+     for(let s of [-1,1]){
+       tube(s*.069,.019,.45,.067,.79,iron)
+       tube(s*.069,.019,.81,.075,.08,ebony)
+       for(let z of [.15,.65,.79])tube(s*.069,.019,z,.071,.028,gold)
+       b(s*.07,.088,0,.026,.053,.101,silver,2)
+       b(s*.064,.005,-.095,.03,.028,.012,hot,4)
+     }
+     b(0,.094,.78,.019,.038,.027,hot,4)
+     b(0,-.056,.37,.19,.053,.31,leather,3)
+   }else if(type==='rocket'){
+     tube(0,0,.19,.148,.82,iron)
+     for(let z of [-.17,.11,.44,.58]) tube(0,0,z,.168,.059,gold)
+     for(let i=0;i<8;i++){
+       let a=i*Math.PI/4
+       b(.146*Math.sin(a),.146*Math.cos(a),.25,.06,.03,.56,'#b43716',2,0,-a)
+     }
+     tube(0,0,-.221,.15,.03,ebony)
+     tube(0,0,-.24,.094,.02,hot,4)
+     tube(0,0,-.254,.072,.024,iron)
+     b(0,.21,.27,.07,.123,.072,iron,2)
+     b(0,.265,.226,.016,.019,.01,hot,4)
+   }else{
+     tube(0,0,.08,.135,.32,iron)
+     tube(0,0,.32,.072,.34,blue,4)
+     for(let z of [0,.13,.175,.29,.4])tube(0,0,z,.15,.028,gold)
+     for(let i=0;i<3;i++){
+       let a=i*Math.PI*2/3
+       g.group([0,0,0],0,0,a,1,()=>{
+         b(0,-.16,.38,.085,.087,.46,iron,2)
+         b(0,-.158,.58,.092,.099,.09,gold,2)
+         b(0,-.104,.58,.055,.025,.063,blue,4)
+       })
+     }
+     tube(0,0,-.09,.081,.032,gold);tube(0,0,-.11,.064,.018,blue,4)
+   }
+ }
+ function bronze(){return '#b36b32'}
+ // Empty hands. The local Y axis runs up the back of the hand from the wrist.
+ // Each finger bends at three joints, closing on a punch and opening for a shove.
+ function hand(g,base,s,curl,reach,brace,rock){
+   const wrap='#e2c7a2',skin='#c37a50',tip='#df9563',seam='#3c2d29'
+   const elbow=[s*.41,-.53,.18]
+   const cuff=blend(base,elbow,.32)
+   g.bar(cuff,elbow,.106,.11,'#2b3742',3)
+   g.bar(base,cuff,.088,.087,'#97583d',3)
+   for(let i=0;i<4;i++){
+     const a=blend(base,cuff,i*.23),b=blend(base,cuff,i*.23+.245)
+     g.bar(a,b,.095+i*.003,.091+i*.004,i===2?'#aa886c':wrap,3)
+   }
+   const lean=-.39*s+.09*reach*s+.24*s*brace
+   g.group(base,lean,.52+.41*reach-.30*brace,s*(.28+.30*reach-.43*brace)+rock,.95,()=>{
+     const b=g.box.bind(g)
+     // Tapered leather palm, thumb pad and two diagonal linen wraps.
+     g.cyl(0,.049,0,.049,.064,.108,8,'#6b4031',3,0,0,.3927)
+     b(-s*.022,.047,.017,.06,.074,.071,'#824b33',3,0,s*.25)
+     for(let j=0;j<3;j++){
+       b(0,.022+.021*j,-.048-j*.002,.09+j*.006,.024,.009,j===1?'#bda182':wrap,3,0,s*(j===1?-.19:.14))
+     }
+     for(let i=0;i<4;i++){
+       const u=i-1.5, length=[.091,.099,.092,.074][i], width=[.026,.027,.025,.022][i]
+       const spread=s*u*(.165+.067*brace-.14*curl)
+       const start=[s*u*.029,.102-.008*Math.max(0,i-1),-.02]
+       const flex=.063+i*.057+curl*1.1-.16*brace
+       let a=start,angle=flex
+       for(let j=0;j<3;j++){
+          if(j)angle+=curl*(j===1?1.42:1.08)+.18+i*.04-.10*brace
+          const d=length*[.44,.32,.24][j]
+          const end=[a[0]+Math.sin(spread)*d,a[1]+Math.cos(angle)*d,a[2]+Math.sin(angle)*d]
+          const w=width*(1-j*.08)
+          g.bar(a,end,w,w*.94,j===0?leather:j===1?skin:tip,3)
+          b(...a,w*.98,w*.88,w*.85,j?skin:seam,3)
+          a=end
+       }
+     }
+     const joint=[-s*(.085-.025*curl),.081,.043+.015*curl]
+     const thumb=[-s*(.098-.083*curl),.122-.023*curl,.045+.032*curl]
+     g.bar([-s*.032,.04,.018],joint,.046,.043,'#8d5337',3)
+     g.bar(joint,thumb,.034,.035,tip,3)
+     b(...joint,.036,.035,.032,skin,3)
+   })
+ }
+ // Local space poses. Positive yaw moves the tip to the right; negative pitch raises it.
+ const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
+ const blend=(a,b,u)=>a.map((v,i)=>v+(b[i]-v)*u)
+ const rads=Math.PI/180
+ function wrist(g,pos,elbow,twist=0,side=1){
+    const a=blend(pos,elbow,.32),b=blend(pos,elbow,.48)
+    g.bar(pos,elbow,.109,.105,'#29232a',2)
+    g.bar(a,elbow,.133,.122,'#334453',2)
+    g.bar(a,b,.14,.131,gold,2)
+    g.group(pos,0,0,twist,1,()=>{
+      g.box(0,0,0,.119,.125,.128,'#392728',3)
+      for(let i=0;i<4;i++){
+         g.box(side*.022,.043-i*.028,.035,.123,.024,.082,'#633d2d',3)
+         g.box(side*.083,.043-i*.028,.01,.025,.022,.064,bronze(),2)
+      }
+      g.box(.06*side,.012,-.038,.04,.103,.1,iron,2)
+      g.box(-.052*side,.031,-.029,.047,.046,.107,'#754d38',3,0,0,.63)
+    })
+ }
+ function bladePose(s,guard,block){
+    const rest=[.268,-.232,.513,-.13,-.80,-.29]
+    if(!s)return blend(rest,[.238,-.127,.594,-1.19,-.257,-.36],guard)
+    const dir=s.side||1, heavy=s.heavy
+    const t=s.t, f=(t-s.windup)/s.active
+    const u=s.blocked?Math.min(s.stop??.5,f):Math.min(1,f)
+    const wind=heavy?[.12,.14,.529,.03,-1.53,-1.31]:
+      [dir*.348,-.069,.501,dir*1.04,-.69,dir*-.94]
+    const end=heavy?[-.076,-.291,.713,-.20,.458,-1.64]:
+      [-.331*dir,-.211,.54,-dir*1.28,.142,dir*-1.33]
+    if(f<0)return blend(rest,wind,ease(t/s.windup))
+    let pose=blend(wind,end,u)
+    const arc=Math.sin(Math.PI*u)
+    pose[2]+=(heavy?.205:.158)*arc
+    pose[1]+=(heavy?-.032:.028)*arc
+    pose[4]+=(heavy?.36:.212)*arc
+    if(s.blocked){
+      const bounce=ease((f-u)*2.6)
+      pose[2]-=.114*bounce
+      pose[3]+=.35*dir*bounce
+      pose[4]-=.18*bounce
+    }
+    const recover=ease((t-s.windup-s.active-.018)/Math.max(.04,s.total-s.windup-s.active-.018))
+    const r=blend(pose,rest,recover)
+    r[1]-=.105*Math.sin(Math.PI*recover)
+    r[4]-=.37*Math.sin(Math.PI*recover)
+    return r
+ }
+ function trail(g,s,mod){
+    if(!s||s.t<s.windup||s.t>s.windup+s.active+.062)return
+    // Reconstruct several earlier blade positions. The arc follows the actual swing direction.
+    let prev=null
+    for(let i=0;i<8;i++){
+       let t=Math.min(s.windup+s.active,s.t)-i*.008
+       if(t<s.windup)break
+       const [x,y,z,yaw,pitch,roll]=bladePose({...s,t})
+       const tip=q=>Graphics.add([x,y,z],Graphics.rotate([0,0,q],yaw,pitch,roll))
+       const a=tip(1.19-i*.04),b=tip(.41+i*.061)
+       if(prev&&i<7)g.quad(prev[0],a,b,prev[1],i<2?'#eaffde':Sim.modInfo[mod]?.color|| (i<4?'#64f3b9':'#20b099'),4)
+       prev=[a,b]
+    }
+ }
+ function flashCone(g,w,life,heavy,mod){
+    if(life<=0)return
+    let hotColor=Sim.modInfo[mod]?.color||(w==='gravity'?'#9bfaff':'#fff3ae'),z={pistol:.404,shotgun:.876,rocket:.639,gravity:.644}[w]
+    for(const x of w==='shotgun'&&heavy?[-.069,.069]:[w==='shotgun'?.069:0]){
+      const r=(w==='pistol'?.099:.185)*Math.sqrt(life)
+      for(let j=0;j<8;j++){
+        const a=j*.7854+.28*life
+        const tip=[x+Math.cos(a)*r*(j%2?.85:1.53),Math.sin(a)*r*(j%2?.85:1.53),z+r*(j%3+.66)]
+        g.tri([x,0,z],[x+Math.cos(a-.6)*r*.39,Math.sin(a-.6)*r*.39,z+.054],tip,j%2?hotColor:w==='gravity'?blue:'#ff962e',4)
+      }
+      g.cyl(x,0,z+.115,r*.47,.001,.235,7,hotColor,4,Math.PI/2)
+    }
+ }
+ // The breech vents while the support hand retracts the loading sleeve.
+ function breech(g,age,cycle){
+   g.group([0,0,-.267],0,0,cycle*1.04,1,()=>g.instance('ratchet',m=>{
+     barrel(m,0,0,0,.051,.012,ebony)
+     for(let i=0;i<6;i++){
+       const a=i*Math.PI/3
+       m.box(.053*Math.cos(a),.053*Math.sin(a),-.006,.046,.017,.013,gold,2,0,a)
+     }
+     barrel(m,0,0,-.013,.022,.012,silver)
+   }))
+   g.group([0,0,.347-.145*cycle],0,0,0,1,()=>g.instance('loader',m=>{
+     barrel(m,0,0,0,.173,.105,ebony)
+     for(let i=-1;i<=1;i++)barrel(m,0,0,.034*i,.179,.014,i===0?gold:iron)
+   }))
+   for(const side of [-1,1]){
+     g.box(.157*side,.065,-.031,.026,.065,.113,ebony,2)
+     const u=ease(age/.061)*(1-ease((age-.17)/.23))
+     g.box((.17+.032*u)*side,.065,-.031,.016,.053,.114,silver,2,0,side*u*.54)
+     if(!u)continue
+     for(let i=0;i<3;i++){
+        const z=.005-i*.035
+        g.bar([side*.16,.087,z],[side*(.17+.075*u),.093+u*(.055+.021*Math.sin(81*age+2*i)),z-.023],.011,.017,i===1?ivory:hot,4)
+     }
+   }
+ }
+ // The rotor accelerates for one turn after a discharge. The three
+ // induction bands travel along the rails in the direction of the field.
+ function coils(g,age,pull,time){
+   const s=pull?-1:1,u=ease(age/.46),power=1-ease(age/.51)
+   g.group([0,0,-.122],0,0,time*.8+s*u*Math.PI*2,1,()=>g.instance('rotor',m=>{
+     barrel(m,0,0,0,.046,.014,ebony)
+     for(let i=0;i<3;i++)m.group([0,0,0],0,0,i*2*Math.PI/3,1,()=>{
+       m.box(0,.082,0,.031,.096,.022,iron,2,0,.16)
+       m.box(.003,.102,-.013,.018,.046,.006,blue,4,0,.16)
+     })
+     barrel(m,0,0,-.009,.024,.015,'#e3ffff',4)
+   }))
+   for(let i=0;i<3;i++){
+     const phase=(time*.3+s*u*2+i/3+2)%1
+     const radius=.149+(.013+.059*power)*Math.sin(Math.PI*phase)
+     g.group([0,0,.022+phase*.46],0,0,s*phase*2,radius,()=>g.instance('inductor',m=>{
+       const at=a=>[Math.sin(a),Math.cos(a),0]
+       for(let j=0;j<12;j++)m.bar(at(j*Math.PI/6),at((j+1)*Math.PI/6),.054,.05,j%4===0?'#e5ffff':blue,4)
+     }))
+   }
+ }
+ function view(p,t,bob,kick,switching,sway,motion={}){
+   const g=new Graphics.Mesh(),w=p.weapon
+   const {age=2,roll=0,raise=0,ads=0,tilt=0,guard=0,clash=0,heavy=false,swing=p.swing}=motion
+   const walk=(1-ads)*bob
+   const dx=Math.sin(t)*.014*walk-sway*(1-ads)+(motion.shift||0)*(1-ads)
+   const dy=Math.cos(t*2)*.009*walk-switching*.331+raise*(1-ads)
+   const jolt=Math.sin(Math.PI*clash)
+   if(w==='fists'){
+     const u=swing?Math.min(1,swing.t/(swing.total||.42)):0
+     const reach=ease(u/.27)*(1-ease((u-.32)/.65))
+     const phase=motion.clock||0
+     for(const s of [-1,1]){
+       const attack=s===1||swing?.shove?reach:0
+       const curl=s===1&&!swing?.shove?ease(u/.14)*(1-ease((u-.48)/.49)):0
+       const brace=Math.max(0,s*(motion.wall||0))*(1-attack)
+       const open=swing?.shove?attack:0
+       const x=(.278-.191*attack+.042*open+.145*brace)*s+dx
+       const y=-.295+dy+.177*attack+.10*brace+.024*s*Math.sin(t)*walk+.007*Math.sin(phase*2.9+s)
+       const z=.537+.27*attack+.043*s*Math.cos(t)*walk+.037*brace
+       hand(g,[x,y,z],s,curl,attack,brace+open,tilt+.034*Math.cos(phase*2.7+s))
+     }
+   }else if(w==='sword'){
+     const [x,y,z,ry,rx,rz]=bladePose(swing,guard,clash)
+     const grip=[x+dx,y+dy-jolt*.027,z-jolt*.055]
+     g.group(grip,ry,rx-.13*jolt,rz+tilt,1,()=>{
+        weapon(g,w,p.mod)
+        g.box(0,0,-.218,.105,.106,.095,gold,2,0,.785)
+        g.box(0,0,-.259,.077,.079,.045,tones.sword,4,0,.785)
+     })
+     wrist(g,grip,[.45,-.56,.17],-.33)
+     if(guard>.05||swing?.heavy){
+       const left=Graphics.add(grip,Graphics.rotate([0,0,-.137],ry,rx,rz))
+       wrist(g,left,[-.28,-.525,.155],.27,-1)
+     }
+     trail(g,swing,p.mod)
+   }else{
+     const big=w==='rocket'||w==='gravity'
+     const mag=w==='pistol', shot=w==='shotgun',pump=shot?Math.sin(Math.PI*ease((age-.19)/.41)):0
+     const f=big?.77:shot?.81:.87
+     const rest=[big?.293:.221,-(big?.239:.212),big?.747:shot?.645:.553,-.158,-.106,-.065]
+     const sight=[0,-(mag?.108:shot?.117:.272)*f,mag?.49:shot?.59:.712,0,0,0]
+     let [x,y,z,ry,rx,rz]=blend(rest,sight,ads)
+     const rocket=w==='rocket',pull=w==='gravity'&&heavy
+     const cycle=rocket?ease((age-.11)/.19)*(1-ease((age-.42)/.17)):0
+     const draw=pull?ease(age/.16)*(1-ease((age-.16)/.28)):0
+     const strength=mag?.71:shot?(heavy?1.28:1):rocket?1.16:pull?-.78:1.03
+     const k=(kick*strength+(rocket?.28*(1-ease(age/.24)):0))*(1-ads*.55)
+     const crank=cycle*(1-.87*ads)
+     const pos=[x+dx+.018*k*roll-.061*draw,y+dy+.055*k-.025*pump-.052*crank,z-.125*k-.107*draw]
+     ry+=.033*k*roll+switching*.31
+     rx+=-.285*k+.115*pump+switching*.57+.107*crank-.095*draw
+     rz+=.113*roll*k+tilt*(1-ads)-.21*pump+switching*.46-.24*crank+.32*draw
+     const pt=a=>Graphics.add(pos,Graphics.rotate(Graphics.mul(a,f),ry,rx,rz))
+     g.group(pos,ry,rx,rz,f,()=>{
+       // Fixed barrel, reciprocating slide, and aligned front/rear sights.
+       if(mag){
+         barrel(g,0,.003,.304,.049,.195,ebony)
+         barrel(g,0,.003,.38,.058,.035,gold)
+         g.group([0,0,-.093*Math.sin(Math.PI*ease(age/.114))],0,0,0,1,()=>weapon(g,w,p.mod))
+         g.box(0,-.052,.09,.101,.046,.173,iron,2)
+       }else{
+         weapon(g,w,p.mod)
+         if(shot){
+           for(let j=0;j<9;j++)g.box(0,-.069,.29+j*.028-pump*.123,.233,.089,.024,j%2?'#583226':'#9f5432',3)
+           for(let s of [-1,1])g.box(.037*s,.101,.036,.013,.019,.034,ivory,4)
+         }
+         if(w==='gravity')coils(g,age,pull,motion.clock||0)
+         if(rocket){
+           breech(g,age,cycle)
+           for(let s of [-1,1]){
+             g.box(.083*s,.228,.1,.019,.165,.044,gold,2)
+             g.box(.069*s,.273,.087,.022,.006,.069,hot,4)
+           }
+           g.box(0,.312,.1,.18,.019,.044,iron,2)
+         }
+       }
+       if(!pull)flashCone(g,w,1-age/(rocket?.095:shot?.064:.046),heavy,p.mod)
+     })
+     wrist(g,pt([0,-.135,0]),[.392,-.531,.12],rz)
+     if(!mag)wrist(g,pt([-.05,big?-.176:-.115,rocket?.347-.145*cycle:.422-pump*.123]),[-.295,-.489,.22],rz+.34,-1)
+     if((mag||shot)&&age<.37){
+       const a=age
+       for(let i=0;i<(shot&&heavy?2:1);i++){
+         const q=pt([.072+a*(2.9+i*1.1),.035+1.63*a-7.6*a*a,.092-a*1.1])
+         g.group(q,a*30,a*40,i+a*10,shot?1.5:1,()=>{
+           barrel(g,0,0,0,.014,.067,shot?'#ad281c':gold)
+           barrel(g,0,0,-.032,.016,.014,ivory)
+         })
+       }
+     }
+   }
+   return g
+ }
+ function enemy(g,p,t,flinch,dead,reaction={}){
+   const c=flinch?'#fff9de':teams[p.id],b=g.box.bind(g),glow=flinch?4:0
+   const move=Math.min(1,Math.hypot(p.vx,p.vz)/7),walk=p.walk??Math.sin(t*13+p.id)*move
+   const fall=dead?ease((reaction.deathAge??1)/.34):0
+   const recoil=Math.sin(Math.PI*ease((reaction.age??1)/.225))
+   const head=reaction.zone==='head', body=reaction.zone==='body'
+   g.group([p.x,p.y+.23*fall,p.z],p.yaw,-Math.PI*.49*fall,0,1,()=>{
+     let h=p.slide?.58:1
+     for(let s of [-1,1]){
+       let a=[s*.156,.81*h,0],k=[s*.184,.43*h,.12+walk*s*.22],f=[s*.18,.14,walk*s*.34-(p.slide?.27:0)]
+       g.bar(a,k,.212,.215,iron,2);g.bar(k,f,.172,.176,c,glow)
+       b(...f,.217,.21,.36,ebony,2);b(...k,.211,.16,.19,gold,2)
+     }
+     let dy=.81*(h-1)+Math.abs(walk)*.035
+     g.group([0,dy,0],0,-recoil*(head?.138:body?.088:.04),p.wall*.24+recoil*(reaction.side||1)*.039,1,()=>{
+       b(0,1.05,0,.48,.565,.34,ebony,2)
+       b(0,1.24,0,.578,.34,.413,c,glow)
+       b(0,1.22,.222,.242,.21,.034,iron,2,0,.785)
+       b(0,1.22,.246,.087,.09,.025,ivory,4,0,.785)
+       b(0,.918,0,.514,.089,.38,gold,2)
+       b(0,1.454,0,.39,.091,.4,iron,2)
+       g.cyl(0,1.637,0,.24,.203,.342,8,c,glow)
+       g.cyl(0,1.83,0,.203,.083,.084,8,gold,2)
+       b(0,1.638,.164,.403,.145,.156,ebony,2)
+       b(0,1.646,.247,.305,.041,.027,head&&recoil>0?hot:ivory,4)
+       for(let s of [-1,1]) b(.214*s,1.652,.042,.068,.135,.115,iron,2)
+       for(let s of [-1,1]){
+         b(.33*s,1.31,0,.233,.235,.4,c,glow)
+         b(.33*s,1.391,0,.243,.06,.423,gold,2)
+         g.bar([.33*s,1.28,.06],[.29*s,1.01,.21],.165,.154,ebony,2)
+         g.bar([.29*s,1.01,.21],[.11*s,1.2,.46],.153,.152,iron,2)
+         b(.11*s,1.2,.46,.171,.183,.19,leather)
+       }
+       if(p.weapon==='sword'){
+         const [x,y,z,ry,rx,rz]=bladePose(p.swing,p.guard?1:0,0)
+         const loc=[x*.6,1.4+y,z*.9]
+         g.bar([.29,1.01,.21],loc,.148,.15,iron,2)
+         g.group(loc,ry,rx,rz,1.22,()=>weapon(g,p.weapon,p.mod))
+       }else{
+         const k=Math.max(0,1-(reaction.shotAge??2)*7)
+         g.group([.07,1.275+.081*(p.aim||0),.49-.092*k],0,-p.pitch-.136*k,0,1,()=>{
+            weapon(g,p.weapon,p.mod)
+            if(k>.64&&p.weapon!=='fists')flashCone(g,p.weapon,k,false,p.mod)
+         })
+       }
+     })
+   })
+ }
+ function items(g,s,t){
+   for(const q of s.pickups){
+     let color=Sim.modInfo[q.mod]?.color||tones[q.type],a=t*1.6+q.x
+     g.group([q.x,q.y,q.z],0,0,0,1,()=>g.instance('pad'+q.type+color,m=>{
+       m.cyl(0,.028,0,.53,.48,.05,12,color,4)
+       m.cyl(0,.057,0,.433,.433,.023,12,iron,2)
+     }))
+     g.group([q.x,q.y+.72+.08*Math.sin(t*2.5+q.z),q.z],a,q.type==='sword'?-.64:-.17,.16,q.type==='pistol'?1.65:1.1,()=>{
+       g.group([0,0,-.2],0,0,0,1,()=>weapon(g,q.type,q.mod))
+     })
+     for(let i=0;i<3;i++){
+       let r=a+2.094*i
+       g.box(q.x+.39*Math.sin(r),q.y+.17+(i+1)*.066,q.z+.39*Math.cos(r),.13,.035,.06,color,4,r)
+     }
+   }
+   for(const p of s.rockets){
+     const yaw=Math.atan2(p.vx,p.vz),pitch=-Math.atan2(p.vy,Math.hypot(p.vx,p.vz))
+     const plume=p.returned?blue:Sim.modInfo[p.mod]?.color||hot,core=p.returned?'#deffff':'#fff5a7'
+     g.group([p.x,p.y,p.z],yaw,pitch,t*11,p.mod==='swarm'?.65:1,()=>{
+       g.instance('missile'+plume+core,m=>{
+         barrel(m,0,0,-.041,.101,.29,iron)
+         barrel(m,0,0,.051,.115,.069,plume,4)
+         m.cyl(0,0,.167,.104,.012,.152,10,core,4,Math.PI/2)
+         barrel(m,0,0,-.179,.117,.071,gold)
+         for(let i=0;i<4;i++)m.group([0,0,0],0,0,i*Math.PI/2,1,()=>{
+           m.tri([0,.084,.017],[0,.201,-.206],[0,.085,-.172],plume,4)
+         })
+       })
+       // Grow the exhaust behind the launcher muzzle to avoid filling
+       // the shooter's entire view with flame on the first two ticks.
+       const speed=Math.hypot(p.vx,p.vy,p.vz)
+       const wake=Math.min(speed*.087,Math.max(.04,(3-p.life)*speed-.56))
+       g.cyl(0,0,-.214-wake*.32,.008,.114,wake*.64,8,core,4,Math.PI/2)
+       for(let j=0;j<8;j++){
+          const a=j*Math.PI/4
+          const point=(r,z)=>[r*Math.sin(a),r*Math.cos(a),-.214-z*wake]
+          g.tri(point(.075,0),point(.154,.094),point(.015,.56+.27*Math.sin(t*79+j*7)),j%2?plume:core,4)
+          const u=(t*12+j*.39)%1
+          if(wake>1)g.bar(point(.103+.19*u,u),point(.127+.19*u,u+.09),.02,.021,plume,4)
+       }
+     })
+   }
+ }
+ return {view,items,enemy,tones,names,teams}
+})()

@@ -1,0 +1,326 @@
+// World convention: +Y up, +Z forward. Geometry is batched by lifetime.
+const Graphics=(()=>{
+ const {sin:S,cos:C,PI}=Math, TAU=PI*2
+ const add=(a,b)=>a.map((x,i)=>x+b[i]),sub=(a,b)=>a.map((x,i)=>x-b[i]),mul=(a,k)=>a.map(x=>x*k)
+ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+ const unit=a=>mul(a,1/(Math.hypot(...a)||1))
+ const colors=new Map()
+ function rgb(hex){
+    if(!colors.has(hex)){let n=parseInt(hex.slice(1),16);colors.set(hex,[n>>16,(n>>8)&255,n&255].map(c=>c/255))}
+    return colors.get(hex)
+ }
+ function rotate(p,y,x,z){
+    let a=p[0]*C(z)-p[1]*S(z),b=p[0]*S(z)+p[1]*C(z),c=p[2]*C(x)+b*S(x)
+    return [a*C(y)+c*S(y),b*C(x)-p[2]*S(x),c*C(y)-a*S(y)]
+ }
+ const objects=new Map()
+ let stream=new Float32Array(300000)
+ class Mesh {
+  constructor(){this.data=[];this.transform=null;this.instances=[]}
+  // Cache immutable parts. Use one rigid transform per instance rather than rebuilding
+  // the same barrel, rivet and glove triangles each frame. packed() is uploaded immediately.
+  instance(key,make){
+    if(!objects.has(key)){
+      const m=new Mesh()
+      make(m)
+      objects.set(key,new Float32Array(m.data))
+    }
+    const tr=this.transform||((p)=>p),o=tr([0,0,0]),d=objects.get(key)
+    this.instances.push({d,o,a:sub(tr([1,0,0]),o),b:sub(tr([0,1,0]),o),c:sub(tr([0,0,1]),o)})
+  }
+  packed(){
+    if(!this.instances.length)return new Float32Array(this.data)
+    let off=this.data.length,len=off
+    for(const part of this.instances)len+=part.d.length
+    if(stream.length<len)stream=new Float32Array(len*2)
+    const f=stream
+    f.set(this.data)
+    for(const {d,o,a,b,c} of this.instances){
+      for(let i=0;i<d.length;i+=10){
+        const x=d[i],y=d[i+1],z=d[i+2],u=d[i+3],v=d[i+4],w=d[i+5]
+        for(let j=0;j<3;j++){
+          f[off+j]=o[j]+a[j]*x+b[j]*y+c[j]*z
+          f[off+j+3]=a[j]*u+b[j]*v+c[j]*w
+        }
+        f[off+6]=d[i+6];f[off+7]=d[i+7];f[off+8]=d[i+8];f[off+9]=d[i+9];off+=10
+      }
+    }
+    return f.subarray(0,len)
+  }
+  group(pos,y,x,z,k,fn){
+    const prior=this.transform
+    const scale=Array.isArray(k)?p=>p.map((n,i)=>n*k[i]):p=>mul(p,k)
+    this.transform=p=>{let v=add(pos,rotate(scale(p),y,x,z));return prior?prior(v):v}
+    fn();this.transform=prior
+  }
+  tri(a,b,c,col,m=0){
+    if(this.transform){a=this.transform(a);b=this.transform(b);c=this.transform(c)}
+    const n=unit(cross(sub(b,a),sub(c,a))),r=rgb(col)
+    for(const p of [a,b,c]) this.data.push(...p,...n,...r,m)
+  }
+  quad(a,b,c,d,col,m){this.tri(a,b,c,col,m);this.tri(a,c,d,col,m)}
+  box(x,y,z,w,h,d,col,m=0,ry=0,rz=0,rx=0){
+    let p=[]
+    for(let i=0;i<8;i++)p.push(add([x,y,z],rotate([(i&1?.5:-.5)*w,(i&2?.5:-.5)*h,(i&4?.5:-.5)*d],ry,rx,rz)))
+    for(const [a,b,c,e] of [[0,2,3,1],[4,5,7,6],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]])this.quad(p[a],p[b],p[c],p[e],col,m)
+  }
+  cyl(x,y,z,r,s,h,N,col,m=0,rx=0,rz=0,ry=0){
+    const pt=(i,a,k)=>add([x,y,z],rotate([C(i*TAU/N)*a,k,S(i*TAU/N)*a],ry,rx,rz))
+    for(let i=0;i<N;i++){
+      let a=pt(i,r,-h/2),b=pt(i+1,r,-h/2),c=pt(i+1,s,h/2),d=pt(i,s,h/2)
+      this.quad(a,d,c,b,col,m)
+      if(i>0&&i<N-1){if(r)this.tri(pt(0,r,-h/2),a,b,col,m);if(s)this.tri(pt(0,s,h/2),c,d,col,m)}
+    }
+  }
+  // Oriented square-section bar with endpoints a and b.
+  bar(a,b,w,d,c,m=0){
+    const delta=sub(b,a)
+    this.box(...mul(add(a,b),.5),w,d,Math.hypot(...delta),c,m,Math.atan2(delta[0],delta[2]),0,-Math.atan2(delta[1],Math.hypot(delta[0],delta[2])))
+  }
+ }
+ const vertex=`#version 300 es
+ layout(location=0)in vec3 pos;
+ layout(location=1)in vec3 norm;
+ layout(location=2)in vec3 tint;
+ layout(location=3)in float mat;
+ uniform vec3 eye, rightV, upV, dir;
+ uniform vec2 scale,depthRange;
+ uniform highp int pass;
+ out vec3 P,N,K,L;
+ flat out float M;
+ const vec3 sun=normalize(vec3(-.62,.88,.45));
+ void main(){
+  P=pos;N=norm;K=tint;M=mat;
+  vec3 sx=normalize(cross(sun,vec3(0,1,0)));
+  L=vec3(dot(sx,P),dot(cross(sun,sx),P),-dot(sun,P)*.55)/32.;
+  if(pass==1){gl_Position=vec4(L,1.);return;}
+  vec3 v=P-eye;
+  float z=dot(dir,v);
+  gl_Position=vec4(dot(rightV,v)*scale.x,dot(upV,v)*scale.y,z*depthRange.x-depthRange.y,z);
+ }`
+ const noise=`
+ float hash(vec2 p){
+   vec3 q=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
+   q+=dot(q,q.yzx+19.19);
+   return fract((q.x+q.y)*q.z);
+ }
+ float noise(vec2 p){
+   vec2 i=floor(p);vec2 a=fract(p);a=a*a*(3.-2.*a);
+   return mix(mix(hash(i),hash(i+vec2(1.,0)),a.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),a.x),a.y);
+ }`
+ const frag=`#version 300 es
+ precision highp float;
+ in vec3 P,N,K,L;flat in float M;
+ uniform vec3 eye;
+ uniform highp sampler2DShadow shadow;
+ uniform vec4 lights[12],flash,feet[4];
+ uniform float time;
+ uniform highp int pass,theme;
+ out vec4 outColor;
+ ${noise}
+ void main(){
+   vec3 n=normalize(N),v=normalize(eye-P);
+   if(dot(n,v)<0.)n=-n;
+   vec3 an=abs(n);
+   vec2 uv=an.y>max(an.x,an.z)?P.xz:an.x>an.z?P.zy:P.xy;
+   // Fade subpixel texture detail as the projected footprint widens.
+   vec2 footprint=fwidth(uv);
+   float span=max(footprint.x,footprint.y);
+   float tex=1.+(noise(uv*3.)-.5)*.12*(1.-smoothstep(.12,.42,span))
+              +(hash(floor(uv*55.))-.5)*.09*(1.-smoothstep(.008,.032,span));
+   if(M==1.||M==3.){
+     vec2 t=M==1.?uv*vec2(.88,1.8):uv*vec2(.42,4.);
+     vec2 width=fwidth(t);
+     t.x+=.5*mod(floor(t.y),2.);
+     vec2 f=fract(t);vec2 edge=min(f,1.-f)/vec2(1.,1.7);
+     vec2 aa=max(width*vec2(.5,.294),vec2(.002));
+     vec2 seam=smoothstep(vec2(.012)-aa,vec2(.012)+aa,edge);
+     float detail=1.-smoothstep(.12,.64,max(width.x,width.y));
+     float tile=(.88+.23*hash(floor(t)))*mix(.56,1.,min(seam.x,seam.y));
+     tex*=mix(.976,tile,detail);
+     tex+=.073*(1.-smoothstep(.014,.043+aa.y,f.y))*detail;
+     if(M==3.)tex+=.16*(noise(uv*vec2(1.5,70.))-.5)*(1.-smoothstep(.004,.025,footprint.y));
+   }
+   if(M==9.){
+     vec2 f=abs(fract(uv*.52)-.5);
+     tex*=1.-.31*smoothstep(.478,.499,max(f.x,f.y))*(1.-smoothstep(.06,.21,span));
+   }
+   if(M==5.)tex*=.91+.14*sin(uv.x*13.+sin(uv.y*3.));
+   vec3 sun=normalize(vec3(-.62,.88,.45));
+   float lam=max(dot(n,sun),0.);
+   // Filter comparisons in shadow texels. Normal offset helps sloping
+   // surfaces without pushing the base of the shadow away from the caster.
+   vec3 sx=normalize(cross(sun,vec3(0,1,0)));
+   vec3 sh=L*.5+.5;
+   vec2 axis=vec2(dot(sx,n),dot(cross(sun,sx),n));
+   sh.xy+=axis*.00085;
+   sh.z-=.00035;
+   float visibility=1.;
+   if(pass==0 && lam>0. && max(abs(L.x),abs(L.y))<.998) {
+      vec2 r=vec2(.58,-.58)/2048.;
+      visibility=.25*(texture(shadow,sh+vec3(r.xx,0.))+texture(shadow,sh+vec3(r.yy,0.))+
+                      texture(shadow,sh+vec3(r.xy,0.))+texture(shadow,sh+vec3(r.yx,0.)));
+   }
+   vec3 ambient=mix(vec3(.34,.34,.44),vec3(.76,.85,.98),n.y*.45+.55);
+   vec3 light=ambient+vec3(1.,.69,.42)*lam*visibility*.91;
+   vec3 glow=vec3(0);
+   if(pass==0){
+     vec3 lamp=theme==1?vec3(.12,.64,1.):theme==3?vec3(.13,1.,.66):vec3(1.,.34,.07);
+     if(theme==1)light*=vec3(.81,.93,1.16);
+     if(theme==2)light*=vec3(.98,.84,.92);
+     if(theme==3)light*=vec3(1.,.92,1.19);
+     float edgeDistance=18.-max(abs(P.x),abs(P.z));
+     float corner=max(0.,n.y)*(1.-smoothstep(0.,.75,edgeDistance))*(1.-smoothstep(3.1,4.,P.y));
+     light*=1.-.26*corner;
+     for(int i=0;i<12;i++){
+       vec3 l=lights[i].xyz-P;float d=dot(l,l);
+       float f=max(0.,1.-sqrt(d)/max(.01,lights[i].w));
+       glow+=lamp*f*f*(.32+max(0.,dot(n,l)*inversesqrt(max(.00001,d))))*2.5;
+     }
+     float f=max(0.,1.-distance(P,flash.xyz)/5.);
+     glow+=(flash.w<0.?vec3(.15,.76,1.):vec3(1.,.58,.18))*f*f*abs(flash.w);
+     for(int i=0;i<4;i++){
+       vec3 delta=P-feet[i].xyz;
+       if(delta.y<.1 && delta.y> -3.)light*=1.-feet[i].w*.59*(1.-smoothstep(0.,.75,length(delta.xz)))*max(0.,n.y);
+     }
+   }
+   vec3 color=K*tex*(light+glow)+glow*.115;
+   if(M==2.){
+    float spec=pow(max(0.,dot(n,normalize(v+sun))),24.)*smoothstep(0.,.2,lam);
+    color+=K*vec3(1.,.8,.52)*spec*visibility*.98+vec3(.19,.21,.24)*pow(1.-max(0.,dot(n,v)),3.);
+   }
+   if(M==4.)color=K*1.2;
+   if(M==7.)color=mix(vec3(.84,.12,.008),vec3(1.35,.88,.21),smoothstep(.22,.82,noise(uv*2.+time*.38)+.16*noise(uv*9.)));
+   if(M==8.){
+     float frost=noise(uv*3.);
+     float shine=pow(1.-abs(dot(v,n)),3.);
+     color=K*(.62+.24*frost)+vec3(.27,.36,.43)*shine;
+     color+=vec3(.52)*smoothstep(.48,.5,frost)*(1.-smoothstep(.5,.52,frost))*(1.-smoothstep(.01,.09,span));
+   }
+   if(M==10.)color=K*(.93+.54*sin(time*8.-abs(P.x)*17.));
+   float dist=distance(eye,P);
+   vec3 fog=theme==1?vec3(.71,.86,.98):theme==2?vec3(.56,.24,.19):theme==3?vec3(.52,.35,.74):vec3(.43,.44,.53);
+   color=mix(color,fog,pass==2?0.:min(.85,1.-exp(-.00022*dist*dist)));
+   outColor=vec4(color,1.);
+ }`
+ const skyV=`#version 300 es
+ out vec2 xy;
+ void main(){xy=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(xy,1.,1.);}`
+ const skyF=`#version 300 es
+ precision highp float;
+ uniform vec3 rightV,upV,dir;uniform vec2 scale;uniform float time;
+ uniform highp int theme;
+ in vec2 xy;out vec4 outColor;
+ ${noise}
+ void main(){
+    vec3 r=normalize(dir+rightV*xy.x/scale.x+upV*xy.y/scale.y);
+    vec2 uv=r.xz/(.15+max(.0,r.y))*.95+vec2(time*.008,0);
+    float cloud=noise(uv*2.)*.58+noise(uv*4.)*.26+noise(uv*9.)*.13+noise(uv*19.)*.06;
+    vec3 col=mix(vec3(1.1,.63,.34),vec3(.115,.19,.32),smoothstep(.04,.72,r.y));
+    col+=vec3(.81,.46,.24)*smoothstep(.43,.78,cloud)*.73;
+    float f=distance(r,normalize(vec3(-.5,.53,.84)));
+    col+=vec3(1.,.69,.32)*(.13/(f+.07)+1.-smoothstep(.073,.075,f));
+    if(theme==1){
+      col=mix(vec3(.87,.99,1.),vec3(.09,.24,.51),smoothstep(.08,.98,r.y));
+      col+=vec3(.7,.84,1.)*smoothstep(.42,.82,cloud)*.6;
+      col+=vec3(.86,1.,1.)*(.035/(f+.08)+1.-smoothstep(.058,.06,f));
+    }else if(theme==2){
+      col=mix(vec3(.93,.29,.11),vec3(.155,.055,.11),smoothstep(.12,.78,r.y));
+      col=mix(col,vec3(.11,.08,.14),.75*smoothstep(.37,.79,cloud));
+      col+=vec3(.99,.43,.11)*smoothstep(.76,.9,cloud);
+    }else if(theme==3){
+      col=mix(vec3(.98,.31,.61),vec3(.045,.048,.23),smoothstep(.07,.67,r.y));
+      col+=vec3(.42,.28,.74)*smoothstep(.46,.83,cloud);
+      float sun=distance(r,normalize(vec3(.1,.61,1.)));
+      col+=vec3(.99,.58,.29)*(.031/(sun+.04)+(1.-smoothstep(.183,.185,sun))*smoothstep(-.55,-.42,sin(r.y*173.)));
+      col+=vec3(.72,.88,1.)*pow(hash(floor(uv*197.)),170.)*smoothstep(.48,.85,r.y);
+    }
+    outColor=vec4(col,1.);
+ }`
+ // Enclose the entire near rectangle inside 18 cm even at ultrawide FOV.
+ // The hand pass can then move close to the eye without taxing world depth.
+ function clipPlanes(aspect,scale,viewmodel=false){
+   if(viewmodel)return [.012,5]
+   return [Math.min(.135,.18/Math.hypot(1,aspect/scale,1/scale)),85]
+ }
+ function init(canvas){
+   const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
+   if(!gl)throw Error('WebGL 2 unavailable. Open this file in Chrome with graphics acceleration enabled.')
+   function program(v,f){
+     const p=gl.createProgram()
+     for(let [kind,code] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){
+       const sh=gl.createShader(kind);gl.shaderSource(sh,code);gl.compileShader(sh)
+       if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
+       gl.attachShader(p,sh)
+     }
+     gl.linkProgram(p)
+     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p))
+     return p
+   }
+   const main=program(vertex,frag),sky=program(skyV,skyF),depth=program(vertex,'#version 300 es\nprecision highp float; void main(){}')
+   function batch(){
+      let vao=gl.createVertexArray(),buf=gl.createBuffer(),n=0
+      gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf)
+      for(let i=0;i<4;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,12*i)}
+      return {load(mesh,stat=false){gl.bindBuffer(gl.ARRAY_BUFFER,buf);const data=mesh.packed();gl.bufferData(gl.ARRAY_BUFFER,data,stat?gl.STATIC_DRAW:gl.STREAM_DRAW);n=data.length/10},
+        draw(){gl.bindVertexArray(vao);gl.drawArrays(gl.TRIANGLES,0,n)}}
+   }
+   const arena=batch(),actors=batch(),view=batch()
+   let loaded=-1
+   const loc=(p,name)=>gl.getUniformLocation(p,name)
+   let tex=gl.createTexture(),fb=gl.createFramebuffer()
+   gl.bindTexture(gl.TEXTURE_2D,tex)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
+   for(let [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,tex,0)
+   gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)
+   // Reuse the same GPU buffers and shadow texture on rotation. Fill unused
+   // light slots so a previous arena cannot leave phantom lamps behind.
+   function changeMap(){
+     const mesh=new Mesh()
+     Arena.build(mesh);arena.load(mesh,true)
+     gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
+     gl.enable(gl.DEPTH_TEST);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT)
+     gl.useProgram(depth);gl.uniform1i(loc(depth,'pass'),1);arena.draw()
+     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+     loaded=Arena.index
+     gl.useProgram(sky);gl.uniform1i(loc(sky,'theme'),loaded)
+     gl.useProgram(main);gl.uniform1i(loc(main,'theme'),loaded)
+     const lamps=new Float32Array(48)
+     Arena.lights.slice(0,12).forEach((l,i)=>lamps.set([l.x,l.y,l.z,l.r],4*i))
+     gl.uniform4fv(loc(main,'lights[0]'),lamps)
+   }
+   function draw(cam,entities,weapon,t,players,flash,fov,weaponFov=64,adsFov){
+     if(loaded!==Arena.index)changeMap()
+     const aspect=canvas.width/canvas.height
+     gl.viewport(0,0,canvas.width,canvas.height)
+     function camera(p,c,angle,viewmodel=false){
+       gl.useProgram(p)
+       const {x,y,z,yaw:a,pitch:b,roll:r=0}=c
+       gl.uniform3f(loc(p,'eye'),x,y,z)
+       gl.uniform3fv(loc(p,'dir'),rotate([0,0,1],a,-b,r))
+       gl.uniform3fv(loc(p,'rightV'),rotate([1,0,0],a,-b,r))
+       gl.uniform3fv(loc(p,'upV'),rotate([0,1,0],a,-b,r))
+       let scale=1/Math.tan(angle*PI/360)
+       gl.uniform2f(loc(p,'scale'),scale/aspect,scale);gl.uniform1f(loc(p,'time'),t)
+       if(p===main){
+         const [near,far]=clipPlanes(aspect,scale,viewmodel)
+         gl.uniform2f(loc(p,'depthRange'),(far+near)/(far-near),2*near*far/(far-near))
+       }
+     }
+     gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST)
+     camera(sky,cam,fov);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3)
+     gl.enable(gl.DEPTH_TEST);camera(main,cam,fov)
+     gl.uniform1i(loc(main,'pass'),0)
+     gl.uniform4fv(loc(main,'flash'),flash)
+     gl.uniform4fv(loc(main,'feet[0]'),Array.from({length:4},(_,i)=>players[i]?[players[i].x,players[i].y,players[i].z,1]:[0,0,0,0]).flat())
+     arena.draw();actors.load(entities);actors.draw()
+     if(weapon){
+       gl.clear(gl.DEPTH_BUFFER_BIT);camera(main,{x:0,y:0,z:0,yaw:0,pitch:0},adsFov??weaponFov,true)
+       gl.uniform1i(loc(main,'pass'),2);view.load(weapon);view.draw()
+     }
+   }
+   return draw
+ }
+ return {Mesh,init,rotate,add,sub,mul,unit,cross,clipPlanes}
+})()

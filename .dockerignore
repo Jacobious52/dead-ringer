@@ -1,0 +1,7 @@
+*
+!src/
+!src/*.js
+!src/shell.html
+!build.cjs
+!server.cjs
+!Dockerfile

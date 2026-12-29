@@ -1,0 +1,381 @@
+// Rivals produce exactly the same input packet as a human. No changes to player
+// state, ammunition, movement rules, damage, cooldowns or hit registration.
+const Bots = (() => {
+  const hypot = Math.hypot;
+  const clamp = (value, limit = 1) => Math.max(-limit, Math.min(limit, value));
+  const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
+  const distance = (a,b) => hypot(a.x-b.x,a.z-b.z);
+  const eye = p => ({x:p.x,y:p.y+p.eye,z:p.z});
+
+  // Bell Foundry has solid galleries. Bake a single walkable height per column
+  // with clearance for the player and a margin for rounding corners. Steps up
+  // are limited by the controller, but walking off a ledge is fine.
+  function bake(boxes) {
+    const size = .5, radius = .43, step = .47;
+    const extent = Math.ceil(Math.max(...boxes.map(b => Math.max(Math.abs(b.x)+b.w/2, Math.abs(b.z)+b.d/2))) / size) + 2;
+    const width = extent*2+1, n = width*width;
+    const heights = new Float32Array(n).fill(-Infinity);
+    const edge = Array.from({length:n}, () => []);
+    const X = i => (i%width-extent)*size;
+    const Z = i => (Math.floor(i/width)-extent)*size;
+    const index = p => Math.round(p.x/size)+extent+width*(Math.round(p.z/size)+extent);
+    for (const b of boxes) {
+      if (b.y-b.h/2 > 5) continue;
+      const rx = b.w/2+radius, rz = b.d/2+radius;
+      for (let z=Math.ceil((b.z-rz)/size); z<=(b.z+rz)/size; ++z)
+        for (let x=Math.ceil((b.x-rx)/size); x<=(b.x+rx)/size; ++x) {
+          const i = x+extent + (z+extent)*width;
+          heights[i] = Math.max(heights[i],b.y+b.h/2);
+        }
+    }
+    for (let i=0; i<n; ++i) {
+      if (!isFinite(heights[i])) continue;
+      for (const dz of [-width,0,width]) for (const dx of [-1,0,1]) {
+        const j = i+dx+dz;
+        if (i===j || !isFinite(heights[j]) || heights[j]>heights[i]+step) continue;
+        if (dx && dz && Math.max(heights[i+dx],heights[i+dz])>heights[i]+step) continue;
+        edge[i].push(j);
+      }
+    }
+    function nearest(p) {
+      const base = index(p);
+      let best = base, min = Infinity;
+      for (let z=-2; z<=2; ++z) for (let x=-2; x<=2; ++x) {
+        const j = base+z*width+x;
+        if (!edge[j]?.length) continue;
+        const d = (X(j)-p.x)**2+(Z(j)-p.z)**2 + (heights[j]-p.y)**2*2;
+        if (d<min) { best=j; min=d; }
+      }
+      return best;
+    }
+
+    // One bounded flood for all targets. Reuse storage across bots.
+    const queue = new Int32Array(n), cost = new Int32Array(n), parent = new Int32Array(n);
+    function flood(p) {
+      const start=nearest(p);
+      cost.fill(-1);
+      cost[start]=0;
+      queue[0]=start;
+      let end=1;
+      for(let k=0; k<end; ++k) {
+        const i=queue[k];
+        for(const j of edge[i] ?? []) if(cost[j]<0) {
+          cost[j]=cost[i]+1;
+          parent[j]=i;
+          queue[end++]=j;
+        }
+      }
+    }
+    function range(p) {
+      const c = cost[nearest(p)];
+      return c>=0 ? c*size : Infinity;
+    }
+    function clear(p,dx,dz) {
+      const steps = Math.max(1,Math.ceil(hypot(dx,dz)/.19));
+      let y=p.y;
+      for(let i=1; i<=steps; ++i) {
+        const h = heights[index({x:p.x+dx*i/steps,z:p.z+dz*i/steps})];
+        if (!isFinite(h) || h>y+step) return false;
+        y=h;
+      }
+      return true;
+    }
+    function steer(p,dest) {
+      const start=nearest(p);
+      let i=nearest(dest);
+      if (cost[i]<=0) return dest;
+      while(cost[i]>7) i=parent[i];
+      while(cost[i]>1 && !clear({x:X(start),y:heights[start],z:Z(start)},X(i)-X(start),Z(i)-Z(start))) i=parent[i];
+      return {x:X(i),z:Z(i)};
+    }
+    // Build approach points on both sides of solid cover, using the same
+    // clearance grid as the route finder. The flood filters unreachable ones.
+    const corners=[], used=new Set();
+    for(const box of boxes) {
+      if(box.h<1.35 || box.h>5 || box.w<1 || box.d<1)continue;
+      for(const side of [-1,1]) for(const end of [-1,1]) for(const front of [true,false]) {
+        const x=box.x+side*(box.w/2+(front?-.57:.92));
+        const z=box.z+end*(box.d/2+(front?.92:-.57));
+        const i=index({x,z});
+        if(used.has(i)||!edge[i]?.length||heights[i]>=box.y+box.h/2-1.26)continue;
+        used.add(i);
+        corners.push({x:X(i),y:heights[i],z:Z(i),index:i});
+      }
+    }
+    function cover(p,foe,reach) {
+      let best=Infinity, dest=null;
+      const from=eye(foe);
+      for(const point of corners) {
+        const path=cost[point.index]*size;
+        if(path<1.5||path>10)continue;
+        const range=distance(foe,point);
+        if(range<5)continue;
+        const score=path+.38*Math.abs(range-reach)+Math.max(0,distance(foe,p)-range);
+        if(score>=best || Sim.visible(from,{...point,y:point.y+1.5}))continue;
+        dest=point; best=score;
+      }
+      return dest;
+    }
+    function flank(p,focus,reach,sign) {
+      // Peek from a new angle. Only use the last position we observed.
+      const from={...focus,y:focus.y+1.35}, yaw=Math.atan2(p.x-focus.x,p.z-focus.z);
+      let best=Infinity,dest=null;
+      for(const angle of [.55,-.55,.92,-.92,.28,-.28]){
+        const a=yaw+angle*sign;
+        const range=Math.max(5,Math.min(distance(p,focus),reach+2));
+        const i=nearest({x:focus.x+range*Math.sin(a),y:p.y,z:focus.z+range*Math.cos(a)});
+        const path=cost[i]*size;
+        if(path<2||path>10)continue;
+        const candidate={x:X(i),z:Z(i),y:heights[i]};
+        const score=path+Math.abs(Math.abs(angle)-.65)*5;
+        if(score>=best||!Sim.visible(from,{...candidate,y:candidate.y+1.5}))continue;
+        dest=candidate;best=score;
+      }
+      return dest;
+    }
+    return {flood,range,clear,steer,cover,flank};
+  }
+
+  const levels = [
+    {turn:3.3, reaction:.83, spread:.154, lead:.28, rest:.83, dodge:.6, lag:.19, opening:3.1},
+    {turn:5.3, reaction:.52, spread:.095, lead:.65, rest:.40, dodge:.92, lag:.145, opening:2.65},
+    {turn:8.8, reaction:.31, spread:.049, lead:.87, rest:.15, dodge:1, lag:.084, opening:2.10}
+  ];
+  let nav;
+  const paths=new Map();
+  function route(){
+    if(!paths.has(Arena.index))paths.set(Arena.index,bake(Arena.boxes));
+    nav=paths.get(Arena.index);
+  }
+  function create(difficulty=1) {
+    route();
+    return {skill:levels[difficulty] ?? levels[1], round:0};
+  }
+  function reset(b,s,id) {
+    Object.assign(b,{round:s.round,id,scan:0,target:-1,seen:-1,focus:null,goal:null,
+      memory:0,patrolTime:0,patrol:null,gun:null,cover:null,retreat:0,health:100,regroup:0,flank:null,flankTime:0,peek:0,burst:0,pressure:0,
+      favorite:['rocket','shotgun','gravity','sword','pistol'][Math.floor(Math.random()*5)],
+      sign:id%2?1:-1,strafeTime:0,attackTime:b.skill.opening,evadeTime:1.5,slideTime:0,
+      grabTime:0,noiseTime:0,yawError:0,pitchError:0,stuck:0,swapTime:0,escape:0});
+  }
+
+  // Perception samples opponents at intervals. Hear nearby footsteps through
+  // cover, keep a short last-seen memory and otherwise search pickup locations.
+  function senses(b,s,p) {
+    let target=null, best=Infinity, heard=null, earshot=22;
+    const head=eye(p);
+    b.pressure=0;
+    for (const q of s.players) {
+      if (q.id===p.id || q.hp<=0 || (s.teams&&q.team===p.team)) continue;
+      const dx=q.x-p.x,dz=q.z-p.z, d=hypot(dx,dz);
+      if (d<earshot && (hypot(q.vx,q.vz)>2 || q.cd>.05 || d<5)) {
+        heard={x:Math.round(q.x/2)*2,z:Math.round(q.z/2)*2,y:q.y};
+        earshot=d;
+      }
+      if (d>4 && q.id!==b.target && dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw)<d*.15) continue;
+      if (!Sim.visible(head,eye(q))) continue;
+      b.pressure++;
+      const score=d+(q.id===b.target?-4:0)+q.hp*.016;
+      if (score<best) {target=q; best=score;}
+    }
+    if (target) {
+      if (b.seen!==target.id) b.attackTime=Math.max(b.attackTime,b.skill.reaction*(.85+Math.random()*.3));
+      b.seen=b.target=target.id;
+      b.focus={x:target.x,y:target.y,z:target.z};
+      b.memory=2.4;
+    } else {
+      b.target=-1;
+      if (b.memory<2.1) b.seen=-1;
+      if (heard && !(b.memory>2)) {b.focus=heard; b.memory=1.4;}
+      if (b.memory<=0 || (b.focus && distance(p,b.focus)<1.5)) b.focus=null;
+    }
+    return target;
+  }
+
+  function decide(b,s,p) {
+    const foe = senses(b,s,p);
+    const unarmed = p.weapon==='fists' || p.ammo===0;
+    nav.flood(p);
+    let gun=null, best=Infinity;
+    for (const g of s.pickups) {
+      if (g.ammo===0 || (!unarmed && (g.type===p.weapon || g.type===p.backup))) continue;
+      const d = nav.range(g);
+      const score=d - (g.type===b.favorite && !unarmed ? 14 : 0) - (g===b.gun ? 2 : 0);
+      if (score<best) {gun=g; best=score;}
+    }
+    const needsGun = unarmed && (p.backup==='fists' || p.backupAmmo===0);
+    const upgrade = p.backup==='fists' || (p.ammo>0 && p.ammo<=2);
+    const space = !foe || distance(p,foe)>6;
+    b.gun = gun && (needsGun || (upgrade && space && best<9 && b.favorite!==p.weapon)) ? gun : null;
+    if (!b.patrol || distance(p,b.patrol)<2 || b.patrolTime<=0) {
+      const locations = [...Arena.pickups,...Arena.spawns].filter(q=>nav.range(q)<Infinity && distance(p,q)>6);
+      b.patrol=locations[Math.floor(Math.random()*locations.length)] || Arena.spawns[0];
+      b.patrolTime=4;
+    }
+    // When wounded, outnumbered or between bursts, break line of sight
+    // and peek from another angle. Do not abandon a close blade engagement.
+    const reach=spacing[p.weapon];
+    if(b.flank && (b.flankTime<=0 || distance(p,b.flank)<1)) b.flank=null;
+    if(needsGun||reach<3){
+      b.cover=null;b.flank=null;b.peek=0;
+    }
+    if(b.cover && (distance(p,b.cover)<.93 || b.retreat<=0)){
+      b.cover=null;
+      b.peek=.24+Math.random()*.17;
+      b.flank=b.focus&&nav.flank(p,b.focus,reach,b.sign);
+      b.flankTime=1.6;
+      b.slideTime=0;
+    }
+    const hurt=p.hp<b.health;
+    // Avoid running away from a finishing shot or abandoning a chosen
+    // pickup on the first sighting of two opponents.
+    const pressured=b.pressure>=2 && !b.gun && b.burst>0;
+    if(foe && reach>=3 && !needsGun && b.regroup<=0 && foe.hp>22 &&
+        (hurt||pressured||b.burst>=3)){
+      b.cover=nav.cover(p,foe,reach);
+      b.flank=null;
+      b.regroup=b.cover?2.7:.7;
+      b.burst=0;
+      if(b.cover){
+        b.retreat=1.52;
+        b.slideTime=.34;
+        b.evadeTime=1.1;
+      }else if(hurt) b.evadeTime=0;
+    }
+    b.health=p.hp;
+    const goal = b.cover || b.flank || b.gun || b.focus || b.patrol;
+    b.goal=nav.steer(p,goal);
+    b.clear=!!foe && nav.clear(p,foe.x-p.x,foe.z-p.z);
+  }
+
+  const spacing = {fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3};
+  function suitability(weapon,range,foe,favorite) {
+    const preferred=weapon===favorite;
+    switch(weapon){
+      case 'sword': return range<4?10:range<8?7:range<15?(preferred?6:5):1;
+      case 'shotgun': return range<5?9:range<9?7:range<14?(preferred?6:5):1;
+      case 'rocket': return range<5?0:foe.guard?2:range<18?8:4;
+      case 'gravity': return range>14.9?1:foe.guard||foe.weapon==='sword'?9:range<10?7:5;
+      case 'pistol': return range<5?4:range<10?5:6;
+      default: return 0;
+    }
+  }
+  function duel(b,p,q,d,out,turn) {
+    const w=p.weapon, skill=b.skill;
+    const close = w==='sword' || w==='fists';
+    const ready = b.attackTime<=0 && (close || (!b.cover && b.peek<=0 && !p.slide));
+    // Track a little behind a moving target, compensate for rocket flight time.
+    const lead = w==='rocket'?Math.min(d/Sim.stats.rocket.speed,.8)*skill.lead : close ? 0 : -skill.lag;
+    const dx=q.x-p.x+q.vx*lead,dz=q.z-p.z+q.vz*lead;
+    // Skilled rivals occasionally line up a helmet shot. They still miss due
+    // to turn limits, tracking lag and aim error, just as for a body shot.
+    const helmet=w==='pistol'&&skill.lead>.8&&d<11&&b.sign>0;
+    const height=helmet?(q.slide?1.3:1.62):q.eye*(w==='rocket'&&d>5?.19:.72);
+    const dy=q.y+height-p.y-p.eye-clamp(q.vy*skill.lag,.6);
+    const yaw = Math.atan2(dx,dz)+b.yawError;
+    const pitch = Math.atan2(dy,hypot(dx,dz))+b.pitchError;
+    out.yaw = p.yaw + clamp(wrap(yaw-p.yaw),turn);
+    out.pitch = p.pitch + clamp(pitch-p.pitch,turn);
+    const lined = Math.abs(wrap(yaw-out.yaw))<(close?.54:.12) && Math.abs(pitch-out.pitch)<.25;
+    const canSwap = p.backup!=='fists' && p.backupAmmo!==0;
+    // Prefer a new weapon only when the advantage is decisive to avoid
+    // oscillating between slots near the boundary of two effective ranges.
+    if(canSwap && (p.ammo===0 || suitability(p.backup,d,q,b.favorite)>suitability(w,d,q,b.favorite)+1))out.swap=true;
+    if (w==='sword' && d>3.3 && d<12 && b.sign>0 && q.weapon!=='fists') out.alt=true;
+    out.aim=skill.lead>.5&&d>6&&lined&&!b.cover&&(w==='shotgun'||w==='pistol');
+    if(w==='sword'&&lined&&d<3.6&&skill.lead>.5&&b.sign>0&&!p.counter&&
+       q.swing&&!q.swing.blocked&&q.swing.t>=skill.lag&&q.swing.t<q.swing.windup+q.swing.active){
+      out.alt=true;
+      return;
+    }
+    if (!ready || !lined || p.cd>0 || out.swap) return;
+    if (w==='rocket' && d<4.8) return;
+    const range = close ? (w==='fists'?2:3.28) : (w==='gravity'?14.9:w==='shotgun'?14:50);
+    if (d>range) return;
+    b.burst++;
+    if ((w==='shotgun' && d<4.3 && p.ammo>=2 && Math.random()<.27) ||
+        (w==='gravity' && d>9 && b.sign>0)) out.alt=true;
+    else {out.alt=false; out.fire=true;}
+    const rest=skill.rest*(.7+Math.random());
+    b.attackTime=Sim.stats[w].cd+(w==='sword' ? Math.min(.38,rest) : rest);
+  }
+
+  function think(b,s,id,dt=1/60) {
+    Arena.select(s.map);route();
+    const p=s.players[id];
+    const out={forward:0,strafe:0,yaw:p.yaw,pitch:p.pitch,jump:false,slide:false,fire:false,alt:false,use:false,swap:false};
+    if (s.phase!=='live' || p.hp<=0) return out;
+    if (b.round!==s.round || b.id!==id) reset(b,s,id);
+    for (const key of timers) b[key]-=dt;
+    if (b.strafeTime<=0) {
+      b.strafeTime=.55+Math.random()*.83;
+      b.sign*=-1;
+    }
+    if (b.noiseTime<=0) {
+      b.noiseTime=.12+Math.random()*.18;
+      b.yawError=(Math.random()*2-1)*b.skill.spread;
+      b.pitchError=(Math.random()*2-1)*b.skill.spread*.7;
+    }
+    if (b.scan<=0) {
+      b.scan=.095+Math.random()*.04;
+      decide(b,s,p);
+    }
+    const q=s.players[b.target];
+    const d=q?distance(p,q):Infinity;
+    const turn = b.skill.turn*dt;
+    let dx=b.goal.x-p.x, dz=b.goal.z-p.z;
+    if (b.gun && distance(p,b.gun)<1.27 && Math.abs(p.y-b.gun.y)<1.25 && b.grabTime<=0) {
+      out.use=true;
+      b.grabTime=.6;
+    }
+    if ((p.ammo===0 || p.weapon==='fists') && p.backupAmmo!==0 && p.backup!=='fists') out.swap=true;
+    if (q && q.hp>0 && Sim.visible(eye(p),eye(q))) {
+      duel(b,p,q,d,out,turn);
+      // Circle strafe in lanes, route around walls or up stairs when needed.
+      if (!b.gun && !b.cover && !b.flank && (b.clear || (d<14 && ['pistol','rocket','shotgun'].includes(p.weapon)))) {
+        const reach=spacing[p.weapon] || 4;
+        const push=clamp((d-reach)/Math.min(2,reach));
+        let side=b.sign*b.skill.dodge*(Math.abs(push)>.8?.23:1);
+        const x=(q.x-p.x)/Math.max(d,.01),z=(q.z-p.z)/Math.max(d,.01);
+        dx=x*push+z*side; dz=z*push-x*side;
+        if (!nav.clear(p,dx*1.4,dz*1.4)) {
+          dx=x*Math.max(0,push)-z*side; dz=z*Math.max(0,push)+x*side;
+          if(nav.clear(p,dx*1.4,dz*1.4)) {
+            b.sign*=-1;
+            b.strafeTime=.6;
+          } else {dx=b.goal.x-p.x; dz=b.goal.z-p.z;}
+        }
+      }
+      if (p.ground && b.evadeTime<=0 && d>3 && !b.gun && !b.cover) {
+        if (Math.random()<.48) out.jump=true;
+        else b.slideTime=.35;
+        b.evadeTime=1.2+Math.random()*2.4;
+      }
+    } else {
+      const facing=b.focus && (b.cover||b.flank||b.peek>0) ? b.focus : b.goal;
+      const yaw=Math.atan2(facing.x-p.x,facing.z-p.z);
+      out.yaw=p.yaw+clamp(wrap(yaw-p.yaw),turn);
+      out.pitch=p.pitch+clamp(-p.pitch,turn);
+    }
+    if(b.peek>0 && !q && !b.gun)dx=dz=0;
+    if (out.swap && b.swapTime>0) out.swap=false;
+    if (out.swap) b.swapTime=.88;
+    if (hypot(p.vx,p.vz)<1.2 && hypot(dx,dz)>.3) b.stuck+=dt;
+    else b.stuck=0;
+    if (b.stuck>.33) {
+      b.escape=.22;
+      b.stuck=0;
+      out.jump=true;
+      b.scan=0;
+    }
+    if (b.escape>0) [dx,dz]=[dx+dz*b.sign,dz-dx*b.sign];
+    const len=Math.max(.5,hypot(dx,dz));
+    const cos=Math.cos(out.yaw),sin=Math.sin(out.yaw);
+    out.forward=(dx*sin+dz*cos)/len;
+    out.strafe=(dx*cos-dz*sin)/len;
+    out.slide=b.slideTime>0;
+    return out;
+  }
+  const timers=['scan','memory','attackTime','strafeTime','patrolTime','evadeTime','slideTime','grabTime','noiseTime','swapTime','escape','regroup','retreat','flankTime','peek'];
+  return {create,think};
+})();

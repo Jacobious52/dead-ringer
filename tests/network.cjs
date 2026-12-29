@@ -1,0 +1,269 @@
+// Exercise the real online client, request handler, room and fixed-step server.
+// The only substitution is an in-memory pipe in place of TCP.
+const {createLobby,handler}=require('../server.cjs');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {EventEmitter}=require('node:events');
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const src=['arena','sim','online'].map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n');
+
+function harness(t){
+  const lobby=createLobby(2), request=handler(lobby), streams=[], clients=[], requests=[];
+  class Reply extends EventEmitter{
+    writeHead(code){this.code=code;return this;}
+    write(body){this.packet=JSON.parse(body.slice(6));this.onmessage?.({data:body.slice(6)});}
+    end(body){if(body)this.write(body);this.writableEnded=true;}
+    close(){this.emit('close');}
+  }
+  function send(url,packet,res=new Reply()){
+    const req=Object.assign(new EventEmitter(),{headers:{},url,method:packet?'POST':'GET',setEncoding(){}});
+    request(req,res);
+    if(packet){req.emit('data',JSON.stringify(packet));req.emit('end');}
+    return res;
+  }
+  class Stream extends Reply{
+    constructor(url){
+      super();this.url=url;streams.push(this);
+      queueMicrotask(()=>send(url,null,this));
+    }
+  }
+  async function post(url,options){
+    const packet=JSON.parse(options.body);
+    requests.push({url,packet});
+    const status=send(url,packet).code;
+    return {status,ok:status===204};
+  }
+  const Online=new Function('EventSource','fetch',src+'\nreturn Online')(Stream,post);
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  async function add(code,opts){
+    const c={events:[],resets:0};
+    c.net=Online.connect((state,events,id,humans,reset)=>{
+      Object.assign(c,{state,id,humans});c.events.push(...events);
+      if(reset)c.resets++;
+    },assert.fail,code,opts);
+    c.source=streams.at(-1);clients.push(c);
+    await flush();
+    return c;
+  }
+  async function play(ticks,command){
+    for(let n=0;n<ticks;n++){
+      for(const c of clients)c.net.tick(command(c,n));
+      lobby.advance();await flush();
+    }
+  }
+  t.after(()=>clients.forEach(c=>c.net.close()));
+  return {lobby,send,streams,requests,add,play};
+}
+
+test('case-insensitive rooms isolate scores, inputs and streams, clean up and enforce capacity',async t=>{
+  const {lobby,add,play,send}=harness(t);
+  const a=await add('ABC123'),b=await add('abc123'),other=await add('WEST');
+  await play(22,c=>({forward:c===other?0:1,yaw:c.state.players[c.id].yaw}));
+  assert.equal(lobby.size,2);
+  assert.deepEqual(a.humans,[0,1]);assert.deepEqual(b.humans,[0,1]);assert.deepEqual(other.humans,[0]);
+  assert.equal(a.state.players[0].weapon,'pistol');
+  assert.equal(other.state.players[0].weapon,'fists');
+  assert.equal(send('/input?room=WEST',{token:a.source.packet.token,seq:90,input:{fire:true}}).code,403);
+  assert.match(send('/events?room=EXTRA').packet.error,/limit/);
+  for(const bad of ['?room=','?room=a/b','?room=abc&room=def','?room=1234567890123'])assert.equal(send('/events'+bad).code,400);
+  a.net.close();b.net.close();assert.equal(lobby.size,1);
+  const fresh=await add('ABC123');assert.equal(fresh.state.elapsed,0);
+  other.net.close();fresh.net.close();assert.equal(lobby.size,0);
+});
+test('out-of-order button presses survive and a blocked stream receives each impact once',async t=>{
+  const {lobby,send}=harness(t);
+  const a=send('/events'),b=send('/events');
+  const {token,epoch}=a.packet;
+  const press=(seq,held)=>send('/input',{token,seq,epoch,input:{jump:held},presses:{jump:1}});
+  b.writableNeedDrain=true;
+  press(2,false);press(1,true);
+  for(let i=0;i<3;i++)lobby.advance();
+  assert.ok(a.packet.state.players[0].vy>0);
+  assert.equal(a.packet.events.filter(e=>e.id===0&&e.type==='jump').length,1);
+  b.writableNeedDrain=false;
+  for(let i=0;i<3;i++)lobby.advance();
+  assert.equal(b.packet.events.filter(e=>e.id===0&&e.type==='jump').length,1);
+  for(let i=0;i<3;i++)lobby.advance();
+  assert.equal(b.packet.events.filter(e=>e.id===0&&e.type==='jump').length,0);
+  a.close();b.close();
+});
+test('two clients recover from a temporary stream failure with no inherited trigger state',async t=>{
+  const {add,streams,play}=harness(t);
+  const a=await add('TEST'),b=await add('TEST');
+  await play(3,c=>({fire:c===a}));
+  assert.equal(a.net.status().phase,'live');assert.equal(a.net.status().humans,2);
+  assert.ok(Number.isFinite(a.net.status().rtt));
+  a.source.onerror();
+  assert.equal(a.net.status().phase,'reconnecting');
+  await play(3,()=>({}));assert.deepEqual(b.humans,[1]);
+  await new Promise(resolve=>setTimeout(resolve,540));
+  assert.equal(a.net.status().phase,'live');
+  assert.equal(a.id,0);assert.equal(a.resets,2);
+  assert.notEqual(a.source.packet.token,streams.at(-1).packet.token);
+  a.events=[];
+  await play(36,()=>({}));
+  assert.equal(a.events.some(e=>e.id===0&&e.type==='shoot'),false);
+});
+test('four simultaneous clients agree on aimed fire, death events, scoring and respawn',async t=>{
+  const {add,play,send}=harness(t);
+  const users=await Promise.all(Array.from({length:4},()=>add('DUEL')));
+  const [a,b]=users;
+  const {epoch,token}=a.source.packet;
+  await play(72,c=>({forward:1,yaw:c.state.players[c.id].yaw}));
+  assert.ok(users.every(c=>c.state.players[c.id].weapon==='pistol'));
+  await play(20,c=>({aim:true,yaw:c.state.players[c.id].yaw}));
+  assert.ok(users.every(c=>c.state.players.every(p=>p.aim===1)));
+  await play(180,c=>{
+    if(c!==a)return {};
+    const p=a.state.players[0],q=a.state.players.find(q=>q.id&&q.hp);
+    if(!q)return {};
+    return {fire:true,aim:true,yaw:Math.atan2(q.x-p.x,q.z-p.z),pitch:.01};
+  });
+  const deaths=a.events.filter(e=>e.type==='death');
+  assert.equal(deaths.length,3);
+  assert.equal(a.state.phase,'end');
+  for(const c of users){
+    assert.deepEqual(c.events.filter(e=>e.type==='death'),deaths);
+    for(const e of deaths){
+      assert.ok(e.impulse.y>0);
+      assert.deepEqual(c.state.players[e.target].death.impulse,e.impulse);
+    }
+    assert.equal(c.state.players[0].score,1);
+  }
+  await play(170,()=>({}));
+  assert.equal(b.state.round,2);
+  assert.ok(users.every(c=>c.state.players.every(p=>p.hp===100)));
+  send('/input?room=DUEL',{token,epoch,seq:5000,input:{jump:true}});
+  await play(3,()=>({}));
+  assert.equal(b.state.players[0].vy,0);
+  assert.ok(a.source.packet.ack<5000);
+});
+
+// Include Node's HTTP encoder and parser in the test. The duplex stream pair
+// carries HTTP/1.1 bytes both ways without requiring permission to bind a port.
+const {duplexPair}=require('node:stream');
+test('HTTP streams share one arena and deliver actual POST input to both clients',
+  {skip:!duplexPair,timeout:5000},async t=>{
+    const http=require('node:http');
+    const lobby=createLobby(),server=http.createServer(handler(lobby));
+    const sockets=[];
+    function createConnection(){
+      const [a,b]=duplexPair();
+      sockets.push(a,b);server.emit('connection',b);return a;
+    }
+    t.after(()=>{for(const s of sockets)s.destroy();server.close();});
+    const options=path=>({path:path+'?room=wire42',createConnection,headers:{host:'localhost:8080',origin:'http://localhost:8080'}});
+    const connect=()=>new Promise((resolve,reject)=>{
+      http.get(options('/events'),res=>{
+        assert.equal(res.statusCode,200);
+        assert.equal(res.headers['content-type'],'text/event-stream');
+        resolve(res[Symbol.asyncIterator]());
+      }).on('error',reject);
+    });
+    const read=async stream=>{
+      const {value}=await stream.next();
+      assert.match(value.toString(),/^data: .*\n\n$/);
+      return JSON.parse(value.toString().slice(6));
+    };
+    const streams=await Promise.all([connect(),connect()]);
+    const [a,b]=await Promise.all(streams.map(read));
+    assert.notEqual(a.token,b.token);
+    const move=packet=>new Promise((resolve,reject)=>{
+      const req=http.request({...options('/input'),method:'POST'},res=>{
+        res.resume();resolve(res.statusCode);
+      });
+      req.on('error',reject);
+      req.end(JSON.stringify({token:packet.token,epoch:packet.epoch,seq:1,input:{forward:1,jump:true}}));
+    });
+    assert.deepEqual(await Promise.all([move(a),move(b)]),[204,204]);
+    for(let i=0;i<3;i++)lobby.advance();
+    const [one,two]=await Promise.all(streams.map(read));
+    assert.deepEqual(one.state,two.state);
+    assert.deepEqual(one.humans,[0,1]);
+    assert.ok(one.state.players.slice(0,2).every(p=>p.vy>0));
+  });
+test('dash tap and direction survive when release arrives before the press',async t=>{
+ const {lobby,send}=harness(t)
+ const a=send('/events'),b=send('/events')
+ const {token,epoch}=a.packet
+ const cmd={token,epoch,presses:{slide:1},evadeInput:{forward:0,strafe:-1}}
+ send('/input',{...cmd,seq:2,input:{slide:false}})
+ send('/input',{...cmd,seq:1,input:{slide:true,strafe:-1}})
+ for(let i=0;i<3;i++)lobby.advance()
+ assert.equal(b.packet.state.players[0].evade,'left')
+ assert.equal(a.packet.events.filter(e=>e.type==='dash').length,1)
+ assert.deepEqual(a.packet.events,b.packet.events)
+ a.close();b.close()
+})
+test('four peers see the same launcher blast, health cost and rocket jump',async t=>{
+  const {add,play}=harness(t);
+  const users=await Promise.all(Array.from({length:4},()=>add('PRESSURE')));
+  const [a]=users;
+  const move=async(x,z,n)=>play(n,c=>{
+    if(c!==a)return {};
+    const p=c.state.players[c.id],dx=x-p.x,dz=z-p.z;
+    return {forward:Math.hypot(dx,dz)>.4?1:0,yaw:Math.atan2(dx,dz),use:p.weapon==='pistol'};
+  });
+  await move(-1.6,-12,100);
+  await move(-1.6,-3,84);
+  await move(3,-2.95,46);
+  assert.equal(a.state.players[0].weapon,'rocket');
+  await play(10,c=>c===a?{fire:true,pitch:-1.55}:{});
+  for(const c of users){
+    assert.equal(c.events.filter(e=>e.type==='boom').length,1);
+    assert.deepEqual(c.events,a.events);
+    assert.ok(c.state.players[0].vy>12&&c.state.players[0].hp<100);
+    assert.equal(c.state.players[0].hp,a.state.players[0].hp);
+  }
+});
+test('HTTPS lobbies isolate rules, transfer host and start together with mixed teams',async t=>{
+ const {send,lobby}=harness(t)
+ const a=send('/events?room=ICE&lobby=1&mode=teams&name=Snow&loot=wild&map=1&skill=2')
+ const b=send('/events?room=ICE&lobby=1&name=Ash')
+ const c=send('/events?room=LAVA&lobby=1&map=2&name=Fire')
+ const play=n=>{while(n-->0)lobby.advance()}
+ play(42)
+ assert.equal(a.packet.state.elapsed,0)
+ assert.equal(a.packet.state.phase,'lobby')
+ assert.deepEqual(b.packet.state.names,['SNOW','ASH','',''])
+ assert.equal(b.packet.state.level,2)
+ assert.equal(b.packet.state.map,1)
+ assert.equal(b.packet.state.gear.length,6)
+ assert.equal(c.packet.state.map,2)
+ assert.equal(c.packet.state.teams,false)
+ assert.deepEqual(a.packet.state.players.map(p=>p.team),[0,1,0,1])
+ const start=(code,res)=>send('/input?room='+code,{token:res.packet.token,seq:1,begin:true,input:{}}).code
+ assert.equal(start('ICE',b),403)
+ a.close();play(6)
+ assert.equal(b.packet.state.host,1)
+ assert.equal(start('ICE',b),204)
+ assert.equal(start('LAVA',c),204)
+ play(30)
+ assert.equal(b.packet.state.phase,'countdown')
+ play(210)
+ assert.equal(b.packet.state.phase,'live')
+ assert.equal(b.packet.state.map,1)
+ assert.equal(c.packet.state.map,2)
+ for(const p of b.packet.state.players)assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.z))
+})
+test('live online clients can host, wait and start from an invite',async t=>{
+ const {add,play}=harness(t)
+ const settings={lobby:1,mode:'teams',loot:'wild',skill:1,map:'rotate'}
+ const a=await add('CROWN',{...settings,name:'HOST'})
+ const b=await add('CROWN',{...settings,name:'RIVAL'})
+ await play(12,()=>({fire:true}))
+ assert.equal(a.state.phase,'lobby')
+ b.net.begin()
+ await play(6,()=>({}))
+ assert.equal(a.state.phase,'lobby')
+ a.net.begin()
+ await play(195,()=>({}))
+ assert.equal(a.state.phase,'live')
+ assert.equal(b.state.teams,true)
+ assert.equal(a.state.rotate,true)
+ assert.equal(a.state.wild,true)
+ assert.deepEqual(a.state.names,b.state.names)
+ await play(22,()=>({forward:1}))
+ assert.equal(b.state.players[1].weapon,'pistol')
+})

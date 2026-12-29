@@ -1,0 +1,102 @@
+const {readFileSync}=require('node:fs')
+const {join}=require('node:path')
+const assert=require('node:assert/strict')
+const test=require('node:test')
+const code=['arena','sim'].map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n')
+const {Sim,Arena}=new Function(code+'\nreturn {Sim,Arena}')()
+function duel(mod,range=7){
+  const s=Sim.create(2,{wild:true})
+  const weapon=Object.keys(Sim.mods).find(w=>Sim.mods[w].includes(mod))
+  Object.assign(s.players[0],{x:0,z:-10,yaw:0,weapon,ammo:Sim.stats[weapon].ammo,mod})
+  Object.assign(s.players[1],{x:0,z:-10+range,yaw:Math.PI,weapon:'fists'})
+  s.pickups=[];s.gear=[]
+  return s
+}
+function run(s,n,input={}){
+  const events=[]
+  while(n--)events.push(...Sim.step(s,[input]))
+  return events
+}
+test('all maps roll repeatable loot, with gear on clear floor and unique pistols',()=>{
+  for(let map=0;map<Arena.maps.length;map++){
+    const s=Sim.create(4,{wild:true,map,seed:104})
+    assert.deepEqual(s,Sim.create(4,{wild:true,map,seed:104}))
+    assert.equal(s.gear.length,6)
+    assert.equal(new Set(s.pickups.filter(q=>q.type==='pistol').map(q=>q.mod)).size,4)
+    for(const item of s.pickups)assert.ok(Sim.mods[item.type].includes(item.mod))
+    for(const {x,z} of s.gear){
+      assert.ok(Arena.boxes.every(b=>b.y<0||Math.abs(x-b.x)>b.w/2+.24||Math.abs(z-b.z)>b.d/2+.24))
+    }
+  }
+})
+test('all 20 rolls survive replay across a network snapshot with no invalid coordinates',()=>{
+  assert.equal(Object.keys(Sim.modInfo).length,20)
+  for(const mod of Object.keys(Sim.modInfo)){
+    const s=duel(mod)
+    const first=run(s,1,{fire:true})
+    assert.ok(first.some(e=>e.type==='shoot'&&e.mod===mod))
+    const copy=JSON.parse(JSON.stringify(s))
+    for(const game of [s,copy])run(game,90,{fire:true})
+    assert.deepEqual(s,copy)
+    for(const p of [...s.players,...s.rockets,...s.traps])assert.ok(Number.isFinite(p.x+p.y+p.z),mod)
+  }
+})
+test('modifiers follow each weapon slot when swapping, replacing and emptying weapons',()=>{
+  const s=duel('arc'),p=s.players[0]
+  s.pickups=[{x:p.x,y:0,z:p.z,type:'pistol',mod:'fan',ammo:18}]
+  run(s,1,{use:true});assert.equal(p.mod,'fan');assert.equal(p.backupMod,'arc')
+  run(s,15);run(s,1,{swap:true})
+  assert.equal(p.mod,'arc');assert.equal(p.backupMod,'fan')
+  s.pickups.push({x:p.x,y:0,z:p.z,type:'rocket',mod:'mine',ammo:6})
+  run(s,1,{use:true});assert.equal(s.pickups[0].mod,'arc');assert.equal(p.mod,'mine')
+  p.ammo=0;run(s,7)
+  assert.equal(p.mod,'fan');assert.equal(p.backupMod,'')
+})
+test('rocket mods emit three projectiles, steer, or leave arming bombs and timed vortices',()=>{
+  const swarm=duel('swarm');run(swarm,1,{fire:true});assert.equal(swarm.rockets.length,3)
+  const seeker=duel('seeker');seeker.players[1].x=2
+  run(seeker,4,{fire:true});assert.ok(seeker.rockets[0].vx>0)
+  for(const mod of ['mine','vortex']){
+    const s=duel(mod),q=s.players[1]
+    run(s,9,{fire:true,pitch:-1})
+    assert.equal(s.traps[0].mod,mod)
+    q.z=-7.5
+    run(s,3)
+    if(mod==='mine'){
+      assert.equal(q.hp,100)
+      const events=run(s,25)
+      assert.ok(q.hp<100&&events.some(e=>e.type==='hit'&&e.mod==='mine'))
+      assert.equal(s.traps.length,0)
+    }else assert.ok(q.vz<0)
+  }
+})
+test('arc chains only to enemy players and ignores allies even when they are nearer',()=>{
+  const s=Sim.create(4,{wild:true,teams:true})
+  s.gear=[];s.pickups=[]
+  for(const [i,p] of s.players.entries())Object.assign(p,{x:[0,0,1,2][i],z:i?-3:-10,yaw:0})
+  Object.assign(s.players[0],{weapon:'pistol',ammo:18,mod:'arc'})
+  run(s,1,{fire:true})
+  assert.equal(s.players[2].hp,100)
+  assert.equal(s.players[3].hp,83)
+})
+test('armor absorbs damage, thrust consumes fuel, and predictive jet motion matches authority',()=>{
+  const s=duel('leech'),[p,q]=s.players
+  p.hp=70
+  s.gear=[{x:0,y:0,z:-10,type:'jet'},{x:0,y:0,z:-3,type:'armor'}]
+  run(s,1);assert.ok(p.jet);assert.equal(q.armor,40)
+  run(s,1,{fire:true});assert.ok(p.hp>70&&q.armor<40&&q.hp>65)
+  const predicted={...p}
+  for(let i=0;i<27;i++){
+    Sim.predict(predicted,{jump:true})
+    run(s,1,{jump:true})
+    assert.equal(predicted.y,p.y)
+  }
+  assert.ok(p.thrust&&p.fuel<1)
+})
+test('a warp stops before solid cover, a web slows enemies, and a nova hits behind',()=>{
+  const s=duel('warp'),[p,q]=s.players
+  Object.assign(p,{x:9.55,z:4})
+  run(s,1,{alt:true});assert.ok(p.z<6&&p.z>4)
+  const web=duel('web');run(web,1,{fire:true});assert.ok(web.players[1].frost>0)
+  const nova=duel('nova',-2);run(nova,1,{fire:true});assert.ok(nova.players[1].vz<0)
+})

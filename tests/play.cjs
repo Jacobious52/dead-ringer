@@ -1,0 +1,251 @@
+// Drive the same event listeners and fixed-step client loop as the standalone page.
+// This exercises browser game logic; WebGL, pointer capture and audio are stand-ins here.
+const fs=require('node:fs'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict')
+const src=name=>fs.readFileSync(path.join(__dirname,'..','src',name+'.js'),'utf8')
+function session(botInput,host){
+ const listeners={},elements={},tones=[],draws=[]
+ const noop=()=>{},on=(key,fn)=>listeners[key]=fn
+ const labels=[]
+ const ctx=new Proxy({fillText:text=>labels.push(text),createRadialGradient:()=>({addColorStop:noop})},{get:(x,y)=>x[y]||noop})
+ function element(){
+   let active=false
+   return {parentElement:{},firstElementChild:{},hidden:true,classList:{toggle:(key,v)=>active=v,contains:()=>active},style:{},children:[],value:'10',setAttribute(k,v){this[k]=v},removeAttribute:noop,addEventListener:on,getContext:()=>ctx,requestPointerLock(){doc.pointerLockElement=this;listeners.pointerlockchange()}}
+ }
+ const doc={getElementById:id=>elements[id]??=element(),addEventListener:on,exitPointerLock(){this.pointerLockElement=null;listeners.pointerlockchange()}}
+ for(const id of ['level','count'])doc.getElementById(id).children=Array.from({length:3},element)
+ const code=['arena','sim','bots','render','models','ragdoll','wild'].map(src).join('\n;\n')+`
+ if(botInput)Bots.think=botInput
+ if(host)host.create=Sim.create
+ const history=host?.history,Online=host?.online,document=doc,localStorage={getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>0}
+ const SFX={init(){},volume(){},play(...a){recordings.push(a)}}
+ Graphics.init=()=> (cam,g,gun,t,players,flash,fov)=>{
+   for(const mesh of [g,gun])if(mesh){
+     const p=mesh.packed()
+     check(p.length%30===0&&p.every(Number.isFinite))
+   }
+   check([cam.x,cam.y,cam.z,cam.yaw,cam.pitch,fov].every(Number.isFinite))
+   draws.push({cam,fov})
+ }
+ `+src('game')+`
+ return {loop,get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
+ `
+ const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host',code)(doc,on,tones,draws,assert.ok,botInput,host)
+ const press=(code,action='keydown')=>listeners[action]({code,preventDefault:noop})
+ const tap=code=>{press(code);press(code,'keyup')}
+ let i=0
+ function run(n){while(n--)api.loop(++i*1000/60)}
+ function click(button,down=true){listeners[down?'mousedown':'mouseup']({button})}
+ return {api,run,tones,draws,labels,click,tap,press,elements,move:(movementX,movementY)=>listeners.mousemove({movementX,movementY})}
+}
+test('range ADS changes camera and yields two accurate headshots, resets and opens the pause panel',()=>{
+ const {api,run,tones,draws,click,elements,press}=session()
+ elements.range.onclick();run(13)
+ click(2);run(14);assert.equal(api.ads,1);assert.equal(draws.at(-1).fov,48)
+ click(0);run(3);click(0,false)
+ assert.match(api.label,/HEADSHOT 50/);assert.equal(api.s.players[1].hp,50)
+ assert.ok(tones.some(a=>a[0]==='hit'&&a[4].headshot))
+ run(19);click(0);run(2);click(0,false);assert.equal(api.s.players[1].hp,0)
+ run(75);assert.equal(api.s.players[1].hp,100)
+ press('KeyP');assert.ok(api.paused);elements.back.onclick();assert.ok(!api.paused)
+})
+test('all five range weapons fire; double barrel consumes two, target movement and blade drill work',()=>{
+ const {api,run,click,tap,tones,elements}=session()
+ elements.range.onclick()
+ for(let digit=1;digit<=5;digit++){
+   tap('KeyR');tap('Digit'+digit);run(14)
+   const b=digit===2?1:0
+   click(b);run(2);click(b,false)
+   if(digit===2)assert.equal(api.s.players[0].ammo,8)
+   run(34)
+ }
+ assert.equal(new Set(tones.filter(a=>a[0]==='shoot').map(a=>a[1])).size,5)
+ tap('KeyT');run(25);assert.notEqual(api.s.players[1].x,0)
+ tap('KeyT');run(99);click(2);run(13)
+ assert.equal(api.s.players[0].hp,100)
+ assert.ok(tones.some(a=>a[0]==='parry'))
+ click(0);run(12);assert.ok(tones.some(a=>a[0]==='slash'&&a[4].counter))
+})
+test('duel controls auto-equip and hold right for aiming; release and fire',()=>{
+ const {api,run,press,click,elements}=session()
+ elements.play.onclick();run(74);press('KeyW');run(25);press('KeyW','keyup')
+ assert.equal(api.s.players[0].weapon,'pistol')
+ click(2);run(11);assert.equal(api.ads,1);click(2,false);run(10)
+ assert.equal(api.ads,0)
+ click(0);run(2);click(0,false);assert.equal(api.s.players[0].ammo,17)
+})
+test('a lethal bot hit renders the countdown and starts the next round',()=>{
+ const {api,run,labels,elements}=session(()=>({yaw:Math.PI,pitch:0,fire:true}))
+ elements.play.onclick()
+ run(75)
+ const [player,bot]=api.s.players
+ Object.assign(player,{x:0,z:-10,hp:1})
+ Object.assign(bot,{x:0,z:-1.5,weapon:'pistol',ammo:18,cd:0})
+ run(2)
+ assert.equal(player.hp,0)
+ assert.equal(api.s.phase,'end')
+ assert.ok(labels.includes('ELIMINATED BY  CINDER   /   MAGNUM'))
+ assert.ok(!labels.includes('ROUND LOST'))
+ run(52)
+ assert.ok(labels.includes('ROUND LOST'))
+ run(131)
+ assert.deepEqual([...new Set(labels.filter(s=>String(s).startsWith('NEXT ROUND IN')))],
+   ['NEXT ROUND IN  3','NEXT ROUND IN  2','NEXT ROUND IN  1'])
+ assert.equal(api.s.round,2)
+ assert.equal(api.s.phase,'live')
+ assert.equal(api.s.players[0].hp,100)
+ assert.equal(api.s.players[1].score,1)
+})
+test('confirmed damage follows the player’s shots, including the winning shot before the scoreboard',()=>{
+ const {api,run,click,elements,tones,labels,move}=session(()=>({yaw:Math.PI}))
+ elements.play.onclick();run(75)
+ const [p,q]=api.s.players
+ move(-p.yaw/.0022,0)
+ Object.assign(p,{x:0,z:-10,weapon:'pistol',ammo:18})
+ Object.assign(q,{x:0,z:-1.5})
+ const fire=()=>{click(0);run(2);click(0,false)}
+ const cues=()=>tones.filter(a=>a[0]==='confirm')
+ fire()
+ assert.equal(cues().length,1)
+ assert.ok(cues()[0][4].headshot)
+ assert.equal(cues()[0][4].damage,50)
+ assert.ok(labels.includes('HEADSHOT'))
+ run(21);labels.length=0;fire()
+ assert.equal(api.s.phase,'end')
+ assert.ok(labels.includes('ELIMINATED  CINDER'))
+ assert.equal(cues().length,2)
+ assert.ok(cues()[1][4].kill)
+ assert.ok(!labels.includes('ROUND WON'))
+ run(37);assert.ok(labels.includes('ROUND WON'))
+})
+test('shotgun contact plays a single marker for actual damage, while misses play none',()=>{
+ const {api,run,click,elements,tones,tap}=session()
+ elements.range.onclick();tap('Digit2');run(13)
+ const target=api.s.players[1]
+ target.z=-7.5
+ click(1);run(1);click(1,false)
+ const cues=()=>tones.filter(a=>a[0]==='confirm')
+ assert.equal(cues().length,1)
+ assert.equal(cues()[0][4].damage,100-target.hp)
+ assert.ok(cues()[0][4].damage>18)
+ tap('KeyR');tap('Digit1');run(15)
+ api.s.players[1].x=6
+ click(0);run(1)
+ assert.equal(cues().length,1)
+})
+test('ordinary hits are distinct from headshots, and incoming fire never confirms an outgoing hit',()=>{
+ const {api,run,click,elements,tones,move,tap}=session()
+ elements.range.onclick();run(15);move(0,17)
+ click(0);run(3);click(0,false)
+ const markers=()=>tones.filter(a=>a[0]==='confirm')
+ assert.equal(markers().length,1)
+ assert.equal(markers()[0][4].headshot,false)
+ assert.equal(markers()[0][4].kill,false)
+ assert.match(api.label,/BODY 22/)
+ tap('KeyT');tap('KeyT');run(125)
+ assert.ok(api.s.players[0].hp<100)
+ assert.equal(markers().length,1)
+ assert.doesNotMatch(api.label,/BODY 22/)
+})
+test('hosted menu normalises the invite, joins the named room and shows connected humans',()=>{
+ const host={
+   url:new URL('http://localhost:8080/?online&room=abcd'),
+   history:{replaceState(_,__,url){host.link=url.href}},
+   online:{connect(onFrame,onError,code){
+      host.code=code
+      host.receive=onFrame
+      return {tick(){},close(){host.closed=true},status:()=>({phase:'live',rtt:15,humans:2})}
+   }}
+ }
+ const {elements,api,run,labels,press}=session(null,host)
+ assert.equal(elements.code.value,'ABCD')
+ elements.code.value='mech-3'
+ elements.code.oninput()
+ assert.equal(new URL(host.link).searchParams.get('room'),'MECH3')
+ elements.play.onclick()
+ assert.equal(host.code,'MECH3')
+ const live=host.create(4)
+ host.receive(live,[],1,[0,1],true)
+ run(4)
+ assert.ok(labels.includes('ROOM MECH3   2/4 PLAYERS   15 MS'))
+ assert.match(api.label,/PLAYER 1 0, YOU 0/)
+ press('KeyP')
+ elements.quit.onclick()
+ assert.ok(host.closed)
+})
+test('movement drill starts beside a wall and renders sided audio, kick and dash feedback',()=>{
+ const {api,run,tap,press,elements,labels,tones,draws}=session()
+ elements.motion.value='70';elements.range.onclick()
+ for(let i=0;i<3;i++)tap('KeyT')
+ assert.equal(api.s.players[0].weapon,'fists')
+ press('KeyW');run(10);tap('Space');run(17)
+ assert.match(api.label,/Wall running left/)
+ assert.ok(labels.includes('WALL RUN'))
+ assert.ok(tones.some(a=>a[0]==='wallStep'&&a[3]<0))
+ assert.ok(draws.at(-1).cam.roll<-.10)
+ tap('Space');run(3);assert.ok(tones.some(a=>a[0]==='jump'&&a[4].kick))
+ press('KeyW','keyup')
+ tap('KeyT')
+ for(const [key,name] of [['KeyA','left'],['KeyD','right'],['KeyS','back'],['KeyW','slide']]){
+   tap('KeyR');press(key);tap('ShiftLeft');run(6)
+   assert.equal(api.s.players[0].evade,name)
+   assert.match(api.label,name==='slide'?/Sliding/:new RegExp('Dashing '+name))
+   assert.ok(draws.at(-1).fov>78)
+   press(key,'keyup')
+ }
+})
+test('rocket drill returns a missile, shows credit, then allows a dodge with a panned pass and nearby blast',()=>{
+ const {api,run,tones,elements,tap,click,press,labels}=session()
+ elements.range.onclick();tap('KeyG');run(84)
+ assert.ok(labels.includes('RETURN NOW   /   RMB'))
+ click(2);run(2);click(2,false);run(17)
+ assert.match(api.label,/REFLECT 100/)
+ assert.ok(tones.some(a=>a[0]==='return'))
+ tap('KeyR');run(77);press('KeyD');run(12);press('KeyD','keyup');run(29)
+ assert.ok(tones.some(a=>a[0]==='flyby'&&a[3]<-.4))
+ assert.ok(tones.some(a=>a[0]==='boom'&&a[4].distance<6))
+ assert.ok(api.s.players[0].hp>0&&api.s.players[0].hp<100)
+ tap('KeyG');run(12);tap('KeyX');run(28)
+ assert.match(api.label,/PULL 14/)
+ assert.ok(api.s.players[1].z<-7)
+})
+test('HTTPS room invites carry host settings through lobby, countdown and live play',()=>{
+ const host={
+   url:new URL('https://game.example/?room=clash&mode=teams&map=3&loot=wild&skill=2'),
+   history:{replaceState(_,__,url){host.link=url.href}},
+   online:{connect(onFrame,onError,code,options){
+     host.code=code;host.options=options;host.receive=onFrame
+     return {tick(){},begin(){host.started=true},close(){},status:()=>({phase:'live',humans:2})}
+   }}
+ }
+ const {elements,api,run,tap,labels}=session(null,host)
+ elements.callsign.value='Ace'
+ elements.play.onclick()
+ assert.deepEqual(host.options,{name:'Ace',mode:'teams',map:'3',loot:'wild',skill:2,lobby:1})
+ assert.equal(host.code,'CLASH')
+ assert.ok(!host.link.includes('Ace'))
+ const state=host.create(4,{teams:true,wild:true,map:3})
+ Object.assign(state,{host:0,names:['ACE','PIXEL','',''],phase:'lobby',level:2})
+ host.receive(state,[],0,[0,1],true);run(3)
+ assert.match(api.label,/Lobby CLASH.*2 vs 2.*Enter/)
+ assert.ok(labels.includes('PIXEL'))
+ tap('Enter');assert.ok(host.started)
+ state.phase='countdown';state.time=3;run(2)
+ assert.ok(labels.includes('STARTING IN  3'))
+ state.phase='live';state.time=90
+ host.receive(state,[],0,[0,1],true);run(5)
+ assert.match(api.label,/PIXEL 0/)
+})
+test('range cycles modifiers for all five weapon families',()=>{
+ const {elements,api,tap,run,click}=session()
+ elements.range.onclick()
+ for(let i=1;i<=5;i++){
+   tap('KeyR');tap('Digit'+i)
+   const seen=new Set()
+   for(let j=0;j<4;j++){
+     tap('KeyM');run(5);seen.add(api.s.players[0].mod)
+     click(0);run(2);click(0,false)
+   }
+   assert.equal(seen.size,4)
+   tap('KeyM');assert.equal(api.s.players[0].mod,'')
+ }
+})

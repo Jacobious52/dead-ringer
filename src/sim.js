@@ -1,0 +1,1012 @@
+// Fixed-step, engine-independent arena simulation shared by the browser and server.
+// The only external dependency is Arena. State and commands are plain JSON values.
+const Sim = (() => {
+  const R=.36, H=1.8, STEP=.47, SPEED=8.5, EPS=.00001, TICK=1/60;
+  const stats = {
+    fists:   { ammo:-1, cd:.42, range:2, damage:22 },
+    pistol:  { ammo:18, cd:.28, range:70, damage:22, ads:true, zones:{head:2.25,body:1,arm:.8,leg:.7} },
+    shotgun: { ammo:10, cd:.79, range:28, damage:12, ads:true, zones:{head:1.5,body:1,arm:.88,leg:.8},
+               pellets:10,spread:.14,tightSpread:.076 },
+    rocket:  { ammo:6, cd:.98, range:70, damage:90, direct:120, speed:32, ads:true },
+    sword:   { ammo:-1, cd:.43, range:3.3, damage:43 },
+    gravity: { ammo:-1, cd:.76, range:15, damage:29 }
+  };
+  // Server rolls a modifier per pickup. Names, cues and range selections share one catalogue.
+  const mods={
+    pistol:['arc','bank','leech','fan'],shotgun:['frost','slug','dragon','cyclone'],
+    rocket:['swarm','seeker','mine','vortex'],sword:['blink','storm','blood','quake'],
+    gravity:['nova','web','void','warp']
+  };
+  const modInfo={
+    arc:{name:'Arc Driver',desc:'Chains to a nearby enemy',color:'#71ecff'},
+    bank:{name:'Trickshot',desc:'Bounce shots off walls',color:'#fff79c'},
+    leech:{name:'Dracula',desc:'Steal health on hit',color:'#fc477e'},
+    fan:{name:'Trident',desc:'Three shots in a fan',color:'#ffa75f'},
+    frost:{name:'Cold Front',desc:'Pellets slow enemies',color:'#91ddff'},
+    slug:{name:'Pile Driver',desc:'One heavy knockback slug',color:'#ffde65'},
+    dragon:{name:'Dragonfire',desc:'Ignite enemies for 2s',color:'#ff652c'},
+    cyclone:{name:'Cyclone',desc:'Pull targets into range',color:'#a5ffaa'},
+    swarm:{name:'Locust',desc:'Fire three mini rockets',color:'#ffca4e'},
+    seeker:{name:'Bloodhound',desc:'Steers toward enemies',color:'#ff5680'},
+    mine:{name:'Limpet',desc:'Plant proximity bombs',color:'#ffaa3c'},
+    vortex:{name:'Black Hole',desc:'Impact leaves a vortex',color:'#bd93ff'},
+    blink:{name:'Phase Blade',desc:'Lunge on each swing',color:'#59fafa'},
+    storm:{name:'Stormcaller',desc:'Cast a lightning slash',color:'#829aff'},
+    blood:{name:'Soul Eater',desc:'Heal on blade contact',color:'#ff5377'},
+    quake:{name:'Quake Maul',desc:'Heavy hit erupts nearby',color:'#ffc64a'},
+    nova:{name:'Supernova',desc:'Push in all directions',color:'#ffb667'},
+    web:{name:'Gossamer',desc:'Push lays a frost trap',color:'#99ddff'},
+    void:{name:'Null Field',desc:'Push creates a vacuum',color:'#bb84ff'},
+    warp:{name:'Riftwalker',desc:'Pull to blink forward',color:'#61ffbe'}
+  };
+  const cuts=[
+    {index:1,side:1,windup:.13,active:.14,total:.43,damage:43},
+    {index:2,side:-1,windup:.11,active:.15,total:.43,damage:45},
+    {index:3,side:1,windup:.24,active:.17,total:.73,damage:77,heavy:true}
+  ];
+  const riposte={index:1,side:1,windup:.067,active:.12,total:.38,damage:68,counter:true};
+  const punch={index:1,side:1,windup:.055,active:.12,total:.42,damage:22};
+  const {sin,cos,max,min,abs,hypot}=Math;
+  const clamp=(x,lo,hi)=>min(hi,max(lo,x));
+  const point=(p,h=0)=>({x:p.x,y:p.y+h,z:p.z});
+  const add=(p,d,t)=>({x:p.x+d.x*t,y:p.y+d.y*t,z:p.z+d.z*t});
+  const dir=(yaw,pitch)=>({x:sin(yaw)*cos(pitch),y:sin(pitch),z:cos(yaw)*cos(pitch)});
+  const distance=(a,b)=>hypot(b.x-a.x,b.y-a.y,b.z-a.z);
+  function unit(a,b){
+    let f=1/max(.001,distance(a,b));
+    return {x:(b.x-a.x)*f,y:(b.y-a.y)*f,z:(b.z-a.z)*f};
+  }
+  const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+  const eye=p=>point(p,p.eye);
+  function fx(events,type,p,at=p,extra) {
+    if(events) events.push({type,id:p.id,weapon:p.weapon,...(p.mod?{mod:p.mod}:{}),...point(at),...extra});
+  }
+  const sameTeam=(p,q)=>p&&q&&p!==q&&p.team!=null&&p.team===q.team;
+  function reset(s) {
+    if(s.rotate&&s.round>1)s.map=(s.map+1)%Arena.maps.length;
+    Arena.select(s.map);
+    const n=s.players.length;
+    s.time=90; s.phase='live'; s.winner=-1; s.bell=0; s.rockets=[];
+    s.pickups=Arena.pickups.map(q=>({...point(q),type:q.type,ammo:stats[q.type].ammo}));
+    for(let i=0;i<n;i++){
+      const index=n===2?[0,1,2,3,1,0,3,2][(2*(s.round-1)+i)%8]:(i+s.round-1)%4;
+      const b=Arena.spawns[index];
+      s.players[i]={id:i,team:s.teams?i%2:null,...point(b),yaw:b.yaw,pitch:0,hp:100,score:s.players[i].score,
+        vx:0,vy:0,vz:0,weapon:'fists',backup:'fists',ammo:-1,backupAmmo:-1,
+        wall:0,ground:true,slide:false,eye:1.55,guard:false,cd:0,stun:0,
+        jumpHeld:false,slideHeld:false,swapHeld:false,useConsumed:false,airTime:0,wallTime:0,wallDelay:0,wallGrace:0,wallX:0,wallZ:0,
+        slideQueue:0,slideF:0,slideR:0,slideTime:0,dash:0,evade:"",wallBeat:0,death:null,
+        guardTime:0,pickDelay:0,jumpQueue:0,impulse:0,skid:0,swing:null,
+        aim:0,walk:0,stride:i,counter:0,combo:0,comboTime:0,buffer:0,fireHeld:false};
+    }
+    if(s.wild)setupWild(s);
+  }
+  function create(count=2,opts={}){
+    if(opts.teams)count=4;
+    const s={players:Array.from({length:clamp(count|0,1,4)},()=>({score:0})),round:1,elapsed:0,seed:12345};
+    Object.assign(s,{map:Number.isInteger(opts.map)&&Arena.maps[opts.map]?opts.map:0,teams:!!opts.teams,
+      wild:!!opts.wild,rotate:!!opts.rotate,seed:opts.seed??12345});
+    reset(s); return s;
+  }
+  // Advance only on the host for deterministic pellet spread.
+  function noise(s){
+    s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;
+    return s.seed/4294967296-.5;
+  }
+
+  function setupWild(s){
+    s.gear=[];s.traps=[];
+    const index=s.map||0, bags={};
+    // Each weapon family draws without replacement until its bag runs out.
+    // Seed the first draw from the arena so every layout has a signature.
+    for(const item of s.pickups){
+      const pool=mods[item.type];
+      if(!pool)continue;
+      let bag=bags[item.type];
+      const first=!bag;
+      if(!bag?.length)bag=bags[item.type]=pool.slice();
+      const i=first?(index+s.round-1)%pool.length:Math.floor((noise(s)+.5)*bag.length);
+      item.mod=bag.splice(i,1)[0];
+    }
+    // Place gear on walkable, non-hazardous floor away from weapon pads.
+    const free=[];
+    for(let x=-12;x<=12;x+=3)for(let z=-12;z<=12;z+=3){
+      const at={x,y:0,z};
+      if(!room(at,0,H)||s.pickups.some(b=>distance(b,at)<2))continue;
+      if(Arena.maps?.[index]?.hazards?.some(b=>distance(b,at)<b.r+1))continue;
+      free.push(at);
+    }
+    for(const type of ['jet','armor','boots','jet','armor','boots']){
+      if(!free.length)break;
+      const pos=free.splice(Math.floor((noise(s)+.5)*free.length),1)[0];
+      s.gear.push({...pos,type});
+    }
+  }
+  function magic(p,events,at,to=at,mod=p.mod,weapon=p.weapon){
+    fx(events,'magic',p,at,{mod,weapon,tx:to.x,ty:to.y,tz:to.z});
+  }
+  function trap(s,p,at,mod,weapon){
+    s.traps??=[];
+    const mine=mod==='mine';
+    // Bounded even if a whole room rolls the same infinite-ammo spell.
+    if(s.traps.length>=16)s.traps.shift();
+    s.traps.push({...point(at),id:p.id,mod,weapon,life:mine?18:mod==='web'?7:1.35,arm:mine?.4:0});
+  }
+  function wildStep(s,dt,events){
+    if(!s.gear&&!s.traps&&!s.players.some(p=>p.burn>0))return;
+    for(const p of s.players){
+      if(!p.hp)continue;
+      if(p.burn>0){
+        const old=p.burn;
+        p.burn=max(0,p.burn-dt);
+        if(Math.ceil(old*2)>Math.ceil(p.burn*2)){
+          const caster=s.players[p.burner];
+          hurt(caster,p,'shotgun',4,events,point(p,1),'body',{mod:'dragon',burn:true});
+          magic(caster,events,point(p,1),undefined,'dragon','shotgun');
+        }
+      }
+      if(!p.hp||!s.gear)continue;
+      const i=s.gear.findIndex(g=>distance(p,g)<1.28&&visible(eye(p),point(g,.42))&&
+        (g.type==='jet'?!p.jet:g.type==='armor'?(p.armor||0)<40:!p.boots));
+      if(i<0)continue;
+      const [g]=s.gear.splice(i,1);
+      if(g.type==='jet'){p.jet=true;p.fuel=1;}
+      else if(g.type==='armor')p.armor=40;
+      else p.boots=true;
+      fx(events,'gear',p,g,{gear:g.type});
+    }
+    if(!s.traps)return;
+    for(let i=s.traps.length-1;i>=0;i--){
+      const b=s.traps[i],p=s.players[b.id],mine=b.mod==='mine',web=b.mod==='web';
+      b.life-=dt;b.arm=max(0,b.arm-dt);
+      if(b.life<=0){s.traps.splice(i,1);continue;}
+      if(b.arm)continue;
+      const targets=s.players.filter(q=>q.hp&&q!==p&&!sameTeam(p,q)&&visible(b,point(q,q.eye*.7)));
+      if(mine&&!targets.some(q=>distance(b,point(q,q.eye*.7))<2.3))continue;
+      if(mine){
+        fx(events,'boom',p,b,{weapon:'rocket',mod:'mine',dx:0,dy:-1,dz:0});
+        s.traps.splice(i,1);
+      }
+      for(const q of targets){
+        const center=point(q,q.eye*.7),len=distance(b,center);
+        if(len>(web?2.9:5))continue;
+        const n=unit(b,center);
+        if(mine){
+          const strength=1-len/5;
+          kick(q,n,21*strength,8*strength);
+          fx(events,'pressure',p,b,{weapon:'rocket',mod:'mine',strength,target:q.id});
+          hurt(p,q,'rocket',110*strength,events,center,'body',{mod:'mine'});
+        }else if(web){
+          q.frost=max(q.frost||0,.75);
+        }else{
+          // Pull laterally but allow jumping away from a floor vortex.
+          const k=1-len/5;
+          kick(q,{x:-n.x,y:max(0,-n.y),z:-n.z},dt*65*k,dt*8*k);
+          q.impulse=max(q.impulse,.07);
+          q.vx*=1-3*dt;q.vz*=1-3*dt;
+        }
+      }
+    }
+  }
+  function blink(s,p,d,limit,events){
+    const start=eye(p);
+    // Sample the full fighter capsule, never teleport through a thin pillar.
+    const end=trace(s,start,d,p.id,limit).t-.6;
+    for(let i=.2;i<=end;i+=.2){
+      const b=add(start,d,i);
+      b.y=max(0,b.y-p.eye);
+      if(b.y+H>10||!room(b,b.y,H))break;
+      p.x=b.x;p.y=b.y;p.z=b.z;
+    }
+    magic(p,events,start,eye(p));
+  }
+  function heal(p,amount,events){
+    if(!p.hp||p.hp>=100)return;
+    p.hp=min(100,p.hp+amount);
+    magic(p,events,point(p,1));
+  }
+
+  // Swept horizontal capsule against expanded wall faces, rounded at corners.
+  // Upward travel and ceilings are resolved separately so small steps can be climbed.
+  function footprint(p,b,rad=R){
+    const dx=max(0,abs(p.x-b.x)-b.w/2), dz=max(0,abs(p.z-b.z)-b.d/2);
+    return dx*dx+dz*dz<rad*rad-EPS;
+  }
+  // Stack concentric cylinders to approximate the cast lip, flared body and clapper.
+  // Each band is [bottom, top, radius] and is shared by movement and weapon traces.
+  const bellBands=[
+    [2.165,2.84,.30],[2.84,3.18,2.34],[3.18,3.55,2.06],[3.55,4.25,1.85],
+    [4.25,5.0,1.68],[5,6.6,1.55],[6.6,7.05,1.32],[7.05,7.45,.68]
+  ];
+  function bellClearance(y,h){
+    let radius=0;
+    for(const [base,top,r] of bellBands)
+      if(y+h>base+EPS&&y<top-EPS)radius=max(radius,r+R);
+    return radius;
+  }
+  function deflectBell(p,h){
+    const dx=p.x-Arena.bell.x,dz=p.z-Arena.bell.z;
+    const limit=bellClearance(p.y,h), dist=hypot(dx,dz);
+    if(dist>=limit)return;
+    const nx=dist?dx/dist:1,nz=dist?dz/dist:0;
+    p.x+=nx*(limit-dist);p.z+=nz*(limit-dist);
+    const inward=min(0,p.vx*nx+p.vz*nz);
+    p.vx-=nx*inward;p.vz-=nz*inward;
+  }
+  function room(p,y,h){
+    if(hypot(p.x-Arena.bell.x,p.z-Arena.bell.z)<bellClearance(y,h)-EPS)return false;
+    return !Arena.boxes.some(b=>b.y+b.h/2>y+EPS&&b.y-b.h/2<y+h-EPS&&footprint(p,b));
+  }
+  function horizontal(p,key,other,width,depth,dt,height){
+    const v='v'+key, delta=p[v]*dt;
+    if(!delta) return;
+    const prev=p[key],sign=Math.sign(delta);
+    p[key]+=delta;
+    for(const b of Arena.boxes){
+      let top=b.y+b.h/2;
+      if(top<=p.y+EPS || b.y-b.h/2>=p.y+height-EPS) continue;
+      const gap=max(0,abs(p[other]-b[other])-b[depth]/2);
+      if(gap>=R || abs(p[key]-b[key])>b[width]/2+R) continue;
+      const edge=b[key]-sign*(b[width]/2+Math.sqrt(R*R-gap*gap));
+      if((prev-edge)*sign>EPS || (p[key]-edge)*sign<=EPS) continue;
+      if(top-p.y<=STEP && p.vy<=0 && room(p,top,height)){
+        p.y=top; p.ground=true; continue;
+      }
+      p[key]=edge; p[v]=0;
+    }
+    p[key]=clamp(p[key],-18+R,18-R);
+  }
+  function wallNormal(p){
+    let best=.32,nx=0,nz=0;
+    for(const b of Arena.boxes){
+      if(b.y+b.h/2<p.y+.65 || b.y-b.h/2>p.y+1.35) continue;
+      const dx=p.x-b.x,dz=p.z-b.z,sx=abs(dx)-b.w/2-R,sz=abs(dz)-b.d/2-R;
+      if(sx>-.02 && sx<best && abs(dz)<b.d/2+.09){best=sx; nx=Math.sign(dx); nz=0;}
+      if(sz>-.02 && sz<best && abs(dx)<b.w/2+.09){best=sz; nz=Math.sign(dz); nx=0;}
+    }
+    return nx||nz?{x:nx,z:nz}:null;
+  }
+  function move(p,input,dt=TICK,events){
+    if(p.hp<=0) return;
+    if(Number.isFinite(input.yaw)) p.yaw=input.yaw;
+    if(Number.isFinite(input.pitch)) p.pitch=clamp(input.pitch,-1.56,1.56);
+    const aim=!!input.aim&&stats[p.weapon].ads&&p.stun<=0;
+    p.aim=clamp(p.aim+(aim?dt/.15:-dt/.11),0,1);
+    for(const k of ['impulse','wallDelay','stun','jumpQueue','slideQueue','wallGrace','skid','dash','slideTime']) p[k]=max(0,p[k]-dt);
+    if(input.jump&&!p.jumpHeld) p.jumpQueue=.12;
+    p.jumpHeld=!!input.jump;
+    let speed=hypot(p.vx,p.vz);
+    const pad=p.ground&&Arena.maps[Arena.index].hazards.find(h=>abs(p.y-h.y)<.12&&hypot(p.x-h.x,p.z-h.z)<h.r);
+    const ice=pad?.type==='ice';
+    if(pad?.type==='jump'){
+      p.ground=false;p.vy=20;p.airTime=.15;p.impulse=.18;
+      fx(events,'jump',p,p,{pad:true});
+    }
+    const f=clamp(input.forward||0,-1,1),r=clamp(input.strafe||0,-1,1);
+    const mag=max(1,hypot(f,r)),sy=sin(p.yaw),cy=cos(p.yaw);
+    let dx=(sy*f+cy*r)/mag,dz=(cy*f-sy*r)/mag;
+    // Capture the intended direction at the press, including pre-landing taps.
+    // If Shift leads WASD slightly, wait for direction during the same buffer.
+    if(input.slide&&!p.slideHeld){
+      p.slideQueue=.155;p.slideF=input.evadeF??f;p.slideR=input.evadeR??r;
+    }
+    if(p.slideQueue&&!p.slideF&&!p.slideR){p.slideF=f;p.slideR=r;}
+    const sf=p.slideF,sr=p.slideR;
+    if(p.slideQueue&&p.ground&&!p.skid&&!p.stun&&!p.impulse&&(sf||sr)){
+      const forward=sf>0&&sf>=abs(sr),back=sf<0&&-sf>=abs(sr);
+      const side=forward||back?0:Math.sign(sr);
+      const direction=forward?'slide':back?'back':side<0?'left':'right';
+      const angle=p.yaw+(forward?Math.atan2(sr,sf)*.45:back?Math.PI:side*Math.PI/2);
+      const x=sin(angle),z=cos(angle),along=p.vx*x+p.vz*z;
+      const boost=forward?max(16,along):back?17:19;
+      const carry=forward?.44:.16;
+      p.vx=x*boost+(p.vx-x*along)*carry;
+      p.vz=z*boost+(p.vz-z*along)*carry;
+      speed=hypot(p.vx,p.vz);
+      p.slideTime=forward?.36:0;
+      p.dash=forward?0:.185;p.evade=direction;
+      p.skid=.72;p.slideQueue=0;
+      fx(events,forward?'slide':'dash',p,p,{direction,side});
+    }
+    p.slideHeld=!!input.slide;
+    const crouch=input.slide&&!f&&!r&&!p.skid;
+    p.slide=!!(p.slideTime&&p.ground||crouch||p.slide&&!room(p,p.y,H));
+    const height=p.slide?1.22:H;
+    p.eye+=((p.slide?.98:1.55)-p.eye)*min(1,dt*(p.slide?30:19));
+    const wall= !p.ground&&p.wallDelay<=0 ? wallNormal(p) : null;
+    const wasWall=p.wall; p.wall=0;
+    if(wall&&p.wallTime<.96&&!p.slide&&f>.2&&speed>3&&abs(wall.x*sy+wall.z*cy)<.72){
+      p.wall=Math.sign(wall.z*sy-wall.x*cy);
+      p.wallTime+=dt;
+      p.wallX=wall.x;p.wallZ=wall.z;p.wallGrace=.115;
+    }
+    if(p.ground){p.wallTime=0; p.airTime=0;p.wallGrace=0;}
+    else p.airTime+=dt;
+    if(p.jumpQueue>0&&p.stun<=0){
+      if(p.ground||p.airTime<.09){
+        p.vy=12.72;p.slideTime=0; p.ground=false; p.airTime=.15; p.jumpQueue=0;
+        fx(events,'jump',p);
+      }else if(wall||p.wallGrace>0){
+        const x=wall?wall.x:p.wallX,z=wall?wall.z:p.wallZ;
+        const outward=max(0,8.7-(p.vx*x+p.vz*z));
+        p.vy=11.9; p.vx+=x*outward; p.vz+=z*outward;
+        p.wallDelay=.36; p.wall=0; p.wallGrace=0; p.impulse=.15; p.jumpQueue=0;
+        fx(events,'jump',p,p,{kick:true,side:Math.sign(z*sy-x*cy)});
+      }
+    }
+    let target=(p.slide?4.6:SPEED)*(p.guard?.78:1)*(p.stun>0?.3:1)*(1-.2*p.aim);
+    if(p.boots)target*=1.32;
+    if(p.frost>0){
+      target*=.53;
+      p.frost=max(0,p.frost-dt);
+    }
+    if(p.jet){
+      if(p.ground)p.fuel=min(1,p.fuel+dt*.53);
+      const active=!!input.jump&&!p.ground&&p.airTime>.29&&p.fuel>0&&!p.stun;
+      if(active){
+        if(!p.thrust)fx(events,'jet',p);
+        p.fuel=max(0,p.fuel-dt*.83);
+        p.vy=min(14,p.vy+dt*(p.vy<0?98:63));
+        p.vx+=dx*dt*11;p.vz+=dz*dt*11;
+      }
+      p.thrust=active;
+    }
+    if(p.wall&&!p.impulse){
+      // Project intent onto the wall, leaving the run when steering away.
+      const away=dx*wall.x+dz*wall.z;
+      if(away>.26){p.wall=0;p.wallDelay=.12;}
+      else{
+        dx-=away*wall.x;dz-=away*wall.z;
+        const len=max(.001,hypot(dx,dz));dx/=len;dz/=len;
+        target*=1.33;
+        if(!wasWall)p.vy=clamp(p.vy,-1.1,5.3);
+        p.wallBeat-=dt;
+        if(p.wall!==wasWall||p.wallBeat<=0){
+          fx(events,p.wall!==wasWall?'wall':'wallStep',p,p,{side:p.wall,nx:wall.x,nz:wall.z});
+          p.wallBeat=.175;
+        }
+      }
+    }
+    if(p.dash&&!p.impulse){
+      // Fast push, then braking. Air time can carry a dash but cannot repeat it.
+      const drag=1-dt*(p.dash>.09?1.15:4.6);
+      p.vx*=drag;p.vz*=drag;
+    }else if(p.ground&&!p.impulse&&p.slide&&speed>5){
+      // Rotate the velocity vector without injecting energy through strafing.
+      const turn=clamp(Math.atan2(p.vz*dx-p.vx*dz,p.vx*dx+p.vz*dz),-2.25*dt,2.25*dt);
+      const drag=1-dt*(speed>16?.72:p.slideTime>.18?1.6:1.95);
+      const vx=p.vx*cos(turn)+p.vz*sin(turn);
+      p.vz=(p.vz*cos(turn)-p.vx*sin(turn))*drag;p.vx=vx*drag;
+    }else if(p.ground&&!p.impulse){
+      const vx=dx*target-p.vx,vz=dz*target-p.vz;
+      const gain=min(1,(ice?(f||r?24:4):f||r?91:118)*dt/max(.001,hypot(vx,vz)));
+      p.vx+=vx*gain; p.vz+=vz*gain;
+    }else{
+      // Only add speed in the input direction. Preserve recoil, strafing and wall kicks.
+      const acc=p.wall?45:p.impulse?11:32;
+      const gain=clamp(target-(p.vx*dx+p.vz*dz),0,acc*dt);
+      const drag=p.ground?1-dt*(p.impulse?.86:1.22):1-.06*dt;
+      p.vx=p.vx*drag+dx*gain; p.vz=p.vz*drag+dz*gain;
+    }
+    // A draw brakes at arm's reach. A grapple lets go with momentum.
+    if(p.drawTime>0){
+      p.drawTime=max(0,p.drawTime-dt);
+      const gap=distance(eye(p),p.anchor);
+      if(gap<2.1||!visible(eye(p),p.anchor)){
+        if(!p.grapple){p.vx*=.15;p.vz*=.15;p.vy*=.3;}
+        p.drawTime=0;
+      }else if(p.grapple){
+        const dir=unit(eye(p),p.anchor);
+        kick(p,dir,dt*34,dt*23);
+      }
+    }
+    speed=hypot(p.vx,p.vz);
+    if(speed>32){p.vx*=32/speed;p.vz*=32/speed;}
+    const beforeX=p.vx,beforeZ=p.vz;
+    horizontal(p,'x','z','w','d',dt,height);
+    horizontal(p,'z','x','d','w',dt,height);
+    deflectBell(p,height);
+    if(p.slamTime>0){
+      p.slamTime=max(0,p.slamTime-dt);
+      const dx=beforeX-p.vx,dz=beforeZ-p.vz,speed=hypot(dx,dz);
+      if(speed>10){
+        p.slamTime=0;
+        p.vx-=dx*.32;p.vz-=dz*.32;p.vy=max(p.vy,3);
+        p.impulse=.16;
+        // Prediction applies the same bounce. Only step resolves damage.
+        if(events)fx(events,'slam',p,{x:p.x+R*dx/speed,y:p.y+1,z:p.z+R*dz/speed},
+          {weapon:'gravity',id:p.pusher,target:p.id,speed});
+      }
+    }
+    p.vy=clamp(p.vy-(p.wall?11:p.vy>0?42:57)*dt,p.wall?-2.8:-39,21);
+    const wasGround=p.ground;
+    p.ground=false;
+    const y=p.y;
+    p.y+=dt*p.vy;
+    const radius=hypot(p.x-Arena.bell.x,p.z-Arena.bell.z);
+    for(const [base,top,r] of bellBands){
+      if(radius>=r+R-EPS)continue;
+      if(y>=top-EPS&&p.y<=top&&p.vy<=0){p.y=top;p.ground=true;}
+      else if(y+height<=base+EPS&&p.y+height>=base&&p.vy>0){p.y=base-height;p.vy=0;}
+    }
+    for(const b of Arena.boxes){
+      const top=b.y+b.h/2,bottom=b.y-b.h/2;
+      if(!footprint(p,b)) continue;
+      if(top<=y+EPS&&top>=p.y-EPS&&p.vy<=0){
+        p.y=top; p.ground=true; p.wall=0;
+      }else if(bottom>=y+height-EPS&&bottom<=p.y+height+EPS&&p.vy>0){
+        p.y=bottom-height;
+      }
+    }
+    if(p.ground){
+      p.wall=0;
+      if(!wasGround&&p.vy<-7) fx(events,'land',p,p,{force:-p.vy});
+      p.vy=0;
+    }else if(p.y+height>=10){p.y=10-height; p.vy=min(p.vy,0);}
+    else if(p.y<=y+EPS&&p.vy>0) p.vy=0;
+    p.stride+=dt*13;
+    p.walk=sin(p.stride)*min(1,hypot(p.vx,p.vz)/7);
+  }
+
+  // Ray distances are in world metres. Keep nearest-hit ordering for cover, bell and fighters.
+  function boxRay(o,d,x,y,z,a,b,c){
+    const ix=1/(d.x||1e-10), iy=1/(d.y||1e-10), iz=1/(d.z||1e-10);
+    let tx1=(x-a-o.x)*ix, tx2=(x+a-o.x)*ix,
+        ty1=(y-b-o.y)*iy, ty2=(y+b-o.y)*iy,
+        tz1=(z-c-o.z)*iz, tz2=(z+c-o.z)*iz;
+    let near=max(0,min(tx1,tx2),min(ty1,ty2),min(tz1,tz2));
+    return near<=min(max(tx1,tx2),max(ty1,ty2),max(tz1,tz2)) ? near : Infinity;
+  }
+  function walls(o,d,t){
+    for(const b of Arena.boxes)
+      t=min(t,boxRay(o,d,b.x,b.y,b.z,b.w/2,b.h/2,b.d/2));
+    return t;
+  }
+  function bellRay(o,d,radius){
+    const dx=o.x-Arena.bell.x,dz=o.z-Arena.bell.z;
+    const a=d.x*d.x+d.z*d.z,b=dx*d.x+dz*d.z,dist=dx*dx+dz*dz;
+    let nearest=Infinity;
+    for(const [low,high,r] of bellBands){
+      const c=dist-(r+radius)**2,k=b*b-a*c;
+      if(k<0||a<1e-12&&c>0)continue;
+      const entry=a<1e-12?-Infinity:(-b-Math.sqrt(k))/a;
+      const exit=a<1e-12?Infinity:(-b+Math.sqrt(k))/a;
+      const bottom=(low-radius-o.y)/(d.y||1e-12),top=(high+radius-o.y)/(d.y||1e-12);
+      const start=max(0,entry,min(bottom,top));
+      if(start<=min(exit,max(bottom,top)))nearest=min(nearest,start);
+    }
+    return nearest;
+  }
+  function visible(a,b){
+    const len=distance(a,b),d=unit(a,b);
+    return walls(a,d,len)>=len-.001&&bellRay(a,d,0)>=len-.001;
+  }
+  // Transform a shot into the fighter's local pose. The trunk and helmet roll
+  // on wall runs; boots and knees move independently in the unrolled frame.
+  function fighterRay(q,o,d,r){
+    const sy=sin(q.yaw),cy=cos(q.yaw),dx=o.x-q.x,dz=o.z-q.z;
+    const v={x:dx*cy-dz*sy,y:o.y-q.y,z:dx*sy+dz*cy};
+    const w={x:d.x*cy-d.z*sy,y:d.y,z:d.x*sy+d.z*cy};
+    const roll=q.wall*.24,cr=cos(roll),sr=sin(roll);
+    const dy=(q.slide?-.3402:0)+abs(q.walk)*.035;
+    const a={x:v.x*cr+(v.y-dy)*sr,y:(v.y-dy)*cr-v.x*sr,z:v.z};
+    const b={x:w.x*cr+w.y*sr,y:w.y*cr-w.x*sr,z:w.z};
+    let t=Infinity,zone='';
+    function part(label,x,y,z,sx,sy,sz,origin=a,direction=b){
+      const at=boxRay(origin,direction,x,y,z,sx+r,sy+r,sz+r);
+      if(at<t){zone=label;t=at;}
+    }
+    part('head',0,1.66,.006,.222,.197,.235);
+    part('body',0,1.235,0,.285,.233,.211);
+    part('body',0,.91,0,.25,.15,.18);
+    for(const side of [-1,1]){
+      part('arm',side*.343,1.30,0,.105,.12,.204);
+      part('arm',side*.312,1.145,.13,.1,.154,.142);
+      // Raised hands overlap the chest in projection. Prioritise the torso
+      // there, while allowing side-on hits to the outstretched forearms.
+      if(abs(b.z)<.7||zone!=='body'){
+        part('arm',side*.234,1.083,.308,.109,.121,.122);
+        part('arm',side*.118,1.196,.46,.084,.094,.10);
+      }
+      const height=q.slide?.58:1;
+      const heel=q.walk*side*.34-(q.slide?.27:0);
+      const knee=.12+q.walk*side*.22;
+      part('leg',side*.18,.14,heel,.11,.11,.18,v,w);
+      // Rotate each thigh and shin box to span its two animated joints.
+      function limb(y1,z1,y2,z2,width){
+        const len=hypot(y2-y1,z2-z1), c=(y2-y1)/len,s=(z2-z1)/len;
+        const y=v.y-(y1+y2)/2,z=v.z-(z1+z2)/2;
+        part('leg',side*.173,0,0,width,len/2+.043,width,
+          {x:v.x,y:y*c+z*s,z:z*c-y*s},{x:w.x,y:w.y*c+w.z*s,z:w.z*c-w.y*s});
+      }
+      limb(.14,heel,.43*height,knee,.095);
+      limb(.43*height,knee,.81*height,0,.11);
+    }
+    return {t,zone};
+  }
+  function trace(s,o,d,id,range,radius=0){
+    let t=walls(o,d,range),victim=null,zone='body';
+    const bellAt=bellRay(o,d,radius);
+    let bell=bellAt<t;
+    if(bell)t=bellAt;
+    for(const q of s.players){
+      if(q.hp<=0||q.id===id||sameTeam(q,s.players[id]))continue;
+      const hit=fighterRay(q,o,d,radius);
+      if(hit.t<t){victim=q;t=hit.t;zone=hit.zone;bell=false;}
+    }
+    return {t,victim,bell,zone,at:add(o,d,t),wall:!victim&&!bell&&t<range};
+  }
+  function kick(p,d,power,lift=0){
+    p.vx+=d.x*power;p.vz+=d.z*power;p.vy+=d.y*power+lift;
+    p.impulse=max(p.impulse,min(.32,abs(power)*.025));
+    if(p.vy>0){p.ground=false; p.airTime=.15;}
+  }
+  function ring(s,p,events){
+    if(s.bell>0) return;
+    s.bell=5;
+    fx(events,'bell',p,Arena.bell);
+    for(const q of s.players){
+      if(q.hp<=0) continue;
+      const n=unit({x:0,y:q.y,z:0},q), strength=22-hypot(q.x,q.z)*1.4;
+      if(strength>0) kick(q,n,strength,strength*.48);
+    }
+  }
+  function hurt(p,q,weapon,damage,events,at=point(q,q.eye*.72),zone='body',extra={}){
+    if(!q.hp||sameTeam(p,q)) return;
+    damage=max(1,Math.round(damage));
+    if(q.armor>0){
+      const absorbed=min(q.armor,Math.ceil(damage*.65));
+      q.armor-=absorbed;damage-=absorbed;
+      extra={...extra,absorbed};
+    }
+    damage=min(q.hp,damage);
+    q.hp-=damage;
+    const impact={target:q.id,damage,weapon,zone,direct:false,heavy:false,...extra};
+    fx(events,'hit',p,at,impact);
+    if(!q.hp){
+      q.swing=null;q.guard=false;q.aim=0;
+      // The server chooses the impulse once. Physical limbs are cosmetic
+      // and never get a vote in hit tests or player movement.
+      const dir=unit(p,q);
+      const [push,up]=weapon==='shotgun'?[9,6.9]:weapon==='rocket'?[2,5.6]:
+        weapon==='gravity'?[0,2]:weapon==='sword'?[extra.heavy?7:4,extra.heavy?7:4.6]:
+        weapon==='pistol'&&zone==='head'?[5.8,4.4]:[3.2,2.5];
+      const impulse={x:dir.x*push,y:up+max(0,-q.vy*.75),z:dir.z*push};
+      q.death={impulse,killer:p.id,weapon};
+      fx(events,'death',p,at,{...impact,impulse});
+    }
+  }
+  function defends(q,d){
+    return q.weapon==='sword'&&q.stun<=0&&d.x*sin(q.yaw)+d.z*cos(q.yaw)<-.32;
+  }
+  function guard(p,q,perfect,at,events,clash=false){
+    if(perfect)q.counter=.48;
+    fx(events,perfect?'parry':'guard',p,at,{target:q.id,clash});
+  }
+  function fireRay(s,p,d,damage,events,start=eye(p),bounce=false){
+    const w=p.weapon,mod=p.mod,ray=trace(s,start,d,p.id,stats[w].range),q=ray.victim;
+    fx(events,'trace',p,start,{tx:ray.at.x,ty:ray.at.y,tz:ray.at.z,bounce});
+    if(ray.bell)ring(s,p,events);
+    if(ray.wall){
+      fx(events,'impact',p,ray.at);
+      if(!bounce&&mod==='bank'){
+        // The intersected face is flush with one axis of the struck box.
+        let axis=null,near=.001;
+        for(const b of Arena.boxes){
+          const dx=abs(ray.at.x-b.x)-b.w/2,dy=abs(ray.at.y-b.y)-b.h/2,dz=abs(ray.at.z-b.z)-b.d/2;
+          if(max(dx,dy,dz)>.001)continue;
+          for(const [key,gap] of [['x',dx],['y',dy],['z',dz]]){
+            if(abs(gap)<near){axis=key;near=abs(gap);}
+          }
+        }
+        if(axis){
+          const out={...d,[axis]:-d[axis]};
+          fireRay(s,p,out,damage*1.8,events,add(ray.at,d,-.006),true);
+        }
+      }
+    }
+    if(!q)return;
+    if(q.guard&&defends(q,d)){
+      const perfect=q.guardTime<=.2;
+      guard(p,q,perfect,ray.at,events);
+      if(perfect){
+        fx(events,'trace',q,ray.at,{tx:start.x,ty:start.y,tz:start.z});
+        kick(p,d,-.7);
+        hurt(q,p,'sword',damage*.72,events,start,'head',{reflected:true});
+        return;
+      }
+      damage*=.32;
+    }
+    const close=w==='shotgun'?max(0,1-ray.t/6):0;
+    if(mod==='slug')kick(q,d,15,5);
+    else if(mod==='cyclone')kick(q,d,-1.75,.25);
+    else kick(q,d,w==='shotgun'?.82+close*.91:1.1,close*.48);
+    if(mod==='frost')q.frost=min(1.5,(q.frost||0)+.42);
+    if(mod==='dragon'){q.burn=2;q.burner=p.id;}
+    const prev=q.hp;
+    hurt(p,q,w,damage*stats[w].zones[ray.zone],events,ray.at,ray.zone,{bounce});
+    if(mod==='leech')heal(p,Math.ceil((prev-q.hp)*.45),events);
+    if(mod==='arc'){
+      const center=point(q,1);
+      const nearby=s.players.filter(a=>a!==q&&a!==p&&a.hp&&!sameTeam(p,a)&&distance(q,a)<7&&visible(center,point(a,1)));
+      const victim=nearby.sort((a,b)=>distance(q,a)-distance(q,b))[0];
+      if(victim){
+        magic(p,events,center,point(victim,1));
+        hurt(p,victim,w,17,events);
+      }
+    }
+  }
+  function stopSwing(p,progress){
+    const a=p.swing;
+    if(!a)return;
+    a.blocked=true;a.stop=clamp(progress,0,1);
+    p.combo=p.comboTime=0;
+  }
+  // A cut has three stages. During contact, sweep from the previous blade
+  // angle to the current one, stopping at cover or a competing active blade.
+  function sweep(s,p,dt,events){
+    const a=p.swing;
+    if(!a||!p.hp)return;
+    const last=a.t;
+    a.t+=dt;
+    if(a.t>=a.total){p.swing=null;return;}
+    if(a.blocked||a.t<=a.windup||last>=a.windup+a.active)return;
+    const blade=a.weapon==='sword';
+    const from=max(0,(last-a.windup)/a.active),to=min(1,(a.t-a.windup)/a.active);
+    if(from===0){
+      if(blade){
+        kick(p,dir(p.yaw,0),a.counter?6:a.heavy?4:2.8);
+        if(p.mod==='blink')blink(s,p,dir(p.yaw,0),4,events);
+        if(p.mod==='storm'){
+          const bolt=trace(s,eye(p),dir(p.yaw,p.pitch),p.id,12,.18);
+          magic(p,events,eye(p),bolt.at);
+          if(bolt.victim&&!bolt.victim.guard)hurt(p,bolt.victim,'sword',16,events,bolt.at);
+        }
+        if(p.mod==='quake'&&a.heavy){
+          magic(p,events,point(p,.2));
+          for(const q of s.players){
+            if(!q.hp||q===p||sameTeam(p,q)||distance(p,q)>5||!visible(eye(p),point(q,1)))continue;
+            kick(q,unit(p,q),8,12);
+            hurt(p,q,'sword',24,events,point(q,1),'body',{heavy:true});
+          }
+        }
+        fx(events,'slash',p,eye(p),{index:a.index,heavy:a.heavy,counter:a.counter});
+      }
+    }
+    const samples=Math.ceil((to-from)*48),o=eye(p);
+    for(let j=1;j<=samples;j++){
+      const t=from+(to-from)*j/samples;
+      const yaw=(.5-t)*a.side*(a.heavy?.8:blade?1.98:.84);
+      const pitch=(.5-t)*(a.heavy?.84:blade?.52:.15)-.083;
+      const d=dir(p.yaw+yaw,p.pitch+pitch);
+      const ray=trace(s,o,d,p.id,stats[a.weapon].range,.09),q=ray.victim;
+      if(ray.bell||ray.wall){
+        if(ray.bell)ring(s,p,events);
+        stopSwing(p,t);
+        fx(events,'impact',p,ray.at,{heavy:a.heavy});
+        kick(p,d,-1.6);
+        return;
+      }
+      if(!q||a.hit.includes(q.id)) continue;
+      a.hit.push(q.id);
+      const b=q.swing;
+      const clash=blade&&b&&!b.blocked&&b.t+dt>=b.windup&&b.t<b.windup+b.active;
+      if(defends(q,d)&&(q.guard||clash)){
+        const perfect=q.guard&&q.guardTime<=.22;
+        guard(p,q,perfect,ray.at,events,!!clash);
+        kick(p,d,perfect?-8:-5,1.2);kick(q,d,clash?5:2,1);
+        stopSwing(p,t);
+        if(clash)stopSwing(q,(b.t-b.windup)/b.active);
+        if(perfect){p.stun=.3;p.cd=max(p.cd,.46);}
+        else if(a.heavy&&!clash){
+          q.guard=false;q.stun=.27;
+          hurt(p,q,'sword',20,events,ray.at,ray.zone,{heavy:true});
+        }
+        return;
+      }
+      const force=a.shove?13:a.heavy?12:a.counter?8:blade?4:3;
+      kick(q,d,force,a.shove?4:a.heavy?4.8:1.2);
+      if(p.mod==='blood')heal(p,a.heavy?28:16,events);
+      hurt(p,q,a.weapon,a.shove?10:a.damage,events,ray.at,ray.zone,{heavy:a.heavy,counter:a.counter});
+    }
+  }
+  function gravity(s,p,d,pull,events){
+    const o=eye(p),range=stats.gravity.range;
+    const ray=trace(s,o,d,p.id,range);
+    if(ray.bell) ring(s,p,events);
+    const field=(a,action,target)=>fx(events,'field',p,o,{tx:a.x,ty:a.y,tz:a.z,action,target});
+    let caught=false;
+    // Give a return priority over grabbing the shooter as well.
+    for(const r of s.rockets){
+      const n=unit(o,r);
+      if(r.id===p.id||sameTeam(p,s.players[r.id])||distance(o,r)>range||dot(d,n)<.78||!visible(o,r))continue;
+      const owner=s.players[r.id];
+      const returnAt=point(owner,owner.eye*.78);
+      const aim=pull&&owner.hp&&distance(r,returnAt)>.05?unit(r,returnAt):d;
+      const speed=stats.rocket.speed*1.22;
+      Object.assign(r,{id:p.id,passed:0,returned:true,vx:aim.x*speed,vy:aim.y*speed,vz:aim.z*speed});
+      field(r,'return');fx(events,'return',p,r);
+      caught=true;
+    }
+    if(caught){kick(p,d,-3);return;}
+    if(pull&&p.mod==='warp'){blink(s,p,d,9,events);return;}
+    const nova=!pull&&p.mod==='nova';
+    if(nova)magic(p,events,o);
+    if(!pull&&(p.mod==='void'||p.mod==='web')){
+      const at=add(o,d,clamp(ray.t-.11,.01,10));
+      trap(s,p,at,p.mod,'gravity');
+      magic(p,events,o,at);
+    }
+    for(const q of s.players){
+      if(q.id===p.id||!q.hp||sameTeam(p,q))continue;
+      const center=point(q,q.eye*.8), n=unit(o,center),len=distance(o,center);
+      if((nova?len>8:len>range||q!==ray.victim&&dot(d,n)<.885)||!visible(o,center))continue;
+      caught=true;
+      field(center,pull?'pull':'push',q.id);
+      q.slamTime=q.drawTime=0;
+      if(pull){
+        q.vx*=.18;q.vz*=.18;q.vy*=.2;
+        kick(q,n,-clamp((len-1.6)*3.8,2,26),3.5);
+        q.drawTime=.56;q.anchor=o;q.grapple=false;
+      }else{
+        const force=29-len*.77;
+        kick(q,{x:n.x,y:max(0,d.y)*.65,z:n.z},force,4+force*.12);
+        q.slamTime=.48;q.pusher=p.id;
+      }
+      hurt(p,q,'gravity',pull?14:29,events,center,'body',{pull});
+    }
+    if(!pull){
+      kick(p,d,-5.6);
+      if(!caught)field(ray.at,'push');
+    }else if(!caught){
+      if(ray.wall&&ray.t>2.1){
+        kick(p,d,13,3);
+        p.drawTime=.24;p.anchor=add(ray.at,d,-.025);p.grapple=true;
+        field(p.anchor,'grapple');fx(events,'grapple',p,p.anchor);
+      }else field(ray.at,'miss');
+    }
+  }
+  function fire(s,p,input,events,dt){
+    const w=p.weapon,info=stats[w];
+    const alt=!!input.alt&&['gravity','fists','shotgun'].includes(w);
+    const trigger=!!(input.fire||alt);
+    p.buffer=max(0,p.buffer-dt);
+    if(trigger&&!p.fireHeld){p.buffer=.115;p.bufferAlt=alt;}
+    p.fireHeld=trigger;
+    if(p.hp<=0||p.cd>EPS||p.stun>0||p.ammo===0||(!trigger&&!p.buffer))return;
+    const counter=w==='sword'&&p.counter>0;
+    if(p.guard&&!counter)return;
+    const secondary=trigger?alt:p.bufferAlt;
+    p.buffer=0;
+    const d=dir(p.yaw,p.pitch),o=eye(p);
+    const shots=secondary&&w==='shotgun'&&p.ammo>=2?2:1;
+    if(p.ammo>0)p.ammo-=shots;
+    p.cd=info.cd*(shots===2?1.48:1);
+    if(w==='sword'||w==='fists'){
+      const cut=w==='fists'?punch:counter?riposte:cuts[p.combo];
+      p.swing={heavy:false,counter:false,...cut,weapon:w,t:0,shove:secondary,hit:[],blocked:false,stop:1};
+      p.cd=cut.total;p.guard=false;p.counter=0;
+      p.combo=counter||w==='fists'?0:cut.index%3;
+      p.comboTime=cut.total+.52;
+      fx(events,'shoot',p,o,{alt:secondary,index:cut.index,heavy:!!cut.heavy,counter});
+      return;
+    }
+    fx(events,'shoot',p,o,{alt:secondary});
+    switch(w){
+      case 'pistol':
+        if(p.mod==='fan'){
+          for(const i of [-1,0,1])fireRay(s,p,dir(p.yaw+i*(.096-.056*p.aim),p.pitch),14,events);
+        }else fireRay(s,p,d,info.damage,events);
+        break;
+      case 'shotgun': {
+        kick(p,d,shots===2?-13.5:-8);
+        if(p.mod==='slug'){
+          fireRay(s,p,d,shots===2?94:56,events);
+          break;
+        }
+        const count=info.pellets*shots,spread=info.spread+(info.tightSpread-info.spread)*p.aim;
+        // Even disc in the tangent plane. Looking straight up/down must not collapse the pattern.
+        const right=dir(p.yaw+Math.PI/2,0), up=dir(p.yaw,p.pitch+Math.PI/2);
+        for(let j=0;j<count;j++){
+          const radius=Math.tan(spread)*Math.sqrt(j/(count-1)),angle=j*2.4+noise(s)*.75;
+          const ray=add(add(d,right,cos(angle)*radius),up,sin(angle)*radius);
+          const len=hypot(ray.x,ray.y,ray.z);
+          ray.x/=len;ray.y/=len;ray.z/=len;
+          fireRay(s,p,ray,info.damage,events);
+        }
+        break;
+      }
+      case 'rocket':
+        for(const angle of p.mod==='swarm'?[-.11,0,.11]:[0]){
+          const axis=angle?dir(p.yaw+angle,p.pitch):d;
+          const speed=p.mod==='seeker'?24:info.speed;
+          s.rockets.push({...o,id:p.id,vx:axis.x*speed,vy:axis.y*speed,vz:axis.z*speed,life:3,mod:p.mod||''});
+        }
+        kick(p,d,-4.6);break;
+      case 'gravity':
+        gravity(s,p,d,secondary,events);break;
+    }
+  }
+  function missiles(s,dt,events){
+    for(let i=s.rockets.length-1;i>=0;i--){
+      const r=s.rockets[i],p=s.players[r.id],v=hypot(r.vx,r.vy,r.vz);
+      const d={x:r.vx/v,y:r.vy/v,z:r.vz/v};
+      if(r.mod==='seeker'){
+        let prey=null,best=.7;
+        for(const q of s.players){
+          if(!q.hp||p===q||sameTeam(p,q))continue;
+          const at=point(q,q.eye*.72),aim=unit(r,at),angle=dot(d,aim);
+          if(angle>best&&visible(r,at)){prey=aim;best=angle;}
+        }
+        if(prey){
+          const next=unit({x:0,y:0,z:0},add(d,prey,dt*6));
+          Object.assign(d,next);r.vx=d.x*v;r.vy=d.y*v;r.vz=d.z*v;
+        }
+      }
+      const ray=trace(s,r,d,r.id,v*dt,.115);
+      // One audible pass per listener, even when a projectile spans many ticks.
+      for(const t of s.players){
+        if(!t.hp||t===p||t===ray.victim||(r.passed&(1<<t.id)))continue;
+        const head=eye(t),along=dot(d,{x:head.x-r.x,y:head.y-r.y,z:head.z-r.z});
+        if(along<0||along>ray.t)continue;
+        const at=add(r,d,along),gap=distance(at,head);
+        if(gap>=3.8||gap<.5||!visible(at,head))continue;
+        r.passed|=1<<t.id;
+        fx(events,'flyby',p,at,{weapon:'rocket',target:t.id,strength:1-gap/3.8});
+      }
+      r.life-=dt;
+      Object.assign(r,ray.at);
+      if(ray.t>=v*dt&&!ray.victim&&!ray.bell&&r.life>0) continue;
+      const q=ray.victim;
+      if(q&&q.guard&&q.guardTime<=.22&&defends(q,d)){
+        guard(p,q,true,r,events);
+        const aim=dir(q.yaw,q.pitch);
+        r.id=q.id;r.passed=0;r.returned=true;
+        const speed=stats.rocket.speed;
+        r.vx=aim.x*speed;r.vy=aim.y*speed;r.vz=aim.z*speed;
+        continue;
+      }
+      if(ray.bell) ring(s,p,events);
+
+      s.rockets.splice(i,1);
+      const origin=add(r,d,-.035);
+      if(r.mod==='mine'&&!q&&ray.wall){
+        trap(s,p,origin,'mine','rocket');
+        magic(p,events,origin,origin,'mine','rocket');
+        continue;
+      }
+      if(r.mod==='vortex')trap(s,p,origin,'vortex','rocket');
+      const scale=r.mod==='swarm'?.48:1;
+      fx(events,'boom',p,origin,{weapon:'rocket',mod:r.mod,dx:d.x,dy:d.y,dz:d.z});
+      for(const t of s.players){
+        if(!t.hp||sameTeam(p,t)) continue;
+        const center=point(t,t.eye*.64),len=distance(origin,center);
+        if(t!==q&&(len>=6.5||!visible(origin,center)))continue;
+        const n=unit(origin,center),strength=scale*(t===q?1:1-len/6.5);
+        // Momentum reaches beyond the damage radius. A direct hit follows
+        // the missile's path rather than shoving a head-high victim into the floor.
+        if(t===q)kick(t,{x:d.x,y:max(0,d.y),z:d.z},25*scale,8*scale);
+        else kick(t,n,22*strength,6*strength);
+        fx(events,'pressure',p,origin,{weapon:'rocket',strength,target:t.id});
+        if(t!==q&&len>=4.8)continue;
+        const dmg=t===q?stats.rocket.direct:stats.rocket.damage*(1-len/4.8);
+        hurt(p,t,'rocket',dmg*scale*(t===p?.36:1)*(t.guard&&defends(t,d)?.55:1),events,
+          t===q?r:center,t===q?ray.zone:'body',{direct:t===q,reflected:!!r.returned,mod:r.mod});
+      }
+    }
+  }
+
+  function equip(s,p,input,dt,events){
+    p.cd=max(0,p.cd-dt);
+    p.counter=max(0,p.counter-dt);
+    p.comboTime=max(0,p.comboTime-dt);
+    if(!p.comboTime)p.combo=0;
+    const locked=p.swing?.heavy&&p.swing.t<p.swing.windup+p.swing.active;
+    const previous=p.weapon;
+    p.pickDelay=max(0,p.pickDelay-dt);
+    if(!locked&&input.swap&&!p.swapHeld&&p.backup!=='fists'&&p.stun<=0){
+      [p.weapon,p.backup]=[p.backup,p.weapon];
+      [p.mod,p.backupMod]=[p.backupMod||'',p.mod||''];
+      [p.ammo,p.backupAmmo]=[p.backupAmmo,p.ammo];
+      p.cd=max(.09,p.cd); p.swing=null;
+      fx(events,'swap',p);
+    }
+    p.swapHeld=!!input.swap;
+    if(!input.use) p.useConsumed=false;
+    if(!locked&&((input.use&&!p.useConsumed)||p.weapon==='fists'||p.ammo===0)&&!p.pickDelay){
+      let which=-1,near=1.55;
+      for(let i=0;i<s.pickups.length;i++){
+        const item=s.pickups[i],dist=distance(p,item);
+        if(dist<near&&visible(eye(p),point(item,.55))){which=i;near=dist;}
+      }
+      if(which>=0){
+        const item=s.pickups.splice(which,1)[0];
+        if(p.weapon===item.type&&(p.mod||'')===(item.mod||'')&&p.ammo>=0){
+          p.ammo+=item.ammo;
+        }else{
+          if(p.ammo!==0&&p.weapon!=='fists'){
+            if(p.backup==='fists'||p.backupAmmo===0){
+              p.backup=p.weapon;p.backupAmmo=p.ammo;p.backupMod=p.mod||'';
+            }else s.pickups.push({...point(item),type:p.weapon,ammo:p.ammo,mod:p.mod||''});
+          }
+          p.weapon=item.type;p.ammo=item.ammo;p.mod=item.mod||'';
+        }
+        p.pickDelay=.22;p.swing=null;p.cd=.095;p.useConsumed=!!input.use;
+        fx(events,'pickup',p);
+      }
+    }
+    if(p.ammo===0&&!p.cd) {
+      p.weapon=p.backup;p.ammo=p.backupAmmo;p.mod=p.backupMod||'';p.backupMod='';
+      p.backup='fists';p.backupAmmo=-1;
+      fx(events,'swap',p);
+    }
+    if(previous!==p.weapon){
+      p.aim=p.buffer=p.counter=p.combo=p.comboTime=0;
+      p.swing=null;
+    }
+    p.guard=p.weapon==='sword'&&!!input.alt&&!p.stun&&!p.swing;
+    p.guardTime=p.guard?p.guardTime+dt:0;
+  }
+  function step(s,inputs,dt=TICK){
+    const events=[];
+    Arena.select(s.map);
+    if(s.phase==='over') return events;
+    s.elapsed+=dt; s.time=max(0,s.time-dt);
+    if(s.phase==='end'){
+      if(!s.time){
+        s.round++; reset(s);
+        fx(events,'start',s.players[0]);
+      }
+      return events;
+    }
+    s.bell=max(0,s.bell-dt);
+    // Resolve all movement, equipment and parries before processing weapon contact.
+    // Rotate first action by tick to avoid a systematic first-slot advantage.
+    const n=s.players.length, offset=Math.floor(s.elapsed/TICK)%n;
+    for(let i=0;i<n;i++){
+      const p=s.players[(offset+i)%n],input=inputs[p.id]||{};
+      if(p.hp<=0) continue;
+      move(p,input,dt,events);
+      if(p.ground&&s.elapsed>=(p.burnUntil||0)&&Arena.maps[s.map].hazards.some(h=>h.type==='lava'&&abs(p.y-h.y)<.12&&hypot(p.x-h.x,p.z-h.z)<h.r)){
+        p.burnUntil=s.elapsed+.4;
+        hurt(p,p,'lava',16,events);
+        if(!p.hp)continue;
+      }
+      equip(s,p,input,dt,events);
+    }
+    const contacts=events.length;
+    for(let i=0;i<contacts;i++){
+      const e=events[i];
+      if(e.type==='slam')hurt(s.players[e.id],s.players[e.target],'gravity',min(48,e.speed*1.7),events,e,'body',{slam:true});
+    }
+    for(let i=0;i<n;i++){
+      const p=s.players[(offset+i)%n];
+      fire(s,p,inputs[p.id]||{},events,dt);
+    }
+    for(const p of s.players) sweep(s,p,dt,events);
+    missiles(s,dt,events);
+    wildStep(s,dt,events);
+    for(const p of s.players)if(p.death&&p.death.at===undefined)p.death.at=s.elapsed;
+    let alive=s.players.filter(p=>p.hp>0);
+    const lastSide=s.teams?new Set(alive.map(p=>p.team)).size<=1:alive.length<=1;
+    if(!s.time||(lastSide&&n>1)){
+      let winner;
+      if(s.teams){
+        const health=[0,0];
+        for(const p of alive)health[p.team]+=p.hp;
+        const side=health[0]>health[1]?0:health[1]>health[0]?1:-1;
+        winner=alive.find(p=>p.team===side);
+        for(const p of s.players)if(p.team===side)p.score++;
+      }else{
+        alive.sort((a,b)=>b.hp-a.hp);
+        winner=alive.length&&alive[0].hp!==alive[1]?.hp?alive[0]:null;
+        if(winner)winner.score++;
+      }
+      s.winner=winner?winner.id:-1; s.time=3;
+      s.phase=winner&&winner.score>=5?'over':'end';
+      fx(events,'end',winner||s.players[0],winner||s.players[0],{id:s.winner});
+    }
+    return events;
+  }
+  return {stats,mods,modInfo,create,step,visible,predict:move,bellBands};
+})();

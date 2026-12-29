@@ -1,0 +1,193 @@
+const {readFileSync} = require('node:fs');
+const {join} = require('node:path');
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const code = ['arena','sim'].map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n');
+const {Sim,Arena} = new Function(code+'\nreturn {Sim,Arena}')();
+
+function ticks(state,count,input=[]){
+  const events=[];
+  while(count--) events.push(...Sim.step(state,input));
+  return events;
+}
+function duel(weapon='pistol',distance=2){
+  const s=Sim.create();
+  s.pickups=[];
+  Object.assign(s.players[0],{x:0,z:-distance/2,yaw:0,weapon,ammo:Sim.stats[weapon].ammo});
+  Object.assign(s.players[1],{x:0,z:distance/2,yaw:Math.PI,weapon:'sword'});
+  return s;
+}
+test('auto-grab, secondary slot, single swap per keydown',()=>{
+  const s=Sim.create(),p=s.players[0];
+  ticks(s,20,[{forward:1}]);
+  assert.equal(p.weapon,'pistol');
+  s.pickups.push({x:p.x,y:p.y,z:p.z,type:'rocket',ammo:5});
+  ticks(s,20,[{use:true}]);
+  assert.equal(p.weapon,'rocket'); assert.equal(p.backup,'pistol');
+  ticks(s,20,[{swap:true}]);
+  assert.equal(p.weapon,'pistol'); assert.equal(p.backupAmmo,5);
+});
+test('step up gallery stairs without jumping',()=>{
+  const s=duel(),p=s.players[0];
+  Object.assign(p,{x:-16,z:-17,yaw:0});
+  ticks(s,70,[{forward:1}]);assert.equal(p.y,3);assert.ok(p.ground);
+});
+test('slide under gravity, wall-run and jump off an exterior wall',()=>{
+  const s=duel(),p=s.players[0];
+  Object.assign(p,{x:-17.64,z:-6,yaw:0,y:3});
+  ticks(s,15,[{forward:1}]);
+  ticks(s,4,[{forward:1,slide:true}]);assert.ok(p.slide&&p.vz>8.5);
+  ticks(s,1,[{forward:1,jump:true}]);ticks(s,10,[{forward:1}]);assert.equal(p.wall,-1);
+  ticks(s,1,[{forward:1,jump:true}]);assert.ok(p.vx>5&&p.vy>8);
+});
+test('pistol, reflected shot, simultaneous blades and parry',()=>{
+  let s=duel();
+  ticks(s,1,[{fire:true}]);assert.ok(s.players[1].hp<100);
+  s=duel();ticks(s,1,[{fire:true},{alt:true}]);
+  assert.equal(s.players[1].hp,100);assert.ok(s.players[0].hp<100);
+  s=duel('sword');let ev=ticks(s,14,[{fire:true},{fire:true}]);
+  assert.ok(ev.some(e=>e.type==='guard'));assert.ok(s.players.every(p=>p.hp===100));
+  s=duel('sword');ev=ticks(s,14,[{fire:true},{alt:true}]);
+  assert.ok(ev.some(e=>e.type==='parry'));assert.ok(s.players[0].stun>0);
+});
+test('shotgun jump, gravity push and pull',()=>{
+  const s=duel('shotgun',6);
+  ticks(s,2,[{alt:true,pitch:-1.5}]);assert.ok(s.players[0].vy>10);
+  assert.equal(s.players[0].ammo,Sim.stats.shotgun.ammo-2);
+  for(const pull of [false,true]){
+    const g=duel('gravity',6);ticks(g,1,[{fire:!pull,alt:pull}]);
+    assert.ok(pull?g.players[1].vz<-10:g.players[1].vz>10);
+  }
+});
+test('bell hits trigger one shockwave',()=>{
+  const s=duel();
+  const ev=ticks(s,25,[{fire:true,pitch:1.28}]);
+  assert.equal(ev.filter(e=>e.type==='bell').length,1);assert.ok(s.players[1].z>3);
+});
+test('redirect a live rocket, then advance the round with the score intact',()=>{
+  const s=duel('rocket',4);
+  const ev=ticks(s,24,[{fire:true},{alt:true}]);
+  assert.ok(ev.some(e=>e.type==='parry')); assert.ok(ev.some(e=>e.type==='boom'));
+  assert.equal(s.winner,1);assert.equal(s.phase,'end');
+  ticks(s,190);assert.equal(s.round,2);assert.equal(s.players[1].score,1);
+  assert.equal(s.players[1].x,-s.players[0].x);assert.equal(s.players[0].hp,100);
+});
+test('score limit, draws, no mutation during game over, and snapshot replay',()=>{
+  const s=duel('rocket',4);
+  s.players[0].score=4;
+  const copy=JSON.parse(JSON.stringify(s));
+  ticks(s,18,[{fire:true}]);ticks(copy,64,[{fire:true}]);
+  assert.equal(s.phase,'over');assert.deepEqual(s,copy);
+  const draw=duel();draw.time=.001;ticks(draw,1);
+  assert.equal(draw.winner,-1);
+});
+test('a solid pillar stops fire and only one player gets a contested weapon',()=>{
+  const s=duel('pistol',6);
+  Object.assign(s.players[0],{x:9.55,z:5});
+  Object.assign(s.players[1],{x:9.55,z:12});
+  assert.equal(Sim.visible({...s.players[0],y:1},{...s.players[1],y:1}),false);
+  ticks(s,10,[{fire:true}]);assert.equal(s.players[1].hp,100);
+  const grab=duel('fists',1.4);
+  grab.players[1].weapon='fists';
+  grab.pickups.push({x:0,y:0,z:0,type:'rocket',ammo:4});
+  const events=ticks(grab,1,[{use:true},{use:true}]);
+  assert.equal(events.filter(e=>e.type==='pickup').length,1);
+  assert.equal(grab.players.filter(p=>p.weapon==='rocket').length,1);
+  assert.equal(grab.pickups.length,0);
+});
+test('fast impulses and wall slides do not pass through solid colliders',()=>{
+  let seed=89437;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const p=Sim.create().players[0];
+  for(let i=0;i<5000;i++){
+    if(i%40===0){
+      p.yaw+=(random()-.5)*5;p.vx+=(random()-.5)*33;p.vy+=random()*15;p.vz+=(random()-.5)*33;
+    }
+    Sim.predict(p,{forward:1,strafe:random()-.5,jump:random()<.1,slide:random()<.1});
+    assert.ok(Number.isFinite(p.x+p.y+p.z)&&p.y>=0);
+    for(const q of Arena.boxes){
+      if(q.y+q.h/2<=p.y+1e-4||q.y-q.h/2>=p.y+(p.slide?1.22:1.8)-1e-4) continue;
+      const gap=Math.hypot(Math.max(Math.abs(p.x-q.x)-q.w/2,0),Math.max(Math.abs(p.z-q.z)-q.d/2,0));
+      assert.ok(gap>=.36-1e-4);
+    }
+  }
+});
+test('Hellfire has a single flyby per listener, a damage-free pressure fringe and a directional direct hit',()=>{
+  const s=Sim.create(4);s.pickups=[];
+  const [p,q,a,b]=s.players;
+  Object.assign(p,{x:0,z:-10,weapon:'rocket',ammo:6,yaw:0});
+  Object.assign(q,{x:0,z:2});
+  Object.assign(a,{x:1.5,z:-4});
+  Object.assign(b,{x:-3,z:1});
+  const ev=ticks(s,30,[{fire:true}]);
+  assert.equal(ev.filter(e=>e.type==='flyby'&&e.target===2).length,1);
+  assert.ok(!ev.some(e=>e.type==='flyby'&&e.target===1));
+  assert.ok(a.hp===100&&ev.some(e=>e.type==='pressure'&&e.target===2));
+  assert.ok(b.hp<100&&b.vx<0);
+  assert.ok(q.hp===0&&q.vz>22&&q.vy>5);
+});
+test('floor explosions launch the shooter, a solid divider blocks splash and pressure',()=>{
+  const s=duel('rocket',6),[p,q]=s.players;
+  Object.assign(p,{x:7,z:8.5});Object.assign(q,{x:11.45,z:8.5});
+  const ev=ticks(s,5,[{fire:true,pitch:-1.55}]);
+  assert.ok(p.hp>60&&p.hp<100&&p.vy>16);
+  assert.ok(q.hp===100&&q.vx===0&&!ev.some(e=>e.type==='pressure'&&e.target===1));
+});
+test('gravity wall slam rebounds once, attributes the kill and predicts the same movement',()=>{
+  const s=duel('gravity',6),[p,q]=s.players;
+  Object.assign(p,{z:4}); Object.assign(q,{z:10,hp:55});
+  Sim.step(s,[{fire:true}]);
+  const predicted=structuredClone(q);
+  const ev=[];
+  for(let i=0;i<15&&q.hp;i++){
+    Sim.predict(predicted,{});
+    ev.push(...Sim.step(s,[]));
+    for(const k of ['x','y','z','vx','vy','vz'])assert.equal(q[k],predicted[k]);
+  }
+  assert.equal(ev.filter(e=>e.type==='slam').length,1);
+  assert.ok(q.vz<0&&q.hp===0&&q.death.killer===0&&q.death.weapon==='gravity');
+});
+test('pull brakes for follow-up, grapple accelerates toward a wall, hidden targets stay put',()=>{
+  const s=duel('gravity',8),[p,q]=s.players;
+  ticks(s,31,[{alt:true}]);
+  assert.ok(q.z>p.z&&q.z<p.z+2.4&&Math.abs(q.vz)<4);
+  const g=duel('gravity',8),[a,b]=g.players;
+  Object.assign(a,{x:9.55,z:2});Object.assign(b,{x:9.55,z:12});
+  const ev=ticks(g,7,[{alt:true}]);
+  assert.ok(ev.some(e=>e.type==='grapple')&&a.vz>14);
+  assert.equal(b.hp,100);assert.equal(b.vz,0);
+});
+test('gravity catches an off-axis rocket, credits the new owner and does not also drag the launcher',()=>{
+  const s=duel('rocket',12),[p,q]=s.players;
+  q.weapon='gravity';
+  ticks(s,8,[{fire:true}]);
+  const ev=ticks(s,25,[{},{yaw:Math.PI+.25,alt:true}]);
+  assert.ok(ev.some(e=>e.type==='return'&&e.id===1));
+  assert.equal(ev.filter(e=>e.type==='hit'&&e.weapon==='gravity').length,0);
+  assert.ok(p.hp===0&&p.death.killer===1&&q.hp===100);
+});
+test('2v2 shares points with fallen teammates, rotates the map and wins together',()=>{
+ const s=Sim.create(4,{wild:true,rotate:true,teams:true})
+ for(let round=0;round<5;round++){
+   assert.equal(s.map,round%4)
+   for(const p of s.players)if(p.id!==2)p.hp=0
+   Sim.step(s,[])
+   assert.deepEqual(s.players.map(p=>p.score),[round+1,0,round+1,0])
+   assert.equal(s.winner,2)
+   if(round<4)ticks(s,183)
+ }
+ assert.equal(s.phase,'over')
+})
+test('teammates do not absorb a shot or take blast damage, and team timeouts count total health',()=>{
+ const s=Sim.create(4,{teams:true})
+ const [a,b,c,d]=s.players
+ Object.assign(a,{x:0,z:-9,yaw:0,weapon:'rocket',ammo:6})
+ Object.assign(b,{x:0,z:-2})
+ Object.assign(c,{x:0,z:-5})
+ ticks(s,18,[{fire:true}])
+ assert.equal(b.hp,0);assert.equal(c.hp,100);assert.equal(c.vz,0)
+ assert.equal(s.phase,'live')
+ a.hp=33;c.hp=43;d.hp=75;s.time=.001
+ Sim.step(s,[])
+ assert.deepEqual(s.players.map(p=>p.score),[1,0,1,0])
+})
