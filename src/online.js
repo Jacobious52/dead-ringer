@@ -138,6 +138,7 @@ const Online = (() => {
       if(!a||!b||(!projectile&&!p.hp))return p;
       const out={...p};
       if(extra>0){
+        if(projectile&&b.suspended)return p;
         // Dead reckon only a very short gap. Do not continue a fast dash
         // through cover or predict a jump, hit or landing on another actor.
         const k=Math.min(extra*dt,(projectile?1.45:.55)/(Math.hypot(b.vx,b.vy,b.vz)||1));
@@ -151,6 +152,7 @@ const Online = (() => {
         out.pitch=lerp(a.pitch,b.pitch,t);
         out.eye=lerp(a.eye,b.eye,t);
         out.walk=lerp(a.walk,b.walk,t);
+        if(p.grunt)out.stride=lerp(a.stride,b.stride,t);
       }
       return out;
     }

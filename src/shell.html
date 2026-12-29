@@ -68,7 +68,7 @@ input{accent-color:var(--gold)}
 .panel header,.panel footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .panel header span{font:700 13px var(--mono);color:#b1becc;text-align:right;text-transform:uppercase}
 .columns{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,54px);margin:3vh 0 0}
-.panel .row{border-color:#90aace38;height:clamp(33px,5.15vh,48px);font-size:14px}
+.panel .row{border-color:#90aace38;height:clamp(29px,4.45vh,46px);font-size:14px}
 .panel kbd{color:var(--cream);font-size:12px;text-align:right}
 .panel small{display:block;color:#9faebe;margin-top:10px;font:12px var(--mono)}
 .panel input{width:43%;cursor:pointer}
@@ -118,7 +118,7 @@ input{accent-color:var(--gold)}
 <div class="row"><span>Opponents</span><div class="choices" id="count"><button>1</button><button class="active">2</button><button>3</button></div></div>
 <div class="row"><span>Bots</span><div class="choices" id="level"><button>Easy</button><button class="active">Normal</button><button>Hard</button><button>Off</button></div></div>
 <label class="row"><span>Rules</span><select id="rules"><option value="ffa">Free for all</option><option value="teams">2 vs 2</option></select></label>
-<label class="row"><span>Arena</span><select id="arena"><option value="rotate">Rotate all six</option><option value="1">Last Train</option><option value="2">Crownfall</option><option value="3">Afterburn</option><option value="4">Frostline</option><option value="5">Night Market</option><option value="0">Bell Foundry · Close quarters</option></select></label>
+<label class="row"><span>Arena</span><select id="arena"><option value="rotate">Rotate all nine</option><option value="1">Last Train</option><option value="2">Crownfall</option><option value="3">Afterburn</option><option value="4">Frostline</option><option value="5">Night Market</option><option value="6">Sunken Choir</option><option value="7">Switchback</option><option value="8">Parallax</option><option value="0">Bell Foundry · Close quarters</option></select></label>
 <label class="row"><span>Grunts</span><select id="grunts"><option value="on">On · Kill to heal</option><option value="off">Off · Health packs</option></select></label>
 <label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Wild</option><option value="classic">Classic</option></select></label>
 <div id="rooms" hidden>
@@ -151,6 +151,7 @@ input{accent-color:var(--gold)}
 <div class="row">Pick up / switch weapon<kbd>E &nbsp; / &nbsp; Q OR WHEEL</kbd></div>
 <div class="row">Scores / menu<kbd>TAB &nbsp; / &nbsp; P OR ESC</kbd></div>
 <small>After death, G takes over or releases a grunt.</small>
+<small>Range · Scroll weapons · J jetpack · K gear · Z N B H Y U newest weapons</small>
 </div><div>
 <h3 class="micro">Quick options</h3>
 <div class="row">Mouse sensitivity<input id="sense" type="range" aria-label="Mouse sensitivity" min="2" max="30" value="10"></div>
@@ -159,6 +160,8 @@ input{accent-color:var(--gold)}
 <div class="row">Master volume<input id="volume" type="range" aria-label="Volume" min="0" max="100" value="60"></div>
 <div class="row">Arena music<input id="music" type="range" aria-label="Arena music" min="0" max="100" value="28"></div>
 <label class="row">Gameplay hints<input id="hints" type="checkbox"></label>
+<label class="row">Bloom<input id="bloom" type="checkbox" checked></label>
+<label class="row">Death camera<input id="killcam" type="checkbox" checked></label>
 <label class="row">Dismemberment<input id="breakup" type="checkbox" checked></label>
 <small>Instrumentals created with Suno</small>
 </div></div>

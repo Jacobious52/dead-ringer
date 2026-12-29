@@ -13,7 +13,7 @@ function session(botInput,host){
  }
  const doc={getElementById:id=>elements[id]??=element(),addEventListener:on,exitPointerLock(){this.pointerLockElement=null;listeners.pointerlockchange()}}
  for(const id of ['level','count'])doc.getElementById(id).children=Array.from({length:id==='level'?4:3},element)
- const code='const Path2D=class {};\n'+['arena','sim','bots','render','models','ragdoll','wild'].map(src).join('\n;\n')+`
+ const code='const Path2D=class {};\n'+['arena','sim','bots','render','models','ragdoll','kit','wild'].map(src).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
  const history=host?.history,Online=host?.online,document=doc,localStorage={getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>0}
@@ -74,7 +74,7 @@ test('duel controls auto-equip and hold right for aiming; release and fire',()=>
  click(0);run(2);click(0,false);assert.equal(api.s.players[0].ammo,17)
 })
 test('a lethal bot hit renders the countdown and starts the next round',()=>{
- const {api,run,labels,elements}=session(()=>({yaw:Math.PI,pitch:0,fire:true}))
+ const {api,run,labels,elements,draws}=session(()=>({yaw:Math.PI,pitch:0,fire:true}))
  elements.play.onclick()
  run(75)
  const [player,bot]=api.s.players
@@ -85,9 +85,14 @@ test('a lethal bot hit renders the countdown and starts the next round',()=>{
  assert.equal(api.s.phase,'end')
  assert.ok(labels.includes('ELIMINATED BY  CINDER   /   MAGNUM'))
  assert.ok(!labels.includes('ROUND LOST'))
- run(52)
+ run(71)
+ assert.match(api.label,/Killer focus/)
+ assert.ok(draws.at(-1).fov<35)
+ assert.ok(draws.at(-1).cam.portrait)
+ assert.ok(!labels.includes('ROUND LOST'))
+ run(31)
  assert.ok(labels.includes('ROUND LOST'))
- run(131)
+ run(81)
  assert.deepEqual([...new Set(labels.filter(s=>String(s).startsWith('NEXT ROUND IN')))],
    ['NEXT ROUND IN  3','NEXT ROUND IN  2','NEXT ROUND IN  1'])
  assert.equal(api.s.round,2)
@@ -108,7 +113,8 @@ test('confirmed damage follows the player’s shots, including the winning shot 
  assert.equal(cues().length,1)
  assert.ok(cues()[0][4].headshot)
  assert.equal(cues()[0][4].damage,50)
- assert.ok(labels.includes('HEADSHOT'))
+ assert.ok(!labels.includes('HEADSHOT'))
+ assert.match(api.label,/HEADSHOT 50/)
  run(21);labels.length=0;fire()
  assert.equal(api.s.phase,'end')
  assert.ok(labels.includes('ELIMINATED  CINDER'))
@@ -443,4 +449,47 @@ test('the local camera can possess and release a living grunt during a fight',()
  press('KeyW');run(15)
  assert.ok(Math.hypot(g.x-x,g.z-z)>.4)
  tap('KeyG');run(3);assert.equal(p.possessing,undefined)
+})
+test('range cycles all field gear and fires the six new weapons, including a stasis release',()=>{
+ const {api,run,tap,click,elements,draws}=session()
+ elements.range.onclick();run(3)
+ const p=api.s.players[0]
+ for(const gear of ['mirror','ember','dynamo',null]){
+    tap('KeyK');run(2)
+    assert.deepEqual(['mirror','ember','dynamo'].filter(k=>p[k]),gear?[gear]:[])
+ }
+ for(const [key,w] of [['Z','chrono'],['N','storm'],['B','tow'],['H','mortar'],['Y','tar'],['U','spring']]){
+    if(key!=='N')tap('KeyR')
+    tap('Key'+key);run(11)
+    const a=api.s.players[0],ammo=a.ammo
+    assert.equal(a.weapon,w)
+    click(0);run(4);click(0,false)
+    assert.ok(a.ammo<ammo)
+    if(w==='chrono')assert.ok(api.s.fields.some(b=>b.weapon==='chrono'))
+    if(w==='storm')assert.ok(!api.s.fields.some(b=>b.weapon==='chrono'))
+ }
+ assert.ok(draws.at(-1).cam.bloom)
+ elements.bloom.checked=false;run(1)
+ assert.equal(draws.at(-1).cam.bloom,false)
+})
+test('death camera can be skipped without delaying the round',()=>{
+ const {api,run,labels,elements,draws}=session(()=>({yaw:Math.PI,pitch:0,fire:true}))
+ elements.killcam.checked=false
+ elements.play.onclick();run(75)
+ Object.assign(api.s.players[0],{x:0,z:-10,hp:1})
+ Object.assign(api.s.players[1],{x:0,z:-1.5,weapon:'pistol',ammo:18,cd:0})
+ run(3)
+ assert.ok(labels.includes('ROUND LOST'))
+ assert.doesNotMatch(api.label,/Death camera/)
+ assert.ok(!draws.at(-1).cam.portrait)
+})
+test('new biome previews and solo play draw finite geometry with animated traversal cues',()=>{
+ for(const map of [6,7,8]){
+   const {api,run,elements,draws}=session()
+   elements.arena.value=String(map);elements.grunts.value='on';elements.loot.value='wild'
+   elements.level.children[3].onclick();run(4);elements.play.onclick();run(85)
+   assert.equal(api.s.map,map)
+   assert.ok(api.s.grunts.length>0)
+   assert.ok(draws.at(-1).cam.bloom)
+ }
 })

@@ -25,11 +25,14 @@ function backdrop(){
  const cam={x:-6.2,y:(Arena.index?4.7:3)+.09*sin(t*.45),z:-12.8,yaw:.095+.025*sin(t*.19),pitch:Arena.index?-.085:.145}
  const preview=Arena.maps[Arena.index].preview
  if(preview)Object.assign(cam,preview,{y:preview.y+.09*sin(t*.45),yaw:preview.yaw+.036*sin(t*.19)})
- render(cam,new Graphics.Mesh(),null,t,[],[0,0,0,0],55)
+ const scene=new Graphics.Mesh()
+ Arena.maps[Arena.index].animate?.(scene,t)
+ cam.bloom=$('bloom').checked
+ render(cam,scene,null,t,[],[0,0,0,0],55)
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
-    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
+    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172','92,255,221','255,184,94','192,156,255'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
     ctx.fillRect(x,y,1+i%3,1+i%4)
  }
 }
@@ -51,7 +54,7 @@ const menuState=()=>{
  const i=$('arena').value==='rotate'?1:Number($('arena').value)||0
  Arena.select(i)
  $('mapName').textContent=Arena.maps[Arena.index].name
- $('mapNum').textContent=$('arena').value==='rotate'?'Rotation   /   01 of 06':'Arena   /   0'+(Arena.index+1)
+ $('mapNum').textContent=$('arena').value==='rotate'?'Rotation   /   01 of '+String(Arena.maps.length).padStart(2,'0'):'Arena   /   0'+(Arena.index+1)
  const off=choice('level')===3
  $('count').parentElement.hidden=netMode||off||$('rules').value==='teams'
  $('rules').parentElement.hidden=!netMode&&off
@@ -150,7 +153,7 @@ $('full').onclick=async()=>{
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('full').title='Use your browser’s fullscreen shortcut'}
 }
 const hintsOn=()=>$('hints').checked!==false
-for(const key of ['hints','breakup']){
+for(const key of ['hints','breakup','bloom','killcam']){
  const toggle=$(key)
  try{const saved=localStorage.getItem('dr.'+key);toggle.checked=key==='hints'?saved==='on':saved!=='off'}catch{}
  toggle.onchange=()=>{try{localStorage.setItem('dr.'+key,toggle.checked?'on':'off')}catch{}}
@@ -187,7 +190,7 @@ function home(){
  if(document.pointerLockElement)document.exitPointerLock()
 }
 let dislodged=false,range=false,mode=0,respawn=0,rangeKills=0,chosen='pistol',confirmation=null,flashes=[]
-const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask']
+const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring']
 const reaction=()=>({age:3,roll:0,raise:0,tilt:0,ads:0,guard:0,clash:0,heavy:false,swing:null})
 let motion=reaction(),react=[],punch=0,sideKick=0,impulseY=0,impulseX=0,lean=0,vertical=0,shakeRoll=0,stair=0,arcDir=0,arcTime=0,marks=[],fall=[],timeAimed=0
 let contact=null,recoilRate=30
@@ -271,7 +274,7 @@ function practice(input){
  state.time=90
  if(p.ammo===0)p.ammo=Sim.stats[p.weapon].ammo
  const ev=Sim.step(state,[input,u])
- if(ev.some(e=>e.type==='deploy'&&e.weapon==='orbit'||e.target===1&&(e.type==='pressure'||e.type==='field'||e.type==='hit'&&(e.mod||e.weapon==='shotgun'))))dislodged=true
+ if(ev.some(e=>e.type==='deploy'&&['orbit','spring','tar'].includes(e.weapon)||e.target===1&&(e.type==='pressure'||e.type==='field'||e.type==='hit'&&(e.mod||['shotgun','tow','mortar'].includes(e.weapon)))))dislodged=true
  events(ev)
  if(p.hp===0||q.hp===0){
    if(!q.hp)rangeKills++
@@ -306,6 +309,13 @@ addEventListener('keydown',e=>{
    return
  }
  if(range&&!e.repeat){
+   if(e.code==='KeyK'){
+     const p=state.players[me],types=['mirror','ember','dynamo']
+     p.kitChoice=((p.kitChoice??-1)+1)%4
+     for(let i=0;i<types.length;i++)p[types[i]]=i===p.kitChoice
+     if(p.kitChoice<3)Wild.event({type:'gear',gear:types[p.kitChoice],id:p.id,x:p.x,y:p.y+1,z:p.z})
+     SFX.play('gear');return
+   }
    if(e.code==='KeyJ'){
      const p=state.players[me];p.jet=true;p.fuel=1;p.dry=false;SFX.play('gear');return
    }
@@ -313,7 +323,7 @@ addEventListener('keydown',e=>{
    if(e.code==='KeyR'){resetRange();return}
    if(e.code==='KeyG'){mode=mode===4?0:4;chosen='gravity';resetRange();return}
    if(e.code==='KeyT'){mode=mode===4?0:(mode+1)%4;if(mode===2)chosen='sword';if(mode===3)chosen='fists';resetRange();return}
-   const index=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal','Backslash','BracketLeft','BracketRight','Semicolon'].indexOf(e.code)
+   const index=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal','Backslash','BracketLeft','BracketRight','Semicolon','KeyZ','KeyN','KeyB','KeyH','KeyY','KeyU'].indexOf(e.code)
    if(index>=0){equipRange(loadout[index]);return}
  }
  // A modifier can already be down when the window captures the pointer.
@@ -523,7 +533,7 @@ function events(list){
      continue
    }
    if(type==='deploy'){
-     burst([x,y,z],24,weapon==='orbit'?'#69eaff':'#ff792b',7)
+     burst([x,y,z],24,Wild.color(weapon),7)
      if(local)shock=weapon==='orbit'?-4:2
    }
    if(type==='field'){
@@ -585,7 +595,7 @@ function events(list){
      if(local){
        motion.age=0;motion.heavy=!!e.alt;motion.roll=(Math.random()-.5)*1.35
        if(!melee){
-         const power=({smg:.24,rifle:.48,sniper:2.61,bomb:.59,knife:.29,tome:e.alt?-1.45:-.9,pistol:.72,shotgun:e.alt?2.46:1.84,rocket:2.08,gravity:e.alt?-.55:1.35}[weapon]||1)*(1-.42*(e.brace??motion.ads))*(e.airborne?1.12:1)
+         const power=({chrono:-.64,spring:.5,storm:e.alt?1.37:.37,tow:-1.23,tar:.49,mortar:2.68,smg:.24,rifle:.48,sniper:2.61,bomb:.59,knife:.29,tome:e.alt?-1.45:-.9,pistol:.72,shotgun:e.alt?2.46:1.84,rocket:2.08,gravity:e.alt?-.55:1.35}[weapon]||1)*(1-.42*(e.brace??motion.ads))*(e.airborne?1.12:1)
          recoilRate=e.recoil?(weapon==='sniper'?24:weapon==='rocket'?21:26):30
          // Integrate an angular spring. The shot and camera use the same axis.
          impulseY+=3.43*power;impulseX+=1.04*motion.roll*power
@@ -596,6 +606,9 @@ function events(list){
          }
          if(weapon==='shotgun')shock=e.alt?6:3.6
          if(weapon==='rocket')shock=5.4
+         if(weapon==='mortar'){shock=7;shakeRoll+=.04;dip=.083}
+         if(weapon==='tow')shock=-4.4
+         if(weapon==='chrono')chill=.23
          if(weapon==='sniper')shock=2.6
          if(weapon==='tome'){chill=.42;shock=e.alt?-6:-2}
          if(weapon==='gravity')shock=e.alt?-3:4
@@ -655,6 +668,11 @@ function events(list){
      burst([x,y,z],33,teams[target],7)
      const body=state.players[target]
      fall[target]={at:clock,body:Ragdoll.create(body,e.impulse||body.death?.impulse,$('breakup').checked)}
+     if(target===me&&id!==me&&state.players[id]?.hp){
+       // Frame a fixed pose from the lethal event, never track a hidden opponent.
+       const attacker=state.players[id]
+       fall[target].attacker={...attacker,swing:attacker.swing&&{...attacker.swing}}
+     }
      feed.unshift({msg:humanName(id)+'   /   '+(head?'HEADSHOT':Wild.name(weapon,e.mod).toUpperCase())+'   /   '+humanName(target),time:clock+3})
      if(local&&target!==me){
        const h=hits.get(target)
@@ -671,8 +689,12 @@ function events(list){
      }
    }
    if(type==='jump'&&e.pad){
-     burst([x,y,z],24,'#68efff',9)
-     if(local){shock=8;if(hintsOn())toast('Launch pad',.56)}
+     burst([x,y,z],24,({boost:'#ffb546',portal:'#d483ff',stream:'#69ffdf'})[e.travel]||'#68efff',9)
+     if(local){
+       shock=e.travel==='portal'?-8:8
+       if(e.travel==='portal'){chill=.64;stair=0;prevPose=null}
+       if(hintsOn())toast(({boost:'Speed strip',portal:'Gate',stream:'Updraft'})[e.travel]||'Launch pad',.56)
+     }
    }
    if(local&&type==='hit'&&weapon==='lava'){heat=.72;toast('Molten vent',.46)}
    if(type==='bell'){ring=clock;shake=.036;toast('Bell shockwave',1)}
@@ -801,6 +823,30 @@ function txt(text,x,y,size,color=cream,align='center',style='mono'){
 function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
 // Make the visible scoreboard and personal state available to screen readers.
 let lastLabel=''
+// A silhouette lit at the confirmed hit zone remains legible at a glance.
+const hitParts=Object.entries({
+ head:'M-4-17H4L6-14V-10L3-7H-3L-6-10V-14Z',
+ body:'M-5-6H5L6 0L4 6H-4L-6 0Z',
+ arm:'M-7-6L-10-4L-12 4L-9 6L-7 0ZM7-6L10-4L12 4L9 6L7 0Z',
+ leg:'M-5 7H-1V17H-6ZM1 7H5L6 17H1Z'
+}).map(([zone,path])=>[zone,new Path2D(path)])
+function zoneBadge(h,x,y,color){
+ ctx.save();ctx.translate(x,y);ctx.shadowBlur=4;ctx.shadowColor='#070b17';ctx.lineJoin='round'
+ for(const [part,path] of hitParts){
+   const active=(h.zone||'body')===part
+   ctx.lineWidth=active?2.6:2;ctx.strokeStyle='#120f1a';ctx.stroke(path)
+   ctx.fillStyle=active?color:'#6c7689';ctx.fill(path)
+   if(active){
+     ctx.lineWidth=1;ctx.strokeStyle=color;ctx.stroke(path)
+     if(h.headshot){rect(-2,-13,4,2,'#492008');rect(-1,-14,2,4,'#492008')}
+   }
+ }
+ if(h.gruntKill){
+   ctx.fillStyle='#78ffb2';ctx.beginPath();ctx.moveTo(-6,-12);ctx.lineTo(-10,-20);ctx.lineTo(-3,-16)
+   ctx.moveTo(6,-12);ctx.lineTo(10,-20);ctx.lineTo(3,-16);ctx.fill()
+ }
+ ctx.restore()
+}
 function drawConfirmation(c,X,Y){
  const age=clock-c.at, top=c.rows[0], {headshot,kill}=top
  const pop=(1-clamp(age/.16,0,1))**3
@@ -827,7 +873,7 @@ function drawConfirmation(c,X,Y){
    const y=-40+pop*9-i*39, color=h.headshot?'#ffda55':h.kill?'#ff7854':'#fffbea'
    txt(h.damage,47,y,34+pop*11,color,'left','impact')
    const offset=55+String(h.damage).length*(22+pop*7)
-   txt(h.gruntKill?'GRUNT':h.label,offset,y,15,h.gruntKill?'#83ffaa':color,'left')
+   zoneBadge(h,offset+6,y,h.gruntKill?'#83ffaa':color)
    if(h.kill)kills.push(humanName(h.target))
  }
  if(kills.length){
@@ -883,6 +929,7 @@ function motionHud(p,W,H,X,Y){
 }
 // Silhouettes share a 72 x 40 view box. Keep their alpha independent of the scene.
 const glyphs=Object.fromEntries(Object.entries({
+ ...Kit.glyphs,
  orbit:'M5 16L18 6H39L49 12H26V25H49L39 31H29L25 39H14L16 30L5 23ZM42 19L53 8L64 19L53 30ZM47 19L53 25L59 19L53 13Z',
  disc:'M4 15H25L32 8L35 1L42 6L51 3L54 10L64 13L60 20L64 28L54 29L50 37L41 32L33 37L30 29L23 24H18L13 35H6L9 24H4ZM36 19A7 7 0 1 0 50 19A7 7 0 1 0 36 19Z',
  flask:'M17 30L25 14L28 12V4H43V12L47 14L55 30L52 36H20ZM24 27H48L43 18H29ZM48 9L57 1L54 10L62 14L52 13Z',
@@ -968,7 +1015,7 @@ function display(p,vp){
  const watching=watchDeath(p)
  const status=net?.status()
  const pingLabel=(status?.transport?' '+status.transport.toUpperCase()+'.':'')+(status?.rtt!=null?' '+status.rtt+' ms RTT.':'')+(status?.reconnects?' '+status.reconnects+' reconnects.':'')+(status?.delays?' '+status.delays+' delays.':'')
- const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+p.hp+' health. '+Wild.name(p.weapon,p.mod)+(p.ammo>=0?', '+p.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+state.players[1].hp:'')+(watching?' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
+ const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+p.hp+' health. '+Wild.name(p.weapon,p.mod)+(p.ammo>=0?', '+p.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+state.players[1].hp:'')+(watching?fall[p.id].portrait?' Death camera. Killer focus.':' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
  const extra=(vp.grunt?' Possessing grunt.':'')+(vp.zeroG?' Zero gravity.':'')+(vp.thrust?' Jet thrust.':vp.glide?' Gliding.':'')+(state.gruntsEnabled?' Grunts active.':'')
  if(label+pingLabel+extra!==lastLabel){lastLabel=label+pingLabel+extra;hud.setAttribute('aria-label',lastLabel)}
  ctx.clearRect(0,0,w,h)
@@ -1039,7 +1086,7 @@ function display(p,vp){
    if(hintsOn()&&mode===4){
      const wait=1.25-state.elapsed%2.45
      txt(state.rockets.some(r=>r.id===1)?'RETURN NOW   /   RMB':wait>0?'INCOMING IN  '+wait.toFixed(1):'G   /   EXIT DRILL',X,106,16,gold)
-   }else if(hintsOn())txt(mode===3?'W + SPACE  WALL RUN    SPACE  KICK OFF    R  RESET    T  EXIT DRILL':'SCROLL  ALL 16   [ ] ;  NEW    − / + / \\  GUNS    M  MOD    T  DRILLS    G  RETURN    R  RESET',X,106,14,gold)
+   }else if(hintsOn())txt(mode===3?'W + SPACE  WALL RUN    SPACE  KICK OFF    R  RESET    T  EXIT DRILL':'SCROLL  ALL 22    J  JET    K  GEAR    M  MOD    T  DRILLS    G  RETURN    R  RESET',X,106,14,gold)
  }else{
    if(state.phase==='live'){
      if(state.solo)txt('SOLO PRACTICE',X,38,15,cream)
@@ -1052,6 +1099,7 @@ function display(p,vp){
      }
    }
  }
+ if(!watching){
  let hpColor=vp.hp<30?'#ff583c':cream
  rect(32,H-105,208,71,dark)
  rect(49,H-78,27,9,hpColor);rect(58,H-87,9,27,hpColor)
@@ -1083,6 +1131,7 @@ function display(p,vp){
     motionHud(p,W,H,X,Y)
  }
  Wild.hud(vp,W,H,X,Y,hintsOn())
+ }
  feed=feed.filter(a=>a.time>clock)
  feed.slice(0,3).forEach((f,i)=>txt(f.msg,W-29,43+i*24,13,cream,'right'))
  if(showStats&&status)txt((status.transport||'').toUpperCase()+'   BUFFER '+Math.round(status.bufferMs||0)+' MS   JITTER '+Math.round(status.jitterMs||0)+' MS   RECONNECTS '+(status.reconnects||0)+'   DELAYS '+(status.delays||0)+(status.lastDrop?'   '+status.lastDrop.toUpperCase():''),24,103,12,cream,'left')
@@ -1100,8 +1149,20 @@ function display(p,vp){
  }
  if(state.teams)txt(faction(me)+'   /   2V2',24,showStats?78:56,15,teams[me],'left')
  if(watching){
+   const shot=fall[p.id],age=clock-shot.at
+   const bars=smooth(clamp(age/.22,0,1))*H*.079
+   rect(0,0,W,bars,'#070c14eb');rect(0,H-bars,W,bars,'#070c14eb')
+   if(shot.portrait){
+     const u=smooth(clamp((age-.61)/.42,0,1))
+     const reach=H*(.31-.11*u)
+     for(const a of [-1,1])for(const b of [-1,1]){
+       rect(X+a*reach,Y+b*reach,-a*16,2,gold)
+       rect(X+a*reach,Y+b*reach,2,-b*16,gold)
+     }
+   }
    const d=p.death
    const name=d.killer===me?'SELF':humanName(d.killer)
+   if(state.phase==='end')txt('NEXT ROUND IN  '+seconds,X,H-25,15,cream)
    txt('ELIMINATED BY  '+name+'   /   '+Wild.name(d.weapon).toUpperCase(),X,Y+H*.29,17,gold)
  }else if(p.hp<=0&&state.phase==='live'){
    if(vp.grunt)txt('GRUNT    /    G  RELEASE',X,H-83,15,'#81ffac')
@@ -1134,14 +1195,43 @@ function spring(dt){
    sideKick=(sideKick+dt*b)*decay;impulseX=(impulseX-k*b*dt)*decay
  }
 function watchDeath(p){
- return !p.hp&&p.possessing==null&&p.death&&fall[p.id]&&clock-fall[p.id].at<(range?1.13:.80)
+ const shot=fall[p.id]
+ return $('killcam').checked&&!p.hp&&p.possessing==null&&p.death&&shot&&!shot.done&&
+   clock-shot.at<(range?1.10:shot.attacker?1.64:.83)
 }
 // Hold the camera near the point of death so the victim sees the launch.
 // Choose an unobstructed view. Never move the camera through a solid wall.
 function deathCamera(cam,p,body){
  const eye={x:p.x,y:p.y+p.eye,z:p.z},focus=body.chest
  const angle=Math.atan2(p.death.impulse.x+p.vx,p.death.impulse.z+p.vz)
- const view=fall[p.id]
+ const view=fall[p.id],age=clock-view.at
+ // Cut from the slow ragdoll to a lens push on the kill-time pose.
+ // Pick a visible angle outside the killer, even for point-blank hits.
+ if(view.attacker&&age>.61){
+   const a=view.attacker
+   const centre={x:a.x,y:a.y+a.eye*.72,z:a.z}
+   if(!view.tried){
+     view.tried=true
+     const bearing=Math.atan2(p.x-a.x,p.z-a.z)
+     const dist=clamp(hypot(a.x-p.x,a.z-p.z),3.8,8)
+     for(const offset of [.25,-.25,0,.9,-.9,1.7,-1.7,PI]){
+       for(const r of [dist,3.4,2.3]){
+         const pos={x:a.x+r*sin(bearing+offset),y:centre.y+.27,z:a.z+r*cos(bearing+offset)}
+         if(!Sim.visible(centre,pos)||!Sim.visible({...centre,y:a.y+a.eye},pos))continue
+         view.portrait={pos,r};break
+       }
+       if(view.portrait)break
+     }
+   }
+   if(view.portrait){
+     const {pos,r}=view.portrait
+     const u=smooth(clamp((age-.61)/.49,0,1))
+     const target=clamp(360/PI*Math.atan(1.48/r),19,64)
+     Object.assign(cam,pos,{yaw:Math.atan2(a.x-pos.x,a.z-pos.z),pitch:Math.atan2(centre.y-pos.y,r),roll:0,
+       portrait:true,zoom:target+(78-target)*(1-u)})
+     return
+   }
+ }
  let best=view.anchor||eye
  if(!view.anchor)for(const a of [0,.94,-.94,1.7,-1.7,Math.PI]){
    const next={x:p.x-3.25*sin(angle+a),y:min(9.6,eye.y+1.12),z:p.z-3.25*cos(angle+a)}
@@ -1187,7 +1277,10 @@ function frame(dt){
  if(!state){backdrop();txt(net?.status().phase==='reconnecting'?'RECONNECTING…':uiMessage,w/2,h/2,30);return}
  const p=state.players[me]
  let vp=p
+ if(p.possessing!=null&&fall[p.id])fall[p.id].done=true
  const watching=watchDeath(p)
+ const replay=watching?fall[p.id]:null
+ const fxStep=dt*(replay?.at!=null&&clock-replay.at<.63?.24:1)
  if(net&&(state.phase==='lobby'||state.phase==='countdown')){
    backdrop();lobbyScreen();noticeTime=max(0,noticeTime-dt);return
  }
@@ -1242,12 +1335,19 @@ function frame(dt){
    {weapon:'fists',windup:.5,active:.08,total:.76,side:1,index:1,heavy:false,t:vp.wind>0?.5-vp.wind:.5+2.12-vp.cd}:null
  const cam={x:cameraPose.x,y:cameraPose.y+cameraPose.eye+(.018*walk*sin(stepPhase*2)*(1-aimed)-dip+wallPulse*.046+glide*.008*sin(clock*96)-back*.065)*force-stair,z:cameraPose.z,
    yaw:(vp===p||vp.grunt?yaw+sideKick:vp.yaw),pitch:(vp===p||vp.grunt?pitch+punch:vp.pitch),roll:force*(lean+shakeRoll+shake*sin(clock*155))}
+ if(watching)deathCamera(cam,p,replay.body)
  const g=new Graphics.Mesh()
  Models.items(g,state,t)
- Wild.encounters(g,vp,glint)
+ Arena.maps[state.map].animate?.(g,clock)
+ Wild.encounters(g,vp,glint,fall,dt,$('breakup').checked)
  const shadows=state.players.slice()
  for(const a of state.players){
     if(a.absent||a.waiting){shadows[a.id]=null;continue}
+    if(cam.portrait&&a.id===replay.attacker.id){
+       Models.enemy(g,replay.attacker,t,false,false,{age:4,shotAge:.1})
+       shadows[a.id]=replay.attacker
+       continue
+    }
     if(!a.hp&&a.death){
        // Late joiners can reconstruct a corpse even if the kill event predates their stream.
        if(!fall[a.id]){
@@ -1257,7 +1357,7 @@ function frame(dt){
        }
        const body=fall[a.id].body
        const speedBefore=body.pelvis.vy
-       Ragdoll.draw(g,body,dt)
+       Ragdoll.draw(g,body,a===p?fxStep:dt)
        const hip=body.pelvis
        if(speedBefore<-4&&hip.vy>-1&&clock-(fall[a.id].soundAt??-1)>.26){
           const distance=hypot(hip.x-cam.x,hip.y-cam.y,hip.z-cam.z)
@@ -1265,7 +1365,7 @@ function frame(dt){
           fall[a.id].soundAt=clock
        }
        shadows[a.id]=body.pelvis
-       if(a===p&&watching)deathCamera(cam,p,body)
+
        continue
     }
     if(a===vp)continue
@@ -1273,10 +1373,11 @@ function frame(dt){
     const sample={age:clock-(r.hit??-1),zone:r.zone,side:r.side,shotAge:clock-(r.shot??-1)}
     Models.enemy(g,live?pose(a):{...a,walk:0,wall:0},t,glint[a.id]>clock,!a.hp,sample)
  }
- effects(g,cam,dt)
+ effects(g,cam,fxStep)
  const gun=vp.hp?Models.view(vp,stepPhase,walk,kick,switching,look,motion):null
  const fov=74+min(13,max(0,speed-8)*.65+burstFov)*force
- const viewAngle=watching?72:shock*force+fov+((adsFov[vp.weapon]||74)-fov)*aimed
+ const viewAngle=watching?(cam.zoom||72):shock*force+fov+((adsFov[vp.weapon]||74)-fov)*aimed
+ cam.bloom=$('bloom').checked
  cam.contact=contactFrame(cam,viewAngle,force)
  render(cam,g,gun,t,shadows,flash,viewAngle,64-4*aimed)
  display(p,vp)
@@ -1305,7 +1406,7 @@ function loop(now){
  SFX.flight?.(flying?(pilot.thrust?2:pilot.glide?1:0):0,pilot?.vy)
  const match=playing&&!range&&state&&(state.phase==='live'||state.phase==='end')
  const mix=paused ? .15 : state?.phase==='end' ? .32 : 1
- SFX.music(match ? [0,1,2,3,2,1][state.map] : null,+$('music').value/100*mix)
+ SFX.music(match ? [0,1,2,3,2,1,2,0,3][state.map] : null,+$('music').value/100*mix)
  requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)

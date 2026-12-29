@@ -18,18 +18,21 @@ Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game
 
 ## Arenas and Wild arsenal
 
-**Rotate all six** starts at Last Train. Choose a fixed arena to stay there between rounds.
+**Rotate all nine** starts at Last Train. Choose a fixed arena to stay there between rounds.
 
 - **Last Train** — Board through the carriage doors, take the elevated crossing or flank through ticketing, maintenance and service tunnels.
 - **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. The chapel, prison, buttery and armoury connect the two levels.
 - **Afterburn** — Ride a launch vent to the catwalk, fight around the reactor or slip into the loading bays and side ducts.
 - **Frostline** — Cross the viaduct above the ice or slip through the cloisters to a launch pad. Uses the Crownfall soundtrack.
 - **Night Market** — Jump between canopy roofs and ambush opponents from the stalls below. Uses the Last Train soundtrack.
+- **Sunken Choir** — Ride the updrafts to the organ galleries and fight above the flooded nave. Uses the Crownfall soundtrack.
+- **Switchback** — Cut along the dry riverbed, use directional speed strips or cross the canyon on the high walk. Uses the Bell Foundry soundtrack.
+- **Parallax** — Match the coloured gates to move between heights while keeping momentum. The orrery marks the centre. Uses the Afterburn soundtrack.
 - **Bell Foundry** — The compact close-quarters arena. Shoot the hanging bell to launch nearby rivals.
 
 Hold left click with the War Axe to chain a sweep, rising backhand and grounded overhead chop. Right click leaps and slams. Use **9** in the firing range to equip the axe.
 
-Classic keeps the base weapons. Wild deals a different opening weapon to each spawn. Each arena draws from a different set of five or six special weapons alongside variants of the original five. The Drift Coil never occupies a starting weapon pad. Each variant keeps its modifier when swapped or dropped. Enable Gameplay hints to see alternate attacks. In **Firing range** use **1–5** then **M** to cycle variants.
+Classic keeps the base weapons. Wild deals a different opening weapon to each spawn. Each arena draws from a different set of seven or eight special weapons alongside variants of the original five. The Drift Coil never occupies a starting weapon pad. Each variant keeps its modifier when swapped or dropped. Enable Gameplay hints to see alternate attacks. In **Firing range** use **1–5** then **M** to cycle variants.
 
 | Base | Variants |
 | --- | --- |
@@ -45,6 +48,23 @@ Classic keeps the base weapons. Wild deals a different opening weapon to each sp
 - **]** selects the Ripsaw. Bank the disc off a wall or right-click for a triple fan.
 - **Semicolon** selects Firewater. Throw a flask to leave a burning pool or right-click for a short toss.
 - **J** equips a jetpack. Thrust ramps up, the engine sound follows it and the pack slows your fall when you run out.
+
+### Field weapons
+
+Scroll through every weapon in the firing range or use these keys. For a moving missile to experiment with, press **G** to start the rocket return drill, then change weapons.
+
+| Range key | Weapon | Primary | Secondary |
+| --- | --- | --- | --- |
+| Z | Hourglass | Suspend projectiles and their fuses for 3.6 seconds | Cast around yourself |
+| N | Tesla Fork | Chain a bolt through overlapping fields | Emit a pulse around yourself |
+| B | Anchorline | Reel an opponent in | Grapple to a surface |
+| H | Siege Drum | Launch a heavy arcing shell | Airburst after a short fuse |
+| Y | Pitch Pump | Lay a slick, then shoot it to ignite it | Pour at your feet |
+| U | Jackbox | Place a spring that tosses players and low projectiles | Launch yourself |
+
+Try catching a volley in an Hourglass, then shooting the field with the Tesla Fork to release the volley early. Lay a slick under a Drift Coil, then pull someone into the trap with Anchorline. Adjacent slicks can ignite each other.
+
+Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear. Mirror reflects one projectile. Cinder Boots protect against fire and lava, and give a burst of speed in flames. Dynamo increases firing speed in the air. Two of these items are available per Wild round, alongside standard gear.
 
 ### Grunts and healing
 
@@ -93,7 +113,7 @@ Choose **Firing Range** from the menu. You start facing the target at head heigh
 
 - Press **1–5** or use the wheel to equip the Magnum, Double Barrel, Hellfire, Gravity Well or Bellblade in that order. Press **6** to go unarmed. Ammunition replenishes.
 - Try **7** for a bouncing cluster bomb that splits into six bomblets, **8** for the Rift Tome’s seeking wisps, **9** for the War Axe or **0** for knives. Right-click to lob short, freeze nearby enemies, leap into a slam or throw three blades respectively.
-- Use **minus** for the full-auto SMG, **equals** for the three-round assault rifle and **backslash** for the scoped sniper. The scroll wheel cycles all thirteen slots.
+- Use **minus** for the full-auto SMG, **equals** for the three-round assault rifle and **backslash** for the scoped sniper. The scroll wheel cycles all 22 slots, including empty hands.
 - **T** cycles between a stationary target, a strafing target, a sword opponent who attacks at regular intervals and a movement drill. Press **T** three times from the initial position to start on the left gallery. Run forward and jump to ride the wall. **R** restarts the current drill.
 - **G** starts the rocket return drill with the Gravity Well equipped. Face the incoming missile and right-click as it crosses the hall. Try sidestepping just after launch to hear it pass. Press **G** again to exit. In the stationary drill, use **R** to reposition a displaced target.
 - In the sword drill, face the target and raise your guard as the opponent starts to swing. Attack immediately after a successful parry for an 84-damage riposte. You have 480 ms to respond.
@@ -109,7 +129,9 @@ Against an unguarded opponent, head, torso, arm and leg hits deal different dama
 | Arm | 18 | 11 |
 | Leg | 15 | 10 |
 
-A white marker confirms damage. Gold indicates a headshot and red indicates an elimination. Shotgun damage is totalled per opponent. The last hit stays on screen for half a second before the round result appears.
+The silhouette beside each damage number highlights the head, torso, arms or legs. Grunts have their own animated hit zones. A white marker confirms damage. Gold indicates a headshot and red indicates an elimination. Shotgun damage is totalled per opponent. The last hit stays on screen for half a second before the round result appears.
+
+In Quick options, toggle Bloom and Death camera separately. Death camera slows the local fall and cuts to a close-up of the attacker at the moment of elimination. Timers and multiplayer physics continue at full speed. Taking over a grunt exits the camera immediately.
 
 Aiming tightens shotgun spread. Recoil moves your point of aim. A short input buffer lets you queue your next shot or swing as the weapon recovers. The Camera effects setting adjusts visual motion independently of weapon recoil.
 

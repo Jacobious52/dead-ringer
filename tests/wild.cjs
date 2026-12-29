@@ -21,7 +21,7 @@ test('all maps roll repeatable loot, with gear on clear floor and unique pistols
   for(let map=0;map<Arena.maps.length;map++){
     const s=Sim.create(4,{wild:true,map,seed:104})
     assert.deepEqual(s,Sim.create(4,{wild:true,map,seed:104}))
-    assert.equal(s.gear.length,6)
+    assert.equal(s.gear.length,8)
     for(const type of ['jet','armor','boots','bubble','recall'])assert.ok(s.gear.some(item=>item.type===type))
     assert.equal(new Set(s.pickups.filter(q=>q.type==='pistol').map(q=>q.mod)).size,4)
     for(const item of s.pickups)assert.ok(Sim.hints?.[item.type]||Sim.mods[item.type].includes(item.mod))

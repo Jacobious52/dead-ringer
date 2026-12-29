@@ -71,3 +71,22 @@ test('mod cycling, spells, equipped armour, planted traps and gear render finite
    assert.equal(p.mod,'')
  }
 })
+test('bloom reuses its targets on map change, resizes on demand and restores the default framebuffer',()=>{
+ const draws=[],sizes=[]
+ let fb=null
+ const gl=new Proxy({FRAMEBUFFER_COMPLETE:1,checkFramebufferStatus:()=>1,
+   getShaderParameter:()=>true,getProgramParameter:()=>true,createFramebuffer:()=>({}),
+   bindFramebuffer:(k,v)=>{fb=v},copyTexSubImage2D:(...a)=>draws.push(a.slice(-2)),
+   texImage2D:(...a)=>sizes.push(a.slice(3,5))
+ },{get:(o,k)=>o[k]??(()=>{})})
+ const c={width:1280,height:720,getContext:()=>gl},draw=Graphics.init(c)
+ const frame=bloom=>draw({x:0,y:3,z:0,yaw:0,pitch:0,bloom},new Graphics.Mesh(),null,0,[],[0,0,0,0],74)
+ frame(false)
+ assert.equal(draws.length,0)
+ frame(true);Arena.select(8);frame(true)
+ assert.equal(sizes.length,4);assert.equal(draws.length,2)
+ c.width=641;c.height=359;frame(true)
+ assert.deepEqual(sizes.slice(-3),[[641,359],[161,90],[161,90]])
+ assert.equal(fb,null)
+ Arena.select(0)
+})

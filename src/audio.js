@@ -132,6 +132,48 @@ const SFX=(()=>{
       ring(t,.15,g*.83,176,58,.011,.002)
     }
     switch(key){
+      case 'chrono':
+        level=.52;wet=.58
+        air(0,.58,.5,240,4800,.16,4,.1)
+        ring(0,.52,.53,112,1014,.17,.048)
+        for(const t of [.028,.114,.247,.438])metal(t,.72,1800-t*1840,.129)
+        ring(.35,.49,.6,381,58,.051)
+        break
+      case 'storm':
+        level=.56;wet=.35
+        ring(0,.17,.55,1560,88,.027)
+        for(const t of [0,.024,.065,.095]){
+          air(t,.064,.95,730,11900,.0005,5,.12)
+          ring(t,.078,.31,105,1760,.014)
+        }
+        thud(.058,.56)
+        break
+      case 'tow':
+        level=.61;wet=.2
+        bolt(0,1,.65);metal(.008,.85,635,.46)
+        air(0,.37,.58,160,4400,.009,4,.24)
+        for(let i=0;i<12;i++)metal(.045+i*.016+i*i*.00052,.41-i*.016,1560-i*68,.038)
+        break
+      case 'mortar':
+        level=.78;wet=.38
+        pressure(0,1,1.42);thud(.027,.96)
+        ring(0,.78,.98,118,38,.062)
+        ring(.024,.54,.59,592,134,.098)
+        bolt(.19,.61,.58);metal(.31,.53,615,.24)
+        break
+      case 'tar':
+        level=.63;wet=.17
+        air(0,.27,.69,118,1970,.017,4,.14);thud(0,.71)
+        for(let i=0;i<8;i++){
+          const f=random(115,340)
+          ring(.014+i*.035,.108,.39,f,f*2.2,.025,.007)
+        }
+        break
+      case 'spring':
+        level=.61;wet=.28
+        bolt(0,.7);metal(.02,.42,1245,.24)
+        for(let i=0;i<5;i++)ring(.019+i*.051,.23,.48-i*.056,650-i*88,137+i*56,.016)
+        break
       case 'orbit':
         level=.62;wet=.48
         air(0,.62,.48,70,1420,.048,4,.33)
@@ -581,7 +623,8 @@ const SFX=(()=>{
     if(!ctx||!volumeSetting||!gain)return
     const dist=opts.local&&kind!=='boom'?0:Math.max(0,opts.distance||0)
     let key=kind
-    if(kind==='deploy')key=w==='orbit'?'portal':'fissure'
+    if(kind==='deploy')key=({orbit:'portal',chrono:'crystal',spring:'draw',tar:'land'})[w]||'fissure'
+    else if(kind==='jump'&&opts.travel)key=({portal:'portal',boost:'dash',stream:'jet'})[opts.travel]||'jump'
     else if(kind==='impact'&&w==='disc')key='metal'
     else if(kind==='magic'&&w==='tome'&&opts.mod==='frost')key='crystal'
     else if(kind==='magic')key=({storm:'spark',arc:'spark',blink:'portal',warp:'portal',void:'portal',

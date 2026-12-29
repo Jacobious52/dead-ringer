@@ -863,7 +863,422 @@ const Arena = (() => {
     }
   }
 
-  maps.push(metro(),fort(),works(),district(false),district(true));
+  // Every route and pad uses metres. The server runs traverse() on the
+  // same geometry as the prediction client, including the exit latch.
+  function expedition(id){
+    const {sin,cos,PI,abs,hypot}=Math
+    const choir=id===6,canyon=id===7
+    const map={name:['Sunken Choir','Switchback','Parallax'][id-6],extent:32,ceiling:16,
+      boxes:[],pickups:[],spawns:[],lights:[],hazards:[],draw,traverse,animate}
+    const add=(x,z,w,d,h,kind='wall',base=0)=>map.boxes.push({x,z,w,d,h,y:base+h/2,kind})
+    const pad=(type,x,z,y=0)=>map.pickups.push({x,z,y,type})
+    const lamp=(x,z,y=2.8,r=9)=>map.lights.push({x,z,y,r})
+    const span=(x,z,w,d,y=4.8)=>add(x,z,w,d,.56,'bridge',y-.56)
+    const opening=(x,z,dx,dz)=>{
+      map.spawns.push({x,z,y:0,yaw:Math.atan2(dx,dz)})
+      pad('pistol',x+dx*3,z+dz*3)
+    }
+    const stairs=(x,z,dx,dz,n=16)=>{
+      for(let i=0;i<n;i++){
+        const t=(i+.5)*.5
+        add(x+t*dx,z+t*dz,dx?.5:4,dz?.5:4,.3*(i+1),'step')
+      }
+    }
+    function traverse(p,pad,dt,events){
+      if(p.zeroG)return
+      const flash=travel=>events?.push({type:'jump',id:p.id,weapon:p.weapon,pad:true,travel,x:p.x,y:p.y,z:p.z})
+      if(choir){
+        // Continuous jets support a fighter who enters sideways mid-flight.
+        const h=map.hazards.find(h=>p.y>=0&&p.y<6&&hypot(p.x-h.x,p.z-h.z)<h.r)
+        if(!h)return
+        if(p.ground)flash('stream')
+        p.vy=Math.max(p.ground?4:1,p.vy,Math.min(11,p.vy+105*dt))
+        p.ground=false;p.airTime=.15
+        p.wallDelay=.14;p.jumpQueue=0
+      }else if(canyon){
+        if(!pad){p.boostPad=false;return}
+        if(p.boostPad)return
+        p.boostPad=true;p.vx=pad.dx*25;p.vz=pad.dz*25
+        p.impulse=.53;p.slideTime=p.dash=0
+        flash('boost')
+      }else{
+        if(p.gateLock){
+          if(!map.hazards.some(h=>hypot(h.x-p.x,h.z-p.z)<h.r+.4))p.gateLock=false
+          return
+        }
+        if(!pad)return
+        const exit=map.hazards[pad.to]
+        p.x=exit.x;p.z=exit.z;p.y=exit.y;p.gateLock=true
+        p.grapple=false;p.drawTime=0
+        flash('portal')
+      }
+    }
+    add(0,0,64,64,1,'floor',-1)
+    if(choir){
+      // A flooded nave flanked by two high galleries. Each side entrance
+      // bifurcates into an undercroft and a stair up to the choir.
+      map.preview={x:-4,y:3.35,z:-12,yaw:.083,pitch:.093}
+      for(const s of sides){
+        add(s*26.5,0,13,64,16,'aisle')
+        add(0,s*32.5,40,1,16,'organ')
+        span(s*10,0,4,26)
+        span(0,s*11,16,4)
+        add(0,s*20,5,4,2.4,'altar')
+        pad('gravity',0,s*11,4.8)
+        pad('sword',0,s*25)
+        lamp(0,s*26,5,13)
+        add(s*13,0,2,2,14,'pillar')
+        pad('shotgun',s*16,0)
+        lamp(s*5,0,3,12)
+        for(const b of sides){
+          opening(s*16,b*28,0,-b)
+          add(s*12.75,b*25,1.5,14,8,'screen')
+          add(s*17.25,b*14,5.5,2,7,'screen')
+          stairs(s*10,b*21,0,-b)
+          add(s*7,b*14.5,1.5,2,14,'pillar')
+          add(s*6.5,b*7,2,2,14,'pillar')
+          pad('rocket',s*10,b*6,4.8)
+          pad('sword',s*16,b*8)
+          lamp(s*15,b*20)
+          lamp(s*3,b*7,2.5,8)
+          map.hazards.push({x:s*3.1,z:b*6.3,y:0,r:1.83,type:'stream'})
+        }
+      }
+      pad('rocket',0,0)
+    }else if(canyon){
+      // Follow the dry river through an S bend or cut back along the
+      // sandstone shelves and boardwalk, above the two slot canyons.
+      map.preview={x:-6,y:5.97,z:-9,yaw:.33,pitch:.021}
+      for(const s of sides){
+        add(s*32.5,0,1,64,16,'rim')
+        add(0,s*32.5,64,1,16,'rim')
+        add(0,s*27,6,10,11,'mesa')
+        add(s*24,0,16,5,8,'mesa')
+        add(s*11,s*9,23,8,4.8,'shelf')
+        add(-s*16,s*12,9,12,7,'mesa')
+        add(-s*8,s*5,3,5,3.6,'shelf')
+        add(s*18,s*10,4,4,6,'mesa',4.8)
+        span(s*6.5,s*3.5,4,3)
+        if(s===1)span(0,0,17,4)
+        for(const a of sides)add(s*6.5+1.78*a,s*3.96,.31,.31,4.24,'timber')
+        stairs(s*12,s*21,0,-s)
+        pad('gravity',s*6.5,0,4.8)
+        pad('sword',s*13,s*8,4.8)
+        pad('rocket',s*6,s*18)
+        pad('shotgun',s*27,s*7)
+        pad('shotgun',s*11,-s*2)
+        pad('gravity',s*2,s*3)
+        lamp(s*11,0)
+        lamp(s*23,-s*13)
+        map.hazards.push({x:s*14,z:s*1.5,y:0,r:1.3,type:'boost',dx:-s,dz:0})
+        map.hazards.push({x:s*26,z:s*18,y:0,r:1.48,type:'boost',dx:0,dz:-s})
+        for(const b of sides){
+          opening(s*28,b*27,-s,0)
+          add(s*23,b*22,18,2,7,'mesa')
+          pad('sword',s*9,b*27)
+          lamp(s*14,b*25)
+        }
+      }
+    }else{
+      // Four swept wings enclosing a diamond-shaped observatory. The
+      // opposing upper and lower gates preserve heading and momentum.
+      map.preview={x:-8,y:5.82,z:-9,yaw:.47,pitch:.105}
+      for(const s of sides){
+        add(s*32.5,0,1,64,16,'rim')
+        add(0,s*32.5,64,1,16,'rim')
+      }
+      for(const i of [0,1,2,3]){
+        const a=[1,0,-1,0][i],b=[0,1,0,-1][i]
+        const xy=(u,v)=>[u*a-v*b,v*a+u*b]
+        const wall=(u,v,w,d,h,k='wall')=>add(...xy(u,v),a?w:d,a?d:w,h,k)
+        const deck=(u,v,w,d)=>span(...xy(u,v),a?w:d,a?d:w)
+        opening(...xy(-6,28),a,b)
+        wall(0,22,26,2,8)
+        wall(16,25,3,14,10)
+        wall(13,30,3,4,7)
+        wall(26,26,12,12,13,'dish')
+        wall(19,9,4,9,6)
+        wall(-10,13,3,5,4)
+        wall(8,5,2,4,3)
+        deck(0,10,4,12)
+        stairs(...xy(10,14),-a,-b)
+
+        pad('gravity',...xy(0,7),4.8)
+        pad('sword',...xy(-15,17))
+        pad('shotgun',...xy(11,26))
+        pad('rocket',...xy(-5,5))
+        lamp(...xy(1,24))
+        lamp(...xy(-6,5))
+        lamp(...xy(5,15))
+        map.hazards.push({type:'portal',x:xy(-5,15)[0],z:xy(-5,15)[1],y:0,r:1.38,to:(i^2)*2+1,hue:i})
+        map.hazards.push({type:'portal',x:xy(0,13)[0],z:xy(0,13)[1],y:4.8,r:1.38,to:(i^2)*2,hue:i^2})
+      }
+      span(0,0,8,8)
+      pad('rocket',0,0)
+    }
+    // Keep the first two seats on opposite sides in a duel.
+    const opposite=choir||canyon?3:2
+    const swap=map.spawns[1]
+    map.spawns[1]=map.spawns[opposite]
+    map.spawns[opposite]=swap
+    const portalHue=['#ffac48','#4cffcb','#ff5587','#44baff']
+    return map
+    function ring(g,x,y,z,r,w,c,mat,segments=16,phase=0,tilt=0){
+      const at=i=>{
+        const a=phase+i*2*PI/segments
+        return [x+r*cos(a),y+r*sin(a)*sin(tilt),z+r*sin(a)*cos(tilt)]
+      }
+      for(let i=0;i<segments;i++)g.bar(at(i),at(i+1),w,w,c,mat)
+    }
+    function animate(g,t){
+      for(const h of map.hazards){
+        const {x,y,z}=h
+        if(choir){
+          for(let j=0;j<17;j++){
+            const u=(t*1.14+j*.161)%1,a=j*2.4+t+u,sz=.002+.083*sin(PI*u)
+            g.box(x+1.47*cos(a),6.2*u,z+1.47*sin(a),sz,sz*4,sz,'#61fcff',4,a)
+          }
+        }else if(canyon){
+          for(let j=0;j<7;j++){
+            const u=(t*1.68+j/7)%1,d=4*u-.8,l=.8*sin(t+j*4)
+            g.box(x+h.dx*d+h.dz*l,.12+.23*u,z+h.dz*d-h.dx*l,.04+.55*abs(h.dx),.03,.04+.55*abs(h.dz),'#fff184',4)
+          }
+        }else{
+          for(let j=0;j<10;j++){
+            const a=t*2.3+j*.628,u=(j*.1+t*.52)%1
+            g.box(x+1.3*sin(a),y+u*2.3,z+1.3*cos(a),.11,.11,.11,portalHue[h.hue],4,a,.785)
+          }
+        }
+      }
+      if(!choir&&!canyon)for(const s of sides){
+        const a=t*.6*s
+        g.group([0,12.8,0],a,.34*s,.58,1,()=>{
+          ring(g,0,0,0,4.65,.085,'#ffefbd',4,32)
+          g.cyl(4.65,0,0,.39,0,.69,6,'#ffd66d',4)
+          g.cyl(4.65,-.69,0,0,.39,.69,6,'#ff8d42',4)
+        })
+      }
+    }
+    function draw(g){
+      const B=g.box.bind(g),C=g.cyl.bind(g),L=g.bar.bind(g)
+      const dark=choir?'#123b45':canyon?'#563126':'#191833'
+      const edge=choir?'#b98b4c':canyon?'#bb5a36':'#6f70a0'
+      const light=choir?'#66f5de':canyon?'#ffcf59':'#ae9bff'
+      const stone=choir?'#3c7577':canyon?'#d56843':'#424766'
+      for(const b of map.boxes){
+        const {x,y,z,w,d,h,kind:k}=b,H=y+h*.5
+        if(k==='floor'){
+          B(x,y,z,w,h,d,choir?'#305155':canyon?'#df975e':'#48446e',choir?1:canyon?0:9)
+        }else if(k==='step'||k==='bridge'){
+          B(x,y,z,w,h,d,choir?'#7b988a':canyon?'#b77a4e':'#a0a8c7',choir?1:canyon?3:9)
+          B(x,H-(k==='step'?.157:.108),z,w+.036,.096,d+.036,k==='step'?edge:light,k==='step'?2:4)
+          if(k==='bridge'){
+            B(x,H-.442,z,w+.094,.164,d+.094,dark,2)
+            const long=w>d,l=long?w:d
+            for(const s of sides)for(let i=-l/2+.7;i<l/2;i+=1.2){
+              B(x+(long?i:s*(w/2-.15)),H+.012,z+(long?s*(d/2-.15):i),long?.76:.11,.022,long?.11:.76,edge,2)
+            }
+          }
+        }else if(k==='rim'){
+          B(x,1.05,z,w,2.1,d,dark,2)
+          B(x,2.11,z,w+.12,.116,d+.12,edge,2)
+          for(const i of [-30,-18,-6,6,18,30]){
+            B(x||i,8,z||i,.26,16,.26,dark,2)
+            B(x||i,16.15,z||i,.28,.37,.28,light,4)
+          }
+          for(let j=3;j<=15;j+=3)B(x,j,z,w,.033,d,light,4)
+        }else if(k==='timber'){
+          B(x,y,z,w,h,d,dark,3)
+        }else if(choir){
+          B(x,y,z,w,h,d,k==='altar'?'#bfac7e':stone,1)
+          if(k==='aisle'||k==='organ')continue
+          B(x,.26,z,w+.115,.52,d+.115,dark,2)
+          B(x,.548,z,w+.168,.066,d+.168,edge,2)
+          B(x,H-.28,z,w+.3,.37,d+.3,edge,2)
+          B(x,H-.66,z,w+.09,.13,d+.09,light,4)
+          if(k==='pillar'){
+            for(const a of sides)for(const b of sides){
+              const xx=x+a*w*.46,zz=z+b*d*.46
+              C(xx,6.93,zz,.229,.136,12.83,8,dark,2)
+              C(xx,2.67,zz,.216,.208,3.8,8,edge,2)
+            }
+          }
+        }else if(canyon){
+          // Faceted layers break up the silhouette of the slot canyon.
+          B(x,y,z,w,h,d,stone)
+          for(let i=1;i<7;i++){
+            const lip=.035+i*.016
+            B(x,H-h*i/7,z,w+lip,h*(i%2?.043:.089),d+lip,['#a63e31','#ce6044','#f7a956'][i%3])
+          }
+          B(x,H-.15,z,w+.16,.223,d+.16,'#eba165')
+          if(k==='mesa'&&H>=7){
+            const sign=x*z<0?1:-1
+            C(x,H+1.04,z,Math.min(w,d)*.45,Math.min(w,d)*.32,2.26,6,'#b54d3c')
+            cactus(x+.48*sign,H+2.09,z,sign)
+          }
+        }else{
+          B(x,y,z,w,h,d,stone,9)
+          B(x,.539,z,w+.07,1.07,d+.07,dark,2)
+          B(x,1.09,z,w+.084,.074,d+.084,light,4)
+          B(x,H-.322,z,w+.098,.362,d+.098,edge,2)
+          B(x,H-.156,z,w+.124,.075,d+.124,'#ffce80',4)
+          if(h>4)for(const u of sides)for(const v of sides){
+            const xx=x+u*(w*.5-.21),zz=z+v*(d*.5-.21)
+            B(xx,y,zz,.59,h+.084,.59,dark,2)
+            B(xx,H*.73,zz,.613,.83,.613,edge,2)
+          }
+          if(k==='dish')dish(x,H,z)
+        }
+      }
+      if(choir)cathedral()
+      else if(canyon)desert()
+      else orrery()
+      for(const h of map.hazards){
+        const {x,y,z,r}=h
+        const col=choir?light:canyon?'#ffe261':portalHue[h.hue]
+        if(canyon){
+          g.group([x,.04,z],Math.atan2(h.dx,h.dz),0,0,1,()=>{
+            B(0,0,0,2.72,.06,3.2,dark,2)
+            for(const a of sides){
+              B(1.25*a,.035,0,.095,.05,3.08,col,4)
+              for(const q of [-1,0,1])L([a*.84,.083,q-.34],[0,.083,q+.24],.23,.045,col,4)
+            }
+          })
+          continue
+        }
+        C(x,y+.042,z,r,r,.072,20,dark,2)
+        C(x,y+.084,z,r*.81,r*.81,.034,20,choir?'#118887':'#252249',8)
+        ring(g,x,y+.11,z,r*.94,.082,col,4,20)
+        ring(g,x,y+.133,z,r*.57,.047,col,4,12)
+        if(choir)for(let j=0;j<8;j++){
+          const a=j*PI/4
+          C(x+r*.84*cos(a),y+.31,z+r*.84*sin(a),.115,0,.486,6,col,4)
+        }
+        if(!choir)for(let j=0;j<=h.hue;j++)B(x+(j-h.hue/2)*.285,y+.138,z,.152,.045,.621,col,4)
+      }
+      function cathedral(){
+        const gold='#d9ad60',ivory='#fff6be'
+        // Twin pipe organs frame a radial stained-glass window.
+        for(const s of sides)g.group([0,0,32*s],s<0?PI:0,0,0,1,()=>{
+          C(0,8,-.08,5.7,5.7,.14,24,dark,2,PI/2)
+          for(let j=0;j<12;j++){
+            const a=PI*j/6
+            const P=(u,r)=>[sin(u)*r,8+cos(u)*r,-.21]
+            const c=['#36c8d1','#f8974a','#30a29f','#6ddbca'][j%4]
+            for(const b of sides){
+              const q=P(a,.94),r=P(a+b*.235,3),t=P(a,5.16)
+              g.tri(q,r,t,c,4);g.tri(q,t,r,c,4)
+              L(r,t,.095,.086,gold,2)
+            }
+          }
+          ring(g,0,8,-.26,5.38,.19,gold,2,24,0,PI/2)
+          ring(g,0,8,-.31,1.15,.14,ivory,4,12,0,PI/2)
+          C(0,8,-.246,.8,.8,.18,12,ivory,4,PI/2)
+          for(const a of sides)for(let j=0;j<16;j++){
+            const x=a*(6.2+j*.846),h=9+4*cos(j*.53)
+            C(x,h*.5,-.47,.39,.39,h,10,gold,2)
+            C(x,h,-.47,.41,.41,.188,10,dark,2)
+            B(x,2.2,-.855,.355,1.03,.045,dark)
+            B(x,2.65,-.905,.37,.063,.06,light,4)
+          }
+        })
+        for(const s of sides){
+          for(let j=-4;j<=4;j++){
+            const z=j*7
+            B(19.95*s,7.51,z,.28,15.12,1.16,dark,1)
+            B(19.73*s,7.24,z,.216,13.82,.27,gold,2)
+            if(j===4)continue
+            for(const a of [-1,0,1]){
+              B(19.944*s,7.5,z+3.5+a*1.24,.17,8.5-abs(a)*2,1.08,a?light:ivory,4)
+              B(19.766*s,7.5,z+3.5+a*1.24,.117,8.86-abs(a)*2,.075,dark,2)
+            }
+          }
+        }
+        for(const z of [-14.5,-7,7,14.5]){
+          // Clustered vault ribs sit overhead, beyond combat reach.
+          for(const s of sides){
+            const p=i=>[s*6.88*cos(i*PI/14),13.66+5.6*sin(i*PI/14),z]
+            for(let i=0;i<7;i++)L(p(i),p(i+1),.49,.47,gold,2)
+            L([s*6.93,13.72,z],[s*20,17.3,z],.69,.65,dark,2)
+          }
+          C(0,17.58,z,.12,.12,3.74,6,gold,2)
+          C(0,15.38,z,.49,.1,.94,8,ivory,4)
+          C(0,14.53,z,.09,.49,.76,8,light,4)
+        }
+        for(const z of [-20,20]){
+          for(const s of sides)C(1.96*s,3.76,z,.55,.072,2.63,6,gold,2)
+          C(0,3.35,z,.6,0,1.95,8,light,4)
+        }
+      }
+      function cactus(x,y,z,s){
+        g.group([x,y,z],s*.67,0,0,.96,()=>{
+          const green='#477653'
+          C(0,1.43,0,.237,.159,2.86,6,green)
+          for(const a of sides){
+            const v=1.23+.37*s*a
+            L([0,v,0],[a*.73,v+.24,0],.235,.24,green)
+            C(a*.73,v+.63,0,.15,.097,.96,7,green)
+          }
+        })
+      }
+      function desert(){
+        for(let j=0;j<28;j++){
+          const a=PI*j/14,r=(45+j%3*4)/Math.max(abs(cos(a)),abs(sin(a)))
+          const x=r*cos(a),z=r*sin(a),h=12+7*cos(5*j)+6*sin(2*j)
+          C(x,h/2-4,z,11,4.8,h+8,7,'#9b4335')
+          C(x,h+.91,z,5.15,5.53,2,7,'#c45b36')
+          C(x,h+2.3,z,5.6,5.12,.95,7,'#f5a267')
+        }
+        for(const s of sides){
+          // Wind pumps on the mesas turn the riverbank into a mining town.
+          const x=s*24,z=0
+          for(const a of sides)for(const b of sides){
+            L([x+1.76*a,8,z+1.48*b],[x+.45*a,16,z+.45*b],.3,.3,dark,3)
+            L([x+1.27*a,10,z+1.18*b],[x-.74*a,14,z+.74*b],.15,.15,edge,3)
+          }
+          C(x,16,-.98,.55,.55,2.42,8,dark,2,PI/2)
+          for(let i=0;i<12;i++)g.group([x,16,-1.84],0,0,i*PI/6,1,()=>{
+            B(0,2,0,.095,4,.115,dark,2)
+            B(.04,3.77,.064,1.14,2.17,.116,i%2?'#e0d6b4':'#932e21',2,0,0,-.19)
+          })
+          for(const a of sides){
+            const x=s*8,z=a*9
+            L([x,10,z],[s*18,14,z+a*7],.055,.055,dark)
+            for(let j=1;j<9;j++){
+              const c=j%2?'#e53a31':'#ffca57',v=j/10
+              C(x+s*10*v,9.54+4*v,z+a*7*v,0,.48,.96,3,c,4)
+            }
+          }
+        }
+      }
+      function dish(x,y,z){
+        C(x,y+1.89,z,2.6,1,4.02,8,dark,2)
+        g.group([x,y+3.92,z],Math.atan2(x,z),-.78,0,1,()=>{
+          C(0,1.15,0,1.18,5.4,2.35,16,'#d6e2ef',2)
+          C(0,2.43,0,5.38,5.38,.191,16,light,4)
+          C(0,2.55,0,4.83,4.83,.112,16,edge,9)
+          for(const s of sides)L([s*4.5,2.6,0],[0,6.32,0],.135,.135,dark,2)
+          C(0,6.3,0,.348,.348,.41,8,'#ffa455',4)
+        })
+      }
+      function orrery(){
+        // A hollow orrery above the central cruciform walkway.
+        for(let j=-5;j<=5;j++){
+          const a=j*PI/12,r=2.42*cos(a)
+          C(0,12.8+2.42*sin(a),0,r,r,.083,24,'#ffbf69',4)
+        }
+        ring(g,0,12.8,0,3.81,.118,edge,2,36,0,PI/2)
+        ring(g,0,12.8,0,3.22,.081,light,4,36,0,.68)
+        for(const a of sides){
+          const x=34*a,z=38*a
+          C(x,22,z,0,11,11,20,'#584693')
+          C(x,33,z,11,0,11,20,'#9865d7')
+          g.group([x,27.5,z],0,.13,.29,1,()=>ring(g,0,0,0,16,.34,'#ffad78',4,36))
+        }
+      }
+    }
+  }
+  maps.push(metro(),fort(),works(),district(false),district(true),expedition(6),expedition(7),expedition(8));
 
   function build(g) {
     if(index>0)return maps[index].draw(g);

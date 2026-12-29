@@ -19,6 +19,12 @@ const Sim = (() => {
     axe:     { ammo:-1, cd:.67, range:3.85, damage:76 },
     orbit:   { ammo:3, cd:1.25, range:14, damage:0 },
     disc:    { ammo:12, cd:.46, range:65, damage:39, speed:34 },
+    chrono:  { ammo:3, cd:1.2, range:18, damage:0 },
+    storm:   { ammo:18, cd:.34, range:27, damage:22 },
+    tow:     { ammo:8, cd:.83, range:27, damage:34 },
+    mortar:  { ammo:5, cd:1.12, range:52, damage:95, speed:26 },
+    tar:     { ammo:5, cd:.77, range:19, damage:0 },
+    spring:  { ammo:5, cd:.69, range:17, damage:0 },
     flask:   { ammo:4, cd:1.04, range:22, damage:10, speed:19 }
   };
   const hints={
@@ -31,17 +37,26 @@ const Sim = (() => {
     sniper:'Bolt action / RMB scope',
     orbit:'Zero G / RMB cast on self',
     disc:'Bank shots / RMB triple fan',
+    chrono:'Freeze missiles / RMB self',
+    storm:'Chain via fields / RMB pulse',
+    tow:'Reel target / RMB grapple',
+    mortar:'Siege shell / RMB airburst',
+    tar:'Oil slick / shoot to ignite',
+    spring:'Launch pad / RMB underfoot',
     flask:'Fire pool / RMB short toss'
   };
   // Wild equipment is local to a level. A utility weapon never takes the
   // first pickup at spawn, so every player can fight immediately.
   const arsenal=[
-    ['bomb','axe','smg','knife','disc'],                 // Bell Foundry
-    ['rifle','smg','sniper','knife','disc','orbit'],    // Last Train
-    ['tome','axe','knife','flask','bomb'],               // Crownfall
-    ['disc','bomb','rifle','smg','flask','orbit'],      // Afterburn
-    ['sniper','axe','tome','knife','flask','orbit'],    // Frostline
-    ['flask','disc','smg','knife','tome','orbit']       // Night Market
+    ['bomb','axe','smg','knife','disc','spring','tow'],                 // Bell Foundry
+    ['rifle','smg','sniper','knife','disc','orbit','chrono'],           // Last Train
+    ['tome','axe','knife','flask','bomb','tar','tow'],                   // Crownfall
+    ['disc','bomb','rifle','smg','flask','orbit','tar','mortar'],        // Afterburn
+    ['sniper','axe','tome','knife','flask','orbit','spring','storm'],    // Frostline
+    ['flask','disc','smg','knife','tome','orbit','chrono','storm'],      // Night Market
+    ['tome','storm','knife','tow','flask','orbit','tar','chrono'],       // Sunken Choir
+    ['rifle','mortar','sniper','tow','bomb','spring','tar','flask'],     // Switchback
+    ['disc','storm','mortar','smg','sniper','chrono','orbit','spring']   // Parallax
   ];
   // Server rolls a modifier per pickup. Names, cues and range selections share one catalogue.
   const mods={
@@ -146,7 +161,7 @@ const Sim = (() => {
     // The opening race should put a different toy in each player's hands.
     // Use the original spawn pads, then deal the rest onto duplicate gun pads.
     const pool=arsenal[index]||arsenal[0];
-    const deck=pool.filter(type=>type!=='orbit');
+    const deck=pool.filter(type=>stats[type].damage>0);
     // Vary the opening hand across maps even in a fixed-seed practice run.
     deck.push(...deck.splice(0,index%deck.length));
     const draw=()=>deck.splice(Math.floor((noise(s)+.5)*deck.length),1)[0];
@@ -157,7 +172,7 @@ const Sim = (() => {
       seen.add(item.type);return false;
     });
     for(const pad of sidearms){pad.type=draw();pad.ammo=stats[pad.type].ammo;}
-    if(pool.includes('orbit'))deck.push('orbit');
+    deck.push(...pool.filter(type=>!stats[type].damage));
     // Scatter the remaining signature pickups without clustering them by
     // arena construction order. Large maps get a second stash on another route.
     for(let i=0;i<extras.length;i++){
@@ -194,7 +209,12 @@ const Sim = (() => {
       const i=first?(index+s.round-1)%pool.length:Math.floor((noise(s)+.5)*bag.length);
       item.mod=bag.splice(i,1)[0];
     }
-    for(const type of ['jet','armor','boots','jet','bubble','recall']){
+    const gear=['jet','armor','boots','jet','bubble','recall'];
+    const extrasGear=['ember','mirror','dynamo'];
+    // Keep fireproof boots on levels where an ignitable slick can roll.
+    const needFire=pool.includes('tar')||pool.includes('flask');
+    const omit=needFire?1+(s.round+index)%2:(s.round+index)%3;
+    for(const type of gear.concat(extrasGear.filter((_,i)=>i!==omit))){
       if(!free.length)break;
       s.gear.push({...floor(),type});
     }
@@ -369,7 +389,16 @@ const Sim = (() => {
     p.jumpHeld=!!input.jump;
     let speed=hypot(p.vx,p.vz);
     const pad=p.ground&&Arena.maps[Arena.index].hazards.find(h=>abs(p.y-h.y)<.12&&hypot(p.x-h.x,p.z-h.z)<h.r);
-    const ice=pad?.type==='ice';
+    Arena.maps[Arena.index].traverse?.(p,pad,dt,events);
+    const floorField=w=>fields?.some(b=>b.weapon===w&&b.life>0&&abs(p.y-b.y)<.45&&
+      distance(b,p)<b.radius&&visible(b,point(p,.28)));
+    const ice=pad?.type==='ice'||p.ground&&floorField('tar');
+    if(p.ground&&floorField('spring')){
+      p.vy=21;p.ground=false;p.airTime=.18;p.impulse=.21;p.jumpQueue=0;
+      fx(events,'jump',p,p,{pad:true});
+    }
+    if(p.ember&&floorField('flask'))p.hotStride=1.7;
+    if(p.hotStride>0)p.hotStride=max(0,p.hotStride-dt);
     if(pad?.type==='jump'){
       p.ground=false;p.vy=20;p.airTime=.15;p.impulse=.18;
       fx(events,'jump',p,p,{pad:true});
@@ -403,8 +432,8 @@ const Sim = (() => {
     p.slideHeld=!!input.slide;
     const crouch=input.slide&&!f&&!r&&!p.skid;
     p.slide=!!(p.slideTime&&p.ground||crouch||p.slide&&!room(p,p.y,H));
-    const height=p.slide?1.22:H;
-    p.eye+=((p.slide?.98:1.55)-p.eye)*min(1,dt*(p.slide?30:19));
+    const height=p.grunt?1.33:p.slide?1.22:H;
+    p.eye+=((p.grunt?gruntEye:p.slide?.98:1.55)-p.eye)*min(1,dt*(p.slide?30:19));
     const wall= !floating&&!p.ground&&p.wallDelay<=0 ? wallNormal(p) : null;
     const wasWall=p.wall; p.wall=0;
     if(wall&&p.wallTime<.96&&!p.slide&&f>.2&&speed>3&&abs(wall.x*sy+wall.z*cy)<.72){
@@ -433,6 +462,7 @@ const Sim = (() => {
       !p.stun&&!p.aim&&!p.guard&&!(p.weapon==='sword'&&input.alt);
     if(p.sprinting)target*=1.2;
     if(p.boots)target*=1.32;
+    if(p.hotStride>0)target*=1.53;
     if(p.frost>0){
       target*=.53;
       p.frost=max(0,p.frost-dt);
@@ -556,7 +586,7 @@ const Sim = (() => {
       p.vy=0;
     }else if(p.y+height>=(Arena.ceiling||10)){p.y=(Arena.ceiling||10)-height; p.vy=min(p.vy,0);}
     else if(p.y<=y+EPS&&p.vy>0) p.vy=0;
-    p.stride+=dt*13;
+    p.stride+=dt*(p.grunt?clamp(hypot(p.vx,p.vz)*3.85,5,21):13);
     p.walk=sin(p.stride)*min(1,hypot(p.vx,p.vz)/7);
   }
 
@@ -594,12 +624,78 @@ const Sim = (() => {
     const len=distance(a,b),d=unit(a,b);
     return walls(a,d,len)>=len-.001&&bellRay(a,d,0)>=len-.001;
   }
+  // Live mesh, shot tests and the first frame of a fall share these local
+  // joints. Keep the horn tips cosmetic so a shot through the gap misses.
+  const gruntScale=.70,gruntEye=1.65*gruntScale;
+  function gruntPose(q){
+    const phase=q.stride||0,speed=min(1,hypot(q.vx,q.vz)/3.4),air=!q.ground;
+    const step=air?.35:sin(phase)*speed;
+    const ease=t=>t*t*(3-2*t);
+    const lunge=q.wind>0?ease(clamp(1-q.wind/.116,0,1)):ease(clamp((q.cd-1.81)/.31,0,1));
+    const load=q.wind>0?ease(clamp((.5-q.wind)/.32,0,1))*(1-lunge):0;
+    const bob=.025*sin(phase*.34)+.092*abs(step)-.17*load+.053*lunge;
+    const reach=.26*lunge-.15*load,lean=.053*step;
+    const rig={chest:[lean,1.24+bob,reach],pelvis:[lean,.906+bob,reach*.48],
+      head:[lean,1.645+bob,.115+reach*1.24],limbs:[],load,lunge};
+    for(const s of [-1,1]){
+      const stride=step*s,lift=air?.24:max(0,cos(phase)*s)*speed*.22;
+      const attack=s===(q.id%2?1:-1),sweep=attack?lunge:0;
+      rig.limbs.push({
+        hip:[.153*s+lean,.815+bob,reach*.42],
+        knee:[.208*s,.448+.49*lift+.33*bob,.147+.24*stride+.086*load],
+        foot:[.197*s,.135+lift,.379*stride-.092*load],
+        shoulder:[.315*s+lean,1.301+bob,reach-.06*stride],
+        elbow:[(.414+.122*load-.064*sweep)*s+lean,1.022+bob+.25*load+.239*sweep,
+          .064+reach-.19*stride-.19*load+.325*sweep],
+        hand:[(.344+.26*load-.213*sweep)*s+lean,1.082+bob+.475*load+.151*sweep+.093*abs(stride),
+          .344+reach-.248*stride-.344*load+.586*sweep-(attack?0:.255*lunge)]});
+    }
+    return rig;
+  }
+  function gruntRay(q,o,d,r){
+    let t=Infinity,zone='';
+    const k=gruntScale;
+    if(boxRay(o,d,0,.72,.16,.56+r,.83+r,.91+r)===Infinity)return {t,zone};
+    const pose=gruntPose(q);
+    function part(label,[x,y,z],a,b,c){
+      const hit=boxRay(o,d,x*k,y*k,z*k,a*k+r,b*k+r,c*k+r);
+      if(hit<t){t=hit;zone=label;}
+    }
+    // Rotate the ray into each bar's frame, using the same two angles
+    // as the mesh. This also catches hands reaching out during a swipe.
+    function bar(label,a,b,width){
+      const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+      const flat=hypot(dx,dz),length=hypot(flat,dy),sy=flat?dx/flat:0,cy=flat?dz/flat:1;
+      const cp=flat/length,sp=dy/length;
+      function transform(x,y,z){
+        const forward=x*sy+z*cy;
+        return {x:x*cy-z*sy,y:y*cp-forward*sp,z:y*sp+forward*cp};
+      }
+      const v=transform(o.x-(a[0]+b[0])*k/2,o.y-(a[1]+b[1])*k/2,o.z-(a[2]+b[2])*k/2);
+      const hit=boxRay(v,transform(d.x,d.y,d.z),0,0,0,width*k+r,width*k+r,length*k/2+.016+r);
+      if(hit<t){t=hit;zone=label;}
+    }
+    part('head',pose.head,.252,.213,.252);
+    part('body',pose.chest,.313,.227,.287);
+    part('body',pose.pelvis,.211,.164,.184);
+    for(const {hip,knee,foot,shoulder,elbow,hand} of pose.limbs){
+      part('arm',shoulder,.118,.115,.162);
+      part('arm',hand,.115,.128,.136);
+      bar('arm',shoulder,elbow,.082);
+      bar('arm',elbow,hand,.097);
+      part('leg',foot,.107,.103,.179);
+      bar('leg',hip,knee,.108);
+      bar('leg',knee,foot,.087);
+    }
+    return {t,zone};
+  }
   // Transform a shot into the fighter's local pose. The trunk and helmet roll
   // on wall runs; boots and knees move independently in the unrolled frame.
   function fighterRay(q,o,d,r){
     const sy=sin(q.yaw),cy=cos(q.yaw),dx=o.x-q.x,dz=o.z-q.z;
     const v={x:dx*cy-dz*sy,y:o.y-q.y,z:dx*sy+dz*cy};
     const w={x:d.x*cy-d.z*sy,y:d.y,z:d.x*sy+d.z*cy};
+    if(q.grunt)return gruntRay(q,v,w,r);
     const roll=q.wall*.24,cr=cos(roll),sr=sin(roll);
     const dy=(q.slide?-.3402:0)+abs(q.walk)*.035;
     const a={x:v.x*cr+(v.y-dy)*sr,y:(v.y-dy)*cr-v.x*sr,z:v.z};
@@ -678,6 +774,9 @@ const Sim = (() => {
   }
   function hurt(p,q,weapon,damage,events,at=point(q,q.eye*.72),zone='body',extra={}){
     if(!q.hp||sameTeam(p,q)) return;
+    if(q.ember&&(weapon==='lava'||weapon==='flask'||extra.burn)){
+      q.hotStride=1.7;q.burn=0;return;
+    }
     // A bubble catches the entire impact frame, including a shotgun's pellets.
     // The physics impulse still lands. Self-damage never spends the shield.
     if(p!==q&&(q.bubble||q.shieldTick)){
@@ -697,23 +796,18 @@ const Sim = (() => {
     damage=min(q.hp,damage);
     q.hp-=damage;
     const impact={target:q.id,damage,weapon,zone,direct:false,heavy:false,...extra};
-    if(q.grunt){
-      fx(events,'gruntHit',p,at,impact);
-      if(!q.hp){
-        q.respawn=10;
-        fx(events,'gruntDeath',p,at,impact);
-        supply(p,20,'grunt',events);
-      }
-      return;
-    }
-    fx(events,'hit',p,at,impact);
+    fx(events,q.grunt?'gruntHit':'hit',p,at,impact);
     if(!q.hp){
-      q.swing=null;q.guard=false;q.aim=0;q.sprinting=false;
-      // Resolve the return after all simultaneous contacts. No extra score,
-      // invalid dead pose or second hit at the same location on this tick.
-      if(q.recall){q.recalling=p.id;return;}
-      q.deaths++;
-      if(p!==q)p.kills++;
+      if(q.grunt){
+        q.respawn=10;
+        supply(p,20,'grunt',events);
+      }else{
+        q.swing=null;q.guard=false;q.aim=0;q.sprinting=false;
+        // Defer the recall until all simultaneous contacts resolve.
+        if(q.recall){q.recalling=p.id;return;}
+        q.deaths++;
+        if(p!==q)p.kills++;
+      }
       // The server chooses the impulse once. Physical limbs are cosmetic
       // and never get a vote in hit tests or player movement.
       const dir=unit(p,q);
@@ -725,7 +819,7 @@ const Sim = (() => {
       // Use the struck side in the victim’s frame, including on remote clients.
       const side=(at.x-q.x)*cos(q.yaw)-(at.z-q.z)*sin(q.yaw)<0?-1:1;
       q.death={impulse,killer:p.id,weapon,zone,side,heavy:!!extra.heavy};
-      fx(events,'death',p,at,{...impact,impulse});
+      fx(events,q.grunt?'gruntDeath':'death',p,at,{...impact,impulse});
     }
   }
   function recall(p,events){
@@ -747,6 +841,7 @@ const Sim = (() => {
     const w=p.weapon,mod=p.mod,ray=trace(s,start,d,p.id,stats[w].range,0,poses),q=ray.victim;
     fx(events,'trace',p,start,{tx:ray.at.x,ty:ray.at.y,tz:ray.at.z,bounce});
     if(ray.bell)ring(s,p,events);
+    ignite(s,p,add(ray.at,d,-.024),events,.3);
     if(ray.wall){
       fx(events,'impact',p,ray.at);
       if(!bounce&&mod==='bank'){
@@ -951,7 +1046,7 @@ const Sim = (() => {
       }else field(ray.at,'miss');
     }
   }
-  const thrustPower={pistol:6.5,smg:1.6,rifle:2.4,disc:5.5,knife:2.7,tome:3.8,flask:3,bomb:3.5};
+  const thrustPower={pistol:6.5,smg:1.6,rifle:2.4,disc:5.5,knife:2.7,tome:3.8,flask:3,bomb:3.5,storm:3};
   function thrustShot(p,d,shot,secondary){
     const w=p.weapon;
     const push=thrustPower[w]*(secondary&&(w==='knife'||w==='disc')?2:1);
@@ -962,7 +1057,7 @@ const Sim = (() => {
   function predict(p,input,dt=TICK,events,fields){
     move(p,input,dt,events,fields);
     if(!p.hp)return;
-    p.cd=max(0,p.cd-dt);
+    p.cd=max(0,p.cd-dt*(p.dynamo&&!p.ground&&p.ammo>=0?1.45:1));
     if(!p.zeroG||p.cd>EPS||p.stun||input.swap)return;
     // Only count unconfirmed shots since the last snapshot. Replaying a
     // held trigger with one round left must not invent a second impulse.
@@ -971,28 +1066,82 @@ const Sim = (() => {
     const w=p.weapon,info=stats[w];
     const triple=w==='knife'||w==='disc'||w==='tome';
     const secondary=!!input.alt&&(w==='shotgun'?ammo>=2:triple?ammo>=3:true);
-    if(!input.fire&&!(input.alt&&['shotgun','knife','disc','flask','bomb','tome'].includes(w))&&!(w==='rifle'&&p.burst))return;
+    if(!input.fire&&!(input.alt&&['shotgun','knife','disc','flask','bomb','tome','mortar','storm'].includes(w))&&!(w==='rifle'&&p.burst))return;
     const d=dir(p.yaw,p.pitch);
     if(w==='gravity'&&secondary)return; // Pull depends on what the authoritative trace catches.
-    const push={shotgun:secondary?17:11.5,rocket:8.7,sniper:9.8,gravity:10.5}[w];
+    const push={mortar:13,shotgun:secondary?17:11.5,rocket:8.7,sniper:9.8,gravity:10.5}[w];
     if(push)recoil(p,d,{},push,push,push);
     else if(thrustPower[w])thrustShot(p,d,{},secondary);
     else return;
     if(p.ammo>0)p.replaySpent=(p.replaySpent||0)+(secondary&&triple?3:secondary&&w==='shotgun'?2:1);
-    p.cd=secondary?({shotgun:info.cd*1.48,disc:.83,knife:.58,tome:1.47}[w]||info.cd):info.cd;
+    p.cd=secondary?({shotgun:info.cd*1.48,disc:.83,knife:.58,tome:1.47,storm:.91}[w]||info.cd):info.cd;
     if(w==='rifle'){
       p.burst=ammo>1?(p.burst||3)-1:0;
       if(p.burst)p.cd=5/60;
     }
   }
   function deploy(s,p,at,weapon,events){
-    const orbit=weapon==='orbit',radius=orbit?5:3.25;
-    // Each caster can maintain one bubble, or several separate fire pools.
-    if(orbit)s.fields=s.fields.filter(b=>b.weapon!==weapon||b.id!==p.id);
-    else if(s.fields.length>=20)s.fields.splice(s.fields.findIndex(b=>b.weapon==='flask'),1);
-    const field={...point(at),id:p.id,weapon,radius,life:orbit?5:4};
+    const config={orbit:[5,5],chrono:[4.5,3.6],spring:[1.6,9],tar:[3.8,10],flask:[3.25,4]};
+    const [radius,life]=config[weapon];
+    if(weapon==='orbit'||weapon==='chrono')s.fields=s.fields.filter(b=>b.weapon!==weapon||b.id!==p.id);
+    if(s.fields.length>=24)s.fields.shift();
+    const field={...point(at),id:p.id,weapon,radius,life};
     s.fields.push(field);
     fx(events,'deploy',p,at,{weapon,radius});
+    if(weapon==='tar'&&s.fields.some(b=>b.weapon==='flask'&&distance(at,b)<radius+b.radius&&visible(at,b)))ignite(s,p,at,events,0);
+    if(weapon==='flask')ignite(s,p,at,events,radius);
+  }
+  // Fire propagates only across connected, unobstructed slicks. Credit the
+  // shooter who set the oil alight, even if it was laid by a different player.
+  function ignite(s,p,at,events,radius){
+    for(const b of s.fields){
+      if(b.weapon!=='tar'||distance(at,b)>b.radius+radius||abs(at.y-b.y)>radius+.65||!visible(at,b))continue;
+      b.weapon='flask';b.life=5;b.id=p.id;
+      fx(events,'deploy',p,b,{weapon:'flask',radius:b.radius});
+      ignite(s,p,b,events,b.radius);
+    }
+  }
+  function floorAt(at){
+    const down={x:0,y:-1,z:0},h=min(walls(at,down,at.y),bellRay(at,down,0));
+    return add(at,down,max(0,h-.075));
+  }
+  // A field touching the discharge acts as a conductor. Spread along
+  // overlapping fields, but never hit an actor twice or arc through cover.
+  function discharge(s,p,o,d,events,secondary,poses){
+    const ray=trace(s,o,d,p.id,stats.storm.range,.15,poses);
+    const hit=secondary?o:ray.at,seed=secondary?6:1.45;
+    const wave=[{at:hit,r:seed}],used=new Set();
+    if(!secondary){
+      magic(p,events,o,hit,'arc','storm');
+      // Conduct even when the beam goes clean through a suspended field.
+      for(const b of s.fields){
+        const t=clamp((b.x-o.x)*d.x+(b.y-o.y)*d.y+(b.z-o.z)*d.z,0,ray.t);
+        const entry=add(o,d,t);
+        if(distance(entry,b)<b.radius&&visible(entry,b))wave.push({at:entry,r:0});
+      }
+    }
+    if(!secondary&&ray.bell)ring(s,p,events);
+    for(const {at,r} of wave){
+      ignite(s,p,at,events,r);
+      for(const b of s.fields){
+        if(used.has(b)||distance(b,at)>b.radius+r||!visible(b,at))continue;
+        used.add(b);
+        wave.push({at:b,r:b.radius+.72});
+        magic(p,events,at,b,'arc','storm');
+        // Discharging a time bubble releases the entire volley at once.
+        if(b.weapon==='chrono')b.life=0;
+      }
+    }
+    for(const q of actors(s)){
+      if(!q.hp||q===p||sameTeam(p,q))continue;
+      const center=point(q,q.eye*.68),direct=!secondary&&q===ray.victim;
+      const origin=wave.find(a=>distance(center,a.at)<a.r&&visible(center,a.at));
+      if(!origin&&!direct)continue;
+      magic(p,events,origin?.at||hit,center,'arc','storm');
+      const power=secondary?37:direct?stats.storm.damage:15;
+      kick(q,unit(o,center),secondary?11:1.5,secondary?5:0);
+      hurt(p,q,'storm',power*(q.guard?.38:1),events,direct?hit:center,direct?ray.zone:'body',{direct});
+    }
   }
   function fieldsStep(s,dt,events){
     for(let i=s.fields.length-1;i>=0;i--){
@@ -1012,7 +1161,7 @@ const Sim = (() => {
   }
   function fire(s,p,input,events,dt){
     const w=p.weapon,info=stats[w];
-    const alt=!!input.alt&&['gravity','fists','shotgun','axe','bomb','knife','tome','orbit','flask','disc'].includes(w);
+    const alt=!!input.alt&&['chrono','tar','spring','storm','mortar','tow','gravity','fists','shotgun','axe','bomb','knife','tome','orbit','flask','disc'].includes(w);
     const trigger=!!(input.fire||alt||w==='rifle'&&p.burst);
     if(p.heat)p.heat=max(0,p.heat-dt*1.2);
     p.buffer=max(0,p.buffer-dt);
@@ -1041,10 +1190,37 @@ const Sim = (() => {
     const shotFx=fx(events,'shoot',p,o,{alt:w==='shotgun'?shots===2:secondary});
     if(p.zeroG)thrustShot(p,d,shotFx,secondary);
     switch(w){
-      case 'orbit': {
+      case 'chrono': case 'tar': case 'spring': case 'orbit': {
         const ray=trace(s,o,d,p.id,info.range,.3);
         const center=secondary?o:add(o,d,max(0,ray.t-.12));
-        deploy(s,p,center,w,events);
+        deploy(s,p,w==='tar'||w==='spring'?floorAt(center):center,w,events);
+        break;
+      }
+      case 'storm': {
+        if(secondary)p.cd=.91;
+        discharge(s,p,o,d,events,secondary,input.hitPoses);
+        break;
+      }
+      case 'tow': {
+        const ray=trace(s,o,d,p.id,info.range,.14),q=ray.victim;
+        const at=add(o,d,max(.001,ray.t-.04));
+        magic(p,events,o,at,'web',w);
+        if(secondary&&(ray.wall||q||ray.bell)&&ray.t>2){
+          kick(p,d,15,6);p.drawTime=.44;p.anchor=at;p.grapple=true;
+          fx(events,'grapple',p,at);
+        }else if(q){
+          if(q.guard&&defends(q,d)){guard(p,q,false,at,events);break;}
+          q.vx=q.vz=q.vy=0;
+          kick(q,d,-clamp(ray.t*3.4,8,33),5);
+          q.grapple=false;q.anchor=o;q.drawTime=.8;q.slamTime=0;
+          hurt(p,q,w,info.damage,events,ray.at,ray.zone,{pull:true});
+        }
+        break;
+      }
+      case 'mortar': {
+        const k=info.speed;
+        s.rockets.push({...o,id:p.id,weapon:w,vx:d.x*k,vy:d.y*k+6,vz:d.z*k,life:secondary?.46:3});
+        recoil(p,d,shotFx,11,8,13);
         break;
       }
       case 'disc': case 'flask': {
@@ -1144,6 +1320,7 @@ const Sim = (() => {
     return true;
   }
   function cluster(s,p,r,origin,d,victim,events){
+    ignite(s,p,origin,events,3.4);
     const child=!!r.child,radius=child?3.4:5.6;
     fx(events,'boom',p,origin,{weapon:'bomb',mod:'',child,dx:d.x,dy:d.y,dz:d.z});
     for(const q of actors(s)){
@@ -1167,7 +1344,20 @@ const Sim = (() => {
   function missiles(s,dt,events){
     for(let i=s.rockets.length-1;i>=0;i--){
       const r=s.rockets[i],p=s.players[r.id],w=r.weapon||'rocket';
-      if((w==='bomb'||w==='knife'||w==='flask')&&!inOrbit(s.fields,r))r.vy-=dt*(w==='knife'?8:24);
+      // Only missiles are in stasis. Both velocity and fuse are preserved.
+      if(s.fields.some(b=>b.weapon==='chrono'&&b.life>0&&distance(b,r)<b.radius&&visible(b,r))){
+        r.suspended=true;
+        continue;
+      }
+      if(r.suspended)delete r.suspended;
+      // A low shot can bank upward from a deployed pad. Keep attribution
+      // and the original fuse so a chain of pads cannot extend its lifetime.
+      if(r.vy<=0&&s.fields.some(b=>b.weapon==='spring'&&b.life>0&&r.y>=b.y-.06&&r.y<=b.y+.74&&
+        hypot(b.x-r.x,b.z-r.z)<b.radius&&visible(b,r))){
+        r.vy=max(14,-r.vy*.86);
+        fx(events,'impact',p,r,{weapon:w,pad:true});
+      }
+      if((w==='bomb'||w==='knife'||w==='flask'||w==='mortar')&&!inOrbit(s.fields,r))r.vy-=dt*(w==='knife'?8:24);
       const v=max(.00001,hypot(r.vx,r.vy,r.vz));
       const d={x:r.vx/v,y:r.vy/v,z:r.vz/v};
       if(r.mod==='seeker'||w==='tome'){
@@ -1198,6 +1388,14 @@ const Sim = (() => {
       Object.assign(r,ray.at);
       if(ray.t>=v*dt&&!ray.victim&&!ray.bell&&r.life>0) continue;
       const q=ray.victim;
+      if(q&&q.mirror){
+        q.mirror=false;
+        const aim=p.hp?unit(r,point(p,p.eye*.76)):{x:-d.x,y:-d.y,z:-d.z};
+        const k=stats[w].speed*1.18;
+        Object.assign(r,{id:q.id,passed:0,returned:true,vx:aim.x*k,vy:aim.y*k,vz:aim.z*k,life:max(.55,r.life)});
+        fx(events,'shield',q,r,{attacker:p.id,gear:'mirror'});
+        continue;
+      }
       if(q&&q.guard&&q.guardTime<=.22&&defends(q,d)){
         guard(p,q,true,r,events);
         const aim=dir(q.yaw,q.pitch);
@@ -1228,9 +1426,7 @@ const Sim = (() => {
         continue;
       }
       if(w==='flask'){
-        const down={x:0,y:-1,z:0};
-        const h=min(walls(origin,down,origin.y),bellRay(origin,down,0));
-        deploy(s,p,add(origin,down,max(0,h-.075)),w,events);
+        deploy(s,p,floorAt(origin),w,events);
         continue;
       }
       if(w==='bomb'){
@@ -1250,12 +1446,27 @@ const Sim = (() => {
         }
         continue;
       }
+      if(w==='mortar'){
+        ignite(s,p,origin,events,5);
+        fx(events,'boom',p,origin,{weapon:w,dx:d.x,dy:d.y,dz:d.z});
+        for(const t of actors(s)){
+          if(!t.hp||sameTeam(p,t))continue;
+          const center=point(t,t.eye*.67),gap=distance(origin,center);
+          if(t!==q&&(gap>7||!visible(origin,center)))continue;
+          const strength=t===q?1:1-gap/7;
+          kick(t,unit(origin,center),16*strength,19*strength);
+          fx(events,'pressure',p,origin,{weapon:w,strength,target:t.id});
+          hurt(p,t,w,stats.mortar.damage*strength*(t===p?.32:1),events,center,t===q?ray.zone:'body',{direct:t===q,heavy:true});
+        }
+        continue;
+      }
       if(r.mod==='mine'&&!q&&ray.wall){
         trap(s,p,origin,'mine','rocket');
         magic(p,events,origin,origin,'mine','rocket');
         continue;
       }
       if(r.mod==='vortex')trap(s,p,origin,'vortex','rocket');
+      ignite(s,p,origin,events,4.8);
       const scale=r.mod==='swarm'?.48:1;
       fx(events,'boom',p,origin,{weapon:'rocket',mod:r.mod,dx:d.x,dy:d.y,dz:d.z});
       for(const t of actors(s)){
@@ -1277,7 +1488,7 @@ const Sim = (() => {
   }
 
   function equip(s,p,input,dt,events){
-    p.cd=max(0,p.cd-dt);
+    p.cd=max(0,p.cd-dt*(p.dynamo&&!p.ground&&p.ammo>=0?1.45:1));
     p.counter=max(0,p.counter-dt);
     p.comboTime=max(0,p.comboTime-dt);
     if(!p.comboTime)p.combo=0;
@@ -1288,7 +1499,7 @@ const Sim = (() => {
       [p.weapon,p.backup]=[p.backup,p.weapon];
       [p.mod,p.backupMod]=[p.backupMod||'',p.mod||''];
       [p.ammo,p.backupAmmo]=[p.backupAmmo,p.ammo];
-      p.cd=previous==='orbit'?.09:max(.09,p.cd); p.swing=null;
+      p.cd=stats[previous].damage?max(.09,p.cd):.09; p.swing=null;
       fx(events,'swap',p);
     }
     p.swapHeld=!!input.swap;
@@ -1339,7 +1550,7 @@ const Sim = (() => {
   }
   function gruntAt(at,id){
     return {...point(at),id,grunt:true,hp:25,weapon:'fists',ammo:-1,backup:'fists',
-      vx:0,vy:0,vz:0,yaw:Math.atan2(-at.x,-at.z),pitch:0,walk:0,stride:id,eye:1.55,
+      vx:0,vy:0,vz:0,yaw:Math.atan2(-at.x,-at.z),pitch:0,walk:0,stride:id,eye:gruntEye,
       ground:true,wall:0,wallDelay:0,wallGrace:0,wallBeat:0,wallTime:0,airTime:0,aim:0,
       jumpQueue:0,slideQueue:0,skid:0,dash:0,slideTime:0,slide:false,stun:0,impulse:0,
       wind:0,cd:1.3,scan:.055*(id-4),respawn:0};
@@ -1526,7 +1737,10 @@ const Sim = (() => {
     wildStep(s,dt,events);
     for(const p of s.players)if(p.recalling!=null)recall(p,events);
     for(const p of s.players)if(p.death&&p.death.at===undefined)p.death.at=s.elapsed;
-    if(s.gruntsEnabled)for(const g of s.grunts)if(!g.hp)releaseGrunt(s,g);
+    if(s.gruntsEnabled)for(const g of s.grunts)if(!g.hp){
+      if(g.death)g.death.at??=s.elapsed;
+      releaseGrunt(s,g);
+    }
     let alive=s.players.filter(p=>p.hp>0);
     if(s.solo){
       if(!alive.length){s.phase='end';s.time=1.4;}
@@ -1554,5 +1768,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal};
+  return {gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal};
 })();

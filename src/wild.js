@@ -1,6 +1,7 @@
 // Client-only weapon presentation. Modifiers, gear and spell contacts are server data.
 const Wild=(()=>{
  const equipment={
+   ...(typeof Kit!=='undefined'?Kit.equipment:{}),
    bubble:{name:'BUBBLE  /  BLOCK 1 HIT',hint:'BUBBLE   /   BLOCKS THE NEXT HIT',color:'#5bffec'},
    recall:{name:'RECALL  /  REVIVE 25 HP',hint:'RECALL   /   RETURN HERE ON DEATH',color:'#f19aff'},
    armor:{name:'ARMOUR',hint:'+40 ARMOUR',color:'#60cfff'},
@@ -29,7 +30,7 @@ const Wild=(()=>{
      if(local&&hintsOn())toast(equipment[e.gear].hint,1.7)
    }
    if(e.type==='shield'||e.type==='recall'){
-     const warp=e.type==='recall',c=equipment[warp?'recall':'bubble'].color
+     const warp=e.type==='recall',mirror=e.gear==='mirror',c=equipment[warp?'recall':mirror?'mirror':'bubble'].color
      SFX.play(warp?'portal':'crystal',null,local?1:5/(5+distance),local?0:pan)
      const pulse=at=>{
        burst(at,18,c,8)
@@ -37,7 +38,7 @@ const Wild=(()=>{
      }
      pulse(point)
      if(warp)pulse([e.tx,e.ty,e.tz])
-     if(local){chill=.52;shock=warp?-8:3;toast(warp?'RECALLED   /   25 HP':'BUBBLE BROKEN',1.3)}
+     if(local){chill=.52;shock=warp?-8:3;toast(warp?'RECALLED   /   25 HP':mirror?'PROJECTILE REFLECTED':'BUBBLE BROKEN',1.3)}
      else if(e.attacker===me)toast(warp?'RIVAL RECALLED':'SHIELD BROKEN',.9)
    }
    if(e.type==='jet'){
@@ -52,6 +53,7 @@ const Wild=(()=>{
    spells.push({point,end,area,tint,mod:e.mod,at:clock,life:area?.35:.22})
  }
  function item(m,type){
+   if(typeof Kit!=='undefined'&&Kit.item(m,type))return
    const c=equipment[type].color
    if(type==='bubble'){
      for(let j=0;j<3;j++){
@@ -122,7 +124,9 @@ const Wild=(()=>{
  }
  // Match the visible boundary to the server radius.
  function fields(g){
+   if(typeof Kit!=='undefined')Kit.fields(g,state,clock)
    for(const {x,y,z,radius:r,weapon,life} of state.fields||[]){
+     if(weapon!=='orbit'&&weapon!=='flask')continue
      const zero=weapon==='orbit',edge=zero?'#71edff':'#ff6c2b',w=min(1,life*3)
      if(zero){
        g.group([x,y,z],clock*.37,0,0,r,()=>g.instance('drift-shell',m=>{
@@ -183,6 +187,9 @@ const Wild=(()=>{
    }
  }
  const statusIcons=typeof Path2D==='undefined'?{}:Object.fromEntries(Object.entries({
+   MIRROR:'M0-10L8 0L0 10L-8 0ZM-3 0L0-4M0 4L3 0',
+   EMBER:'M-1-9L-5-2L-9 2L-6 8H6L9 0L3 2ZM-4 6L0 2L3 6',
+   DYNAMO:'M2-10L-7 2H-1L-3 10L8-3H2Z',
    JET:'M-7 7V-4L0-10L7-4V7L0 1ZM0 5V10',
    BUBBLE:'M0-9L8-6V0Q6 7 0 10Q-6 7-8 0V-6ZM-4-3H4',
    RECALL:'M-8 0A8 8 0 1 1-5 6M-9-6L-8 1L-2-2M0-4V4M-4 0H4',
@@ -262,60 +269,96 @@ const Wild=(()=>{
      }
    }
  }
- // The moving limb anchors follow the same stride and stance as fighterRay.
- // Give hostiles a single hot eye and a hunched, horned outline at distance.
- // Bright claws pull back to signal a dodgeable swipe. Possession lights
- // the horns and a separate ring, so it is legible even without colour.
+ // The same articulated mesh covers the live stance and the ragdoll.
+ // Its rigid pieces have independent pivots, so severed joints fly freely.
+ function impMesh(g,pose,skin,orient){
+   const {hot,hide,shell,owned,wind}=skin,bone='#ffd498',joint='#27192d'
+   const key=hot+hide+owned
+   const {head,chest,pelvis,limbs}=pose
+   const right=sub(limbs[1].shoulder,limbs[0].shoulder),up=sub(chest,pelvis)
+   function piece(name,origin,axis,make){
+     const draw=()=>g.instance('imp-'+name+key,make)
+     if(orient)orient(g,origin,right,axis,()=>g.group([0,0,0],0,0,0,Sim.gruntScale,draw))
+     else g.group(origin,0,0,0,1,draw)
+   }
+   const k=orient?Sim.gruntScale:1
+   piece('chest',chest,up,m=>{
+     m.cyl(0,-.172,-.023,.192,.327,.521,7,hide)
+     m.cyl(0,.066,-.036,.349,.241,.269,7,shell)
+     m.box(0,-.077,.237,.19,.19,.066,joint,0,0,PI/4)
+     m.box(0,-.077,.279,.118,.118,.028,hot,4,0,PI/4)
+     m.cyl(0,-.322,-.023,.22,.239,.082,7,shell)
+     for(const s of [-1,1]){
+       m.box(.307*s,.064,-.02,.237,.191,.337,shell,0,0,-s*.2)
+       m.bar([.068*s,-.111,-.259],[.196*s,.08,-.291],.046,.042,hot,4)
+       m.cyl(.351*s,.213,-.067,.079,0,.203,5,bone,0,0,-.53*s)
+     }
+   })
+   piece('head',head,pose.helmetOff?up:sub(head,chest),m=>{
+     m.cyl(0,.005,0,.204,.264,.397,8,hide)
+     m.box(0,.002,.202,.384,.202,.114,joint)
+     m.box(0,.002,.263,.292,.137,.029,hot,4)
+     m.box(0,.002,.281,.041,.128,.017,joint)
+     m.box(0,-.149,.174,.266,.079,.125,shell)
+     for(const s of [-1,1]){
+       m.bar([.17*s,.1,-.05],[.304*s,.211,-.105],.101,.112,bone)
+       m.cyl(.322*s,.277,-.1,.074,0,.204,5,owned?'#67ffd5':bone,owned?4:0,0,-.23*s)
+       m.cyl(.101*s,-.144,.246,0,.049,.135,5,bone)
+       m.bar([.005*s,.076,.252],[.22*s,.154,.198],.062,.071,shell)
+       m.bar([.18*s,-.018,-.039],[.371*s,.034,-.169],.103,.079,hide)
+     }
+   })
+   for(const {hip,knee,foot,shoulder,elbow,hand,armOff,legOff} of limbs){
+     if(!legOff)g.bar(hip,knee,.197*k,.214*k,hide)
+     g.bar(knee,foot,.154*k,.164*k,joint)
+     piece('foot',foot,sub(knee,foot),m=>{
+       m.box(0,0,0,.21,.197,.31,shell)
+       for(const s of [-1,1])m.cyl(.054*s,-.042,.17,.052,0,.145,5,bone,0,PI/2)
+     })
+     if(!armOff)g.bar(shoulder,elbow,.158*k,.168*k,joint)
+     g.bar(elbow,hand,.176*k,.188*k,hide)
+     piece('hand',hand,sub(elbow,hand),m=>{
+       m.box(0,0,0,.217,.192,.189,wind?hot:shell,wind?4:0)
+       for(const s of [-1,0,1])m.cyl(s*.067,-.086,.105,0,.041,.186,5,bone,0,-.71)
+     })
+   }
+ }
+ function fallenGrunt(g,body,orient){
+   const pos=p=>[p.x,p.y,p.z],limbs=body.arms.map((arm,i)=>{
+     const leg=body.legs[i]
+     return {armOff:arm.detached,legOff:leg.detached,
+       hip:pos(leg.hip),knee:pos(leg.knee),foot:pos(leg.foot),
+       shoulder:pos(arm.shoulder),elbow:pos(arm.elbow),hand:pos(arm.hand)}
+   })
+   impMesh(g,{limbs,head:pos(body.head),chest:pos(body.chest),pelvis:pos(body.pelvis),
+     helmetOff:body.helmetOff},{hide:'#8e3822',shell:'#3e2335',hot:'#59302e'},orient)
+ }
  function grunt(g,q,flash){
    const wind=q.wind>0,owned=q.owner!=null
-   const hide=flash?'#fff5d5':'#b94320',shell=flash?'#fffdf2':'#492237',bone='#ffd498'
-   const hot=wind?'#fff692':owned?'#67ffd5':'#ff7822',joint='#301c31'
-   const charge=wind?1-q.wind*2:0,strike=q.cd>1.91?(q.cd-1.91)/.21:0
-   const walk=q.walk||0,bob=abs(walk)*.052+.016*sin(clock*4+q.id)
-   g.group([q.x,q.y,q.z],q.yaw,0,0,1,()=>{
-     for(const s of [-1,1]){
-       const knee=[.18*s,.45,.14+.22*s*walk],foot=[.18*s,.132,.34*s*walk]
-       g.bar([.15*s,.8+bob,0],knee,.177,.202,hide)
-       g.bar(knee,foot,.133,.134,joint)
-       g.box(...foot,.185,.181,.32,shell)
-       g.box(foot[0],.1,foot[2]+.166,.139,.072,.095,bone)
-     }
-     g.group([0,bob,0],0,-wind*.065+strike*.11,0,1,()=>{
-       g.instance('imp-'+hot+hide+owned,m=>{
-         m.cyl(0,1.05,-.04,.181,.342,.52,7,hide)
-         m.cyl(0,1.351,-.042,.359,.21,.225,7,shell)
-         m.box(0,1.151,.236,.176,.176,.057,joint,0,0,PI/4)
-         m.box(0,1.151,.273,.11,.11,.027,hot,4,0,PI/4)
-         m.cyl(0,1.653,.055,.178,.255,.367,7,hide)
-         m.box(0,1.646,.248,.337,.18,.106,joint)
-         m.box(0,1.647,.313,.246,.121,.029,hot,4)
-         m.box(0,1.647,.333,.039,.116,.017,joint)
-         for(const s of [-1,1]){
-           m.box(.306*s,1.319,-.02,.232,.16,.335,shell,0,0,-s*.2)
-           m.bar([.17*s,1.756,.005],[.281*s,1.877,-.04],.091,.096,bone)
-           m.cyl(.3*s,1.947,-.04,.066,0,.183,5,owned?'#67ffd5':bone,owned?4:0,0,-.23*s)
-           m.cyl(.094*s,1.509,.247,0,.043,.115,5,bone)
-           m.bar([.005*s,1.72,.299],[.205*s,1.785,.245],.052,.054,shell)
-           m.bar([.062*s,1.13,-.259],[.196*s,1.32,-.291],.046,.042,hot,4)
-         }
-       })
-       for(const s of [-1,1]){
-         const elbow=[s*(.363+charge*.094),1.051+charge*.19,.131-.16*charge]
-         const claw=[s*(.215+charge*.23),1.098+charge*.36+.067*walk*s,.36+.53*strike-.3*charge]
-         g.bar([.306*s,1.26,.02],elbow,.153,.141,joint)
-         g.bar(elbow,claw,.156,.167,hide)
-         g.box(...claw,.183,.15,.154,wind?hot:shell,wind?4:0)
-         for(const f of [-1,1])g.cyl(claw[0]+f*.05,claw[1]-.072,claw[2]+.076,0,.034,.176,5,bone,0,-.55)
-       }
-     })
+   const hide=flash?'#fff5d5':'#cf4921',shell=flash?'#fffdf2':'#492237'
+   const hot=wind?'#fff692':owned?'#67ffd5':'#ff9627',pose=Sim.gruntPose(q)
+   g.group([q.x,q.y,q.z],q.yaw,0,0,Sim.gruntScale,()=>{
+     impMesh(g,pose,{wind,owned,hide,shell,hot})
      if(owned){
-       const ring=i=>[.248*sin(i*PI/5),2.146+.026*sin(clock*5),.248*cos(i*PI/5)]
+       const ring=i=>[.248*sin(i*PI/5),pose.head[1]+.533+.026*sin(clock*5),.248*cos(i*PI/5)+pose.head[2]]
        for(let i=0;i<10;i++)g.bar(ring(i),ring(i+1),.031,.034,'#67ffd5',4)
      }
    })
  }
- function encounters(g,vp,glint){
-   for(const q of state.grunts||[])if(q.hp&&q.id!==vp.id)grunt(g,q,glint[q.id]>clock)
+ function encounters(g,vp,glint,fall,dt=0,breakup=false){
+   for(const q of state.grunts||[]){
+     if(q.hp){
+       if(fall&&fall[q.id])fall[q.id]=null
+       if(q.id!==vp.id)grunt(g,q,glint[q.id]>clock)
+     }else if(q.death&&fall){
+       if(fall[q.id]?.deathAt!==q.death.at){
+         const body=Ragdoll.create(q,q.death.impulse,breakup)
+         Ragdoll.step(body,Math.min(2,Math.max(0,state.elapsed-q.death.at)))
+         fall[q.id]={body,at:clock,deathAt:q.death.at}
+       }
+       Ragdoll.draw(g,fall[q.id].body,dt)
+     }
+   }
    for(const a of state.packs||[]){
      g.group([a.x,a.y,a.z],0,0,0,1,()=>{
        g.instance('kit-pad',m=>m.cyl(0,.029,0,.462,.462,.056,12,iron,2))
@@ -362,8 +405,13 @@ const Wild=(()=>{
    if(p.jet)status(p.glide?'GLIDE':hints?'SPACE / JET':'JETPACK',p.fuel??1,p.glide?'#b9e5ff':equipment.jet.color,'JET')
    if(p.boots)status(equipment.boots.name,null,equipment.boots.color)
    for(const key of ['bubble','recall'])if(p[key])status(equipment[key].name,null,equipment[key].color)
+   for(const key of ['mirror','ember','dynamo'])if(p[key]){
+     const {name,color}=equipment[key]
+     const active=key==='dynamo'&&!p.ground||key==='ember'&&p.hotStride>0
+     status(active?name+'  +':name,key==='ember'&&active?p.hotStride/1.7:null,active?'#fffad0':color,key.toUpperCase())
+   }
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
    if(p.burn>0)status('BURNING',p.burn/2,'#ff7b47')
  }
- return {event,encounters,draw,indicators,hud,rangeMod,reset,name,color}
+ return {event,encounters,fallenGrunt,draw,indicators,hud,rangeMod,reset,name,color}
 })()

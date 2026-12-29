@@ -206,11 +206,11 @@ const Bots = (() => {
 
   function decide(b,s,p) {
     const foe = senses(b,s,p);
-    const unarmed = p.weapon==='fists' || p.ammo===0 || p.weapon==='orbit'&&p.backup==='fists';
+    const unarmed = p.weapon==='fists' || p.ammo===0 || !Sim.stats[p.weapon].damage&&p.backup==='fists';
     nav.flood(p);
     let gun=null, best=Infinity;
     for (const g of s.pickups) {
-      if (g.ammo===0 || unarmed&&g.type==='orbit' || (!unarmed && (g.type===p.weapon || g.type===p.backup))) continue;
+      if (g.ammo===0 || unarmed&&!Sim.stats[g.type].damage || (!unarmed && (g.type===p.weapon || g.type===p.backup))) continue;
       const d = nav.range(g);
       const score=d - (g.type===b.favorite && !unarmed ? 14 : 0) - (g===b.gun ? 2 : 0);
       if (score<best) {gun=g; best=score;}
@@ -260,10 +260,14 @@ const Bots = (() => {
     b.clear=!!foe && nav.clear(p,foe.x-p.x,foe.z-p.z);
   }
 
-  const spacing = {fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9};
+  const spacing = {fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
   function suitability(weapon,range,foe,favorite) {
     const preferred=weapon===favorite;
     switch(weapon){
+      case 'mortar': return range>6&&range<31?8:0;
+      case 'storm': return range<23?8:1;
+      case 'tow': return range>6&&range<24?7:3;
+      case 'chrono': case 'tar': case 'spring': return range<16?4:0;
       case 'disc': return range<15?7:3;
       case 'flask': return range<5?0:range<19?7:2;
       case 'orbit': return range>5&&range<17&&!foe.zeroG?4:0;
@@ -297,15 +301,15 @@ const Bots = (() => {
     const precision=w==='sniper'?.32:w==='rifle'?.67:1;
     const yaw = Math.atan2(dx,dz)+b.yawError*precision;
     const pitch = Math.atan2(dy,hypot(dx,dz))+b.pitchError*precision+
-      (w==='bomb'?Math.min(.37,d*.015):w==='flask'?Math.min(.55,d*.036-.185):0);
+      (w==='mortar'?Math.min(.6,d*.018-.234):w==='bomb'?Math.min(.37,d*.015):w==='flask'?Math.min(.55,d*.036-.185):0);
     out.yaw = p.yaw + clamp(wrap(yaw-p.yaw),turn);
     out.pitch = p.pitch + clamp(pitch-p.pitch,turn);
     const lined = Math.abs(wrap(yaw-out.yaw))<(close?.54:.12) && Math.abs(pitch-out.pitch)<.25;
     const canSwap = p.backup!=='fists' && p.backupAmmo!==0;
     // Prefer a new weapon only when the advantage is decisive to avoid
     // oscillating between slots near the boundary of two effective ranges.
-    if(canSwap && (p.ammo===0 || (w==='orbit'?q.zeroG||d<5||d>17||p.cd>0:
-       p.backup!=='orbit'&&suitability(p.backup,d,q,b.favorite)>suitability(w,d,q,b.favorite)+1)))out.swap=true;
+    if(canSwap && (p.ammo===0 || (!Sim.stats[w].damage?(w==='orbit'&&q.zeroG)||d<5||d>17||p.cd>0:
+       Sim.stats[p.backup].damage&&suitability(p.backup,d,q,b.favorite)>suitability(w,d,q,b.favorite)+1)))out.swap=true;
     if (w==='sword' && d>3.3 && d<12 && b.sign>0 && q.weapon!=='fists') out.alt=true;
     out.aim=skill.lead>.5&&d>6&&lined&&!b.cover&&Sim.stats[w].ads===true && w!=='rocket';
     if(w==='sword'&&lined&&d<3.6&&skill.lead>.5&&b.sign>0&&!p.counter&&
@@ -314,16 +318,16 @@ const Bots = (() => {
       return;
     }
     if (!ready || !lined || p.cd>0 || out.swap) return;
-    if ((w==='rocket'||w==='bomb'||w==='flask') && d<4.8) return;
+    if ((w==='rocket'||w==='mortar'||w==='bomb'||w==='flask') && d<4.8) return;
     const range = w==='flask'||w==='orbit'?17:w==='bomb'?20:w==='axe'?4.2:w==='sniper'?75:close ? (w==='fists'?2:3.28) : (w==='gravity'?14.9:w==='shotgun'?14:50);
-    if (d>range) return;
+    if (d>Math.min(range,Sim.stats[w].range+1)) return;
     b.burst++;
-    if ((w==='tome' && d<4.7)||(w==='axe' && (d>3 || b.burst%3===0))||
+    if ((w==='storm'&&d<5)||(w==='mortar'&&d>10&&d<13)||(w==='tome' && d<4.7)||(w==='axe' && (d>3 || b.burst%3===0))||
         ((w==='knife'||w==='disc') && d<6 && p.ammo>=3)||(w==='shotgun' && d<4.3 && p.ammo>=2 && Math.random()<.27) ||
         (w==='gravity' && d>9 && b.sign>0)) out.alt=true;
     else {out.alt=false; out.fire=true;}
     const rest=skill.rest*(.7+Math.random());
-    b.attackTime=w==='orbit'&&canSwap?.21:w==='smg'&&b.burst%6!==0?0:Sim.stats[w].cd+(w==='sword' ? Math.min(.38,rest) : rest);
+    b.attackTime=!Sim.stats[w].damage&&canSwap?.21:w==='smg'&&b.burst%6!==0?0:Sim.stats[w].cd+(w==='sword' ? Math.min(.38,rest) : rest);
   }
 
   function think(b,s,id,dt=1/60) {

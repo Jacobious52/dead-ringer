@@ -7,9 +7,11 @@ const Ragdoll=(()=>{
  const pos=p=>[p.x,p.y,p.z]
  function create(player,impulse={},breakup=false){
    const points=[],links=[],arms=[],legs=[]
+   const rig=player.grunt?Sim.gruntPose(player):null,k=rig?Sim.gruntScale:1
    const c=cos(player.yaw),s=sin(player.yaw),walk=player.slide?0:player.walk||0
    const crouch=player.slide?.34:0
    function joint(x,y,z,r,weight=1){
+     x*=k;y*=k;z*=k;r*=k
      const p={x:player.x+x*c+z*s,y:player.y+y,z:player.z+z*c-x*s,r,w:1/weight}
      points.push(p)
      return p
@@ -18,20 +20,32 @@ const Ragdoll=(()=>{
    // and stop the lower arm, shins or helmet folding back into the armour.
    function link(a,b,lo,hi){
      if(lo===undefined)lo=hi=hypot(b.x-a.x,b.y-a.y,b.z-a.z)
+     else {lo*=k;hi*=k}
      links.push({a,b,lo,hi,share:a.w/(a.w+b.w)})
    }
-   const pelvis=joint(0,.925-crouch,0,.207,3)
-   const chest=joint(0,1.24-crouch,0,.221,3)
-   const head=joint(0,1.65-crouch,0,.252,1.5)
-   const armour=[pelvis,chest,joint(0,1.19-crouch,.155,.095)]
+   const pelvis=joint(...(rig?.pelvis||[0,.925-crouch,0]),.207,3)
+   const chest=joint(...(rig?.chest||[0,1.24-crouch,0]),.221,3)
+   const head=joint(...(rig?.head||[0,1.65-crouch,0]),.252,1.5)
+   const armour=[pelvis,chest,joint(rig?.chest[0]||0,(rig?.chest[1]??1.24)-.05-crouch,(rig?.chest[2]||0)+.155,.095)]
    for(const side of [-1,1]){
-     const shoulder=joint(side*.314,1.30-crouch,0,.179,1.4)
-     const hip=joint(side*.156,.817-crouch,0,.131,1.5)
+     const limb=rig?.limbs[arms.length]
+     const shoulder=joint(...(limb?.shoulder||[side*.314,1.30-crouch,0]),.179,1.4)
+     const hip=joint(...(limb?.hip||[side*.156,.817-crouch,0]),.131,1.5)
      armour.push(shoulder,hip)
-     const elbow=joint(side*.292,1.018-crouch,.21,.101)
-     const hand=joint(side*.11,1.2-crouch,.46,.115,.68)
-     const knee=joint(side*.184,.45-crouch*.23,.115+side*walk*.21+crouch*.76,.134)
-     const foot=joint(side*.18,.164,side*walk*.34-crouch*.06,.168)
+     const elbow=joint(...(limb?.elbow||[side*.292,1.018-crouch,.21]),.101)
+     const hand=joint(...(limb?.hand||[side*.11,1.2-crouch,.46]),.115,.68)
+     const knee=joint(...(limb?.knee||[side*.184,.45-crouch*.23,.115+side*walk*.21+crouch*.76]),.134)
+     const foot=joint(...(limb?.foot||[side*.18,.164,side*walk*.34-crouch*.06]),.168)
+     if(rig){
+       // Preserve the attack and gait on the first physics frame. A fully
+       // extended swipe has longer bones than the fighter's gun-ready pose.
+       link(shoulder,elbow);link(elbow,hand);link(hip,knee);link(knee,foot)
+       link(shoulder,hand,.19,1.15);link(hip,foot,.24,.95)
+       link(hand,chest,.31,1.38);link(knee,shoulder,.5,1.17)
+       link(shoulder,head,.34,.65)
+       arms.push({shoulder,elbow,hand});legs.push({hip,knee,foot})
+       continue
+     }
      link(shoulder,elbow);link(elbow,hand);link(shoulder,hand,.29,.72)
      link(elbow,chest,.312,.68);link(hand,chest,.33,1);link(hand,head,.36,1.28)
      link(hand,pelvis,.29,1.23);link(elbow,hip,.246,.82)
@@ -42,7 +56,8 @@ const Ragdoll=(()=>{
    }
    link(legs[0].knee,legs[1].knee,.27,.942);link(legs[0].foot,legs[1].foot,.33,1.36)
    link(arms[0].hand,arms[1].hand,.218,2)
-   link(head,chest,.4,.421);link(head,pelvis,.69,.732)
+   if(rig){link(head,chest);link(head,pelvis)}
+   else {link(head,chest,.4,.421);link(head,pelvis,.69,.732)}
    // A three-dimensional brace at the breastplate resists torsion on hard landings.
    for(let i=0;i<armour.length;i++)for(let j=0;j<i;j++)link(armour[i],armour[j])
 
@@ -63,13 +78,13 @@ const Ragdoll=(()=>{
      const out=i?1:-1
      hand.vx+=out*c*4;hand.vz-=out*s*4;hand.vy+=i?2:-1
    }
-   const body={id:player.id,points,links,arms,legs,pelvis,chest,head,acc:0,quiet:0,asleep:false,near:[]}
+   const body={id:player.id,grunt:!!rig,points,links,arms,legs,pelvis,chest,head,acc:0,quiet:0,asleep:false,near:[]}
    if(breakup&&player.death){
      // Break the joint on a finishing blow. Keep the distal bones connected
      // to one another but release their braces to the torso and other limbs.
      const {weapon,zone,heavy}=player.death
      const side=player.death.side<0?0:1
-     const blast=weapon==='rocket'||weapon==='bomb'
+     const blast=weapon==='rocket'||weapon==='bomb'||weapon==='mortar'
      const cut=weapon==='axe'||weapon==='sword'&&heavy
      if(zone==='head'||blast||cut||zone==='arm'||zone==='leg'){
        function release(parts,out){
@@ -215,6 +230,7 @@ const Ragdoll=(()=>{
  const iron='#394350',ebony='#171d29',gold='#dc943b'
  function draw(g,body,dt){
    step(body,dt)
+   if(body.grunt)return Wild.fallenGrunt(g,body,orient)
    const {id,arms,legs,chest,pelvis,head}=body,color=Models.teams[id]
    const right=sub(pos(arms[1].shoulder),pos(arms[0].shoulder)),up=sub(pos(chest),pos(pelvis))
    orient(g,pos(chest),right,up,()=>g.instance('fallen-chest-'+color,m=>{

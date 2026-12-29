@@ -14,7 +14,7 @@ function fixed(weapon='pistol',range=5){
   const s=Sim.create(3,{grunts:true}),p=s.players[0],g=s.grunts[0]
   s.pickups=[]
   s.grunts.length=1
-  Object.assign(p,{x:0,z:-10,yaw:0,pitch:0,weapon,hp:55,ammo:Sim.stats[weapon].ammo})
+  Object.assign(p,{x:0,z:-10,yaw:0,pitch:Math.atan2(g.eye-p.eye,range),weapon,hp:55,ammo:Sim.stats[weapon].ammo})
   Object.assign(g,{x:0,z:p.z+range,yaw:Math.PI})
   return {s,p,g}
 }
@@ -129,13 +129,13 @@ test('grunts navigate around cover, sharing no player inputs or seats',()=>{
 test('grunt windup, possession, medkits and cooldown pads render finite geometry',()=>{
   const renderer=['render','wild'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
   function mesh(s,view){
-    const g=new Function('state','view',`
+    const g=new Function('Sim','state','view',`
       const {abs,PI,sin,cos}=Math,clock=1
       ${renderer}
       const g=new Graphics.Mesh()
       Wild.encounters(g,view,[])
       return g.packed()
-    `)(s,view)
+    `)(Sim,s,view)
     assert.ok(g.length%30===0&&g.every(Number.isFinite))
     return g.length
   }
@@ -147,4 +147,45 @@ test('grunt windup, possession, medkits and cooldown pads render finite geometry
   const packs=mesh(off,off.players[0])
   off.packs[1].respawn=10
   assert.ok(packs>mesh(off,off.players[0]))
+})
+test('smaller grunts dodge high shots and the rendered head, chest and limbs receive the correct hit',()=>{
+  for(const [zone,x,y] of [['miss',0,1.55],['head',0,1.15],['body',0,.86],
+    ['arm',.275,.89],['leg',.14,.26],['arm',-.275,.89],['leg',-.14,.26]]){
+    const {s,p,g}=fixed('sniper',6)
+    p.x=x;p.aim=1;p.pitch=Math.atan2(y-p.eye,6)
+    const hit=run(s,1,[{fire:true,aim:true}]).find(e=>e.type==='gruntHit')
+    if(zone==='miss'){assert.ok(!hit);continue}
+    assert.equal(hit?.zone,zone)
+    assert.equal(g.death.zone,zone)
+    assert.ok(g.death.at>0)
+    if(x)assert.equal(g.death.side,-Math.sign(x))
+  }
+})
+test('a grunt falls from its animated pose, releases struck limbs, and clears the body on respawn',()=>{
+  const renderer=['render','ragdoll','wild'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
+  const draw=new Function('Sim','Arena','state','fall','dt','breakup',`
+    const {abs,PI,sin,cos}=Math,clock=1
+    ${renderer}
+    const g=new Graphics.Mesh()
+    Wild.encounters(g,state.players[0],[],fall,dt,breakup)
+    return g.packed()
+  `)
+  for(const [zone,free] of [['arm',2],['head',1],['leg',2],['body',0]]){
+    const {s,g}=fixed()
+    g.hp=0;g.wind=.15
+    g.death={zone,side:-1,weapon:'sniper',impulse:{x:1,y:5,z:6},at:0}
+    const fall=[],intact=[]
+    draw(Sim,Arena,s,fall,0,true)
+    draw(Sim,Arena,s,intact,0,false)
+    const {body}=fall[g.id]
+    assert.equal(body.points.filter(p=>p.free).length,free)
+    assert.equal(intact[g.id].body.points.filter(p=>p.free).length,0)
+    assert.equal(body.head.y,g.y+Sim.gruntPose(g).head[1]*Sim.gruntScale)
+    const mesh=draw(Sim,Arena,s,fall,1.4,true)
+    assert.ok(mesh.length>9000&&mesh.every(Number.isFinite))
+    assert.ok(body.points.every(p=>p.y>=p.r-.002))
+    g.hp=25;delete g.death
+    draw(Sim,Arena,s,fall,.01,true)
+    assert.ok(!fall[g.id])
+  }
 })

@@ -5,7 +5,7 @@ const code=['arena','sim','render'].map(n=>fs.readFileSync(path.join(__dirname,'
 const {Arena,Sim,Graphics}=new Function(code+';return {Arena,Sim,Graphics}')()
 
 test('each arena has four unobstructed openings, accessible pads and a complete finite mesh',()=>{
-  assert.equal(Arena.maps.length,6)
+  assert.equal(Arena.maps.length,9)
   const layouts=new Set()
   for(const [map,world] of Arena.maps.entries()){
     const s=Sim.create(4,{map})
@@ -28,7 +28,7 @@ test('each arena has four unobstructed openings, accessible pads and a complete 
       assert.ok(Math.hypot(spawn.x-p.x,spawn.z-p.z)>7.8)
     }
   }
-  assert.equal(layouts.size,6)
+  assert.equal(layouts.size,9)
 })
 
 test('Afterburn launch pads carry fighters onto upper decks',()=>{
@@ -78,7 +78,7 @@ test('changing maps rebuilds static geometry and shadow depth once per switch',(
 })
 
 test('large levels keep all spawn pairs out of sight and give each a clear opening run',()=>{
-  for(const map of [1,2,3,4,5]){
+  for(const map of [1,2,3,4,5,6,7,8]){
     const s=Sim.create(4,{map})
     assert.ok(Arena.extent>=30)
     assert.ok(s.pickups.length>=18)
@@ -105,4 +105,50 @@ test('cross the siege bridge or take the sheltered route underneath',()=>{
   const underneath=run(2,17.5,0,-Math.PI/2,123)
   assert.equal(underneath.y,0)
   assert.equal(underneath.weapon,'sword')
+})
+
+test('Sunken Choir updraft supports entry in midair and releases onto a gallery',()=>{
+  const s=Sim.create(2,{map:6}),p=s.players[0],a=Arena.hazards[0]
+  Object.assign(p,{x:a.x,y:1.8,z:a.z,ground:false,vy:-5,yaw:Math.PI})
+  for(let i=0;i<30;i++)Sim.step(s,[{}])
+  assert.ok(p.y>6&&p.vy>0)
+  for(let i=0;i<37;i++)Sim.step(s,[{forward:1}])
+  assert.ok(p.ground&&Math.abs(p.y-4.8)<.001)
+})
+
+test('Switchback speed strips carry a fighter through the gorge in the marked direction',()=>{
+  for(const a of Arena.maps[7].hazards){
+    const s=Sim.create(2,{map:7}),p=s.players[0]
+    Object.assign(p,{x:a.x,z:a.z})
+    const events=[]
+    for(let i=0;i<30;i++)events.push(...Sim.step(s,[{}]))
+    assert.equal(events.filter(e=>e.travel==='boost').length,1)
+    assert.ok((p.x-a.x)*a.dx+(p.z-a.z)*a.dz>9)
+    assert.ok(p.ground)
+  }
+})
+
+test('Parallax gates are reciprocal, preserve momentum and cannot loop while occupied',()=>{
+  for(const [i,a] of Arena.maps[8].hazards.entries()){
+    const s=Sim.create(2,{map:8}),p=s.players[0],exit=Arena.hazards[a.to]
+    assert.equal(exit.to,i)
+    assert.equal(exit.hue,a.hue)
+    Object.assign(p,{x:a.x,y:a.y,z:a.z,vx:6,vz:1,yaw:.35})
+    const events=Sim.step(s,[{}])
+    assert.ok(p.vx>4&&p.vz>0&&p.yaw===.35)
+    for(let t=0;t<90;t++)events.push(...Sim.step(s,[{}]))
+    assert.ok(Math.hypot(p.x-exit.x,p.y-exit.y,p.z-exit.z)<.5)
+    assert.equal(events.filter(e=>e.travel==='portal').length,1)
+  }
+})
+
+test('expedition landmarks animate without changing their collision shapes',()=>{
+  for(const map of [6,7,8]){
+    const m=Arena.select(map),before=JSON.stringify(m.boxes)
+    const frame=t=>{const g=new Graphics.Mesh();m.animate(g,t);return g.packed()}
+    const a=frame(0),b=frame(.33)
+    assert.ok(a.every(Number.isFinite)&&b.every(Number.isFinite))
+    assert.notDeepEqual(a,b)
+    assert.equal(before,JSON.stringify(m.boxes))
+  }
 })

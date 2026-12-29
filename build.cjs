@@ -1,7 +1,7 @@
 const fs=require('node:fs');
 const src=file=>fs.readFileSync('src/'+file,'utf8');
 fs.mkdirSync('outputs',{recursive:true});
-const game=['arena','sim','bots','render','models','ragdoll','online','audio','wild','game'].map(n=>src(n+'.js')).join('\n;\n');
+const game=['arena','sim','bots','render','models','ragdoll','online','audio','kit','wild','game'].map(n=>src(n+'.js')).join('\n;\n');
 new Function(game);
 const hosted=process.argv.includes('--hosted');
 const client=hosted?game:game.replace('/* embeddedMusic */null',()=>JSON.stringify(

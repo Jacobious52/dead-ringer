@@ -22,6 +22,9 @@ const SFX=new Function('window','setTimeout',source+'\nreturn SFX')({AudioContex
 SFX.volume(.67)
 SFX.init()
 const cues=[]
+for(const w of ['storm','chrono','spring','tar','mortar','tow'])cues.push(['shoot',w])
+for(const w of ['chrono','spring','tar'])cues.push(['deploy',w])
+for(const travel of ['boost','stream','portal'])cues.push(['jump',null,{travel}])
 for(const kill of [false,true])for(const headshot of [false,true])cues.push(['confirm','pistol',{kill,headshot,local:true}])
 for(const w of ['pistol','shotgun','sword','gravity','fists','rocket'])cues.push(['shoot',w])
 for(const w of ['shotgun','sword','gravity'])cues.push(['shoot',w,{alt:true,heavy:true}])

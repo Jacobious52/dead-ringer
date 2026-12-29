@@ -253,3 +253,100 @@ test('Firewater burns an area over time, allows jumping over flames and expires'
   assert.equal(p.hp,100)
   assert.equal(s.fields.length,0)
 })
+test('Hourglass stops missiles and their fuses until a Tesla pulse releases them',()=>{
+  const s=duel('chrono'),[p,q]=s.players
+  Object.assign(p,{backup:'storm',backupAmmo:18})
+  run(s,1,{alt:true})
+  const missile={x:0,y:1,z:-8,id:q.id,weapon:'bomb',vx:0,vy:0,vz:-16,life:.37}
+  s.rockets.push(missile)
+  run(s,1,{swap:true});run(s,44)
+  assert.equal(missile.z,-8)
+  assert.equal(missile.life,.37)
+  run(s,1,{alt:true})
+  assert.equal(s.fields.length,0)
+  assert.ok(missile.z<-8&&missile.life<.37)
+})
+test('Tesla beam conducts through a Drift Coil field to an off-axis rival once',()=>{
+  const s=duel('storm'),[p,q]=s.players
+  q.x=3.2
+  s.fields.push({weapon:'orbit',id:0,x:0,y:1.1,z:-4,radius:5,life:2})
+  const events=run(s,1,{fire:true})
+  assert.equal(q.hp,85)
+  assert.equal(events.filter(e=>e.type==='hit').length,1)
+  assert.equal(p.hp,100)
+})
+test('Jackbox launches both players and Dynamo cycles their airborne shots faster',()=>{
+  const s=duel('spring',1),[p,q]=s.players
+  p.dynamo=true
+  run(s,1,{alt:true})
+  const events=run(s,5)
+  assert.equal(events.filter(e=>e.type==='jump'&&e.pad).length,2)
+  assert.ok(p.y>1&&q.y>1&&p.hp===100&&q.hp===100)
+  for(const t of [p,q])Object.assign(t,{weapon:'smg',ammo:48,cd:.1})
+  run(s,5)
+  assert.equal(p.cd,0)
+  assert.ok(q.cd>0)
+})
+test('a bullet ignites connected slicks and Ember wearers sprint through unharmed',()=>{
+  const s=duel('tar',6),[p,q]=s.players
+  p.ember=true
+  run(s,1,{alt:true})
+  run(s,48)
+  run(s,1,{fire:true})
+  assert.deepEqual(s.fields.map(b=>b.weapon),['tar','tar'])
+  Object.assign(p,{weapon:'pistol',ammo:2,cd:0})
+  run(s,1,{fire:true,pitch:-1.3})
+  assert.deepEqual(s.fields.map(b=>b.weapon),['flask','flask'])
+  assert.equal(p.hp,100)
+  assert.ok(p.hotStride>1)
+  assert.ok(q.hp<100)
+})
+test('Mirror redirects one thrown blade and credits its new owner',()=>{
+  const s=duel('knife'),[p,q]=s.players
+  q.mirror=true
+  const ev=run(s,1,{fire:true,pitch:-.05}).concat(run(s,19))
+  assert.ok(ev.some(e=>e.type==='shield'&&e.gear==='mirror'))
+  assert.ok(ev.some(e=>e.type==='hit'&&e.reflected&&e.id===q.id))
+  assert.equal(q.mirror,false)
+  assert.ok(p.hp<100&&q.hp===100)
+})
+test('Anchorline reels the victim in or pulls the caster up to the target',()=>{
+  const s=duel('tow'),[p,q]=s.players
+  run(s,1,{fire:true})
+  assert.equal(q.hp,66)
+  run(s,12)
+  assert.ok(q.z<-6.5)
+  const grapple=duel('tow')
+  run(grapple,1,{alt:true});run(grapple,9)
+  assert.ok(grapple.players[0].z>-8)
+  assert.equal(grapple.players[1].hp,100)
+})
+test('Siege Drum airburst launches nearby fighters and recoils on the shooter',()=>{
+  const s=duel('mortar',11),[p,q]=s.players
+  q.x=2
+  run(s,1,{alt:true})
+  assert.ok(p.vz<-10)
+  const events=run(s,28)
+  assert.ok(events.some(e=>e.type==='boom'&&e.weapon==='mortar'))
+  assert.ok(q.vy>3&&q.hp<100)
+})
+test('Jackbox banks a low shell up while retaining its owner and live fuse',()=>{
+  const s=duel('spring')
+  run(s,1,{alt:true})
+  const missile={x:0,y:.59,z:-9,id:1,weapon:'mortar',vx:0,vy:-9,vz:-20,life:.23}
+  s.rockets.push(missile)
+  const events=run(s,1)
+  assert.ok(events.some(e=>e.type==='impact'&&e.pad))
+  assert.ok(missile.vy>12&&missile.life<.23&&missile.id===1)
+})
+test('each arena offers two of three rotating gear bonuses and caps total gear at eight',()=>{
+  const rolls=new Set()
+  for(let map=0;map<Arena.maps.length;map++){
+    const s=Sim.create(4,{wild:true,map})
+    assert.equal(s.gear.length,8)
+    const bonus=s.gear.filter(g=>['mirror','ember','dynamo'].includes(g.type))
+    assert.equal(new Set(bonus.map(g=>g.type)).size,2)
+    for(const b of bonus)rolls.add(b.type)
+  }
+  assert.equal(rolls.size,3)
+})

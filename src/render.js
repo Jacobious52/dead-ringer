@@ -187,6 +187,13 @@ const Graphics=(()=>{
      vec3 lamp=theme==1?vec3(.12,.64,1.):theme==2?vec3(.13,1.,.66):vec3(1.,.34,.07);
      if(theme==4){light*=vec3(.86,.98,1.13);lamp=vec3(.19,.72,1.);}
      if(theme==5){light*=vec3(.98,.79,1.15);lamp=vec3(1.,.09,.47);}
+     if(theme==6){
+       float water=sin(P.x*2.9+time+sin(P.z*3.1))*sin(P.z*2.2-time*.8+P.y*4.);
+       lamp=vec3(.04,1.,.82);light*=vec3(.64,.95,1.01);
+       glow+=lamp*pow(max(water,0.),4.)*.38*(1.-smoothstep(0.,3.5,P.y));
+     }
+     if(theme==7){lamp=vec3(1.,.55,.12);light*=vec3(1.16,.84,.68);light+=vec3(.03,.04,.18)*(1.-visibility);}
+     if(theme==8){lamp=vec3(.42,.28,1.);light*=vec3(.79,.72,1.16);light+=vec3(.06,.04,.21)*(1.-lam);}
      if(theme==1)light*=vec3(.81,.93,1.16);
      if(theme==2)light*=vec3(1.07,1.04,.87);
      if(theme==3)light*=vec3(1.,.84,.86);
@@ -223,6 +230,9 @@ const Graphics=(()=>{
    vec3 fog=theme==1?vec3(.29,.45,.61):theme==2?vec3(.46,.66,.59):theme==3?vec3(.56,.24,.19):vec3(.43,.44,.53);
    if(theme==4)fog=vec3(.55,.74,.94);
    if(theme==5)fog=vec3(.36,.15,.47);
+   if(theme==6)fog=vec3(.09,.52,.56);
+   if(theme==7)fog=vec3(.92,.47,.31);
+   if(theme==8)fog=vec3(.28,.18,.52);
    color=mix(color,fog,pass==2?0.:min(.85,1.-exp(-(extent>18.?.00013:.00022)*dist*dist)));
    color=grade(color);
    // A short two-tone exposure on major confirmed hits. Keep the reticle
@@ -275,6 +285,26 @@ const Graphics=(()=>{
       col+=vec3(.19,.086,.25)*smoothstep(.38,.71,cloud);
       col+=vec3(1.,.81,.57)*(1.-smoothstep(.148,.15,f))*(.48+.52*smoothstep(.11,.23,fract(r.y*42.)));
     }
+    if(theme==6){
+      col=mix(vec3(.88,.84,.51),vec3(.01,.18,.24),smoothstep(.0,.72,r.y));
+      col+=vec3(.39,.83,.7)*smoothstep(.52,.91,cloud);
+      col+=vec3(1.,.87,.43)*(.07/(f+.055)+1.-smoothstep(.12,.122,f));
+    }
+    if(theme==7){
+      col=mix(vec3(1.24,.59,.21),vec3(.25,.12,.39),smoothstep(.03,.78,r.y));
+      float dusk=distance(r,normalize(vec3(-.6,.27,.85)));
+      col+=vec3(1.,.64,.29)*(.085/(dusk+.04)+1.-smoothstep(.16,.162,dusk));
+      col+=vec3(.75,.39,.22)*smoothstep(.47,.77,noise(uv*vec2(1.,8.))*.7+cloud*.3)*.62;
+    }
+    if(theme==8){
+      col=mix(vec3(.44,.21,.63),vec3(.026,.013,.102),smoothstep(-.05,.51,r.y));
+      float veil=1.-smoothstep(.02,.37,abs(r.x*.58+r.y-.33-.29*cloud));
+      col+=mix(vec3(.22,.14,.71),vec3(.57,.16,.41),cloud)*veil*cloud*1.4;
+      vec2 st=r.xz/(1.1+r.y)*216.;
+      float seed=hash(floor(st));
+      float star=1.-smoothstep(.0,.24,length(fract(st)-.5));
+      col+=vec3(.85,.95,1.)*step(.966,seed)*star*(.87+.13*sin(time*2.+seed*1032.));
+    }
     outColor=vec4(grade(col),1.);
  }`
  // Enclose the entire near rectangle inside 18 cm even at ultrawide FOV.
@@ -314,6 +344,68 @@ const Graphics=(()=>{
    for(let [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v)
    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,tex,0)
    gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)
+   // Sample the resolved arena, keeping hardware antialiasing and sharp HUD.
+   // Four bilinear taps cover a 4x4 pixel footprint before the soft threshold.
+   const bloom=program(skyV,`#version 300 es
+     precision highp float;
+     in vec2 xy; out vec4 outColor;
+     uniform sampler2D source;
+     uniform vec2 delta;
+     uniform int stage;
+     void main(){
+       vec2 uv=xy*.5+.5;
+       vec3 c;
+       if(stage==0){
+         c=.25*(texture(source,uv+delta).rgb+texture(source,uv-delta).rgb+
+                 texture(source,uv+vec2(delta.x,-delta.y)).rgb+texture(source,uv+vec2(-delta.x,delta.y)).rgb);
+         float peak=max(c.r,max(c.g,c.b));
+         float edge=smoothstep(.69,.98,peak)*smoothstep(.79,1.34,peak+.34*(c.r+c.g+c.b));
+         c*=edge;
+       }else{
+         c=texture(source,uv).rgb*.216;
+         for(int i=1;i<=3;i++){
+           float d=float(i)*2.-.65;
+           float w=i==1?.228:i==2?.12:.044;
+           c+=w*(texture(source,uv+delta*d).rgb+texture(source,uv-delta*d).rgb);
+         }
+         if(stage==2)c*=.46;
+       }
+       outColor=vec4(c,1.);
+     }`)
+   const targets=Array.from({length:3},(_,i)=>({tex:gl.createTexture(),fb:i?gl.createFramebuffer():null}))
+   let bw=0,bh=0,available=true
+   function halo(){
+     if(!available||!canvas.width||!canvas.height)return
+     const w=canvas.width,h=canvas.height,qw=Math.ceil(w/4),qh=Math.ceil(h/4)
+     if(w!==bw||h!==bh){
+       bw=w;bh=h
+       for(const {tex:surface,fb:target} of targets){
+         gl.bindTexture(gl.TEXTURE_2D,surface)
+         for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR)
+         for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE)
+         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,target?qw:w,target?qh:h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+         if(target){
+           gl.bindFramebuffer(gl.FRAMEBUFFER,target)
+           gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,surface,0)
+           if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)available=false
+         }
+       }
+       gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+       if(!available){gl.bindTexture(gl.TEXTURE_2D,tex);return}
+     }
+     gl.disable(gl.DEPTH_TEST);gl.useProgram(bloom);gl.bindVertexArray(null)
+     for(let i=0;i<3;i++){
+       gl.bindTexture(gl.TEXTURE_2D,targets[i].tex)
+       if(!i)gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h)
+       gl.bindFramebuffer(gl.FRAMEBUFFER,targets[(i+1)%3].fb)
+       gl.viewport(0,0,i===2?w:qw,i===2?h:qh)
+       gl.uniform1i(loc(bloom,'stage'),i)
+       gl.uniform2f(loc(bloom,'delta'),[1/w,1/qw,0][i],[1/h,0,1/qh][i])
+       if(i===2){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE_MINUS_DST_COLOR,gl.ONE)}
+       gl.drawArrays(gl.TRIANGLES,0,3)
+     }
+     gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.bindTexture(gl.TEXTURE_2D,tex)
+   }
    // Reuse the same GPU buffers and shadow texture on rotation. Fill unused
    // light slots so a previous arena cannot leave phantom lamps behind.
    function changeMap(){
@@ -356,6 +448,7 @@ const Graphics=(()=>{
      gl.uniform4fv(loc(main,'flash'),flash)
      gl.uniform4fv(loc(main,'feet[0]'),Array.from({length:4},(_,i)=>players[i]?[players[i].x,players[i].y,players[i].z,1]:[0,0,0,0]).flat())
      arena.draw();actors.load(entities);actors.draw()
+     if(cam.bloom)halo()
      if(weapon){
        gl.clear(gl.DEPTH_BUFFER_BIT);camera(main,{x:0,y:0,z:0,yaw:0,pitch:0},adsFov??weaponFov,true)
        gl.uniform1i(loc(main,'pass'),2);view.load(weapon);view.draw()
