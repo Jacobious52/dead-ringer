@@ -6,6 +6,17 @@ const Kit=(()=>{
     dynamo:{name:'DYNAMO',color:'#ffec64',hint:'DYNAMO  /  FASTER FIRE IN THE AIR'}
   }
   const glyphs={
+    flail:'M4 31L33 8L39 15L10 38ZM40 8L57 12L56 16L39 12ZM58 15L63 18L70 17L68 24L72 30L65 31L59 38L55 33L47 34L49 27L45 21L54 20Z',
+    hammer:'M9 33L40 15L35 7L51 1L65 24L49 34L44 25L14 40ZM47 10L58 26L53 28L43 12Z',
+    fish:'M1 5L18 15Q40-6 71 17Q48 45 18 25L1 36L6 19ZM52 11V17H58V11Z',
+    elephant:'M1 19L26 10H70V14H35V21H27L33 31H25L19 24L1 32ZM64 6H71V19H64Z',
+    crossbow:'M1 14H49L35 3H45L58 14H64L63 10L72 18L63 26L64 22H57L42 36H34L49 22H23L17 36H7L12 22H1Z',
+    blower:'M1 9H27V15H41V19H60L70 14V32L60 27H37V31H1ZM8 13V25H20V13ZM8 1H24V6H8Z',
+    microwave:'M1 7H40V14H47L57 6V32L47 23H40V31H22L16 39H9L11 31H1ZM6 12H27V26H6ZM31 12V17H36V12ZM31 22V27H36V22ZM61 7L64 4Q78 19 64 34L61 31Q71 19 61 7Z',
+    minigun:'M2 8H26V12H69V17H27V20H69V25H26V29H15L10 37H3L6 29H2ZM5 2H22V6H5ZM48 8H54V29H48ZM63 8H69V29H63Z',
+    scroll:'M9 1H61V8H56V31H61V38H9V31H14V8H9ZM20 8V31H50V8ZM23 13H39V10L47 15L39 20V17H23ZM23 24L31 19V22H47V26H31V29Z',
+    staff:'M6 32L37 14L34 5L47 5L43 11L49 20L56 19L51 28L40 21L10 39ZM48 8L66 1L60 15L52 17Z',
+    wand:'M5 32L40 14L43 20L9 38ZM52 0L56 8L67 7L60 14L66 24L55 20L48 29L47 18L38 12L49 10Z',
     chrono:'M14 2H56V7H50L41 19L50 32H56V37H14V32H20L29 19L20 7H14ZM26 7L35 17L44 7ZM26 32H44L35 23Z',
     storm:'M3 12H28L20 22H33L25 29H20L17 38H8L12 23H3ZM44 0L26 19H40L29 37L58 13H43L55 0ZM53 6H68V10H50ZM54 22H68V26H49Z',
     tow:'M2 14H45L39 6L47 8L69 18L47 28L39 30L45 22H21L16 37H7L12 22H2ZM22 25H37V35H22ZM26 28V32H33V28Z',
@@ -47,8 +58,24 @@ const Kit=(()=>{
   }
   function fields(g,state,clock){
     const {sin,cos,PI}=Math
+    for(const q of state.players||[]){
+      if(!q.hp||q.stealth)continue
+      const cook=q.cookUntil>state.elapsed?q.cooked:0
+      const marks=q.markUntil>state.elapsed?q.marks:0
+      if(!cook&&!marks)continue
+      for(let j=0;j<cook+marks;j++){
+        const a=clock*5+j*PI*.83
+        g.box(q.x+.53*cos(a),q.y+q.eye*(.55+.2*sin(a)),q.z+.53*sin(a),.056,.108,.052,j<cook?'#d7fe44':'#52deff',4,a,.4)
+      }
+    }
     for(const b of state.fields||[]){
       const {weapon:w,x,y,z,radius:r,life}=b
+      if(w==='crossbow'){
+        g.cyl(x,y,z,.066,.042,.28,6,'#cc6e3e',2,1.57)
+        const tick=.074+.041*Math.sin(clock*38)
+        g.box(x,y,z-.16,tick,tick,tick,'#ff3a34',4,clock*3)
+        continue
+      }
       if(!['chrono','tar','spring'].includes(w))continue
       const c=Models.tones[w],scale=Math.min(1,life*4)
       if(w==='chrono'){

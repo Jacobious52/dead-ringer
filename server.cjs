@@ -12,16 +12,16 @@ const DT=1/60;
 const empty=p=>({yaw:p.yaw,pitch:p.pitch});
 const clamp=(v,k=1)=>Number.isFinite(v)?Math.min(k,Math.max(-k,v)):0;
 function command(packet,p){
-  const {forward,strafe,yaw,pitch,jump,slide,sprint,fire,aim,alt,use,swap,possess}=packet;
+  const {forward,strafe,yaw,pitch,jump,slide,sprint,fire,aim,alt,use,swap,possess,gear}=packet;
   return {
     forward:clamp(forward),strafe:clamp(strafe),
     yaw:Number.isFinite(yaw)?yaw%(2*Math.PI):p.yaw,
     pitch:Number.isFinite(pitch)?clamp(pitch,1.56):p.pitch,
-    jump:!!jump,slide:!!slide,sprint:!!sprint,fire:!!fire,aim:!!aim,alt:!!alt,use:!!use,swap:!!swap,possess:!!possess
+    jump:!!jump,slide:!!slide,sprint:!!sprint,fire:!!fire,aim:!!aim,alt:!!alt,use:!!use,swap:!!swap,possess:!!possess,gear:!!gear
   };
 }
 
-const buttons=['fire','alt','jump','slide','use','swap','possess'];
+const buttons=['fire','alt','jump','slide','use','swap','possess','gear'];
 // At most ten ticks (167ms) of target history, scoped to one room and round.
 // Rewind only hitscan targets. Damage, parries, ammunition and motion stay live.
 function poseBuffer(){
@@ -29,7 +29,7 @@ function poseBuffer(){
   return {
     clear(){history.clear();},
     record(tick,players){
-      history.set(tick,players.map(({x,y,z,yaw,wall,slide,walk,hp,recalled})=>({x,y,z,yaw,wall,slide,walk,hp,recalled})));
+      history.set(tick,players.map(({x,y,z,yaw,wall,slide,walk,hp,recalled,scale})=>({x,y,z,yaw,wall,slide,walk,hp,recalled,scale})));
       history.delete(tick-limit-1);
     },
     get(tick,viewTick){
@@ -278,7 +278,7 @@ function joinPlayer(room,res,code,params){
     reason:['stream closed','no snapshots','seat expired','input timeout','input failed'].includes(reason)?reason:null,
     name:(params.get('name')||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,10).toUpperCase(),
     lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
-    wild:params.get('loot')==='wild',rotate:params.get('map')==='rotate',
+    loot:params.get('loot'),wild:['wild','all','melee','guns','magic'].includes(params.get('loot')),rotate:params.get('map')==='rotate',
     map:params.get('map')==='rotate'?1:Math.max(0,clamp(Number(params.get('map')),Arena.maps.length-1)|0),
     noBots:params.get('skill')==='off',grunts:params.get('grunts')==='on',
     level:['0','1','2'].includes(params.get('skill'))?Number(params.get('skill')):1

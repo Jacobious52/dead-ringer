@@ -21,7 +21,8 @@ class Context {
 const SFX=new Function('window','setTimeout',source+'\nreturn SFX')({AudioContext:Context},()=>{})
 SFX.volume(.67)
 SFX.init()
-const cues=[]
+const cues=[['breakGuard','hammer']]
+for(const w of 'elephant microwave crossbow minigun blower flail fish hammer scroll wand staff'.split(' '))cues.push(['shoot',w])
 for(const w of ['storm','chrono','spring','tar','mortar','tow'])cues.push(['shoot',w])
 for(const w of ['chrono','spring','tar'])cues.push(['deploy',w])
 for(const travel of ['boost','stream','portal'])cues.push(['jump',null,{travel}])

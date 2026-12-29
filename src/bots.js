@@ -156,7 +156,10 @@ const Bots = (() => {
   let nav;
   const paths=new Map();
   function route(){
-    if(!paths.has(Arena.index))paths.set(Arena.index,bake(Arena.boxes));
+    if(!paths.has(Arena.index)){
+      if(typeof document!=='undefined'&&paths.size>=3)paths.delete(paths.keys().next().value);
+      paths.set(Arena.index,bake(Arena.boxes));
+    }
     nav=paths.get(Arena.index);
   }
   function create(difficulty=1) {
@@ -178,7 +181,7 @@ const Bots = (() => {
     const head=eye(p);
     b.pressure=0;
     for (const q of s.players) {
-      if (q.id===p.id || q.hp<=0 || (s.teams&&q.team===p.team)) continue;
+      if (q.id===p.id || q.hp<=0 || q.stealth || (s.teams&&q.team===p.team)) continue;
       const dx=q.x-p.x,dz=q.z-p.z, d=hypot(dx,dz);
       if (d<earshot && (hypot(q.vx,q.vz)>2 || q.cd>.05 || d<5)) {
         heard={x:Math.round(q.x/2)*2,z:Math.round(q.z/2)*2,y:q.y};
@@ -260,10 +263,14 @@ const Bots = (() => {
     b.clear=!!foe && nav.clear(p,foe.x-p.x,foe.z-p.z);
   }
 
-  const spacing = {fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
+  const spacing = {flail:3.6,hammer:3.1,fish:1.7,elephant:15,crossbow:13,blower:6,microwave:10,minigun:11,scroll:9,wand:10,staff:14,fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
   function suitability(weapon,range,foe,favorite) {
     const preferred=weapon===favorite;
     switch(weapon){
+      case 'fish': case 'flail': case 'hammer': return range<Sim.stats[weapon].range?10:2;
+      case 'elephant': case 'crossbow': return range>9?9:6;
+      case 'minigun': case 'microwave': case 'staff': return range<Sim.stats[weapon].range?8:2;
+      case 'blower': case 'scroll': case 'wand': return range<Sim.stats[weapon].range?6:1;
       case 'mortar': return range>6&&range<31?8:0;
       case 'storm': return range<23?8:1;
       case 'tow': return range>6&&range<24?7:3;
@@ -288,7 +295,7 @@ const Bots = (() => {
   }
   function duel(b,p,q,d,out,turn) {
     const w=p.weapon, skill=b.skill;
-    const close = w==='axe' || w==='sword' || w==='fists';
+    const close = Sim.stats[w].blade || w==='fists';
     const ready = b.attackTime<=0 && (close || (!b.cover && b.peek<=0 && !p.slide));
     // Track a little behind a moving target, compensate for rocket flight time.
     const lead = Sim.stats[w].speed?Math.min(d/Sim.stats[w].speed,.8)*skill.lead : close ? 0 : -skill.lag;
@@ -296,7 +303,7 @@ const Bots = (() => {
     // Skilled rivals occasionally line up a helmet shot. They still miss due
     // to turn limits, tracking lag and aim error, just as for a body shot.
     const helmet=['pistol','knife','rifle','sniper'].includes(w)&&skill.lead>.8&&d<11&&b.sign>0;
-    const height=helmet?(q.slide?1.3:1.62):q.eye*(w==='rocket'&&d>5?.19:.72);
+    const height=helmet?(q.slide?1.3:1.62)*(q.scale||1):q.eye*(w==='rocket'&&d>5?.19:.72);
     const dy=q.y+height-p.y-p.eye-clamp(q.vy*skill.lag,.6);
     const precision=w==='sniper'?.32:w==='rifle'?.67:1;
     const yaw = Math.atan2(dx,dz)+b.yawError*precision;
@@ -312,22 +319,23 @@ const Bots = (() => {
        Sim.stats[p.backup].damage&&suitability(p.backup,d,q,b.favorite)>suitability(w,d,q,b.favorite)+1)))out.swap=true;
     if (w==='sword' && d>3.3 && d<12 && b.sign>0 && q.weapon!=='fists') out.alt=true;
     out.aim=skill.lead>.5&&d>6&&lined&&!b.cover&&Sim.stats[w].ads===true && w!=='rocket';
-    if(w==='sword'&&lined&&d<3.6&&skill.lead>.5&&b.sign>0&&!p.counter&&
+    if(w==='minigun')out.alt=true;
+    if(Sim.stats[w].blade&&w!=='axe'&&lined&&d<3.6&&skill.lead>.5&&b.sign>0&&!p.counter&&
        q.swing&&!q.swing.blocked&&q.swing.t>=skill.lag&&q.swing.t<q.swing.windup+q.swing.active){
       out.alt=true;
       return;
     }
     if (!ready || !lined || p.cd>0 || out.swap) return;
     if ((w==='rocket'||w==='mortar'||w==='bomb'||w==='flask') && d<4.8) return;
-    const range = w==='flask'||w==='orbit'?17:w==='bomb'?20:w==='axe'?4.2:w==='sniper'?75:close ? (w==='fists'?2:3.28) : (w==='gravity'?14.9:w==='shotgun'?14:50);
-    if (d>Math.min(range,Sim.stats[w].range+1)) return;
+    const range = w==='hammer'?7.6:w==='flail'?4.7:w==='flask'||w==='orbit'?17:w==='bomb'?20:w==='axe'?4.2:w==='sniper'?75:close ? (w==='fists'?2:3.28) : (w==='gravity'?14.9:w==='shotgun'?14:50);
+    if (d>Math.min(range,w==='hammer'?8:Sim.stats[w].range+1)) return;
     b.burst++;
-    if ((w==='storm'&&d<5)||(w==='mortar'&&d>10&&d<13)||(w==='tome' && d<4.7)||(w==='axe' && (d>3 || b.burst%3===0))||
+    if ((w==='staff'&&q.frost>0)||(w==='microwave'&&q.cooked>4)||(w==='storm'&&d<5)||(w==='mortar'&&d>10&&d<13)||(w==='tome' && d<4.7)||(w==='axe' && (d>3 || b.burst%3===0))||
         ((w==='knife'||w==='disc') && d<6 && p.ammo>=3)||(w==='shotgun' && d<4.3 && p.ammo>=2 && Math.random()<.27) ||
         (w==='gravity' && d>9 && b.sign>0)) out.alt=true;
     else {out.alt=false; out.fire=true;}
     const rest=skill.rest*(.7+Math.random());
-    b.attackTime=!Sim.stats[w].damage&&canSwap?.21:w==='smg'&&b.burst%6!==0?0:Sim.stats[w].cd+(w==='sword' ? Math.min(.38,rest) : rest);
+    b.attackTime=['microwave','minigun','blower'].includes(w)?0:!Sim.stats[w].damage&&canSwap?.21:w==='smg'&&b.burst%6!==0?0:Sim.stats[w].cd+(w==='sword' ? Math.min(.38,rest) : rest);
   }
 
   function think(b,s,id,dt=1/60) {
@@ -335,6 +343,7 @@ const Bots = (() => {
     const p=s.players[id];
     const out={forward:0,strafe:0,yaw:p.yaw,pitch:p.pitch,jump:false,slide:false,fire:false,alt:false,use:false,swap:false};
     if (s.phase!=='live' || p.hp<=0) return out;
+    if(p.bind)return {...out,fire:Math.floor(s.elapsed*10)%2===1};
     if (b.round!==s.round || b.id!==id) reset(b,s,id);
     for (const key of timers) b[key]-=dt;
     if (b.strafeTime<=0) {
@@ -359,7 +368,7 @@ const Bots = (() => {
       b.grabTime=.6;
     }
     if ((p.ammo===0 || p.weapon==='fists') && p.backupAmmo!==0 && p.backup!=='fists') out.swap=true;
-    if (q && q.hp>0 && Sim.visible(eye(p),eye(q))) {
+    if (q && q.hp>0 && !q.stealth && Sim.visible(eye(p),eye(q))) {
       duel(b,p,q,d,out,turn);
       // Circle strafe in lanes, route around walls or up stairs when needed.
       if (!b.gun && !b.cover && !b.flank && (b.clear || (d<14 && ['pistol','rocket','shotgun'].includes(p.weapon)))) {

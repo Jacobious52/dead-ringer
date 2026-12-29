@@ -33,6 +33,13 @@ svg{display:block}
 #map{position:absolute;bottom:6%;right:4.5%;text-align:right;text-transform:uppercase}
 #map div{color:var(--gold);justify-content:end;margin-bottom:6px}
 #map strong{font:italic 900 clamp(22px,4vh,52px) var(--impact);letter-spacing:.04em;text-shadow:0 1px 8px #101420}
+#lobbyActions{position:fixed;left:50%;display:flex;width:540px;gap:10px;transform-origin:center}
+#lobbyActions button{background:#233347;font:800 16px var(--mono);height:57px;flex:1}
+#lobbyActions button:first-child{background:var(--gold);color:#101826;flex:1.6}
+#lobbyActions button:hover{background:#ffebbe;color:#101826}
+#lobbyActions button:disabled{background:#253040;color:#a2b0bc;cursor:default}
+#lobbyActions kbd{font:700 12px var(--mono);opacity:.75;color:inherit}
+#inviteFallback{position:absolute;width:100%;top:62px;background:#131f31;color:white}
 #help{position:fixed;background:#060a12bb;display:grid;place-items:center;backdrop-filter:blur(7px)}
 .panel{width:min(90vw,540px);background:#121923f5;border-top:4px solid var(--gold);padding:clamp(16px,3vh,36px);max-height:96vh;overflow:auto;box-shadow:0 20px 60px #0009}
 .panel h2{margin:0 0 2vh;text-transform:uppercase;font:italic 900 clamp(28px,5vh,52px) var(--impact);letter-spacing:.03em}
@@ -118,9 +125,9 @@ input{accent-color:var(--gold)}
 <div class="row"><span>Opponents</span><div class="choices" id="count"><button>1</button><button class="active">2</button><button>3</button></div></div>
 <div class="row"><span>Bots</span><div class="choices" id="level"><button>Easy</button><button class="active">Normal</button><button>Hard</button><button>Off</button></div></div>
 <label class="row"><span>Rules</span><select id="rules"><option value="ffa">Free for all</option><option value="teams">2 vs 2</option></select></label>
-<label class="row"><span>Arena</span><select id="arena"><option value="rotate">Rotate all nine</option><option value="1">Last Train</option><option value="2">Crownfall</option><option value="3">Afterburn</option><option value="4">Frostline</option><option value="5">Night Market</option><option value="6">Sunken Choir</option><option value="7">Switchback</option><option value="8">Parallax</option><option value="0">Bell Foundry · Close quarters</option></select></label>
+<label class="row"><span>Arena</span><select id="arena"><option value="rotate">Rotate all 19</option><option value="1">Last Train</option><option value="2">Crownfall</option><option value="3">Afterburn</option><option value="4">Frostline</option><option value="5">Night Market</option><option value="6">Sunken Choir</option><option value="7">Switchback</option><option value="8">Parallax</option><option value="9">Sky Temple</option><option value="10">Tomb of the Sun</option><option value="11">Hollow House</option><option value="12">Starliner</option><option value="13">Open Wide</option><option value="14">Cold Storage</option><option value="15">Inferno</option><option value="16">The Pit</option><option value="17">Hexspire</option><option value="18">Mirewood</option><option value="0">Bell Foundry · Close quarters</option></select></label>
 <label class="row"><span>Grunts</span><select id="grunts"><option value="on">On · Kill to heal</option><option value="off">Off · Health packs</option></select></label>
-<label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Wild</option><option value="classic">Classic</option></select></label>
+<label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Wild · Map pool</option><option value="all">All · Shuffle</option><option value="classic">Classic</option><option value="melee">Melee only</option><option value="guns">Guns only</option><option value="magic">Magic only</option></select></label>
 <div id="rooms" hidden>
 <label class="row"><span>Callsign</span><input id="callsign" autocomplete="off" maxlength="10" placeholder="PLAYER"></label>
 <label class="row">Room code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="OPEN"></label>
@@ -138,11 +145,15 @@ input{accent-color:var(--gold)}
 </div>
 <div id="map"><div class="micro" id="mapNum">Arena &nbsp; 01</div><strong id="mapName">Bell Foundry</strong></div>
 </section>
+<div id="lobbyActions" hidden><button id="beginMatch">Start match <kbd>↵</kbd></button><button id="inviteMatch">Copy link <kbd>I</kbd></button><button id="menuMatch">Menu <kbd>P</kbd></button><input readonly hidden aria-label="Invite link" id="inviteFallback"></div>
 <section id="help" hidden>
 <div class="panel">
 <header><h2 id="panelTitle">Field guide</h2><span id="panelMap"></span></header>
 <div class="columns"><div>
 <h3 class="micro">Quick controls</h3>
+<div id="rangePicker" hidden><label class="row">Range weapon<select id="rangeGun"></select></label><label class="row">Try equipment<select id="rangeKit"><option value="">Choose gear</option><option value="grow">Grow</option><option value="shrink">Shrink</option><option value="shield">Held shield</option><option value="leash">Leash</option><option value="spikes">Spikes</option><option value="stealth">Cloak</option></select></label></div>
+<div class="row">Shield / spike trap<kbd>HOLD R / TAP R</kbd></div>
+<div class="row">Blade lock / possess grunt<kbd>TAP LMB / G</kbd></div>
 <div class="row">Move / sprint<kbd>WASD &nbsp; / &nbsp; SHIFT</kbd></div>
 <div class="row">Jump / kick off wall<kbd>SPACE</kbd></div>
 <div class="row">Slide / dash<kbd>C + DIRECTION</kbd></div>
@@ -151,7 +162,7 @@ input{accent-color:var(--gold)}
 <div class="row">Pick up / switch weapon<kbd>E &nbsp; / &nbsp; Q OR WHEEL</kbd></div>
 <div class="row">Scores / menu<kbd>TAB &nbsp; / &nbsp; P OR ESC</kbd></div>
 <small>After death, G takes over or releases a grunt.</small>
-<small>Range · Scroll weapons · J jetpack · K gear · Z N B H Y U newest weapons</small>
+<small>Range · Scroll weapons · J jetpack · K gear · M variants · Backspace reset</small>
 </div><div>
 <h3 class="micro">Quick options</h3>
 <div class="row">Mouse sensitivity<input id="sense" type="range" aria-label="Mouse sensitivity" min="2" max="30" value="10"></div>

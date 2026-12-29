@@ -1,0 +1,123 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path')
+const read=f=>fs.readFileSync(path.join(__dirname,'..','src',f+'.js'),'utf8')
+const {Sim,Arena,Bots}=new Function(['arena','sim','bots'].map(read).join('\n;\n')+';return {Sim,Arena,Bots}')()
+function arena(){
+  const s=Sim.create(2)
+  s.pickups=[]
+  Object.assign(s.players[0],{x:0,z:-12,yaw:0,pitch:0,weapon:'pistol',ammo:18})
+  Object.assign(s.players[1],{x:0,z:-4,yaw:Math.PI,pitch:0,weapon:'pistol',ammo:18})
+  return s
+}
+function advance(s,n=1,inputs=[]){
+  const events=[]
+  for(let i=0;i<n;i++)events.push(...Sim.step(s,inputs))
+  return events
+}
+test('gear rotates across maps, never repeats in a single round and keeps six or fewer pads',()=>{
+  const seen=new Set()
+  for(let map=0;map<Arena.maps.length;map++)for(let seed=0;seed<5;seed++){
+    const s=Sim.create(4,{wild:true,map,seed})
+    const items=new Set(s.gear.map(g=>g.type))
+    assert.equal(items.size,s.gear.length)
+    assert.ok(items.size>=5&&items.size<=6)
+    for(const key of items)seen.add(key)
+  }
+  for(const key of ['grow','shrink','shield','spikes','stealth','leash'])assert.ok(seen.has(key),key)
+})
+test('growth and shrink change eye height, shot zones, melee damage and wear off',()=>{
+  for(const key of ['grow','shrink']){
+    const s=arena(),[a,b]=s.players
+    Sim.grantGear(b,key)
+    advance(s,42)
+    assert.equal(b.scale,key==='grow'?1.38:.65)
+    assert.ok(Math.abs(b.eye-1.55*b.scale)<.001)
+    const hit=advance(s,1,[{fire:true}]).find(e=>e.type==='hit')
+    assert.equal(hit?.zone,key==='grow'?'body':undefined)
+    advance(s,730)
+    assert.equal(b.scale,undefined)
+    assert.ok(Math.abs(b.eye-1.55)<.001)
+  }
+  const s=arena(),[a,b]=s.players
+  Sim.grantGear(a,'grow')
+  advance(s,40)
+  Object.assign(a,{weapon:'fists',pitch:-.46,ammo:-1,z:-5.6})
+  const hit=advance(s,19,[{fire:true}]).find(e=>e.type==='hit')
+  assert.equal(hit?.damage,46)
+})
+test('hold to block front shots, suppress own fire, take rear hits and break the shield',()=>{
+  const s=arena(),[a,b]=s.players
+  Sim.grantGear(b,'shield')
+  const shoot=()=>{a.cd=0;return advance(s,1,[{fire:true},{gear:true,fire:true}])}
+  shoot()
+  assert.equal(a.hp,100);assert.equal(b.hp,100)
+  assert.ok(b.shield>0&&b.shield<90)
+  const remaining=b.shield
+  b.yaw=0
+  shoot()
+  assert.ok(b.hp<100);assert.equal(b.shield,remaining)
+  b.yaw=Math.PI
+  const events=shoot()
+  assert.ok(events.some(e=>e.gear==='shield'&&e.broken))
+  assert.equal(b.shield,0)
+  shoot()
+  assert.equal(b.hp,0)
+})
+test('leash tugs rivals on hit then breaks behind cover',()=>{
+  const s=arena(),[a,b]=s.players
+  Sim.grantGear(a,'leash')
+  advance(s,1,[{fire:true}])
+  assert.equal(a.tether.id,1);assert.equal(a.leash,false)
+  advance(s,83)
+  assert.ok(b.z<-5)
+  Object.assign(b,{x:0,z:8,y:3})
+  advance(s)
+  assert.equal(a.tether,undefined)
+})
+test('a held gear key places one trap. Victims can clear it with a jump',()=>{
+  const s=arena(),[a,b]=s.players
+  Sim.grantGear(a,'spikes')
+  advance(s,42,[{gear:true}])
+  assert.equal(a.spikes,1);assert.equal(s.traps.length,1)
+  assert.equal(a.hp,100)
+  Object.assign(b,{z:a.z,y:1,ground:false})
+  advance(s)
+  assert.equal(b.hp,100)
+  b.y=0
+  const ev=advance(s)
+  assert.equal(b.hp,55)
+  assert.ok(b.vy>10&&ev.some(e=>e.sprung))
+  advance(s,38)
+  assert.equal(s.traps.length,0)
+})
+test('cloak breaks on attack or damage, expires and cancels bot targeting',()=>{
+  const s=arena(),[a,b]=s.players
+  const brain=Bots.create(1)
+  Sim.grantGear(b,'stealth')
+  for(let i=0;i<60;i++)Bots.think(brain,s,0,1/60)
+  assert.equal(brain.target,-1)
+  advance(s,1,[{fire:true}])
+  assert.equal(b.stealth,0)
+  Sim.grantGear(b,'stealth')
+  advance(s,1,[{},{fire:true}])
+  assert.equal(b.stealth,0)
+  Sim.grantGear(b,'stealth')
+  advance(s,421)
+  assert.equal(b.stealth,0)
+})
+test('all new gear, cables, held shield and sprung spikes render finite triangles',()=>{
+  const state=arena(),[a,b]=state.players
+  state.gear=['spikes','shield','stealth','grow','shrink','leash'].map((type,x)=>({type,x,y:0,z:0}))
+  state.traps=[{mod:'spikes',x:0,y:.03,z:0,arm:0,sprung:true,life:.28}]
+  a.tether={id:1,life:1}
+  for(const p of [a,b]){Sim.grantGear(p,'shield');p.shieldUp=true}
+  const mesh=new Function('state','Sim',`
+    const me=0, clock=1, {min,max,sin,cos,hypot,abs,PI}=Math, clamp=(n,a,b)=>min(b,max(a,n))
+    ${['render','kit','wild'].map(read).join('\n;\n')}
+    const g=new Graphics.Mesh()
+    Wild.draw(g,{})
+    Wild.shieldView(g,state.players[0])
+    return g.packed()
+  `)(state,Sim)
+  assert.ok(mesh.length>20000&&mesh.every(Number.isFinite))
+})

@@ -5,9 +5,9 @@ Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/
 ## Play with friends
 
 1. Open [the Sydney server](https://dead-ringer-ontrp.ondigitalocean.app/?online) and enter a callsign. Pick Free for all or 2 vs 2, an arena or rotation, bot difficulty and an arsenal. The HTTPS menu generates a room code.
-2. Select **Join room** to claim the host seat. Press **I** in the lobby and share the copied link. You can also copy the link from the menu. Friends enter their own names and click **Join room**.
+2. Select **Join room** to claim the host seat. Select **Copy link** or press **I** in the lobby and share the copied link. You can also copy the link from the menu. Friends enter their own names and click **Join room**.
 3. The first person in sets the rules. In 2 vs 2, the first and third seats are Frost, the second and fourth Ember. Teammates share points and are immune to friendly fire. Join in the preferred order.
-4. The host presses **Enter** to start a three-second countdown. With bots enabled, a late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
+4. The host clicks **Start match** or presses **Enter** to start a three-second countdown. With bots enabled, a late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
 5. Press **P** for controls or to leave. Online matches keep running. After match point, everyone returns to the lobby for a rematch. An empty active invite room pauses for up to 25 seconds to survive simultaneous connection loss.
 
 For a human-only game choose **Bots → Off** and **Grunts → Off** before joining a new room and share that invite. Two opponents can start, including one per side in team mode. Extra players joining mid-round spectate until the next round. If one side disconnects, play pauses until an opponent returns. A replacement starts the current round again.
@@ -18,7 +18,7 @@ Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game
 
 ## Arenas and Wild arsenal
 
-**Rotate all nine** starts at Last Train. Choose a fixed arena to stay there between rounds.
+**Rotate all 19** starts at Last Train. Choose a fixed arena to stay there between rounds.
 
 - **Last Train** — Board through the carriage doors, take the elevated crossing or flank through ticketing, maintenance and service tunnels.
 - **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. The chapel, prison, buttery and armoury connect the two levels.
@@ -28,11 +28,21 @@ Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game
 - **Sunken Choir** — Ride the updrafts to the organ galleries and fight above the flooded nave. Uses the Crownfall soundtrack.
 - **Switchback** — Cut along the dry riverbed, use directional speed strips or cross the canyon on the high walk. Uses the Bell Foundry soundtrack.
 - **Parallax** — Match the coloured gates to move between heights while keeping momentum. The orrery marks the centre. Uses the Afterburn soundtrack.
+- **Sky Temple** — Rise on updrafts to contest the gilded high routes.
+- **Tomb of the Sun** — Fight over the burning pits of a sandstone tomb.
+- **Hollow House** — Use the mirrors to flank through the haunted mansion.
+- **Starliner** — Ride the thrust tubes between ship decks.
+- **Open Wide** — Skate around oversized dental equipment on slick floors.
+- **Cold Storage** — Use the acceleration strips to cut between server aisles.
+- **Inferno** — Cross the lava pools or ambush from the dark approaches.
+- **The Pit** — Launch from the fighting floor onto the stands.
+- **Hexspire** — Chase through the castle gates to change elevation.
+- **Mirewood** — Slide across bogs under a low green mist.
 - **Bell Foundry** — The compact close-quarters arena. Shoot the hanging bell to launch nearby rivals.
 
 Hold left click with the War Axe to chain a sweep, rising backhand and grounded overhead chop. Right click leaps and slams. Use **9** in the firing range to equip the axe.
 
-Classic keeps the base weapons. Wild deals a different opening weapon to each spawn. Each arena draws from a different set of seven or eight special weapons alongside variants of the original five. The Drift Coil never occupies a starting weapon pad. Each variant keeps its modifier when swapped or dropped. Enable Gameplay hints to see alternate attacks. In **Firing range** use **1–5** then **M** to cycle variants.
+**Classic** preserves the original five weapons and their positions. **Wild** deals different openings by arena, with 9–14 weapon pads per round. **All** shuffles the full catalogue into a different subset each round. **Melee**, **Guns** and **Magic** restrict the deck. All five non-Classic modes give each spawn a different offensive weapon. A depleted pad recharges in 16 seconds, or 22 for high damage weapons. The ring fills as it charges. In non-Classic matches a weapon stays unavailable while carried, stowed or lying on the ground. Dropped weapons expire after 12 seconds. Each variant keeps its modifier when swapped or dropped. Enable Gameplay hints to see alternate attacks. In **Firing range** use **1–5** then **M** to cycle variants.
 
 | Base | Variants |
 | --- | --- |
@@ -41,6 +51,18 @@ Classic keeps the base weapons. Wild deals a different opening weapon to each sp
 | Hellfire | Locust splits into three, Bloodhound homes in, Limpet lays mines, Black Hole leaves a vortex |
 | Bellblade | Phase Blade blinks, Stormcaller throws lightning, Soul Eater heals, Quake Maul erupts on the finisher |
 | Gravity Well | Supernova pushes in all directions, Gossamer lays frost traps, Null Field draws enemies in, Riftwalker teleports |
+
+### New weapons and equipment
+
+Open **P** in the firing range to choose any weapon or new item. Try these combinations.
+
+- Reel someone in with a Leash hit, then knock them sideways with the Holy Mackerel. Cover breaks the cable.
+- The Iron Comet flail hits hardest near full extension. The Rail Hammer projects a shockwave beyond its head. Time a guard with right click. Close simultaneous blade strikes can lock both fighters. Tap attack to win the lock before the other player reaches five taps. A tie pushes both apart.
+- The Elephant Gun penetrates a line of targets. The Minigun spins up with right click. The Overload AR rewards landing a complete burst. Fusebow bolts explode after a delay.
+- Redirect rockets or move fire with the Leaf Blower. Right click reverses its flow. The Microwave heats a target, then right click detonates the heat.
+- The Swap Scroll exchanges positions or blinks on right click. The Winter Staff shatters frozen targets. The Chaos Wand converts enemy missiles to friendly wisps.
+- Grow and Shrink change speed and hitboxes for 12 seconds. Cloak hides your body for up to seven seconds, leaving glints at close range. Firing or taking damage ends it.
+- Hold **R** to raise a 90-durability shield. It blocks from the front and prevents firing. With spike traps equipped instead, tap **R** on solid ground. Traps arm after 0.55 seconds.
 
 ### New range controls
 
@@ -64,7 +86,7 @@ Scroll through every weapon in the firing range or use these keys. For a moving 
 
 Try catching a volley in an Hourglass, then shooting the field with the Tesla Fork to release the volley early. Lay a slick under a Drift Coil, then pull someone into the trap with Anchorline. Adjacent slicks can ignite each other.
 
-Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear. Mirror reflects one projectile. Cinder Boots protect against fire and lava, and give a burst of speed in flames. Dynamo increases firing speed in the air. Two of these items are available per Wild round, alongside standard gear.
+Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear. Mirror reflects one projectile. Cinder Boots protect against fire and lava, and give a burst of speed in flames. Dynamo increases firing speed in the air. Each non-Classic round has six gear pickups.
 
 ### Grunts and healing
 
@@ -113,8 +135,8 @@ Choose **Firing Range** from the menu. You start facing the target at head heigh
 
 - Press **1–5** or use the wheel to equip the Magnum, Double Barrel, Hellfire, Gravity Well or Bellblade in that order. Press **6** to go unarmed. Ammunition replenishes.
 - Try **7** for a bouncing cluster bomb that splits into six bomblets, **8** for the Rift Tome’s seeking wisps, **9** for the War Axe or **0** for knives. Right-click to lob short, freeze nearby enemies, leap into a slam or throw three blades respectively.
-- Use **minus** for the full-auto SMG, **equals** for the three-round assault rifle and **backslash** for the scoped sniper. The scroll wheel cycles all 22 slots, including empty hands.
-- **T** cycles between a stationary target, a strafing target, a sword opponent who attacks at regular intervals and a movement drill. Press **T** three times from the initial position to start on the left gallery. Run forward and jump to ride the wall. **R** restarts the current drill.
+- Use **minus** for the full-auto SMG, **equals** for the three-round assault rifle and **backslash** for the scoped sniper. The scroll wheel cycles all 33 slots, including empty hands.
+- **T** cycles between a stationary target, a strafing target, a sword opponent who attacks at regular intervals and a movement drill. Press **T** three times from the initial position to start on the left gallery. Run forward and jump to ride the wall. **Backspace** restarts the current drill. **R** also resets it if you have no shield or spike traps.
 - **G** starts the rocket return drill with the Gravity Well equipped. Face the incoming missile and right-click as it crosses the hall. Try sidestepping just after launch to hear it pass. Press **G** again to exit. In the stationary drill, use **R** to reposition a displaced target.
 - In the sword drill, face the target and raise your guard as the opponent starts to swing. Attack immediately after a successful parry for an 84-damage riposte. You have 480 ms to respond.
 

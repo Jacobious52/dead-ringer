@@ -7,7 +7,7 @@ const Ragdoll=(()=>{
  const pos=p=>[p.x,p.y,p.z]
  function create(player,impulse={},breakup=false){
    const points=[],links=[],arms=[],legs=[]
-   const rig=player.grunt?Sim.gruntPose(player):null,k=rig?Sim.gruntScale:1
+   const rig=player.grunt?Sim.gruntPose(player):null,k=rig?Sim.gruntScale:(player.scale||1)
    const c=cos(player.yaw),s=sin(player.yaw),walk=player.slide?0:player.walk||0
    const crouch=player.slide?.34:0
    function joint(x,y,z,r,weight=1){
@@ -78,7 +78,7 @@ const Ragdoll=(()=>{
      const out=i?1:-1
      hand.vx+=out*c*4;hand.vz-=out*s*4;hand.vy+=i?2:-1
    }
-   const body={id:player.id,grunt:!!rig,points,links,arms,legs,pelvis,chest,head,acc:0,quiet:0,asleep:false,near:[]}
+   const body={id:player.id,size:k,grunt:!!rig,points,links,arms,legs,pelvis,chest,head,acc:0,quiet:0,asleep:false,near:[]}
    if(breakup&&player.death){
      // Break the joint on a finishing blow. Keep the distal bones connected
      // to one another but release their braces to the torso and other limbs.
@@ -231,9 +231,11 @@ const Ragdoll=(()=>{
  function draw(g,body,dt){
    step(body,dt)
    if(body.grunt)return Wild.fallenGrunt(g,body,orient)
+   const k=body.size||1
+   const part=(at,right,up,draw)=>orient(g,at,right,up,()=>g.group([0,0,0],0,0,0,k,draw))
    const {id,arms,legs,chest,pelvis,head}=body,color=Models.teams[id]
    const right=sub(pos(arms[1].shoulder),pos(arms[0].shoulder)),up=sub(pos(chest),pos(pelvis))
-   orient(g,pos(chest),right,up,()=>g.instance('fallen-chest-'+color,m=>{
+   part(pos(chest),right,up,()=>g.instance('fallen-chest-'+color,m=>{
      const b=m.box.bind(m)
      b(0,-.19,0,.48,.565,.34,ebony,2)
      b(0,0,0,.578,.34,.413,color)
@@ -246,7 +248,7 @@ const Ragdoll=(()=>{
        b(.33*s,.151,0,.243,.06,.423,gold,2)
      }
    }))
-   orient(g,pos(head),right,body.helmetOff?up:sub(pos(head),pos(chest)),()=>g.instance('fallen-helm-'+color,m=>{
+   part(pos(head),right,body.helmetOff?up:sub(pos(head),pos(chest)),()=>g.instance('fallen-helm-'+color,m=>{
      m.cyl(0,-.013,0,.24,.203,.342,8,color)
      m.cyl(0,.18,0,.203,.083,.084,8,gold,2)
      m.box(0,-.012,.164,.403,.145,.156,ebony,2)
@@ -254,15 +256,15 @@ const Ragdoll=(()=>{
      for(const s of [-1,1])m.box(.214*s,.002,.042,.068,.135,.115,iron,2)
    }))
    for(const {shoulder,elbow,hand,detached} of arms){
-     if(!detached)g.bar(pos(shoulder),pos(elbow),.165,.154,ebony,2)
-     g.bar(pos(elbow),pos(hand),.153,.152,iron,2)
-     g.box(...pos(hand),.171,.183,.19,'#773723')
+     if(!detached)g.bar(pos(shoulder),pos(elbow),.165*k,.154*k,ebony,2)
+     g.bar(pos(elbow),pos(hand),.153*k,.152*k,iron,2)
+     g.box(...pos(hand),.171*k,.183*k,.19*k,'#773723')
    }
    for(const {hip,knee,foot,detached} of legs){
-     if(!detached)g.bar(pos(hip),pos(knee),.212,.215,iron,2)
-     g.bar(pos(knee),pos(foot),.172,.176,color)
-     orient(g,pos(foot),right,sub(pos(knee),pos(foot)),()=>g.instance('fallen-boot',m=>m.box(0,0,0,.217,.21,.36,ebony,2)))
-     orient(g,pos(knee),right,detached?sub(pos(knee),pos(foot)):sub(pos(hip),pos(knee)),()=>g.instance('fallen-knee',m=>m.box(0,0,0,.211,.16,.19,gold,2)))
+     if(!detached)g.bar(pos(hip),pos(knee),.212*k,.215*k,iron,2)
+     g.bar(pos(knee),pos(foot),.172*k,.176*k,color)
+     part(pos(foot),right,sub(pos(knee),pos(foot)),()=>g.instance('fallen-boot',m=>m.box(0,0,0,.217,.21,.36,ebony,2)))
+     part(pos(knee),right,detached?sub(pos(knee),pos(foot)):sub(pos(hip),pos(knee)),()=>g.instance('fallen-knee',m=>m.box(0,0,0,.211,.16,.19,gold,2)))
    }
  }
  return {create,step,draw,blast}

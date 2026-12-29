@@ -1,0 +1,93 @@
+const {readFileSync}=require('node:fs'),{join}=require('node:path')
+const test=require('node:test'),assert=require('node:assert/strict')
+const {Sim,Bots}=new Function(['arena','sim','bots'].map(k=>readFileSync(join(__dirname,'../src/'+k+'.js'),'utf8')).join('\n;\n')+';return {Sim,Bots}')()
+function duel(weapon,distance=6,mod=''){
+ const s=Sim.create(2);s.pickups=[]
+ Object.assign(s.players[0],{x:0,z:-11,yaw:0,pitch:0,weapon,ammo:Sim.stats[weapon].ammo,mod})
+ Object.assign(s.players[1],{x:0,z:-11+distance,yaw:Math.PI})
+ return s
+}
+function run(s,n,cmd={}){
+ const events=[]
+ while(n--)events.push(...Sim.step(s,[cmd]))
+ return events
+}
+test('Fusebow sticks to moving targets for three quarters of a second, then blasts',()=>{
+ const s=duel('crossbow'),q=s.players[1]
+ run(s,1,{fire:true,pitch:-.08})
+ run(s,15)
+ assert.ok(q.hp<100&&q.hp>0)
+ assert.equal(s.fields[0].target,q.id)
+ q.x+=2;run(s,1);assert.equal(s.fields[0].x,q.x)
+ assert.ok(run(s,40).some(e=>e.type==='boom'&&e.weapon==='crossbow'))
+ assert.equal(s.fields.length,0)
+})
+test('minigun pre-spin is free and unlocks immediate sustained fire',()=>{
+ const s=duel('minigun'),p=s.players[0]
+ assert.equal(run(s,27,{alt:true}).length,0)
+ assert.equal(p.spin,1)
+ assert.equal(p.ammo,144)
+ run(s,7,{fire:true});assert.equal(p.ammo,141)
+})
+test('elephant punch-through fires a second trace, boots the shooter, hits two targets',()=>{
+ const s=duel('elephant',4),[p,q]=s.players
+ s.players.push({...q,z:-3,id:2})
+ assert.equal(run(s,1,{fire:true,pitch:-.053}).filter(e=>e.type==='trace').length,2)
+ assert.ok(p.vz<-16&&q.hp<100&&s.players[2].hp<100)
+})
+test('Chaos Wand converts incoming missile into a tracking wisp owned by its new caster',()=>{
+ const s=duel('wand')
+ s.rockets.push({x:0,y:1.1,z:-7,id:1,life:2,vx:0,vy:0,vz:-30})
+ run(s,1,{alt:true})
+ const missile=s.rockets[0]
+ assert.ok(missile.returned&&missile.id===0&&missile.weapon==='tome'&&missile.vz>0)
+})
+test('blower redirects a rocket, moves a fire zone and can inhale a target',()=>{
+ const s=duel('blower')
+ s.fields.push({x:0,y:.06,z:-8,id:1,weapon:'flask',radius:1,life:3})
+ s.rockets.push({x:0,y:1.1,z:-7,id:1,life:2,vx:0,vy:0,vz:-30})
+ run(s,1,{fire:true})
+ assert.ok(s.rockets[0].vz>0&&s.fields[0].z>-8)
+ const other=duel('blower');run(other,1,{alt:true});assert.ok(other.players[1].vz<0)
+})
+test('swap scroll exchanges player locations without turning cameras',()=>{
+ const s=duel('scroll'),[p,q]=s.players
+ run(s,1,{fire:true})
+ assert.equal(q.z,-11);assert.equal(p.z,-5)
+ assert.equal(q.yaw,Math.PI);assert.equal(p.yaw,0)
+})
+test('Winter Staff shatters frozen targets and Microwave cashes out accumulated heat',()=>{
+ const s=duel('staff'),q=s.players[1]
+ run(s,1,{fire:true});assert.ok(q.frost>0)
+ run(s,40);run(s,1,{alt:true});assert.equal(q.hp,0)
+ const h=duel('microwave'),v=h.players[1]
+ run(h,26,{fire:true});assert.equal(v.cooked,4)
+ run(h,8);const before=v.hp;run(h,1,{alt:true});assert.ok(before-v.hp>=42)
+})
+test('hammer reaches outside melee, fish hurls sideways, flail rewards the sweet spot',()=>{
+ const hammer=duel('hammer');run(hammer,20,{fire:true})
+ assert.ok(hammer.players[1].hp<100&&hammer.players[1].vy>4)
+ const fish=duel('fish',2);run(fish,14,{fire:true})
+ assert.ok(Math.abs(fish.players[1].vx)>6)
+ const near=duel('flail',2);run(near,26,{fire:true})
+ const far=duel('flail',4.3);run(far,26,{fire:true})
+ assert.ok(far.players[1].hp<near.players[1].hp&&near.players[1].hp<100)
+})
+test('arc blade strikes distant targets and Soul Eater gains reach-independent damage when wounded',()=>{
+ const lightning=duel('sword',8,'storm')
+ const events=run(lightning,15,{fire:true})
+ assert.equal(events.filter(e=>e.type==='magic'&&e.mod==='storm').length,5)
+ assert.ok(lightning.players[1].hp<100)
+ const blood=duel('sword',2,'blood')
+ blood.players[0].hp=10;run(blood,20,{fire:true})
+ assert.ok(blood.players[0].hp>35&&blood.players[1].hp<39)
+})
+test('all new weapons can be used by a bot against a rival and changes remain JSON-safe',()=>{
+ for(const key of ['fish','hammer','flail','crossbow','elephant','minigun','microwave','blower','staff','wand','scroll']){
+   const s=duel(key,Sim.stats[key].blade?2:7),brain=Bots.create(),p=s.players[0]
+   p.backup='pistol';p.backupAmmo=8
+   for(let i=0;i<24;i++)Sim.step(s,[Bots.think(brain,s,0)])
+   const packet=JSON.parse(JSON.stringify(s))
+   assert.ok(packet.players.every(v=>Number.isFinite(v.x)&&Number.isFinite(v.y)))
+ }
+})

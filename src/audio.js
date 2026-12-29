@@ -174,6 +174,57 @@ const SFX=(()=>{
         bolt(0,.7);metal(.02,.42,1245,.24)
         for(let i=0;i<5;i++)ring(.019+i*.051,.23,.48-i*.056,650-i*88,137+i*56,.016)
         break
+      case 'elephant':
+        level=.93;wet=.52
+        pressure(0,1.16,1.54);thud(.019,1.1);ring(.02,.87,.74,117,33,.09)
+        air(.047,.62,.74,89,4500,.006,5,.15);bolt(.44,.74,.62);metal(.55,.32,2051,.29)
+        break
+      case 'crossbow':
+        level=.66;bolt(0,.81,1.53);air(.014,.26,.45,1180,6800,.012,4,.33)
+        for(let i=0;i<4;i++)ring(.009,.34-i*.042,.42/(i+1),554*(i+1),168*(i+1),.035)
+        break
+      case 'minigun':
+        level=.38;wet=.15
+        thud(0,.92);air(0,.108,.83,142,4250);metal(.012,.57,1296,.08);ring(.019,.087,.52,244,62)
+        break
+      case 'blower':
+        level=.25;wet=.08
+        air(0,.27,.94,261,4400,.039,3,.72);ring(0,.19,.2,306,483,.065,.021)
+        break
+      case 'microwave':
+        level=.34;wet=.13
+        ring(0,.207,.72,83,149,.067,.009);ring(.012,.142,.48,682,1160,.031)
+        air(0,.13,.45,850,4200,.014)
+        break
+      case 'wand':
+        level=.5;wet=.51
+        for(let i=0;i<6;i++)ring(i*.017,.32,.31,1160+i*119,337+i*39,.067,.008)
+        break
+      case 'staff':
+        level=.57;wet=.49
+        air(0,.46,.51,813,6900,.032);thud(.04,.35)
+        for(let i=0;i<7;i++)metal(i*.011,.23,random(1650,3900),.29)
+        break
+      case 'scroll':
+        level=.53;wet=.5
+        air(0,.37,.46,1400,7800,.044)
+        ring(.02,.54,.69,68,1050,.12,.079);ring(.16,.39,.74,1042,57,.088)
+        break
+      case 'flail':
+        level=.56;air(0,.29,.45,250,2330,.026)
+        for(let i=0;i<6;i++)metal(.038*i,.39,random(990,1780),.115)
+        break
+      case 'fish':
+        level=.57;air(.01,.16,.57,115,2000,.023);ring(.026,.19,.5,277,62,.063)
+        for(let i=0;i<4;i++)ring(.096+i*.018,.07,.33,120+i*40,370+i*90)
+        break
+      case 'hammer':
+        level=.7;wet=.39;bolt(0,.62,.46);ring(.018,.28,.53,94,654,.094,.035)
+        air(.09,.32,.7,123,3250,.114);metal(.211,.47,675,.4)
+        break
+      case 'breakGuard':
+        level=.48;wet=.38;metal(0,.9,1031,.52);thud(.02,.63);metal(.065,.67,1856,.31)
+        break
       case 'orbit':
         level=.62;wet=.48
         air(0,.62,.48,70,1420,.048,4,.33)

@@ -197,6 +197,18 @@ const Graphics=(()=>{
      if(theme==1)light*=vec3(.81,.93,1.16);
      if(theme==2)light*=vec3(1.07,1.04,.87);
      if(theme==3)light*=vec3(1.,.84,.86);
+     if(theme==9){light*=vec3(1.120,1.076,0.957);lamp=vec3(1.000,0.722,0.302);}
+     if(theme==10){light*=vec3(1.032,0.874,0.707);lamp=vec3(1.000,0.561,0.094);}
+     if(theme==11){light*=vec3(0.804,0.791,0.936);lamp=vec3(0.251,1.000,0.769);}
+     if(theme==12){light*=vec3(0.773,0.922,1.120);lamp=vec3(0.275,0.812,1.000);}
+     if(theme==13){light*=vec3(0.997,1.107,1.120);lamp=vec3(1.000,0.400,0.616);}
+     if(theme==14){light*=vec3(0.659,0.839,1.050);lamp=vec3(0.400,1.000,0.565);}
+     if(theme==15){light*=vec3(1.120,0.760,0.646);lamp=vec3(1.000,0.220,0.063);}
+     if(theme==16){light*=vec3(1.120,1.001,0.808);lamp=vec3(1.000,0.706,0.231);}
+     if(theme==17){light*=vec3(1.015,0.865,1.120);lamp=vec3(0.976,0.294,1.000);}
+     if(theme==18){light*=vec3(0.795,0.957,0.817);lamp=vec3(0.851,1.000,0.255);}
+     if(theme==15)glow+=lamp*(1.-smoothstep(0.,4.,P.y))*(.22+.036*sin(P.x*1.6+time*4.));
+     if(theme==14)glow+=lamp*.16*(1.-smoothstep(.0,.09,abs(fract(P.z*.055-time*.13)-.5)));
      float edgeDistance=extent-max(abs(P.x),abs(P.z));
      float corner=max(0.,n.y)*(1.-smoothstep(0.,.75,edgeDistance))*(1.-smoothstep(3.1,4.,P.y));
      light*=1.-.26*corner;
@@ -233,6 +245,17 @@ const Graphics=(()=>{
    if(theme==6)fog=vec3(.09,.52,.56);
    if(theme==7)fog=vec3(.92,.47,.31);
    if(theme==8)fog=vec3(.28,.18,.52);
+   if(theme==9)fog=vec3(0.557,0.796,0.961);
+   if(theme==10)fog=vec3(0.839,0.537,0.286);
+   if(theme==11)fog=vec3(0.224,0.463,0.451);
+   if(theme==12)fog=vec3(0.118,0.235,0.412);
+   if(theme==13)fog=vec3(0.545,0.843,0.922);
+   if(theme==14)fog=vec3(0.137,0.322,0.408);
+   if(theme==15)fog=vec3(0.765,0.204,0.075);
+   if(theme==16)fog=vec3(1.000,0.671,0.384);
+   if(theme==17)fog=vec3(0.667,0.373,0.871);
+   if(theme==18)fog=vec3(0.314,0.545,0.404);
+   if(theme==18)color=mix(color,fog,.21*smoothstep(6.,27.,dist)*(1.-smoothstep(.2,3.7,P.y)));
    color=mix(color,fog,pass==2?0.:min(.85,1.-exp(-(extent>18.?.00013:.00022)*dist*dist)));
    color=grade(color);
    // A short two-tone exposure on major confirmed hits. Keep the reticle
@@ -304,6 +327,36 @@ const Graphics=(()=>{
       float seed=hash(floor(st));
       float star=1.-smoothstep(.0,.24,length(fract(st)-.5));
       col+=vec3(.85,.95,1.)*step(.966,seed)*star*(.87+.13*sin(time*2.+seed*1032.));
+    }
+    if(theme>=9){
+      vec3 haze=vec3(.5),zenith=vec3(.1);
+      if(theme==9){haze=vec3(0.557,0.796,0.961);zenith=vec3(0.137,0.337,0.678);}
+      if(theme==10){haze=vec3(0.839,0.537,0.286);zenith=vec3(0.329,0.161,0.267);}
+      if(theme==11){haze=vec3(0.224,0.463,0.451);zenith=vec3(0.059,0.082,0.196);}
+      if(theme==12){haze=vec3(0.118,0.235,0.412);zenith=vec3(0.024,0.035,0.102);}
+      if(theme==13){haze=vec3(0.545,0.843,0.922);zenith=vec3(0.286,0.553,0.678);}
+      if(theme==14){haze=vec3(0.137,0.322,0.408);zenith=vec3(0.027,0.090,0.157);}
+      if(theme==15){haze=vec3(0.765,0.204,0.075);zenith=vec3(0.188,0.027,0.129);}
+      if(theme==16){haze=vec3(1.000,0.671,0.384);zenith=vec3(0.502,0.235,0.412);}
+      if(theme==17){haze=vec3(0.667,0.373,0.871);zenith=vec3(0.133,0.082,0.278);}
+      if(theme==18){haze=vec3(0.314,0.545,0.404);zenith=vec3(0.090,0.180,0.216);}
+      col=mix(haze,zenith,smoothstep(.01,.72,r.y));
+      if(theme==12||theme==17||theme==14){
+        vec2 st=r.xz/(1.2+r.y)*173.;
+        float seed=hash(floor(st));
+        col+=step(.966,seed)*(1.-smoothstep(.02,.205,length(fract(st)-.5)))*vec3(.87,.96,1.);
+        if(theme==12){
+          col+=vec3(.28,.41,.57)*(1.-smoothstep(.19,.193,f));
+          col+=vec3(.27,.65,.94)*(1.-smoothstep(.0,.042,abs(f-.19)));
+        }else if(theme==17){
+          col+=vec3(.74,.29,.91)*(1.-smoothstep(.01,.23,abs(.36+r.y*.51-.37*r.x-cloud)));
+        }
+      }else{
+        col+=haze*.44*smoothstep(.46,.69,cloud);
+        vec3 sunbeam=theme==11||theme==18?vec3(.56,.92,.84):vec3(1.,.78,.36);
+        col+=sunbeam*(.068/(f+.07)+1.-smoothstep(.091,.096,f));
+        if(theme==10||theme==15)col*=smoothstep(.078,.083,f);
+      }
     }
     outColor=vec4(grade(col),1.);
  }`

@@ -13,6 +13,7 @@ function session(botInput,host){
  }
  const doc={getElementById:id=>elements[id]??=element(),addEventListener:on,exitPointerLock(){this.pointerLockElement=null;listeners.pointerlockchange()}}
  for(const id of ['level','count'])doc.getElementById(id).children=Array.from({length:id==='level'?4:3},element)
+ doc.getElementById('arena').value='0'
  const code='const Path2D=class {};\n'+['arena','sim','bots','render','models','ragdoll','kit','wild'].map(src).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
@@ -236,7 +237,10 @@ test('HTTPS room invites carry host settings through lobby, countdown and live p
  host.receive(state,[],0,[0,1],true);run(3)
  assert.match(api.label,/Lobby CLASH.*2 vs 2.*Enter/)
  assert.ok(labels.includes('PIXEL'))
- tap('Enter');assert.ok(host.started)
+ assert.equal(elements.lobbyActions.hidden,false)
+ assert.ok(!elements.beginMatch.disabled)
+ elements.beginMatch.onclick();assert.ok(host.started)
+ host.started=false;tap('Enter');assert.ok(host.started)
  state.phase='countdown';state.time=3;run(2)
  assert.ok(labels.includes('STARTING IN  3'))
  state.phase='live';state.time=90
@@ -417,7 +421,7 @@ test('both carried weapons are visible and switch places with Q',()=>{
  const p=api.s.players[0]
  Object.assign(p,{weapon:'rifle',ammo:20,backup:'knife',backupAmmo:5})
  run(2)
- for(const s of ['RAPTOR AR','THROWING KNIVES','2 OF 2'])assert.ok(labels.includes(s))
+ for(const s of ['OVERLOAD AR','THROWING KNIVES','2 OF 2'])assert.ok(labels.includes(s))
  tap('KeyQ');run(3);assert.equal(p.weapon,'knife');assert.equal(p.backup,'rifle')
  api.s.time=.01;p.hp=99;run(3)
  assert.ok(labels.includes('TIME UP  /  MOST HEALTH'))
@@ -492,4 +496,18 @@ test('new biome previews and solo play draw finite geometry with animated traver
    assert.ok(api.s.grunts.length>0)
    assert.ok(draws.at(-1).cam.bloom)
  }
+})
+
+test('range loadout opens from pause and R operates gear without restarting',()=>{
+ const {elements,api,run,tap,press}=session()
+ elements.range.onclick();run(3)
+ tap('KeyP');assert.ok(!elements.rangePicker.hidden)
+ elements.rangeGun.value='hammer';elements.rangeGun.onchange()
+ elements.rangeKit.value='shield';elements.rangeKit.onchange()
+ press('KeyR');run(4)
+ assert.equal(api.s.players[0].weapon,'hammer')
+ assert.ok(api.s.players[0].shieldUp)
+ press('KeyR','keyup');run(2)
+ tap('KeyP');elements.rangeKit.value='spikes';elements.rangeKit.onchange()
+ tap('KeyR');run(3);assert.equal(api.s.traps[0].mod,'spikes')
 })

@@ -191,3 +191,59 @@ test('teammates do not absorb a shot or take blast damage, and team timeouts cou
  Sim.step(s,[])
  assert.deepEqual(s.players.map(p=>p.score),[1,0,1,0])
 })
+
+test('arsenal rules hold on every layout and keep the four opening pads offensive',()=>{
+ const pools={
+   melee:'axe sword hammer fish flail',magic:'gravity tome wand scroll staff storm orbit chrono',
+   guns:'rifle pistol shotgun smg rocket crossbow sniper minigun microwave mortar elephant'
+ }
+ const seen=new Set()
+ for(const loot of ['melee','magic','guns','all','wild']){
+   for(let map=0;map<Arena.maps.length;map++){
+     const s=Sim.create(4,{map,loot,seed:map+694})
+     const weapons=s.pickups.map(q=>q.type)
+     assert.equal(new Set(weapons).size,weapons.length)
+     assert.ok(weapons.slice(0,4).every(w=>Sim.stats[w].damage>0))
+     if(pools[loot])assert.ok(weapons.every(w=>pools[loot].split(' ').includes(w)))
+     if(loot==='all')for(const type of weapons)seen.add(type)
+     if(loot==='wild'&&map>=9)assert.ok(s.pickups.some(q=>q.y>1),Arena.maps[map].name)
+   }
+ }
+ assert.equal(seen.size,Object.keys(Sim.stats).length-1)
+ assert.equal(Sim.create(2,{loot:'constructor'}).loot,'classic')
+})
+test('a pad counts down, stays empty while carried and restocks once on release',()=>{
+ const s=Sim.create(2,{loot:'melee'}),p=s.players[0],point={...s.pickups[0]}
+ Object.assign(p,{x:point.x,y:point.y,z:point.z})
+ ticks(s,1)
+ assert.equal(s.restock.length,1)
+ assert.ok(s.restock[0].left>=16)
+ p.backup=p.weapon;p.weapon='fists';p.x=0;p.z=-10
+ ticks(s,1350)
+ assert.equal(s.restock[0].left,0)
+ assert.ok(!s.pickups.some(i=>i.type===point.type))
+ p.backup='fists'
+ ticks(s,2)
+ assert.deepEqual(s.pickups.filter(i=>i.type===point.type),[point])
+ assert.equal(s.restock.length,0)
+})
+test('a grounded blade lock rewards fresh attack presses and breaks on third party death',()=>{
+ const s=duel('sword'),[p,q]=s.players
+ const hold=[{fire:true},{fire:true}]
+ ticks(s,16,hold)
+ assert.equal(p.bind.other,1)
+ assert.equal(q.bind.taps,0)
+ const actions=[]
+ for(let i=0;i<5;i++){
+   ticks(s,5,[{},{fire:true}])
+   actions.push(...ticks(s,1,hold))
+ }
+ assert.ok(!p.bind&&!q.bind)
+ assert.ok(q.stun>0&&p.swing?.counter)
+ assert.ok(actions.some(e=>e.type==='breakGuard'&&e.id===0&&e.win))
+ const other=duel('sword')
+ ticks(other,16,hold)
+ other.players[1].hp=0
+ ticks(other,1)
+ assert.ok(other.players.every(p=>!p.bind))
+})

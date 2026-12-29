@@ -5,7 +5,7 @@ const code=['arena','sim','render'].map(n=>fs.readFileSync(path.join(__dirname,'
 const {Arena,Sim,Graphics}=new Function(code+';return {Arena,Sim,Graphics}')()
 
 test('each arena has four unobstructed openings, accessible pads and a complete finite mesh',()=>{
-  assert.equal(Arena.maps.length,9)
+  assert.equal(Arena.maps.length,19)
   const layouts=new Set()
   for(const [map,world] of Arena.maps.entries()){
     const s=Sim.create(4,{map})
@@ -28,7 +28,7 @@ test('each arena has four unobstructed openings, accessible pads and a complete 
       assert.ok(Math.hypot(spawn.x-p.x,spawn.z-p.z)>7.8)
     }
   }
-  assert.equal(layouts.size,9)
+  assert.equal(layouts.size,19)
 })
 
 test('Afterburn launch pads carry fighters onto upper decks',()=>{
@@ -78,7 +78,7 @@ test('changing maps rebuilds static geometry and shadow depth once per switch',(
 })
 
 test('large levels keep all spawn pairs out of sight and give each a clear opening run',()=>{
-  for(const map of [1,2,3,4,5,6,7,8]){
+  for(const map of Arena.maps.slice(1).map((_,i)=>i+1)){
     const s=Sim.create(4,{map})
     assert.ok(Arena.extent>=30)
     assert.ok(s.pickups.length>=18)
@@ -143,12 +143,56 @@ test('Parallax gates are reciprocal, preserve momentum and cannot loop while occ
 })
 
 test('expedition landmarks animate without changing their collision shapes',()=>{
-  for(const map of [6,7,8]){
+  for(const map of Arena.maps.slice(6).map((_,i)=>i+6)){
     const m=Arena.select(map),before=JSON.stringify(m.boxes)
     const frame=t=>{const g=new Graphics.Mesh();m.animate(g,t);return g.packed()}
     const a=frame(0),b=frame(.33)
     assert.ok(a.every(Number.isFinite)&&b.every(Number.isFinite))
     assert.notDeepEqual(a,b)
     assert.equal(before,JSON.stringify(m.boxes))
+  }
+})
+
+test('large arena previews have clearance, open space and a bounded static mesh',()=>{
+  for(let i=9;i<Arena.maps.length;i++){
+    const m=Arena.select(i),cam=m.preview,g=new Graphics.Mesh()
+    assert.ok(m.extent>=38&&m.lights.length<=12)
+    Arena.build(g)
+    assert.ok(g.packed().length<720000,m.name)
+    for(const drift of [-.036,0,.036])for(let d=0;d<5;d+=.25){
+      const x=cam.x+d*Math.sin(cam.yaw+drift),y=cam.y+d*Math.sin(cam.pitch),z=cam.z+d*Math.cos(cam.yaw+drift)
+      assert.ok(m.boxes.every(b=>Math.abs(b.x-x)>b.w/2+.16||Math.abs(b.y-y)>b.h/2+.24||Math.abs(b.z-z)>b.d/2+.16),m.name)
+    }
+    const area=m.boxes.reduce((a,b)=>a+(b.kind!=='rim'&&b.y>0&&b.y-b.h*.5<1.8?b.w*b.d:0),0)
+    assert.ok(area<4*m.extent**2*.38,m.name)
+  }
+})
+
+test('each new arena has a working local mechanic and a safe first weapon',()=>{
+  for(let map=9;map<=18;map++){
+    const w=Arena.maps[map]
+    assert.equal(w.pickups.filter(p=>p.type==='pistol').length,4)
+    for(const h of w.hazards){
+      assert.ok(w.spawns.every(s=>Math.hypot(h.x-s.x,h.z-s.z)>h.r+7))
+      const s=Sim.create(2,{map}),p=s.players[0]
+      Object.assign(p,{x:h.x,y:h.y,z:h.z})
+      if(h.type==='ice')p.vx=8
+      const actions=Sim.step(s,[{}])
+      switch(h.type){
+      case 'portal':{
+        const exit=w.hazards[h.to]
+        assert.equal(exit.color,h.color)
+        assert.equal(p.x,exit.x)
+        assert.equal(p.z,exit.z)
+        assert.ok(Math.abs(p.y-exit.y)<.001)
+        break
+      }
+      case 'jump':case 'stream':assert.ok(!p.ground&&p.vy>2);break
+      case 'boost':assert.ok(actions.some(e=>e.travel==='boost')&&p.vz*h.dz>20);break
+      case 'ice':assert.ok(p.vx>7.8);break
+      case 'lava':assert.ok(p.hp<100);break
+      default:assert.fail(w.name)
+      }
+    }
   }
 })

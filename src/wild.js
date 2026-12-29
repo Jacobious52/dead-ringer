@@ -1,6 +1,12 @@
 // Client-only weapon presentation. Modifiers, gear and spell contacts are server data.
 const Wild=(()=>{
  const equipment={
+   grow:{name:'GIANT',hint:'GIANT   /   STRONGER MELEE',color:'#ff7c53'},
+   shrink:{name:'MINI',hint:'MINI   /   SMALLER + FASTER',color:'#96ed42'},
+   shield:{name:'BULWARK',hint:'HOLD R   /   FACE ATTACKER TO BLOCK',color:'#5acbff'},
+   leash:{name:'LEASH',hint:'LEASH   /   NEXT HIT TETHERS A RIVAL',color:'#ffd256'},
+   spikes:{name:'SPIKES',hint:'R   /   SET A SPIKE TRAP',color:'#ff5682'},
+   stealth:{name:'CLOAK',hint:'CLOAK   /   BREAKS ON ATTACK OR DAMAGE',color:'#b589ff'},
    ...(typeof Kit!=='undefined'?Kit.equipment:{}),
    bubble:{name:'BUBBLE  /  BLOCK 1 HIT',hint:'BUBBLE   /   BLOCKS THE NEXT HIT',color:'#5bffec'},
    recall:{name:'RECALL  /  REVIVE 25 HP',hint:'RECALL   /   RETURN HERE ON DEATH',color:'#f19aff'},
@@ -10,8 +16,8 @@ const Wild=(()=>{
  }
  const iron='#293144',goldTrim='#ed9f44'
  const {add,mul,sub,unit,cross}=Graphics
- const name=(type,mod)=>Sim.modInfo[mod]?.name||Models.names[type]||type
- const color=(type,mod)=>Sim.modInfo[mod]?.color||Models.tones[type]||'#ffffff'
+ const name=(type,mod)=>type==='spikes'?'Spike trap':Sim.modInfo[mod]?.name||Models.names[type]||type
+ const color=(type,mod)=>type==='spikes'?equipment.spikes.color:Sim.modInfo[mod]?.color||Models.tones[type]||'#ffffff'
  let spells=[]
  function reset(){spells=[]}
  function rangeMod(p){
@@ -25,6 +31,16 @@ const Wild=(()=>{
  }
  function event(e,pan=0,distance=0){
    const local=e.id===me,point=[e.x,e.y,e.z],tint=color(e.weapon,e.mod)
+   if(e.type==='gearPulse'){
+     const c=equipment[e.gear].color
+     burst(point,e.broken||e.sprung?24:8,c,6)
+     SFX.play(e.broken?'fragment':e.sprung?'chop':e.gear==='leash'?'grapple':'guard',null,local?.8:4/(4+distance),local?0:pan)
+     if(e.gear==='shield'&&(local||e.attacker===me)){
+       if(local)shock=e.broken?5:1.5
+       if(e.broken)toast(local?'SHIELD BROKEN':'RIVAL SHIELD BROKEN',.75)
+     }
+     return
+   }
    if(e.type==='gear'&&equipment[e.gear]){
      burst(point,15,equipment[e.gear].color,4)
      if(local&&hintsOn())toast(equipment[e.gear].hint,1.7)
@@ -38,8 +54,8 @@ const Wild=(()=>{
      }
      pulse(point)
      if(warp)pulse([e.tx,e.ty,e.tz])
-     if(local){chill=.52;shock=warp?-8:3;toast(warp?'RECALLED   /   25 HP':mirror?'PROJECTILE REFLECTED':'BUBBLE BROKEN',1.3)}
-     else if(e.attacker===me)toast(warp?'RIVAL RECALLED':'SHIELD BROKEN',.9)
+     if(local){chill=.52;shock=warp?-8:3;if(!warp)toast(mirror?'PROJECTILE REFLECTED':'BUBBLE BROKEN',1.3)}
+     else if(!warp&&e.attacker===me)toast('SHIELD BROKEN',.9)
    }
    if(e.type==='jet'){
      burst(point,10,'#ffc752',3)
@@ -52,10 +68,61 @@ const Wild=(()=>{
    const area=hypot(...sub(end,point))<.1
    spells.push({point,end,area,tint,mod:e.mod,at:clock,life:area?.35:.22})
  }
+ function buckler(g,hp){
+   const c=hp>48?'#5acbff':hp>22?'#ffbf47':'#ff574c'
+   const pt=(i,r)=>[sin(i*PI/4)*r,cos(i*PI/4)*r*1.23,.034]
+   g.cyl(0,0,0,.314,.314,.061,8,iron,2,PI/2)
+   for(let i=0;i<8;i++){
+     g.bar(pt(i,.317),pt(i+1,.317),.048,.062,goldTrim,2)
+     if(i<Math.ceil(hp/90*8))g.bar(pt(i,.261),pt(i+1,.261),.024,.034,c,4)
+   }
+   for(const s of [-1,1]){
+     g.box(0,0,s*.065,.175,.175,.055,c,4,0,PI/4)
+     g.box(0,0,s*.094,.105,.105,.018,iron,2,0,PI/4)
+   }
+ }
+ function shieldView(g,p){
+   if(!p.shield||!g)return
+   const raised=p.shieldUp
+   const dip=raised?-.282:-.439
+   g.group([raised?-.25:-.375,dip+.005*sin(clock*5),.593],-.22,raised?.07:-.31,-.17,raised?.724:.53,()=>{
+     buckler(g,p.shield)
+     for(let i=0;i<8;i++)if(i<Math.ceil(p.shield/90*8)){
+       const a=i*PI/4
+       g.box(.256*sin(a),.256*cos(a),-.038,.098,.023,.025,equipment.shield.color,4,0,-a)
+     }
+   })
+ }
  function item(m,type){
    if(typeof Kit!=='undefined'&&Kit.item(m,type))return
    const c=equipment[type].color
-   if(type==='bubble'){
+   if(type==='shield')buckler(m,90)
+   else if(type==='grow'||type==='shrink'){
+     const s=type==='grow'?1:-1
+     m.cyl(0,0,0,.23,.23,.47,8,iron,2)
+     for(const i of [-1,1]){
+       m.cyl(0,i*.239,0,.267,.267,.064,8,c,4)
+       m.box(0,0,i*.25,.06,.258,.037,c,4)
+       for(const j of [-1,1])m.bar([0,.14*s,i*.25],[.128*j,.018*s,i*.25],.056,.046,c,4)
+     }
+   }else if(type==='stealth'){
+     m.cyl(0,0,0,.218,.302,.431,6,iron,2)
+     m.cyl(0,.229,0,.297,0,.184,6,c,4)
+     for(const s of [-1,1]){
+       m.box(0,0,s*.221,.315,.089,.057,c,4)
+       m.box(0,0,s*.256,.049,.115,.04,iron,2)
+     }
+   }else if(type==='leash'){
+     for(let i=-1;i<=1;i++)m.group([0,.185*i,0],i*PI/2,0,0,1,()=>{
+       for(const j of [-1,1]){
+         m.box(.094*j,0,0,.043,.294,.056,c,4)
+         m.box(0,.131*j,0,.199,.041,.059,goldTrim,2)
+       }
+     })
+   }else if(type==='spikes'){
+     m.box(0,-.124,0,.55,.103,.3,iron,2)
+     for(let j=-1;j<=1;j++)m.cyl(.176*j,.053,0,.091,0,j?.323:.441,5,c,4)
+   }else if(type==='bubble'){
      for(let j=0;j<3;j++){
        const angle=j*PI/3,pt=a=>[sin(a)*cos(angle)*.313,.313*cos(a),sin(a)*sin(angle)*.313]
        for(let i=0;i<12;i++)m.bar(pt(i*PI/6),pt((i+1)*PI/6),.038,.036,c,4)
@@ -99,7 +166,17 @@ const Wild=(()=>{
    const {x,y,z,mod}=q,c=Sim.modInfo[mod]?.color||'#ffcc41'
    const armed=q.arm<=0,t=clock
    const pt=(a,r,h)=>[x+r*sin(a),y+.075+h,z+r*cos(a)]
-   if(mod==='mine'){
+   if(mod==='spikes'){
+     const k=q.sprung?Math.sin(PI*clamp(q.life/.45,0,1)):.09
+     const lit=armed?equipment.spikes.color:'#f4a74d'
+     g.cyl(x,y+.035,z,.73,.674,.076,8,iron,2)
+     for(let i=0;i<8;i++){
+       const a=i*PI/4
+       g.bar(pt(a,.73,0),pt(a+PI/4,.73,0),.039,.04,lit,4)
+       g.cyl(...pt(a,.439,.49*k),.098,0,k,5,lit,4)
+     }
+     g.cyl(x,y+.08+.62*k,z,.156,0,1.24*k,6,'#ffedd4',4)
+   }else if(mod==='mine'){
      g.cyl(x,y+.055,z,.234,.161,.147,8,iron,2)
      g.cyl(x,y+.147,z,.143,.083,.058,8,armed&&sin(t*19)>-.33?'#ff4228':c,4)
      for(let j=0;j<4;j++){
@@ -187,6 +264,12 @@ const Wild=(()=>{
    }
  }
  const statusIcons=typeof Path2D==='undefined'?{}:Object.fromEntries(Object.entries({
+   GIANT:'M0-9V10M-8-1L0-9L8-1',
+   MINI:'M0 9V-10M-8 1L0 9L8 1',
+   SHIELD:'M0-9L8-6V0Q6 7 0 10Q-6 7-8 0V-6ZM0-5V5',
+   LEASH:'M-5 1H-8V-7H1V-3M5-1H8V7H-1V3M-4-4L4 4',
+   CLOAK:'M-9 0Q0-10 9 0Q0 10-9 0M-8 8L8-8',
+   SPIKES:'M-9 6L-6-4L-3 6L0-9L3 6L6-4L9 6Z',
    MIRROR:'M0-10L8 0L0 10L-8 0ZM-3 0L0-4M0 4L3 0',
    EMBER:'M-1-9L-5-2L-9 2L-6 8H6L9 0L3 2ZM-4 6L0 2L3 6',
    DYNAMO:'M2-10L-7 2H-1L-3 10L8-3H2Z',
@@ -225,14 +308,24 @@ const Wild=(()=>{
          g.box(q.x+.49*sin(t),q.y+.039,q.z+.49*cos(t),.38,.041,.065,equipment.recall.color,4,t)
        }
      }
-     if(p.id===me)continue
+     if(p.tether&&state.players[p.tether.id]?.hp){
+       const q=state.players[p.tether.id]
+       const a=[p.x,p.y+p.eye*.61,p.z],b=[q.x,q.y+q.eye*.61,q.z],delta=sub(b,a)
+       const count=Math.max(4,Math.ceil(hypot(...delta)*3))
+       const seg=i=>add(add(a,mul(delta,i/count)),[0,-.12*sin(i*PI/count),0])
+       for(let i=0;i<count;i++)g.bar(seg(i),seg(i+1),.052,.045,i%2?equipment.leash.color:goldTrim,4)
+     }
+     if(p.id===me||p.stealth)continue
+     if(p.shield)g.group([p.x,p.y,p.z],p.yaw,0,0,p.scale||1,()=>{
+       g.group([p.shieldUp?-.061:-.476,(p.slide?.64:1.04),p.shieldUp?.59:.19],p.shieldUp?0:-.64,0,0,p.shieldUp?1.83:1.04,()=>buckler(g,p.shield))
+     })
      if(p.bubble){
        for(let j=0;j<2;j++){
          const a=clock*2+j*PI/2,pt=t=>[p.x+.66*sin(t)*cos(a),p.y+p.eye*(.64+.66*cos(t)),p.z+.66*sin(t)*sin(a)]
          for(let i=0;i<18;i++)if(i%3)g.bar(pt(i*PI/9),pt((i+1)*PI/9),.026,.024,equipment.bubble.color,4)
        }
      }
-     if(p.jet||p.boots||p.armor>0)g.group([p.x,p.y,p.z],p.yaw,0,0,1,()=>{
+     if(p.jet||p.boots||p.armor>0)g.group([p.x,p.y,p.z],p.yaw,0,0,p.scale||1,()=>{
        if(p.jet)g.group([0,p.slide?.73:1.2,-.28],0,0,0,.88,()=>{
          g.instance('gear-jet',m=>item(m,'jet'))
          if(p.thrust||p.glide)for(const s of [-1,1]){
@@ -401,6 +494,10 @@ const Wild=(()=>{
      }
      y-=28
    }
+   if(p.shield)status(p.shieldUp?'BLOCKING':'R / BLOCK',p.shield/90,equipment.shield.color,'SHIELD')
+   if(p.spikes)status('R / SPIKES   ×'+p.spikes,null,equipment.spikes.color,'SPIKES')
+   if(p.leash||p.tether)status(p.leash?'LEASH / NEXT HIT':'LEASH',p.tether?p.tether.life/3.6:null,equipment.leash.color)
+   for(const type of ['grow','shrink','stealth'])if(p[type])status(equipment[type].name,p[type]/(type==='stealth'?7:12),equipment[type].color)
    if(p.armor>0)status('ARMOUR +'+Math.ceil(p.armor),p.armor/40,equipment.armor.color)
    if(p.jet)status(p.glide?'GLIDE':hints?'SPACE / JET':'JETPACK',p.fuel??1,p.glide?'#b9e5ff':equipment.jet.color,'JET')
    if(p.boots)status(equipment.boots.name,null,equipment.boots.color)
@@ -413,5 +510,5 @@ const Wild=(()=>{
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
    if(p.burn>0)status('BURNING',p.burn/2,'#ff7b47')
  }
- return {event,encounters,fallenGrunt,draw,indicators,hud,rangeMod,reset,name,color}
+ return {shieldView,event,encounters,fallenGrunt,draw,indicators,hud,rangeMod,reset,name,color}
 })()

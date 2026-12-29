@@ -17,13 +17,14 @@ function run(s,n,input={}){
   while(n--)events.push(...Sim.step(s,[input]))
   return events
 }
-test('all maps roll repeatable loot, with gear on clear floor and unique pistols',()=>{
+test('all maps roll repeatable loot, with gear on clear floor and no duplicate weapons',()=>{
   for(let map=0;map<Arena.maps.length;map++){
     const s=Sim.create(4,{wild:true,map,seed:104})
     assert.deepEqual(s,Sim.create(4,{wild:true,map,seed:104}))
-    assert.equal(s.gear.length,8)
-    for(const type of ['jet','armor','boots','bubble','recall'])assert.ok(s.gear.some(item=>item.type===type))
-    assert.equal(new Set(s.pickups.filter(q=>q.type==='pistol').map(q=>q.mod)).size,4)
+    assert.equal(s.gear.length,6)
+    assert.equal(new Set(s.pickups.map(q=>q.type)).size,s.pickups.length)
+    assert.ok(s.pickups.length<=14)
+    for(const q of s.gear)assert.ok(s.pickups.every(p=>Math.hypot(q.x-p.x,q.z-p.z,p.y)>=3.5))
     for(const item of s.pickups)assert.ok(Sim.hints?.[item.type]||Sim.mods[item.type].includes(item.mod))
     for(const {x,z} of s.gear){
       assert.ok(Arena.boxes.every(b=>b.y<0||b.y-b.h/2>=1.8||Math.abs(x-b.x)>b.w/2+.24||Math.abs(z-b.z)>b.d/2+.24))
