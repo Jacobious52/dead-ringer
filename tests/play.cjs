@@ -307,3 +307,47 @@ test('music follows the played map, ducks while paused and stops on quit or prac
  elements.quit.onclick();assert.equal(api.track.map,null)
  elements.range.onclick();run(2);assert.equal(api.track.map,null)
 })
+test('late hits never wind a running axe backwards during the same sweep',()=>{
+ const host={url:new URL('https://game.example/?room=AXE'),history:{replaceState(){}},
+  online:{connect(receive){host.receive=receive;return {tick(){},status:()=>({phase:'live',rtt:30,humans:2})}}}}
+ const {api,elements,run}=session(null,host)
+ elements.play.onclick()
+ const s=host.create(2),p=s.players[0]
+ Object.assign(p,{weapon:'axe',vz:8.5,swing:{weapon:'axe',index:1,side:1,t:.34,windup:.19,active:.22,total:.67}})
+ host.receive(s,[],0,[0,1],true);run(3)
+ const before=api.swingTime
+ p.swing.t=.39
+ host.receive(s,[{type:'hit',id:0,target:1,x:0,y:1,z:0,weapon:'axe',damage:61}],0,[0,1])
+ run(1)
+ assert.ok(api.swingTime>=before)
+})
+test('Tab shows human pings, scores and reconnects only while held',()=>{
+ const host={url:new URL('https://game.example/?room=GROUP'),history:{replaceState(){}},
+ online:{connect(receive){host.receive=receive;return {tick(){},status:()=>({phase:'live',rtt:27,humans:2,reconnects:1,lastDrop:'stream closed'})}}}}
+ const {elements,labels,press,run}=session(null,host)
+ elements.play.onclick()
+ const s=host.create(4,{teams:true})
+ s.pings=[26,43,null,null];s.names=['ACE','RIVAL','','']
+ s.players[1].kills=9
+ host.receive(s,[],0,[0,1],true)
+ press('Tab');run(2)
+ for(const value of ['SCOREBOARD','ACE  (YOU)','RIVAL','27 ms','43 ms','BOT','WINS','KILLS',9,'DEATHS','RECONNECTS  1  /  STREAM CLOSED'])
+   assert.ok(labels.includes(value),value)
+ labels.length=0;press('Tab','keyup');run(2)
+ assert.ok(!labels.includes('SCOREBOARD'))
+})
+test('winning at running speed stops footsteps and view bob while W is held',()=>{
+ for(const score of [0,4]){
+   const {api,press,elements,run,tones,draws}=session(()=>({}))
+   elements.play.onclick();run(76);press('KeyW');run(25)
+   const p=api.s.players[0]
+   p.score=score
+   api.s.players[1].hp=0
+   run(1)
+   assert.ok(Math.hypot(p.vx,p.vz)>3)
+   assert.equal(api.s.phase,score?'over':'end')
+   tones.length=0;run(60)
+   assert.equal(tones.some(t=>t[0]==='step'),false)
+   assert.ok(Math.abs(draws.at(-1).cam.y-draws.at(-9).cam.y)<.0001)
+ }
+})

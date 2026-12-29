@@ -13,7 +13,7 @@ function attack(weapon,combo=0,counter=0,alt=false){
   assert.ok(p.swing)
   return {...p.swing,t:0}
 }
-const cuts=[attack('sword'),attack('sword',1),attack('sword',2),attack('sword',0,.5),attack('axe'),attack('axe',0,0,true)]
+const cuts=[attack('sword'),attack('sword',1),attack('sword',2),attack('sword',0,.5),attack('axe'),attack('axe',0,0,true),attack('axe',1),attack('axe',2)]
 const at=(s,t)=>Models.bladePose({...s,t})
 const delta=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))
 test('melee draws back, crosses aim during contact, carries past the hit and settles',()=>{
@@ -62,5 +62,20 @@ test('hands, weapons and trails stay clear of the camera through windup, clash a
       assert.ok(mesh.length&&mesh.every(Number.isFinite))
       for(let j=2;j<mesh.length;j+=10)assert.ok(mesh[j]>.012)
     }
+  }
+})
+test('a returning blade passes below aim instead of making a second cut',()=>{
+  for(const s of cuts.filter(c=>!c.heavy)){
+    const tip=s.weapon==='axe'?.764:1.15
+    let crossed=false
+    for(let t=s.windup+s.active;t<s.total;t+=.001){
+      const [x,y,z,ry,rx,rz]=at(s,t)
+      const head=Graphics.add([x,y,z],Graphics.rotate([0,0,tip],ry,rx,rz))
+      if(Math.abs(head[0]/head[2])<.075){
+        crossed=true
+        assert.ok(head[1]/head[2]<-.24,s.weapon+' returns at '+head)
+      }
+    }
+    if(s.side===1)assert.ok(crossed)
   }
 })

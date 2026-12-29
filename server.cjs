@@ -40,7 +40,7 @@ function poseBuffer(){
 }
 function createRoom(onEmpty=()=>{},settings={}){
   const clients=new Map(),poses=poseBuffer();
-  let state,brains,tick,rematch,epoch=0;
+  let state,brains,tick,rematch,epoch=0,idleTicks=0,returns=0;
   function restart(){
     state=Sim.create(4,{...settings,seed:settings.wild?randomBytes(4).readUInt32LE():12345});
     if(settings.lobby)state.phase='lobby';
@@ -57,6 +57,8 @@ function createRoom(onEmpty=()=>{},settings={}){
     }
     c.stalls=0;
     state.host=clients.keys().next().value;
+    state.pings=state.players.map(p=>clients.get(p.id)?.rtt??null);
+    state.rejoins=returns;
     state.names=state.players.map(p=>clients.get(p.id)?.name||'');
     const message={id:c.id,token:c.token,humans:[...clients.keys()],state,epoch,tick,events:c.events,ack:c.ack};
     c.res.write('data: '+JSON.stringify(message)+'\n\n');
@@ -64,16 +66,26 @@ function createRoom(onEmpty=()=>{},settings={}){
   }
   function joinRoom(res,code='',preferred,options={}){
     res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});
-    if(!clients.size) restart();
+    if(!clients.size&&!idleTicks)restart();
+    idleTicks=0;
     const available=state.players.filter(p=>!clients.has(p.id));
     const slot=available.find(p=>p.id===preferred)||available.find(p=>p.hp>0)||available[0];
     if(!slot) return res.end('data: {"error":"Room full"}\n\n');
+    if(preferred!==undefined){
+      returns++;
+      if(require.main===module)console.info('Client rejoined',state.phase,options.reason||'unknown','round',state.round);
+    }
     const c={id:slot.id,name:options.name,token:randomBytes(24).toString('hex'),res,events:[],stalls:0,ack:-1,seq:-1,last:tick,input:empty(slot),press:{}};
     clients.set(c.id,c);
     res.once('close',()=>{
       clients.delete(c.id);
       brains[c.id]=Bots.create(state.level);
-      if(!clients.size)onEmpty();
+      // Pause an empty ongoing invite room so a shared connection loss
+      // does not reset the match. Lobby departures still free it at once.
+      if(!clients.size){
+        if(code&&settings.lobby&&state.phase!=='lobby')idleTicks=25*60;
+        else onEmpty();
+      }
     });
     send(c);
   }
@@ -85,6 +97,8 @@ function createRoom(onEmpty=()=>{},settings={}){
     if(!c)return 403;
     if(seq<=c.seq)return 204;
     if(packet.epoch!==undefined&&packet.epoch!==epoch)return 204;
+    if(Number.isFinite(packet.rtt))c.rtt=Math.max(0,Math.min(9999,Math.round(packet.rtt)));
+    if(packet.ping)return 204;
     if(packet.begin&&state.phase==='lobby'){
       if(clients.keys().next().value!==c.id)return 403;
       state.phase='countdown';state.time=3;c.seq=seq;return 204;
@@ -111,7 +125,10 @@ function createRoom(onEmpty=()=>{},settings={}){
     return 204;
   }
   function advance(){
-    if(!clients.size)return;
+    if(!clients.size){
+      if(idleTicks&&!--idleTicks)onEmpty();
+      return;
+    }
     tick++;
     if(state.phase==='lobby'||state.phase==='countdown'){
       if(state.phase==='countdown'&&(state.time-=DT)<=0){
@@ -149,7 +166,7 @@ function createRoom(onEmpty=()=>{},settings={}){
 }
 
 // Codes are a routing convenience, not passwords. The empty code is the
-// default arena. Empty arenas are discarded as soon as their final SSE closes.
+// default arena. Live invite rooms briefly survive a shared outage.
 function createLobby(limit=32){
   const rooms=new Map();
   return {
@@ -197,7 +214,9 @@ function handler(room){
       return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(page);
     }
     if(req.method==='GET'&&path==='/events'){
+      const reason=params.get('reason');
       const options={
+        reason:['stream closed','no snapshots','seat expired','input timeout','input failed'].includes(reason)?reason:null,
         name:(params.get('name')||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,10).toUpperCase(),
         lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
         wild:params.get('loot')==='wild',rotate:params.get('map')==='rotate',

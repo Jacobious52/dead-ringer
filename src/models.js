@@ -372,6 +372,7 @@ const Models=(()=>{
     const side=s.side||1
     const wind=counter?[.31,-.146,.434,.72,-.31,-.18]:
       heavy?(axe?[.163,.15,.474,.26,-1.41,-1.34]:[.237,.104,.465,.48,-1.26,-.94]):
+      axe&&side<0?[-.403,-.28,.493,-1.135,.198,.58]:
       axe?[.421,-.065,.469,1.23,-.32,-.62]:
       side===1?[.368,-.062,.457,.98,-.52,-.72]:[-.302,-.055,.471,-.99,-.24,.19]
     if(t<windup){
@@ -387,17 +388,18 @@ const Models=(()=>{
     }
     const end=counter?[-.154,-.18,.695,-.765,.104,.104]:
       heavy?(axe?[-.096,-.354,.784,-.201,.745,-1.29]:[-.15,-.315,.743,-.42,.572,-.78]):
+      axe&&side<0?[.393,.037,.603,1.168,-.206,.12]:
       axe?[-.38,-.181,.585,-1.222,.046,-.19]:
       side===1?[-.315,-.225,.613,-1.054,.258,.043]:[.346,-.154,.59,1.03,.213,-.498]
     // A guard or wall truncates the arc at the actual collision fraction.
     const stop=s.blocked?Math.min(1,Math.max(0,s.stop??.5)):1
     const u=Math.min(stop,(t-windup)/active),a=Math.sin(Math.PI*u)
     const pose=blend(wind,end,.72*u+.28*ease(u))
-    pose[0]+=(heavy?-.04:counter?-.079:axe?-.019:-.028*side)*a
+    pose[0]+=(heavy?-.04:counter?-.079:axe?-.019*side:-.028*side)*a
     pose[1]+=(heavy?-.022:axe?.018:counter?.015:.051)*a
     pose[2]+=(counter?.304:axe?.229:.197)*a
-    pose[4]+=(heavy?(axe?.606:.336):counter?.087:axe?.151:side>0?.128:.045)*a
-    pose[5]+=(heavy?-.34:axe?.43:.312*side)*a
+    pose[4]+=(heavy?(axe?.606:.336):counter?.087:axe?(side<0?.035:.151):side>0?.128:.045)*a
+    pose[5]+=(heavy?-.34:axe?.43*side:.312*side)*a
     const after=t-windup-stop*active
     if(after<=0)return pose
     const tail=total-windup-stop*active
@@ -421,16 +423,22 @@ const Models=(()=>{
     pose[3]-=(heavy?.057:.149)*side*follow
     pose[4]+=(heavy?.191:.077)*follow
     pose[5]-=(axe?.221:.134)*side*follow
-    const v=ease((after-carry)/(tail-carry))
+    const recovery=(after-carry)/(tail-carry)
+    const v=ease(recovery)
     const r=blend(pose,rest,v),scoop=Math.sin(Math.PI*v)
-    r[1]-=(heavy?.079:.088)*scoop
+    r[1]-=(heavy?.105:axe?.215:.19)*scoop
     r[2]-=(axe?.112:.074)*scoop
-    r[4]-=(heavy?.23:.31)*scoop
+    // Carry the handle across first, raising the blade only as it settles.
+    const across=ease(recovery/.82)
+    r[0]=pose[0]+(rest[0]-pose[0])*across
+    r[3]=pose[3]+(rest[3]-pose[3])*across+(heavy||axe?0:.22)*scoop
+    const lift=ease((recovery-.52)/.48)
+    r[4]=pose[4]+(rest[4]-pose[4])*lift+(heavy?.12:axe?.52:.45)*scoop
     r[5]+=side*(axe?.53:.34)*scoop
     // A diminishing kick as the grip catches the weight at ready.
     const catchUp=Math.sin(2*Math.PI*v)*scoop
     r[0]-=.036*catchUp
-    r[4]+=(axe?.196:.118)*catchUp
+    r[4]+=.055*catchUp
     return r
  }
  function trail(g,s,mod,axe,offset,tilt,jolt){
@@ -449,7 +457,7 @@ const Models=(()=>{
       const [x,y,z,ry,rx,rz]=bladePose({...s,t},0,axe)
       const at=(side,q)=>Graphics.add(Graphics.add([x,y,z],offset),Graphics.rotate([side,0,q],ry,rx-.13*jolt,rz+tilt))
       // The double axe's cutting surface lies to the side of the shaft.
-      const edge=axe?(s.heavy?.309:-.309):mod==='quake'?-.26:-.043*(s.side||1)
+      const edge=axe?(s.heavy?.309:-.309*(s.side||1)):mod==='quake'?-.26:-.043*(s.side||1)
       const outer=axe?.85:mod==='quake'?1.021:1.218
       const width=(axe?.194:.342)*(1-.94*u)*fade
       const a=at(edge,outer),b=at(edge,outer-.135*width),c=at(edge,outer-width)

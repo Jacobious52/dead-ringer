@@ -131,3 +131,45 @@ test('jump hits clapper, rim or open space as appropriate',()=>{
     assert.ok(Math.abs(highest-ceiling)<.08);
   }
 });
+test('running beside cover keeps the cutting arc open and hits a visible opponent',()=>{
+  for(const weapon of ['axe','sword']){
+    const s=arena(weapon),[p,q]=s.players
+    // The crate starts at x=8.25, beside the right shoulder.
+    Object.assign(p,{x:7.5,z:6,vz:8.5})
+    Object.assign(q,{x:7.5,z:10.75})
+    const events=run(s,weapon==='axe'?26:18,{forward:1,fire:true})
+    assert.ok(q.hp<100,weapon+' missed the opponent ahead')
+    assert.equal(p.swing.blocked,false)
+    assert.equal(events.filter(e=>e.type==='impact').length,0)
+  }
+})
+test('a downward running cut can finish over the ground',()=>{
+  for(const weapon of ['axe','sword']){
+    const s=arena(weapon)
+    Object.assign(s.players[0],{z:-10,vz:8.5})
+    run(s,weapon==='axe'?26:18,{forward:1,fire:true,pitch:-.45})
+    assert.equal(s.players[0].swing.blocked,false,weapon)
+  }
+})
+test('a wall beyond the hands still occludes a target without bouncing the weapon',()=>{
+  for(const weapon of ['axe','sword']){
+    const s=arena(weapon)
+    Object.assign(s.players[0],{x:0,z:11.72})
+    Object.assign(s.players[1],{x:0,z:14.5})
+    run(s,weapon==='axe'?26:18,{fire:true})
+    assert.equal(s.players[0].swing.blocked,false)
+    assert.equal(s.players[1].hp,100)
+  }
+})
+test('held axe chains sweep, rising backhand, grounded overhead and repeats',()=>{
+  const s=arena('axe',20),p=s.players[0],attacks=[]
+  for(let i=0;i<143;i++){
+    const ev=run(s,1,{fire:true})
+    if(ev.some(e=>e.type==='shoot'))attacks.push([p.swing.index,p.swing.side,p.swing.heavy])
+    assert.ok(!p.slamAxe&&p.y===0)
+  }
+  assert.deepEqual(attacks,[[1,1,false],[2,-1,false],[3,1,true],[1,1,false]])
+  run(s,80)
+  run(s,1,{fire:true})
+  assert.equal(p.swing.index,1)
+})

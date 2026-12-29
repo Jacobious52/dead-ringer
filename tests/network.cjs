@@ -279,3 +279,52 @@ test('clients send an interpolated server tick without sending target positions'
   assert.ok(ticks.at(-1)>=a.source.packet.tick-7&&ticks.at(-1)<a.source.packet.tick)
   assert.ok(requests.every(({packet})=>!('hitPoses' in packet.input)))
 })
+test('a shared disconnect preserves the running match and expires abandoned rooms',async t=>{
+ const {send,lobby}=harness(t)
+ const a=send('/events?room=RACE&lobby=1&map=2')
+ const b=send('/events?room=RACE&lobby=1')
+ const advance=n=>{while(n--)lobby.advance()}
+ send('/input?room=RACE',{token:a.packet.token,seq:1,input:{},begin:true})
+ advance(240)
+ const before=b.packet
+ assert.equal(before.state.phase,'live')
+ a.close();b.close();advance(600)
+ const rejoin=send('/events?room=RACE&lobby=1&seat=1')
+ assert.equal(rejoin.packet.id,1)
+ assert.equal(rejoin.packet.state.elapsed,before.state.elapsed)
+ assert.equal(rejoin.packet.state.map,2)
+ assert.equal(rejoin.packet.state.rejoins,1)
+ assert.notEqual(rejoin.packet.token,before.token)
+ assert.equal(send('/input?room=RACE',{token:before.token,seq:2,input:{}}).code,403)
+ rejoin.close();advance(1501)
+ assert.equal(lobby.size,0)
+})
+test('ping reports are per seat, bounded and independent of gameplay commands',async t=>{
+ const {send,lobby}=harness(t)
+ const a=send('/events?room=PING&lobby=1'),b=send('/events?room=PING&lobby=1')
+ for(const [c,rtt] of [[a,22.3],[b,50]]){
+   send('/input?room=PING',{token:c.packet.token,seq:1,begin:true,ping:true,input:{fire:true},rtt})
+ }
+ for(let n=0;n<6;n++)lobby.advance()
+ assert.equal(a.packet.state.phase,'lobby')
+ assert.deepEqual(a.packet.state.pings,[22,50,null,null])
+ assert.deepEqual(a.packet.state.pings,b.packet.state.pings)
+ send('/input?room=PING',{token:a.packet.token,seq:2,ping:true,input:{},rtt:1e9})
+ for(let n=0;n<6;n++)lobby.advance()
+ assert.equal(b.packet.state.pings[0],9999)
+})
+test('one stale failed input does not tear down a healthy server stream',async t=>{
+ let stream,lose,posted=0
+ class Source{constructor(){stream=this}close(){}}
+ const post=()=>++posted===1?new Promise((_,reject)=>{lose=reject}):Promise.resolve({ok:true})
+ const {Online,Sim}=new Function('EventSource','fetch',src+'\nreturn {Online,Sim}')(Source,post)
+ const client=Online.connect(()=>{},assert.fail)
+ t.after(()=>client.close())
+ stream.onmessage({data:JSON.stringify({state:Sim.create(2),id:0,events:[],humans:[0],ack:-1,epoch:1,tick:3})})
+ for(let i=0;i<5;i++)client.tick({forward:1})
+ await new Promise(resolve=>setImmediate(resolve))
+ lose(Error('lost input'))
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(client.status().phase,'live')
+ assert.equal(client.status().reconnects,0)
+})

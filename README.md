@@ -8,7 +8,9 @@ Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/
 2. Select **Join room** to claim the host seat. Press **I** in the lobby and share the copied link. You can also copy the link from the menu. Friends enter their own names and click **Join room**.
 3. The first person in sets the rules. In 2 vs 2, the first and third seats are Frost, the second and fourth Ember. Teammates share points and are immune to friendly fire. Join in the preferred order.
 4. The host presses **Enter** to start a three-second countdown. Bots fill gaps. A late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
-5. Press **P** for controls or to leave. Online matches keep running. After match point, everyone returns to the lobby for a rematch. The last person leaving clears the room.
+5. Press **P** for controls or to leave. Online matches keep running. After match point, everyone returns to the lobby for a rematch. An empty active invite room pauses for up to 25 seconds to survive simultaneous connection loss.
+
+Hold **Tab** for wins, kills, deaths, player ping and your reconnect count. Each player reports their recent input round-trip time. Lobby and spectator pings refresh once a second. A lost stream retries for up to 22 seconds. A bot can take over the disconnected seat while others play.
 
 Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game server after one warm-up. The in-match latency readout measures actual input requests. Room codes are invitations. Anyone with the link can join an available seat. For a different mode, start another room.
 
@@ -20,6 +22,8 @@ Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game
 - **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. The chapel, prison, buttery and armoury connect the two levels.
 - **Afterburn** — Ride a launch vent to the catwalk, fight around the reactor or slip into the loading bays and side ducts.
 - **Bell Foundry** — The compact close-quarters arena. Shoot the hanging bell to launch nearby rivals.
+
+Hold left click with the War Axe to chain a sweep, rising backhand and grounded overhead chop. Right click leaps and slams. Use **9** in the firing range to equip the axe.
 
 Classic keeps the base weapons. Wild deals a different opening weapon to each spawn. Every map includes seven new weapons alongside the 20 possible variants of the original five. Each variant keeps its modifier when swapped or dropped. The HUD describes each equipped effect. In **Firing range** use **1–5** then **M** to cycle variants.
 

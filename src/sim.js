@@ -21,7 +21,7 @@ const Sim = (() => {
   const hints={
     bomb:'Cluster bomb / RMB short toss',
     tome:'Seeking wisps / RMB ice nova',
-    axe:'Cleave / RMB leaping slam',
+    axe:'Hold for combo / RMB leap',
     knife:'Throw / RMB three-blade fan',
     smg:'Full auto / tap for accuracy',
     rifle:'Three-round burst / RMB aim',
@@ -60,6 +60,12 @@ const Sim = (() => {
     {index:2,side:-1,windup:.11,active:.15,total:.43,damage:45},
     {index:3,side:1,windup:.24,active:.17,total:.73,damage:77,heavy:true}
   ];
+  const axeCuts=[
+    {index:1,side:1,windup:.19,active:.22,total:stats.axe.cd,damage:stats.axe.damage},
+    {index:2,side:-1,windup:.15,active:.19,total:.55,damage:49},
+    {index:3,side:1,windup:.265,active:.18,total:.84,damage:81,heavy:true}
+  ];
+  const axeLeap={index:4,side:1,windup:.3,active:.17,total:1.02,damage:86,heavy:true,leap:true};
   const riposte={index:1,side:1,windup:.067,active:.12,total:.38,damage:68,counter:true};
   const punch={index:1,side:1,windup:.055,active:.12,total:.42,damage:22};
   const {sin,cos,max,min,abs,hypot}=Math;
@@ -90,7 +96,7 @@ const Sim = (() => {
     for(let i=0;i<n;i++){
       const index=n===2?[0,1,2,3,1,0,3,2][(2*(s.round-1)+i)%8]:(i+s.round-1)%4;
       const b=Arena.spawns[index];
-      s.players[i]={id:i,team:s.teams?i%2:null,...point(b),yaw:b.yaw,pitch:0,hp:100,score:s.players[i].score,
+      s.players[i]={id:i,team:s.teams?i%2:null,...point(b),yaw:b.yaw,pitch:0,hp:100,score:s.players[i].score,kills:s.players[i].kills||0,deaths:s.players[i].deaths||0,
         vx:0,vy:0,vz:0,weapon:'fists',backup:'fists',ammo:-1,backupAmmo:-1,
         wall:0,ground:true,slide:false,eye:1.55,guard:false,cd:0,stun:0,
         jumpHeld:false,slideHeld:false,swapHeld:false,useConsumed:false,airTime:0,wallTime:0,wallDelay:0,wallGrace:0,wallX:0,wallZ:0,
@@ -633,6 +639,8 @@ const Sim = (() => {
       // Resolve the return after all simultaneous contacts. No extra score,
       // invalid dead pose or second hit at the same location on this tick.
       if(q.recall){q.recalling=p.id;return;}
+      q.deaths++;
+      if(p!==q)p.kills++;
       // The server chooses the impulse once. Physical limbs are cosmetic
       // and never get a vote in hit tests or player movement.
       const dir=unit(p,q);
@@ -735,7 +743,7 @@ const Sim = (() => {
     const from=max(0,(last-a.windup)/a.active),to=min(1,(a.t-a.windup)/a.active);
     if(from===0){
       if(blade){
-        if(axe&&a.heavy){
+        if(a.leap){
           // A leaping attack lands a shockwave even if the blade misses.
           p.slamAxe=true;p.vy=-23;p.ground=false;
           kick(p,dir(p.yaw,0),5);
@@ -761,9 +769,13 @@ const Sim = (() => {
     for(let j=1;j<=samples;j++){
       const t=from+(to-from)*j/samples;
       const yaw=(.5-t)*a.side*(axe?a.heavy?.4:2.55:a.heavy?.8:blade?1.98:.84);
-      const pitch=(.5-t)*(a.heavy?.84:axe?.2:blade?.52:.15)-(axe&&a.heavy?.29:.083);
+      const rise=axe&&a.side<0;
+      const pitch=(.5-t)*(a.heavy?.84:rise?-.4:axe?.2:blade?.52:.15)-(a.leap?.29:.083);
       const d=dir(p.yaw+yaw,p.pitch+pitch);
       const ray=trace(s,o,d,p.id,stats[a.weapon].range,.09),q=ray.victim;
+      // Every ray stops at cover, but the far edge of the damage fan is
+      // not solid steel. Only a close obstruction ahead catches the swing.
+      if(ray.wall&&(abs(yaw)>.29||ray.t>(axe?1.34:blade?1.28:.87)))continue;
       if(ray.bell||ray.wall){
         if(ray.bell)ring(s,p,events);
         stopSwing(p,t);
@@ -882,13 +894,11 @@ const Sim = (() => {
     if(p.ammo>0)p.ammo-=shots;
     p.cd=info.cd*(shots===2?1.48:1);
     if(w==='sword'||w==='fists'||w==='axe'){
-      const cut=w==='fists'?punch:w==='axe'?(secondary?
-        {index:3,side:1,windup:.3,active:.17,total:1.02,damage:86,heavy:true}:
-        {index:1,side:1,windup:.19,active:.22,total:info.cd,damage:info.damage}):counter?riposte:cuts[p.combo];
+      const cut=w==='fists'?punch:w==='axe'?(secondary?axeLeap:axeCuts[p.combo]):counter?riposte:cuts[p.combo];
       if(w==='axe'&&secondary&&p.ground)kick(p,dir(p.yaw,0),9,8);
       p.swing={heavy:false,counter:false,...cut,weapon:w,t:0,shove:w==='fists'&&secondary,hit:[],blocked:false,stop:1};
       p.cd=cut.total;p.guard=false;p.counter=0;
-      p.combo=counter||w!=='sword'?0:cut.index%3;
+      p.combo=counter||cut.leap||w==='fists'?0:cut.index%3;
       p.comboTime=cut.total+.52;
       fx(events,'shoot',p,o,{alt:secondary,index:cut.index,heavy:!!cut.heavy,counter});
       return;
