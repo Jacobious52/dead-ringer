@@ -38,10 +38,15 @@ function backdrop(){
 }
 const hosted=location.protocol.startsWith('http')
 const url=hosted?new URL(location.href):null
-let netMode=false
 const codeOf=value=>value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)
 const roomCode=codeOf(url?.searchParams.get('room')||'')
 let fromInvite=!!roomCode||url?.searchParams.has('open')
+let screen=null,netMode=false
+// Match settings and their room link keys. Each control's first option is its
+// default, so the markup order alone decides what a fresh menu shows.
+const fields=[['level','skill'],['rules','mode'],['count'],['arena','map'],['grunts','grunts'],['loot','loot'],['extras','extras']]
+const linkKeys=fields.map(([,key])=>key).filter(Boolean)
+const choices=id=>Array.from($(id).children,option=>option.value)
 function renderChoices(group,disabled=false,value=group.value){
  group.setAttribute('aria-disabled',disabled)
  for(const button of group.children){
@@ -55,7 +60,7 @@ function options(){
  const extras=$('extras').value,skill=$('level').value
  return {...(Object.hasOwn(Sim.extras,extras)?{extras}:{}),mode:$('rules').value,map:$('arena').value,loot:$('loot').value,grunts:$('grunts').value,skill:skill==='off'?'off':Number(skill)}
 }
-const menuState=()=>{
+function renderMenu(){
  const mode=$('arena').value,i=mode==='rotate'||mode==='shuffle'?1:Number(mode)||0
  Arena.select(i)
  $('mapName').textContent=Arena.maps[Arena.index].name
@@ -68,31 +73,23 @@ const menuState=()=>{
  renderChoices($('count'),solo||fixedSize,solo?null:fixedSize?'4':$('count').value)
  $('botHint').textContent=off?'At least two players must join.':'Bots fill empty seats.'
 }
-// Older room links omitted grunts and used Normal difficulty.
-for(const [id,key,fallback] of [
- ['level','skill',roomCode?'1':'off'],
- ['rules','mode','ffa'],
- ['grunts','grunts',roomCode?'off':'on'],
- ['count',null,'2']
-]){
- const group=$(id)
- const requested=key&&url?.searchParams.get(key)
- const buttons=Array.from(group.children)
- group.value=buttons.some(button=>button.value===requested)?requested:fallback
- group.onchange=menuState
- for(const button of buttons)button.onclick=()=>{
-   group.value=button.value
-   group.onchange()
-   SFX.play('click',null,.3)
- }
+function menuChanged(){renderMenu();syncRoom()}
+function resetSettings(){for(const [id] of fields)$(id).value=choices(id)[0]}
+for(const [id,key] of fields){
+ const control=$(id),values=choices(id),requested=key&&url?.searchParams.get(key)
+ // Older room links omitted the bot level and meant Normal.
+ control.value=values.includes(requested)?requested:id==='level'&&roomCode?'1':values.includes(control.value)?control.value:values[0]
+ control.onchange=menuChanged
 }
-for(const [key,id,values] of [['map','arena',['shuffle','rotate',...Arena.maps.map((_,i)=>String(i))]],['loot','loot',['wild','classic','all','melee','guns','magic']],['extras','extras',Object.keys(Sim.extras)]]){
- const val=url?.searchParams.get(key)
- if(values.includes(val))$(id).value=val
- $(id).onchange=menuState
+for(const id of ['level','rules','count','grunts'])for(const button of $(id).children)button.onclick=()=>{
+ $(id).value=button.value
+ menuChanged()
+ SFX.play('click',null,.3)
 }
 const setupTitles={join:'Join game',host:'Host game',practice:'Practice'}
-function showSetup(screen){
+const playLabels={join:'Join room',host:'Create room'}
+function showSetup(next){
+ screen=next
  netMode=screen==='join'||screen==='host'
  $('modes').hidden=!!screen
  $('setup').hidden=!screen
@@ -102,26 +99,59 @@ function showSetup(screen){
  $('newRoom').hidden=$('copyRoom').hidden=$('botHint').hidden=screen!=='host'
  $('roomError').hidden=true
  $('play').disabled=false
- $('playLabel').textContent=screen==='host'?'Create room':screen==='join'?'Join room':'Enter arena'
- menuState()
+ $('playLabel').textContent=playLabels[screen]||'Enter arena'
+ renderMenu()
+}
+function showRoom(next,code){
+ showSetup(next)
+ $('code').value=code
+ syncRoom()
+}
+// Keeps the address bar a shareable invite while a room screen is open.
+function syncRoom(){
+ if(!hosted||!netMode)return
+ const input=$('code')
+ input.value=codeOf(input.value)
+ // Join with no code finds an open room; Host needs a code to share.
+ $('play').disabled=$('copyRoom').disabled=screen==='host'&&!input.value
+ if(input.value){url.searchParams.set('room',input.value);url.searchParams.delete('open')}
+ else{url.searchParams.delete('room');url.searchParams.set('open','1')}
+ for(const [k,v] of Object.entries(options()))url.searchParams.set(k,v)
+ history.replaceState(null,'',url)
+ $('copyRoom').textContent='Copy link'
+}
+function newRoomCode(){
+ const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+ $('code').value=Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>chars[x%32]).join('')
+ syncRoom()
+}
+async function copyInvite(){
+ const link=location.href
+ try{await navigator.clipboard.writeText(link);$('copyRoom').textContent='Copied'}
+ catch{
+   const field=$('inviteFallback')
+   if(playing){field.value=link;field.hidden=false;field.select()}
+   else $('code').select()
+   $('copyRoom').textContent=playing?'Select link below':'Copy URL above'
+ }
 }
 $('joinGame').disabled=$('hostGame').disabled=!hosted
 $('practice').onclick=()=>showSetup('practice')
+$('joinGame').onclick=()=>showRoom('join','')
+$('hostGame').onclick=()=>{showSetup('host');newRoomCode()}
+$('newRoom').onclick=newRoomCode
+$('copyRoom').onclick=copyInvite
+$('code').oninput=syncRoom
 $('modeBack').onclick=()=>{
- if(fromInvite){
-   $('level').value='off'
-   $('rules').value='ffa'
-   $('grunts').value='on'
-   for(const id of ['arena','loot','extras'])$(id).selectedIndex=0
-   fromInvite=false
- }
+ if(fromInvite){resetSettings();fromInvite=false}
  showSetup(null)
  if(hosted){
-   for(const key of ['room','online','open','local','skill','mode','map','grunts','loot','extras'])url.searchParams.delete(key)
+   for(const key of ['room','online','open','local',...linkKeys])url.searchParams.delete(key)
    history.replaceState(null,'',url)
  }
 }
-showSetup(url?.searchParams.has('local')?'practice':null)
+if(fromInvite)showRoom('join',roomCode)
+else showSetup(url?.searchParams.has('local')?'practice':null)
 if(hosted){
    try{$('callsign').value=localStorage.getItem('dr.name')||''}catch{}
    $('callsign').onchange=()=>{try{localStorage.setItem('dr.name',$('callsign').value)}catch{}}
@@ -143,50 +173,6 @@ if(hosted){
        label.textContent='20 round trips · '+median+' ms median · '+Math.round(samples[18])+' ms p95 · '+Math.round(samples[0])+' ms best'
      }catch{label.textContent='Server unreachable. Try again.'}
      finally{button.disabled=false}
-   }
-   const input=$('code')
-   const setCode=()=>{
-     if(!netMode)return
-     input.value=codeOf(input.value)
-     $('play').disabled=!input.value&&!$('newRoom').hidden
-     url.searchParams.delete('room')
-     if(input.value){url.searchParams.set('room',input.value);url.searchParams.delete('open')}
-     else url.searchParams.set('open','1')
-     for(const [k,v] of Object.entries(options()))url.searchParams.set(k,v)
-     history.replaceState(null,'',url)
-     $('copyRoom').textContent='Copy link'
-     $('copyRoom').disabled=$('play').disabled
-   }
-   for(const id of ['level','rules','arena','loot','grunts','extras'])$(id).onchange=()=>{menuState();setCode()}
-   input.oninput=setCode
-   $('newRoom').onclick=()=>{
-     const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-     input.value=Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>chars[x%32]).join('')
-     setCode()
-   }
-   $('copyRoom').onclick=async()=>{
-     const link=location.href
-     try{await navigator.clipboard.writeText(link);$('copyRoom').textContent='Copied'}
-     catch{
-       const field=$('inviteFallback')
-       if(playing){field.value=link;field.hidden=false;field.select()}
-       else input.select()
-       $('copyRoom').textContent=playing?'Select link below':'Copy URL above'
-     }
-   }
-   $('joinGame').onclick=()=>{
-     showSetup('join')
-     input.value=''
-     setCode()
-   }
-   $('hostGame').onclick=()=>{
-     showSetup('host')
-     $('newRoom').onclick()
-   }
-   if(fromInvite){
-     showSetup('join')
-     input.value=roomCode
-     setCode()
    }
 }
 let state=null,brains=[],me=0,humans=[0],net=null
@@ -258,7 +244,7 @@ function launchRoom(){
  if(state?.phase==='lobby'&&state.host===me&&!state.waitingForPlayers&&!paused){mouseLock();net.begin()}
 }
 $('beginMatch').onclick=launchRoom
-$('inviteMatch').onclick=async()=>{await $('copyRoom').onclick();toast($('copyRoom').textContent)}
+$('inviteMatch').onclick=async()=>{await copyInvite();toast($('copyRoom').textContent)}
 $('menuMatch').onclick=panel
 function panel(){
  $('lobbyActions').hidden=true
@@ -278,7 +264,7 @@ function home(){
  $('lobbyActions').hidden=$('inviteFallback').hidden=true
  SFX.music(null)
  previewFov=null
- range=false;playing=paused=false;warmup=0;menuState()
+ range=false;playing=paused=false;warmup=0;renderMenu()
  hud.removeAttribute('aria-label');lastLabel='';net?.close();net=null;state=null;me=0;humans=[0];clearInput()
  $('menu').hidden=false;$('help').hidden=true
  if(document.pointerLockElement)document.exitPointerLock()
@@ -326,10 +312,11 @@ function start(training=false,resume=null){
       const reset=resetView||!state||state.round!==s.round||me!==id
       state=s;me=id;humans=ids
       if(s.phase==='lobby'&&locked&&(reset||s.waitingForPlayers||s.host!==me))document.exitPointerLock()
-      const selection=s.shuffle?'shuffle':s.rotate?'rotate':String(s.map)
-      if(s.phase==='lobby'&&s.loot&&($('loot').value!==s.loot||$('arena').value!==selection||$('extras').value!==(s.extras||'standard'))){
-        $('extras').value=s.extras||'standard';$('arena').value=selection;$('loot').value=s.loot;$('loot').onchange()
-        Arena.select(s.map)
+      // Show the room's settings in the menu and invite link.
+      const room=s.phase==='lobby'&&s.loot&&Object.entries({arena:s.shuffle?'shuffle':s.rotate?'rotate':String(s.map),loot:s.loot,extras:s.extras||'standard'})
+      if(room&&room.some(([id,value])=>$(id).value!==value)){
+        for(const [id,value] of room)$(id).value=value
+        menuChanged();Arena.select(s.map)
       }
       if(reset){resetCamera();clearInput();if(s.phase==='live')toast(Arena.maps[s.map].name,1.35)}
       events(ev)

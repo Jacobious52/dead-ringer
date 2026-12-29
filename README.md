@@ -1,6 +1,6 @@
 # Dead Ringer
 
-Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose **Practice**. Bots start off. Choose a difficulty to play against bots. In Free for all, **Lobby size** counts you and the bots. Teams is always 2 vs 2. Select **Bots → Off** and **Grunts → Off** to explore the map alone with unlimited time and automatic respawns. Each round starts unarmed. The last player or team standing scores a point. First to five wins. At 90 seconds the highest total surviving health wins. Ties are draws.
+Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose **Practice**. Bots and Grunts start off. Choose a difficulty to play against bots. In Free for all, **Lobby size** counts you and the bots. Teams is always 2 vs 2. Leave **Bots** and **Grunts** off to explore the map alone with unlimited time and automatic respawns. Each round starts unarmed. The last player or team standing scores a point. First to five wins. At 90 seconds the highest total surviving health wins. Ties are draws.
 
 ## Play with friends
 
@@ -109,7 +109,7 @@ Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear
 
 ### Grunts and healing
 
-Set **Grunts** separately from rival bots. Grunts have 25 HP, telegraph a four-damage swipe and cannot land the killing blow. A grunt kill restores up to 20 HP and never scores a round. While eliminated, press **G** to take over an available grunt or release it. Move with WASD and left-click to swipe. Piloted grunts alternate claws, strike after 150 ms and recover for 550 ms. With grunts off, look for respawning health packs worth up to 25 HP.
+Set **Grunts** separately from rival bots. They start off. Grunts have 25 HP, telegraph a four-damage swipe and cannot land the killing blow. A grunt kill restores up to 20 HP and never scores a round. While eliminated, press **G** to take over an available grunt or release it. Move with WASD and left-click to swipe. Piloted grunts alternate claws, strike after 150 ms and recover for 550 ms. With grunts off, look for respawning health packs worth up to 25 HP.
 
 Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots boost running speed and jetpacks burn fuel while holding Space in midair. Land to refuel. The bubble absorbs one enemy hit including simultaneous pellets. The recall charm returns you to the pickup spot with 25 HP once on lethal damage. Gear resets each round.
 

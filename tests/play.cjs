@@ -12,10 +12,15 @@ function session(botInput,host){
    return {parentElement:{},firstElementChild:{},hidden:true,classList:{toggle:(key,v)=>active=v,contains:()=>active},style:{},children:[],value:'10',setAttribute(k,v){this[k]=v},removeAttribute:noop,addEventListener:on,getContext:()=>ctx,requestPointerLock(){doc.pointerLockElement=this;listeners.pointerlockchange()}}
  }
  const doc={getElementById:id=>elements[id]??=element(),addEventListener:on,exitPointerLock(){this.pointerLockElement=null;listeners.pointerlockchange()}}
+ // Tests start in Bell Foundry with the classic arsenal unless they pick otherwise.
  doc.getElementById('arena').value='0'
+ doc.getElementById('loot').value='classic'
  const html=fs.readFileSync(path.join(__dirname,'../src/shell.html'),'utf8')
  for(const [,id,buttons] of html.matchAll(/<div class="choices" id="(\w+)"[^>]*>(.*?)<\/div>/g)){
    doc.getElementById(id).children=Array.from(buttons.matchAll(/<button value="([^"]+)"/g),([,value])=>({...element(),value}))
+ }
+ for(const [,id,options] of html.matchAll(/<select id="(\w+)">(.*?)<\/select>/g)){
+   doc.getElementById(id).children=Array.from(options.matchAll(/<option value="([^"]*)"/g),([,value])=>({value}))
  }
  doc.getElementById('fov').value=html.match(/id="fov"[^>]*value="(\d+)"/)[1]
  const code='const Path2D=class {};\n'+['arena','sim','bots','render','models','ragdoll','kit','wild'].map(src).join('\n;\n')+`
@@ -46,7 +51,7 @@ function botMatch(input){
  const client=session(input)
  client.elements.practice.onclick()
  client.elements.level.children[1].onclick()
- client.elements.grunts.children[1].onclick()
+ client.elements.grunts.children[0].onclick()
  return client
 }
 test('Practice starts solo by default and lobby size counts the player',()=>{
@@ -88,23 +93,37 @@ test('host buttons update the shared settings and preserve skill numbers',()=>{
  const params=()=>new URL(host.link).searchParams
  assert.equal(params().get('skill'),'off')
  elements.rules.children[1].onclick()
+ assert.equal(params().get('grunts'),'off')
  elements.grunts.children[1].onclick()
  assert.equal(params().get('mode'),'teams')
- assert.equal(params().get('grunts'),'off')
+ assert.equal(params().get('grunts'),'on')
  for(const skill of [0,1,2]){
    elements.level.children[skill+1].onclick()
    assert.equal(params().get('skill'),String(skill))
  }
 })
+test('invite links ignore unknown settings and keep the defaults',()=>{
+ const host={url:new URL('https://game.example/?room=TEST&mode=duel&skill=9&grunts=maybe&map=99&loot=lasers&extras=__proto__'),history:{replaceState(_,__,url){host.link=url.href}}}
+ const {elements}=session(null,host)
+ assert.equal(elements.rules.value,'ffa')
+ assert.equal(elements.level.value,'1')
+ assert.equal(elements.grunts.value,'off')
+ assert.equal(elements.arena.value,'0')
+ assert.equal(elements.loot.value,'classic')
+ assert.equal(elements.extras.value,'standard')
+ const params=new URL(host.link).searchParams
+ assert.equal(params.get('room'),'TEST')
+ assert.equal(params.get('loot'),'classic')
+})
 test('leaving an invite restores local defaults once',()=>{
- const host={url:new URL('https://game.example/?room=TEST&mode=teams&skill=2&grunts=off'),history:{replaceState(){}}}
+ const host={url:new URL('https://game.example/?room=TEST&mode=teams&skill=2&grunts=on'),history:{replaceState(){}}}
  const {elements}=session(null,host)
  assert.equal(elements.level.value,'2')
  elements.modeBack.onclick()
  elements.practice.onclick()
  assert.equal(elements.level.value,'off')
  assert.equal(elements.rules.value,'ffa')
- assert.equal(elements.grunts.value,'on')
+ assert.equal(elements.grunts.value,'off')
  elements.level.children[1].onclick()
  elements.modeBack.onclick()
  elements.practice.onclick()
@@ -393,7 +412,7 @@ test('HTTPS room invites carry host settings through lobby, countdown and live p
  const {elements,api,run,tap,labels}=session(null,host)
  elements.callsign.value='Ace'
  elements.play.onclick()
- assert.deepEqual(host.options,{name:'Ace',mode:'teams',map:'3',loot:'wild',grunts:'off',skill:2,lobby:1})
+ assert.deepEqual(host.options,{name:'Ace',extras:'standard',mode:'teams',map:'3',loot:'wild',grunts:'off',skill:2,lobby:1})
  assert.equal(host.code,'CLASH')
  assert.ok(!host.link.includes('Ace'))
  const state=host.create(4,{teams:true,wild:true,map:3})
@@ -625,7 +644,7 @@ test('hints default to off, firing range equips all new tools, jetpack coasts on
 })
 test('the local camera can possess and release a living grunt during a fight',()=>{
  const {api,run,tap,press,elements}=botMatch(()=>({}))
- elements.grunts.children[0].onclick();elements.count.children[2].onclick();elements.play.onclick();run(78)
+ elements.grunts.children[1].onclick();elements.count.children[2].onclick();elements.play.onclick();run(78)
  api.s.players[0].hp=0;tap('KeyG');run(4)
  const p=api.s.players[0],g=api.s.grunts.find(g=>g.id===p.possessing)
  assert.equal(g.owner,0);assert.match(api.label,/Possessing grunt/)
@@ -670,7 +689,7 @@ test('death camera can be skipped without delaying the round',()=>{
 test('new biome previews and solo play draw finite geometry with animated traversal cues',()=>{
  for(const map of [6,7,8]){
    const {api,run,elements,draws}=session()
-   elements.arena.value=String(map);elements.grunts.children[0].onclick();elements.loot.value='wild'
+   elements.arena.value=String(map);elements.grunts.children[1].onclick();elements.loot.value='wild'
    elements.level.children[0].onclick();run(4);elements.play.onclick();run(85)
    assert.equal(api.s.map,map)
    assert.ok(api.s.grunts.length>0)
