@@ -615,17 +615,17 @@ const Wild=(()=>{
    if(p.spikes)add('SPIKES',p.spikes/2,equipment.spikes.color,false,'SPIKE×'+p.spikes)
    if(p.tether)add('LEASH',p.tether.life/3.6,equipment.leash.color,true,'REEL')
    else if(p.leash)add('LEASH',1,equipment.leash.color)
-   for(const [type,glyph] of [['grow','GIANT'],['shrink','MINI'],['stealth','CLOAK']])
-     if(p[type])add(glyph,p[type]/(type==='stealth'?7:12),equipment[type].color)
+   if(p.grow)add(equipment.grow.name,p.grow/12,equipment.grow.color)
+   if(p.shrink)add(equipment.shrink.name,p.shrink/12,equipment.shrink.color)
+   if(p.stealth)add(equipment.stealth.name,p.stealth/7,equipment.stealth.color)
    if(p.boots)add('SPRINT',1,equipment.boots.color,false,'BOOTS')
    for(const key of ['bubble','recall'])if(p[key])add(key.toUpperCase(),1,equipment[key].color)
-   for(const key of ['mirror','ember','dynamo'])if(p[key]){
-     const active=key==='dynamo'&&!p.ground||key==='ember'&&p.hotStride>0
-     add(key.toUpperCase(),key==='ember'&&active?p.hotStride/1.7:1,equipment[key].color,active,key==='ember'?'CINDER':key.toUpperCase())
-   }
+   if(p.mirror)add('MIRROR',1,equipment.mirror.color)
+   if(p.ember)add('EMBER',p.hotStride>0?p.hotStride/1.7:1,equipment.ember.color,p.hotStride>0,'CINDER')
+   if(p.dynamo)add('DYNAMO',1,equipment.dynamo.color,!p.ground)
    return list
  }
- const tile='#090f1966'
+ const glass='#090f1973'
  // Gear tiles above the health panel, each with a tiny name underneath.
  // The lit part of each glyph rises from the bottom with what's left; the
  // rest stays faint. Returns the y above the row so callers can keep stacking.
@@ -635,7 +635,7 @@ const Wild=(()=>{
    if(!list.length)return bottom
    list.forEach(([key,amount,c,active,label],i)=>{
      const x=32+i*(size+12),level=top+size*(1-amount)
-     rect(x,top,size,size,tile)
+     rect(x,top,size,size,glass)
      rect(x,level,size,size*amount,c+'2e')
      txt(label,x+size/2,bottom-4,9,c)
      if(typeof ctx==='undefined')return
@@ -643,8 +643,10 @@ const Wild=(()=>{
      ctx.save();ctx.lineWidth=2;ctx.strokeStyle=c
      if(active){ctx.globalAlpha=.6+.4*sin(clock*9);ctx.strokeRect(x+1,top+1,size-2,size-2)}
      ctx.translate(x+size/2,top+size/2);ctx.scale(.95,.95)
-     ctx.globalAlpha=.28;ctx.stroke(glyph)
-     ctx.beginPath();ctx.rect(-size,(level-top-size/2)/.95,size*2,size*2);ctx.clip()
+     if(amount<1){
+       ctx.globalAlpha=.28;ctx.stroke(glyph)
+       ctx.beginPath();ctx.rect(-size,(level-top-size/2)/.95,size*2,size*2);ctx.clip()
+     }
      ctx.globalAlpha=1;ctx.stroke(glyph)
      ctx.restore()
    })
@@ -658,7 +660,7 @@ const Wild=(()=>{
    let y=top
    function status(label,amount,c,key){
      const width=34+label.length*6.8
-     rect(32,y-20,width,20,tile)
+     rect(32,y-20,width,20,glass)
      if(typeof ctx!=='undefined'){
        ctx.save();ctx.translate(44,y-10);ctx.scale(.62,.62);ctx.strokeStyle=c;ctx.lineWidth=2.6
        const glyph=statusIcons[key||label.split(' ')[0]]
@@ -687,5 +689,5 @@ const Wild=(()=>{
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
    if(p.burn>0)status('BURNING',p.burn/2,'#ff7b47')
  }
- return {shieldView,event,encounters,fallenGrunt,draw,indicators,hud,gear,rangeMod,reset,name,color}
+ return {shieldView,event,encounters,fallenGrunt,draw,indicators,hud,gear,glass,rangeMod,reset,name,color}
 })()

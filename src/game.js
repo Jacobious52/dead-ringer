@@ -1067,7 +1067,9 @@ function effects(g,cam,dt){
    for(let i=0;i<48;i++)g.bar(pt(i),pt(i+1),.08,.094,'#ffbc46',4)
  }
 }
-const cream='#fff2d9',gold='#ffbd43',dark='#090f19db',glass='#090f1973'
+const cream='#fff2d9',gold='#ffbd43',dark='#090f19db',glass=Wild.glass
+// Bottom HUD panels (health, weapon) share one height and baseline.
+const panelTop=H=>H-119,panelHeight=85
 function txt(text,x,y,size,color=cream,align='center',style='mono'){
  ctx.font=style==='mono'?'bold '+size+'px "SF Mono",Consolas,monospace':'italic 900 '+size+'px Impact,"DIN Condensed",sans-serif'
  ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=color
@@ -1177,7 +1179,7 @@ function motionHud(p,W,H,X,Y){
  }
  if(p.skid>0){
    ctx.globalAlpha=.86
-   rect(32,H-124,208,4,'#0e131bcc');rect(32,H-124,208*elapsed/.72,4,gold)
+   rect(32,panelTop(H)-5,208,4,'#0e131bcc');rect(32,panelTop(H)-5,208*elapsed/.72,4,gold)
  }
  ctx.restore()
 }
@@ -1211,8 +1213,8 @@ function inventory(p,W,H){
  const type=p.weapon,backup=p.backup,carry=backup&&backup!=='fists'
  const c=Wild.color(type,p.mod),name=Wild.name(type,p.mod).toUpperCase()
  ctx.save()
- ctx.translate(W-32,H-32)
- rect(-290,-87,290,85,glass)
+ ctx.translate(W-32,panelTop(H)+panelHeight+2)
+ rect(-290,-87,290,panelHeight,glass)
  if(!range){
    ctx.globalAlpha=carry?.55:.3
    if(carry)icon(backup,-52,-117,.62,'#9aa3b1')
@@ -1236,8 +1238,8 @@ function inventory(p,W,H){
 // whether it is draining or refilling; the pause after sprinting shows none.
 function staminaBar(p,x,y,width){
  const amount=clamp(p.stamina??1,0,1),bar=width-24
- const draining=p.sprinting&&amount<1,refilling=!p.sprinting&&amount<1&&!(p.sprintDelay>0)
- const color=p.winded?'#ff8862':draining?'#59f1ff':'#99f4c8'
+ const dir=amount<1?p.sprinting?-1:p.sprintDelay>0?0:1:0
+ const color=p.winded?'#ff8862':dir<0?'#59f1ff':'#99f4c8'
  rect(x,y,bar,6,'#43495299')
  ctx.save()
  if(p.winded)ctx.globalAlpha=.65+.35*sin(clock*10)
@@ -1247,7 +1249,6 @@ function staminaBar(p,x,y,width){
    rect(x+bar*Sim.sprint.resume-1,y-3,2,12,cream)
    txt('WINDED',x+width,y-50,11,color,'right')
  }
- const dir=draining?-1:refilling?1:0
  if(!dir)return
  // Three chevrons light in sequence along the direction of travel.
  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.lineJoin=ctx.lineCap='round'
@@ -1557,8 +1558,8 @@ function display(p,vp,viewAngle){
  if(!watching){
  let hpColor=vp.hp<30?'#ff583c':cream
  // Health panel: stamina runs underneath; gear, perks and conditions stack above.
- const top=H-119
- rect(32,top,208,85,glass)
+ const top=panelTop(H)
+ rect(32,top,208,panelHeight,glass)
  rect(49,top+22,27,9,hpColor);rect(58,top+13,9,27,hpColor)
  txt(vp.hp,89,top+27,40,hpColor,'left','impact')
  for(let i=0;i<10;i++)rect(49+i*17.6,top+52,15,6,i<Math.ceil(vp.hp/(vp.grunt?2.5:10))?(vp.hp<30?'#ff583c':gold):'#525660')
@@ -1573,14 +1574,14 @@ function display(p,vp,viewAngle){
    }
  }else{
    const ready=vp.cd<.00001&&!vp.wind
-   rect(W-202,top,170,85,glass)
+   rect(W-202,top,170,panelHeight,glass)
    txt(vp.wind?'SWIPING':ready?'LMB   /   CLAWS':'CLAWS',W-48,top+32,24,ready?'#7bffcb':cream,'right','impact')
    rect(W-185,top+55,137,6,'#303142');rect(W-185,top+55,137*clamp(vp.wind?0:1-vp.cd/Sim.claws.cool,0,1),6,'#7bffcb')
  }
  if(clock-healedAt<.9){
    const u=(clock-healedAt)/.9
    ctx.save();ctx.globalAlpha=1-u*u
-   txt('+'+healing,187,H-92-26*u,26,'#78ff9c','left','impact');ctx.restore()
+   txt('+'+healing,187,panelTop(H)+27-26*u,26,'#78ff9c','left','impact');ctx.restore()
  }
  Wild.indicators(vp,W,H,X,Y)
  combatCues(p,X,Y)
