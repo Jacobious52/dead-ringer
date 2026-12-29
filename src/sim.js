@@ -133,6 +133,7 @@ const Sim = (() => {
     const free=[],limit=(map.extent||18)-6;
     for(let x=-limit;x<=limit;x+=3)for(let z=-limit;z<=limit;z+=3){
       const at={x,y:0,z};
+      if(!map.boxes.some(b=>b.y<0&&abs(x-b.x)<=b.w/2&&abs(z-b.z)<=b.d/2))continue;
       if(!room(at,0,H)||s.pickups.some(b=>distance(b,at)<2))continue;
       if(map.hazards.some(b=>distance(b,at)<b.r+1)||map.spawns.some(b=>distance(b,at)<4))continue;
       free.push(at);
@@ -152,7 +153,7 @@ const Sim = (() => {
       const i=first?(index+s.round-1)%pool.length:Math.floor((noise(s)+.5)*bag.length);
       item.mod=bag.splice(i,1)[0];
     }
-    for(const type of ['jet','armor','boots','jet','armor','boots']){
+    for(const type of ['jet','armor','boots','jet','bubble','recall']){
       if(!free.length)break;
       s.gear.push({...floor(),type});
     }
@@ -182,12 +183,13 @@ const Sim = (() => {
       }
       if(!p.hp||!s.gear)continue;
       const i=s.gear.findIndex(g=>distance(p,g)<1.28&&visible(eye(p),point(g,.42))&&
-        (g.type==='jet'?!p.jet:g.type==='armor'?(p.armor||0)<40:!p.boots));
+        (g.type==='armor'?(p.armor||0)<40:!p[g.type]));
       if(i<0)continue;
       const [g]=s.gear.splice(i,1);
       if(g.type==='jet'){p.jet=true;p.fuel=1;}
       else if(g.type==='armor')p.armor=40;
-      else p.boots=true;
+      else if(g.type==='recall')p.recall=point(g);
+      else p[g.type]=true;
       fx(events,'gear',p,g,{gear:g.type});
     }
     if(!s.traps)return;
@@ -254,6 +256,7 @@ const Sim = (() => {
     [4.25,5.0,1.68],[5,6.6,1.55],[6.6,7.05,1.32],[7.05,7.45,.68]
   ];
   function bellClearance(y,h){
+    if(Arena.index!==0)return 0;
     let radius=0;
     for(const [base,top,r] of bellBands)
       if(y+h>base+EPS&&y<top-EPS)radius=max(radius,r+R);
@@ -460,7 +463,7 @@ const Sim = (() => {
     const y=p.y;
     p.y+=dt*p.vy;
     const radius=hypot(p.x-Arena.bell.x,p.z-Arena.bell.z);
-    for(const [base,top,r] of bellBands){
+    if(Arena.index===0)for(const [base,top,r] of bellBands){
       if(radius>=r+R-EPS)continue;
       if(y>=top-EPS&&p.y<=top&&p.vy<=0){p.y=top;p.ground=true;}
       else if(y+height<=base+EPS&&p.y+height>=base&&p.vy>0){p.y=base-height;p.vy=0;}
@@ -499,6 +502,7 @@ const Sim = (() => {
     return t;
   }
   function bellRay(o,d,radius){
+    if(Arena.index!==0)return Infinity;
     const dx=o.x-Arena.bell.x,dz=o.z-Arena.bell.z;
     const a=d.x*d.x+d.z*d.z,b=dx*d.x+dz*d.z,dist=dx*dx+dz*dz;
     let nearest=Infinity;
@@ -560,14 +564,15 @@ const Sim = (() => {
     }
     return {t,zone};
   }
-  function trace(s,o,d,id,range,radius=0){
+  function trace(s,o,d,id,range,radius=0,poses){
     let t=walls(o,d,range),victim=null,zone='body';
     const bellAt=bellRay(o,d,radius);
     let bell=bellAt<t;
     if(bell)t=bellAt;
     for(const q of s.players){
       if(q.hp<=0||q.id===id||sameTeam(q,s.players[id]))continue;
-      const hit=fighterRay(q,o,d,radius);
+      const pose=poses?.[q.id];
+      const hit=fighterRay(pose?.hp>0&&pose.recalled===q.recalled?pose:q,o,d,radius);
       if(hit.t<t){victim=q;t=hit.t;zone=hit.zone;bell=false;}
     }
     return {t,victim,bell,zone,at:add(o,d,t),wall:!victim&&!bell&&t<range};
@@ -589,6 +594,16 @@ const Sim = (() => {
   }
   function hurt(p,q,weapon,damage,events,at=point(q,q.eye*.72),zone='body',extra={}){
     if(!q.hp||sameTeam(p,q)) return;
+    // A bubble catches the entire impact frame, including a shotgun's pellets.
+    // The physics impulse still lands. Self-damage never spends the shield.
+    if(p!==q&&(q.bubble||q.shieldTick)){
+      if(q.bubble){
+        q.bubble=false;q.shieldTick=true;
+        fx(events,'shield',q,point(q,q.eye*.65),{attacker:p.id});
+      }
+      q.burn=q.frost=0;
+      return;
+    }
     damage=max(1,Math.round(damage));
     if(q.armor>0){
       const absorbed=min(q.armor,Math.ceil(damage*.65));
@@ -601,6 +616,9 @@ const Sim = (() => {
     fx(events,'hit',p,at,impact);
     if(!q.hp){
       q.swing=null;q.guard=false;q.aim=0;
+      // Resolve the return after all simultaneous contacts. No extra score,
+      // invalid dead pose or second hit at the same location on this tick.
+      if(q.recall){q.recalling=p.id;return;}
       // The server chooses the impulse once. Physical limbs are cosmetic
       // and never get a vote in hit tests or player movement.
       const dir=unit(p,q);
@@ -613,6 +631,14 @@ const Sim = (() => {
       fx(events,'death',p,at,{...impact,impulse});
     }
   }
+  function recall(p,events){
+    const from=point(p,1),attacker=p.recalling;
+    Object.assign(p,p.recall,{hp:25,recalled:true,ground:true,vx:0,vy:0,vz:0,
+      burn:0,frost:0,stun:0,wall:0,wallGrace:0,airTime:0,slide:false,slideTime:0,eye:1.55,
+      dash:0,skid:0,drawTime:0,grapple:false,slamTime:0,slamAxe:false,impulse:0,burst:0,buffer:0});
+    delete p.recall;delete p.recalling;
+    fx(events,'recall',p,from,{attacker,tx:p.x,ty:p.y+1,tz:p.z});
+  }
   function defends(q,d){
     return q.weapon==='sword'&&q.stun<=0&&d.x*sin(q.yaw)+d.z*cos(q.yaw)<-.32;
   }
@@ -620,8 +646,8 @@ const Sim = (() => {
     if(perfect)q.counter=.48;
     fx(events,perfect?'parry':'guard',p,at,{target:q.id,clash});
   }
-  function fireRay(s,p,d,damage,events,start=eye(p),bounce=false){
-    const w=p.weapon,mod=p.mod,ray=trace(s,start,d,p.id,stats[w].range),q=ray.victim;
+  function fireRay(s,p,d,damage,events,poses,start=eye(p),bounce=false){
+    const w=p.weapon,mod=p.mod,ray=trace(s,start,d,p.id,stats[w].range,0,poses),q=ray.victim;
     fx(events,'trace',p,start,{tx:ray.at.x,ty:ray.at.y,tz:ray.at.z,bounce});
     if(ray.bell)ring(s,p,events);
     if(ray.wall){
@@ -638,7 +664,7 @@ const Sim = (() => {
         }
         if(axis){
           const out={...d,[axis]:-d[axis]};
-          fireRay(s,p,out,damage*1.8,events,add(ray.at,d,-.006),true);
+          fireRay(s,p,out,damage*1.8,events,poses,add(ray.at,d,-.006),true);
         }
       }
     }
@@ -870,7 +896,7 @@ const Sim = (() => {
           kick(p,d,-4);
         }
         const shot=spread?dir(p.yaw+noise(s)*spread,p.pitch+noise(s)*spread):d;
-        fireRay(s,p,shot,info.damage,events);
+        fireRay(s,p,shot,info.damage,events,input.hitPoses);
         break;
       }
       case 'tome': case 'knife': case 'bomb': {
@@ -889,13 +915,13 @@ const Sim = (() => {
       }
       case 'pistol':
         if(p.mod==='fan'){
-          for(const i of [-1,0,1])fireRay(s,p,dir(p.yaw+i*(.096-.056*p.aim),p.pitch),14,events);
-        }else fireRay(s,p,d,info.damage,events);
+          for(const i of [-1,0,1])fireRay(s,p,dir(p.yaw+i*(.096-.056*p.aim),p.pitch),14,events,input.hitPoses);
+        }else fireRay(s,p,d,info.damage,events,input.hitPoses);
         break;
       case 'shotgun': {
         kick(p,d,shots===2?-13.5:-8);
         if(p.mod==='slug'){
-          fireRay(s,p,d,shots===2?94:56,events);
+          fireRay(s,p,d,shots===2?94:56,events,input.hitPoses);
           break;
         }
         const count=info.pellets*shots,spread=info.spread+(info.tightSpread-info.spread)*p.aim;
@@ -906,7 +932,7 @@ const Sim = (() => {
           const ray=add(add(d,right,cos(angle)*radius),up,sin(angle)*radius);
           const len=hypot(ray.x,ray.y,ray.z);
           ray.x/=len;ray.y/=len;ray.z/=len;
-          fireRay(s,p,ray,info.damage,events);
+          fireRay(s,p,ray,info.damage,events,input.hitPoses);
         }
         break;
       }
@@ -1118,6 +1144,7 @@ const Sim = (() => {
     // Resolve all movement, equipment and parries before processing weapon contact.
     // Rotate first action by tick to avoid a systematic first-slot advantage.
     const n=s.players.length, offset=Math.floor(s.elapsed/TICK)%n;
+    for(const p of s.players)if(p.shieldTick)delete p.shieldTick;
     for(let i=0;i<n;i++){
       const p=s.players[(offset+i)%n],input=inputs[p.id]||{};
       if(p.hp<=0) continue;
@@ -1145,6 +1172,7 @@ const Sim = (() => {
     for(const p of s.players) sweep(s,p,dt,events);
     missiles(s,dt,events);
     wildStep(s,dt,events);
+    for(const p of s.players)if(p.recalling!=null)recall(p,events);
     for(const p of s.players)if(p.death&&p.death.at===undefined)p.death.at=s.elapsed;
     let alive=s.players.filter(p=>p.hp>0);
     const lastSide=s.teams?new Set(alive.map(p=>p.team)).size<=1:alive.length<=1;

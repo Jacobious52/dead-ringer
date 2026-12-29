@@ -59,7 +59,7 @@ const Online = (() => {
           return {...predicted,x:predicted.x+offset.x,y:predicted.y+offset.y,z:predicted.z+offset.z};
         }
         const q=previous?.[i];
-        if(!q||age>=3||q.hp<=0||p.hp<=0)return {...p};
+        if(!q||q.recalled!==p.recalled||age>=3||q.hp<=0||p.hp<=0)return {...p};
         const t=age/3;
         const yaw=q.yaw+t*Math.atan2(Math.sin(p.yaw-q.yaw),Math.cos(p.yaw-q.yaw));
         return {...p,x:lerp(q.x,p.x,t),y:lerp(q.y,p.y,t),z:lerp(q.z,p.z,t),yaw,
@@ -79,7 +79,7 @@ const Online = (() => {
       if(!continuous||!next.hp){presses={};lastInput={};posted=null;evadeInput=null;}
       pending=continuous&&next.hp>0?pending.filter(cmd=>cmd.seq>ack):[];
       for(const cmd of pending) Sim.predict(next,cmd.input,dt);
-      if(continuous&&next.hp>0){
+      if(continuous&&next.hp>0&&predicted.recalled===next.recalled){
         // Decay small corrections visually. Use corrected physics immediately.
         for(const k of ['x','y','z'])offset[k]+=predicted[k]-next[k];
         if(Math.hypot(offset.x,offset.y,offset.z)>1.35)offset=zero();
@@ -90,7 +90,9 @@ const Online = (() => {
     function post(cmd){
       posted=cmd;inflight++;
       const {signal}=controller, started=performance.now();
-      const body=JSON.stringify({...cmd,token:frame.token,epoch:frame.epoch,presses,evadeInput});
+      // Report which remote poses were on screen. Only the server owns their coordinates.
+      const viewTick=frame.tick==null?undefined:Math.max(0,frame.tick-Math.max(0,4-age));
+      const body=JSON.stringify({...cmd,token:frame.token,epoch:frame.epoch,presses,evadeInput,viewTick});
       // An open SSE connection does not guarantee POSTs are still arriving.
       // Rejoin instead of leaving the player frozen behind four hung requests.
       const timeout=setTimeout(()=>{if(!signal.aborted)reconnect();},2500);

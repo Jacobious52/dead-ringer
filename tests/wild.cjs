@@ -22,6 +22,7 @@ test('all maps roll repeatable loot, with gear on clear floor and unique pistols
     const s=Sim.create(4,{wild:true,map,seed:104})
     assert.deepEqual(s,Sim.create(4,{wild:true,map,seed:104}))
     assert.equal(s.gear.length,6)
+    for(const type of ['jet','armor','boots','bubble','recall'])assert.ok(s.gear.some(item=>item.type===type))
     assert.equal(new Set(s.pickups.filter(q=>q.type==='pistol').map(q=>q.mod)).size,4)
     for(const item of s.pickups)assert.ok(Sim.hints?.[item.type]||Sim.mods[item.type].includes(item.mod))
     for(const {x,z} of s.gear){
@@ -99,4 +100,42 @@ test('a warp stops before solid cover, a web slows enemies, and a nova hits behi
   run(s,1,{alt:true});assert.ok(p.z<6&&p.z>4)
   const web=duel('web');run(web,1,{fire:true});assert.ok(web.players[1].frost>0)
   const nova=duel('nova',-2);run(nova,1,{fire:true});assert.ok(nova.players[1].vz<0)
+})
+test('a bubble absorbs every pellet on the impact frame before armor, then breaks',()=>{
+  const s=duel('dragon',3),[p,q]=s.players
+  s.gear=[{x:0,y:0,z:-7,type:'bubble'}]
+  q.armor=40
+  run(s,1)
+  assert.ok(q.bubble)
+  const first=run(s,1,{fire:true,aim:true})
+  assert.equal(first.filter(e=>e.type==='shield'&&e.id===1&&e.attacker===0).length,1)
+  assert.ok(!first.some(e=>e.type==='hit'))
+  assert.ok(!q.bubble&&!q.burn&&q.vz>0)
+  assert.equal(q.hp,100);assert.equal(q.armor,40)
+  p.cd=0
+  run(s,1,{fire:true,aim:true})
+  assert.ok(q.hp<100&&q.armor<40)
+})
+test('recall returns a fighter to the spent anchor exactly once and preserves the round',()=>{
+  const s=duel('leech'),[p,q]=s.players
+  s.gear=[{x:0,y:0,z:-3,type:'recall'}]
+  run(s,1)
+  assert.deepEqual(q.recall,{x:0,y:0,z:-3})
+  Object.assign(q,{hp:5,z:-6,burn:2,burner:0,frost:1})
+  const copy=JSON.parse(JSON.stringify(s))
+  const events=run(s,1,{fire:true})
+  assert.deepEqual(events,run(copy,1,{fire:true}))
+  assert.deepEqual(s,copy)
+  assert.ok(events.some(e=>e.type==='recall'&&e.attacker===0&&e.tz===-3&&e.z===-6))
+  assert.ok(!events.some(e=>e.type==='death'))
+  assert.equal(q.z,-3)
+  assert.equal(q.hp,25)
+  assert.ok(q.recalled&&!q.recall&&!q.burn&&!q.frost&&!q.death&&!q.vz)
+  assert.equal(s.phase,'live')
+  assert.equal(p.score,0)
+  p.cd=0;q.hp=1
+  const next=run(s,1,{fire:true})
+  assert.ok(next.some(e=>e.type==='death'&&e.target===1))
+  assert.equal(s.phase,'end')
+  assert.equal(p.score,1)
 })

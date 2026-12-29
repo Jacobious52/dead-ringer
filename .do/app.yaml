@@ -1,0 +1,25 @@
+name: dead-ringer
+region: syd
+ingress:
+  rules:
+    - match:
+        path:
+          prefix: /
+      component:
+        name: game
+services:
+  - name: game
+    github:
+      repo: Jacobious52/dead-ringer
+      branch: main
+      deploy_on_push: false
+    source_dir: /
+    dockerfile_path: Dockerfile
+    http_port: 8080
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    health_check:
+      http_path: /healthz
+      initial_delay_seconds: 5
+      period_seconds: 10
+      timeout_seconds: 3

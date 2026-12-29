@@ -5,7 +5,7 @@ const code=['arena','sim','render'].map(n=>fs.readFileSync(path.join(__dirname,'
 const {Arena,Sim,Graphics}=new Function(code+';return {Arena,Sim,Graphics}')()
 
 test('each arena has four unobstructed openings, accessible pads and a complete finite mesh',()=>{
-  assert.equal(Arena.maps.length,6)
+  assert.equal(Arena.maps.length,4)
   const layouts=new Set()
   for(const [map,world] of Arena.maps.entries()){
     const s=Sim.create(4,{map})
@@ -28,33 +28,32 @@ test('each arena has four unobstructed openings, accessible pads and a complete 
       assert.ok(Math.hypot(spawn.x-p.x,spawn.z-p.z)>7.8)
     }
   }
-  assert.equal(layouts.size,6)
+  assert.equal(layouts.size,4)
 })
 
-test('ice retains speed, lava burns periodically and launch pads carry fighters onto upper decks',()=>{
-  for(const [map,world] of Arena.maps.entries())for(const h of world.hazards){
+test('Afterburn launch pads carry fighters onto upper decks',()=>{
+  const map=3
+  assert.equal(Arena.maps[map].hazards.length,2)
+  for(const h of Arena.maps[map].hazards){
     const s=Sim.create(2,{map}),p=s.players[0]
     Object.assign(p,{x:h.x,z:h.z,y:h.y})
-    if(h.type==='ice'){
-      p.vx=7
-      for(let i=0;i<6;i++)Sim.step(s,[])
-      assert.ok(p.vx>6)
-    }else if(h.type==='lava'){
-      Sim.step(s,[])
-      const first=p.hp
-      assert.ok(first<100&&first>0)
-      Sim.step(s,[])
-      assert.equal(p.hp,first)
-      for(let i=0;i<25;i++)Sim.step(s,[])
-      assert.ok(p.hp<first)
-    }else{
-      assert.equal(h.type,'jump')
-      p.vx=Math.sign(h.x)*8.5
-      p.yaw=Math.sign(h.x)*Math.PI/2
-      for(let i=0;i<48;i++)Sim.step(s,[{forward:1}])
-      assert.ok(p.ground&&p.y>3.5&&p.weapon!=='fists')
-    }
+    assert.equal(h.type,'jump')
+    p.vx=Math.sign(h.x)*8.5
+    p.yaw=Math.sign(h.x)*Math.PI/2
+    for(let i=0;i<48;i++)Sim.step(s,[{forward:1}])
+    assert.ok(p.ground&&p.y>3.5&&p.weapon==='shotgun')
   }
+})
+
+test('Last Train has a walk-through carriage and a separate roof route',()=>{
+  const s=Sim.create(2,{map:1}),p=s.players[0]
+  Object.assign(p,{x:-6,z:9,yaw:Math.PI/2})
+  for(let t=0;t<80;t++)Sim.step(s,[{forward:1}])
+  assert.ok(p.x>4.5&&p.y===0)
+  Object.assign(p,{x:7.6,z:-10,yaw:0,vx:0,vz:0})
+  for(let t=0;t<67;t++)Sim.step(s,[{forward:1}])
+  assert.ok(p.ground&&p.y>3.5)
+  assert.ok(!Sim.visible({x:0,y:1.55,z:0},{x:0,y:5.15,z:0}))
 })
 
 test('changing maps rebuilds static geometry and shadow depth once per switch',()=>{
@@ -79,11 +78,11 @@ test('changing maps rebuilds static geometry and shadow depth once per switch',(
 })
 
 test('large levels keep all spawn pairs out of sight and give each a clear opening run',()=>{
-  for(const map of [4,5]){
+  for(const map of [1,2,3]){
     const s=Sim.create(4,{map})
     assert.ok(Arena.extent>=30)
     assert.ok(s.pickups.length>=18)
-    for(let t=0;t<=60;t++){
+    for(let t=0;t<=48;t++){
       if(t%12===0)for(const a of s.players)for(const b of s.players){
         if(a.id>=b.id)continue
         assert.equal(Sim.visible({...a,y:a.y+a.eye},{...b,y:b.y+b.eye}),false,
@@ -94,7 +93,7 @@ test('large levels keep all spawn pairs out of sight and give each a clear openi
   }
 })
 
-test('walk up to the monorail and both abbey balconies or choose their sheltered tunnels',()=>{
+test('cross the siege bridge or take the sheltered route underneath',()=>{
   function run(map,x,z,yaw,n){
     const s=Sim.create(2,{map}),p=s.players[0]
     Object.assign(p,{x,z,yaw})
@@ -102,13 +101,8 @@ test('walk up to the monorail and both abbey balconies or choose their sheltered
     assert.ok(p.ground&&Math.hypot(x-p.x,z-p.z)>10)
     return p
   }
-  assert.ok(run(4,12,22,Math.PI,82).y>4)
-  assert.equal(run(4,-6,11,Math.PI/2,91).y,0)
-  assert.equal(run(5,20.5,30,Math.PI,101).y,6)
-  assert.equal(run(5,20.5,-7,0,110).weapon,'sword')
-  const roof=run(5,17,23,-Math.PI/2,124)
-  assert.ok(roof.y>3.5&&roof.weapon==='rocket')
-  const tunnel=run(5,-8,23,Math.PI/2,120)
-  assert.ok(tunnel.y===0&&tunnel.weapon==='shotgun')
-  assert.ok(!Sim.visible({x:0,y:1.55,z:23},{x:0,y:5.15,z:23}))
+  assert.ok(run(2,18,-10.8,0,75).y>4.7)
+  const underneath=run(2,17.5,0,-Math.PI/2,123)
+  assert.equal(underneath.y,0)
+  assert.equal(underneath.weapon,'sword')
 })

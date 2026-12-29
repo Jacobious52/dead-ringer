@@ -23,12 +23,13 @@ $('scratch').innerHTML=distress
 let t=0
 function backdrop(){
  const cam={x:-6.2,y:(Arena.index?4.7:3)+.09*sin(t*.45),z:-12.8,yaw:.095+.025*sin(t*.19),pitch:Arena.index?-.085:.145}
- if(Arena.index>=4)Object.assign(cam,{x:-11,y:9.3+.18*sin(t*.45),z:-19,yaw:.32+.045*sin(t*.19),pitch:-.29})
+ const preview=Arena.maps[Arena.index].preview
+ if(preview)Object.assign(cam,preview,{y:preview.y+.09*sin(t*.45),yaw:preview.yaw+.036*sin(t*.19)})
  render(cam,new Graphics.Mesh(),null,t,[],[0,0,0,0],55)
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
-    ctx.fillStyle='rgba('+['255,165,55','144,224,255','255,98,24','255,135,217','75,247,238','170,255,173'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
+    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
     ctx.fillRect(x,y,1+i%3,1+i%4)
  }
 }
@@ -47,10 +48,10 @@ function options(){
  return {mode:$('rules').value,map:$('arena').value,loot:$('loot').value,skill:choice('level')}
 }
 const menuState=()=>{
- const i=$('arena').value==='rotate'?4:Number($('arena').value)||0
+ const i=$('arena').value==='rotate'?1:Number($('arena').value)||0
  Arena.select(i)
  $('mapName').textContent=Arena.maps[Arena.index].name
- $('mapNum').textContent=$('arena').value==='rotate'?'Rotation   /   01 of 06':'Arena   /   0'+(Arena.index+1)
+ $('mapNum').textContent=$('arena').value==='rotate'?'Rotation   /   01 of 04':'Arena   /   0'+(Arena.index+1)
  $('count').parentElement.hidden=netMode||$('rules').value==='teams'
  if(!netMode)$('rule').textContent=($('rules').value==='teams'?'2 vs 2':'Free for all')+'   /   First to 5'
 }
@@ -205,7 +206,7 @@ function start(training=false){
  }else{
     if(range){resetRange();return}
     const opts=options()
-    state=Sim.create(choice('count')+2,{teams:opts.mode==='teams',map:opts.map==='rotate'?4:Number(opts.map)||0,rotate:opts.map==='rotate',wild:opts.loot==='wild',seed:Math.random()*4294967296>>>0})
+    state=Sim.create(choice('count')+2,{teams:opts.mode==='teams',map:opts.map==='rotate'?1:Number(opts.map)||0,rotate:opts.map==='rotate',wild:opts.loot==='wild',seed:Math.random()*4294967296>>>0})
     brains=state.players.map(()=>Bots.create(choice('level')))
     warmup=1.2;resetCamera()
  }
@@ -348,7 +349,7 @@ function tick(){
  if(warmup>0){warmup-=1/60;return}
  const cmd=paused?{yaw,pitch}:commands()
  if(net){net.tick(cmd);return}
- prevPose=state.players.map(({x,y,z,eye})=>({x,y,z,eye}))
+ prevPose=state.players.map(({x,y,z,eye,recalled})=>({x,y,z,eye,recalled}))
  if(range){practice(cmd);return}
  const inputs=brains.map((b,i)=>i===me?cmd:state.phase==='live'?Bots.think(b,state,i,1/60):{})
  const foot=state.players[me].y
@@ -974,6 +975,7 @@ function frame(dt){
  function pose(a){
     if(!prevPose||net||state.phase!=='live'||!a.hp||!p.hp)return a
     const q=prevPose[a.id],blend=clamp(1-acc*60,0,1)
+    if(!q||q.recalled!==a.recalled)return a
     return {...a,x:a.x+(q.x-a.x)*blend,y:a.y+(q.y-a.y)*blend,z:a.z+(q.z-a.z)*blend,eye:a.eye+(q.eye-a.eye)*blend}
  }
  const cameraPose=pose(vp)

@@ -75,6 +75,7 @@ const Ragdoll=(()=>{
  }
 
  function bellContact(p){
+   if(Arena.index!==0)return
    const dx=p.x-Arena.bell.x,dz=p.z-Arena.bell.z
    if(abs(dx)>2.65||abs(dz)>2.65||p.y<1.88||p.y>7.72)return
    const radius=hypot(dx,dz)

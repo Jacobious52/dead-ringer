@@ -166,12 +166,10 @@ const Graphics=(()=>{
    vec3 light=ambient+vec3(1.,.69,.42)*lam*visibility*.91;
    vec3 glow=vec3(0);
    if(pass==0){
-     vec3 lamp=theme==1?vec3(.12,.64,1.):theme==3?vec3(.13,1.,.66):vec3(1.,.34,.07);
+     vec3 lamp=theme==1?vec3(.12,.64,1.):theme==2?vec3(.13,1.,.66):vec3(1.,.34,.07);
      if(theme==1)light*=vec3(.81,.93,1.16);
-     if(theme==2)light*=vec3(.98,.84,.92);
-     if(theme==3)light*=vec3(1.,.92,1.19);
-     if(theme==4){lamp=vec3(.14,.94,1.);light*=vec3(.74,.78,1.09);}
-     if(theme==5){lamp=vec3(.22,1.,.63);light*=vec3(1.07,1.04,.87);}
+     if(theme==2)light*=vec3(1.07,1.04,.87);
+     if(theme==3)light*=vec3(1.,.84,.86);
      float edgeDistance=extent-max(abs(P.x),abs(P.z));
      float corner=max(0.,n.y)*(1.-smoothstep(0.,.75,edgeDistance))*(1.-smoothstep(3.1,4.,P.y));
      light*=1.-.26*corner;
@@ -202,10 +200,8 @@ const Graphics=(()=>{
    }
    if(M==10.)color=K*(.93+.54*sin(time*8.-abs(P.x)*17.));
    float dist=distance(eye,P);
-   vec3 fog=theme==1?vec3(.71,.86,.98):theme==2?vec3(.56,.24,.19):theme==3?vec3(.52,.35,.74):vec3(.43,.44,.53);
-   if(theme==4)fog=vec3(.19,.15,.37);
-   if(theme==5)fog=vec3(.46,.66,.59);
-   color=mix(color,fog,pass==2?0.:min(.85,1.-exp(-(theme>=4?.00013:.00022)*dist*dist)));
+   vec3 fog=theme==1?vec3(.29,.45,.61):theme==2?vec3(.46,.66,.59):theme==3?vec3(.56,.24,.19):vec3(.43,.44,.53);
+   color=mix(color,fog,pass==2?0.:min(.85,1.-exp(-(extent>18.?.00013:.00022)*dist*dist)));
    outColor=vec4(color,1.);
  }`
  const skyV=`#version 300 es
@@ -229,24 +225,11 @@ const Graphics=(()=>{
       col=mix(vec3(.87,.99,1.),vec3(.09,.24,.51),smoothstep(.08,.98,r.y));
       col+=vec3(.7,.84,1.)*smoothstep(.42,.82,cloud)*.6;
       col+=vec3(.86,1.,1.)*(.035/(f+.08)+1.-smoothstep(.058,.06,f));
-    }else if(theme==2){
+    }else if(theme==3){
       col=mix(vec3(.93,.29,.11),vec3(.155,.055,.11),smoothstep(.12,.78,r.y));
       col=mix(col,vec3(.11,.08,.14),.75*smoothstep(.37,.79,cloud));
       col+=vec3(.99,.43,.11)*smoothstep(.76,.9,cloud);
-    }else if(theme==3){
-      col=mix(vec3(.98,.31,.61),vec3(.045,.048,.23),smoothstep(.07,.67,r.y));
-      col+=vec3(.42,.28,.74)*smoothstep(.46,.83,cloud);
-      float sun=distance(r,normalize(vec3(.1,.61,1.)));
-      col+=vec3(.99,.58,.29)*(.031/(sun+.04)+(1.-smoothstep(.183,.185,sun))*smoothstep(-.55,-.42,sin(r.y*173.)));
-      col+=vec3(.72,.88,1.)*pow(hash(floor(uv*197.)),170.)*smoothstep(.48,.85,r.y);
-    }
-    if(theme==4){
-      col=mix(vec3(.46,.12,.38),vec3(.023,.041,.117),smoothstep(.01,.53,r.y));
-      col+=vec3(.17,.29,.48)*smoothstep(.48,.96,cloud);
-      float moon=distance(r,normalize(vec3(-.35,.62,.93)));
-      col+=vec3(.48,.99,1.)*(.046/(moon+.1)+1.-smoothstep(.096,.099,moon));
-      col+=pow(hash(floor(uv*217.)),122.)*smoothstep(.12,.84,r.y);
-    }else if(theme==5){
+    }else if(theme==2){
       col=mix(vec3(1.,.86,.52),vec3(.034,.33,.39),smoothstep(.04,.84,r.y));
       col=mix(col,vec3(1.,.94,.72),.65*smoothstep(.33,.79,cloud));
       col+=vec3(1.,.81,.39)*(.08/(f+.065)+1.-smoothstep(.066,.067,f));

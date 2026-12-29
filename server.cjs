@@ -22,15 +22,31 @@ function command(packet,p){
 }
 
 const buttons=['fire','alt','jump','slide','use','swap'];
+// At most ten ticks (167ms) of target history, scoped to one room and round.
+// Rewind only hitscan targets. Damage, parries, ammunition and motion stay live.
+function poseBuffer(){
+  const history=new Map(),limit=10;
+  return {
+    clear(){history.clear();},
+    record(tick,players){
+      history.set(tick,players.map(({x,y,z,yaw,wall,slide,walk,hp,recalled})=>({x,y,z,yaw,wall,slide,walk,hp,recalled})));
+      history.delete(tick-limit-1);
+    },
+    get(tick,viewTick){
+      if(!Number.isSafeInteger(viewTick)||viewTick<0||viewTick>tick)return;
+      return history.get(Math.max(tick-limit,viewTick));
+    }
+  };
+}
 function createRoom(onEmpty=()=>{},settings={}){
-  const clients=new Map();
+  const clients=new Map(),poses=poseBuffer();
   let state,brains,tick,rematch,epoch=0;
   function restart(){
     state=Sim.create(4,{...settings,seed:settings.wild?randomBytes(4).readUInt32LE():12345});
     if(settings.lobby)state.phase='lobby';
     state.level=settings.level??1;
     brains=state.players.map(()=>Bots.create(state.level));
-    tick=0;rematch=360;epoch++;
+    tick=0;rematch=360;epoch++;poses.clear();poses.record(tick,state.players);
   }
   function send(c){
     if(c.res.writableEnded||c.res.destroyed)return;
@@ -42,7 +58,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     c.stalls=0;
     state.host=clients.keys().next().value;
     state.names=state.players.map(p=>clients.get(p.id)?.name||'');
-    const message={id:c.id,token:c.token,humans:[...clients.keys()],state,epoch,events:c.events,ack:c.ack};
+    const message={id:c.id,token:c.token,humans:[...clients.keys()],state,epoch,tick,events:c.events,ack:c.ack};
     c.res.write('data: '+JSON.stringify(message)+'\n\n');
     c.events=[];
   }
@@ -77,6 +93,8 @@ function createRoom(onEmpty=()=>{},settings={}){
     const previous=c.seq;
     c.seq=seq;c.last=tick;
     c.input=command(input,state.players[c.id]);
+    // Client cannot submit positions or reuse an old frame throughout a burst.
+    c.viewTick=packet.viewTick;
     // Keep a tap for at least one simulation tick when press and release arrive together.
     // Press sequence numbers recover short taps when the release packet wins
     // the race over HTTP or the client has reached its in-flight request cap.
@@ -97,7 +115,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     tick++;
     if(state.phase==='lobby'||state.phase==='countdown'){
       if(state.phase==='countdown'&&(state.time-=DT)<=0){
-        state.phase='live';state.time=90;epoch++;
+        state.phase='live';state.time=90;epoch++;poses.clear();poses.record(tick,state.players);
       }
       if(tick%6===0||state.phase==='live')for(const c of clients.values())send(c);
       return;
@@ -107,16 +125,20 @@ function createRoom(onEmpty=()=>{},settings={}){
       if(!c)return state.phase==='live'?Bots.think(brains[p.id],state,p.id,DT):{};
       c.ack=c.seq;
       const input=tick-c.last>24?empty(p):{...c.input,...c.press};
+      if(Number.isSafeInteger(c.viewTick)&&c.viewTick<=c.last&&c.viewTick>=0){
+        input.hitPoses=poses.get(tick,c.viewTick+tick-c.last-1);
+      }
       c.press={};
       return input;
     });
     const round=state.round;
     const events=Sim.step(state,inputs,DT);
-    if(state.round!==round)epoch++;
+    if(state.round!==round){epoch++;poses.clear();}
+    poses.record(tick,state.players);
     if(state.phase==='over'&&--rematch<=0)restart();
     for(const c of clients.values()){
       if(state.round!==round||tick===0){
-        c.input=empty(state.players[c.id]);
+        c.viewTick=undefined;c.press={};c.input=empty(state.players[c.id]);
         c.events=[];
       }
       c.events.push(...events);
@@ -171,7 +193,7 @@ function handler(room){
         name:(params.get('name')||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,10).toUpperCase(),
         lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
         wild:params.get('loot')==='wild',rotate:params.get('map')==='rotate',
-        map:params.get('map')==='rotate'?4:Math.max(0,clamp(Number(params.get('map')),Arena.maps.length-1)|0),
+        map:params.get('map')==='rotate'?1:Math.max(0,clamp(Number(params.get('map')),Arena.maps.length-1)|0),
         level:['0','1','2'].includes(params.get('skill'))?Number(params.get('skill')):1
       };
       return room.joinRoom(res,code,/^[0-3]$/.test(seat)?Number(seat):undefined,options);
@@ -209,4 +231,4 @@ if(require.main===module){
     },5);
   });
 }
-module.exports={createRoom,createLobby,handler};
+module.exports={createRoom,createLobby,handler,poseBuffer};

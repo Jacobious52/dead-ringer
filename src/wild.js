@@ -1,6 +1,8 @@
 // Client-only weapon presentation. Modifiers, gear and spell contacts are server data.
 const Wild=(()=>{
  const equipment={
+   bubble:{name:'BUBBLE  /  ONE HIT',hint:'BUBBLE   /   BLOCKS THE NEXT HIT',color:'#5bffec'},
+   recall:{name:'RECALL  /  ARMED',hint:'RECALL   /   RETURN HERE ON DEATH',color:'#f19aff'},
    armor:{name:'ARMOUR',hint:'+40 ARMOUR',color:'#60cfff'},
    boots:{name:'SPRINT BOOTS',hint:'SPRINT BOOTS',color:'#92ffa8'},
    jet:{name:'JETPACK',hint:'JETPACK   /   HOLD SPACE',color:'#ffbb39'}
@@ -20,11 +22,23 @@ const Wild=(()=>{
    SFX.play('draw',p.weapon,.62)
    toast(name(p.weapon,p.mod),.82)
  }
- function event(e){
+ function event(e,pan=0,distance=0){
    const local=e.id===me,point=[e.x,e.y,e.z],tint=color(e.weapon,e.mod)
    if(e.type==='gear'&&equipment[e.gear]){
      burst(point,15,equipment[e.gear].color,4)
      if(local)toast(equipment[e.gear].hint,1.7)
+   }
+   if(e.type==='shield'||e.type==='recall'){
+     const warp=e.type==='recall',c=equipment[warp?'recall':'bubble'].color
+     SFX.play(warp?'portal':'crystal',null,local?1:5/(5+distance),local?0:pan)
+     const pulse=at=>{
+       burst(at,18,c,8)
+       spells.push({point:at,end:at,area:true,tint:c,mod:e.type,at:clock,life:.37})
+     }
+     pulse(point)
+     if(warp)pulse([e.tx,e.ty,e.tz])
+     if(local){chill=.52;shock=warp?-8:3;toast(warp?'RECALLED   /   25 HP':'BUBBLE BROKEN',1.3)}
+     else if(e.attacker===me)toast(warp?'RIVAL RECALLED':'SHIELD BROKEN',.9)
    }
    if(e.type==='jet'){
      burst(point,10,'#ffc752',3)
@@ -39,7 +53,20 @@ const Wild=(()=>{
  }
  function item(m,type){
    const c=equipment[type].color
-   if(type==='armor'){
+   if(type==='bubble'){
+     for(let j=0;j<3;j++){
+       const angle=j*PI/3,pt=a=>[sin(a)*cos(angle)*.313,.313*cos(a),sin(a)*sin(angle)*.313]
+       for(let i=0;i<12;i++)m.bar(pt(i*PI/6),pt((i+1)*PI/6),.038,.036,c,4)
+     }
+     m.cyl(0,0,0,.148,.148,.18,6,iron,2)
+     m.cyl(0,0,0,.16,.16,.062,6,c,4)
+   }else if(type==='recall'){
+     for(const s of [-1,1]){
+       m.cyl(0,s*.268,0,.239,.239,.065,8,goldTrim,2)
+       m.cyl(0,s*.119,0,s>0?.026:.176,s>0?.176:.026,.23,8,c,4)
+       m.box(s*.211,0,0,.029,.475,.046,iron,2)
+     }
+   }else if(type==='armor'){
      m.cyl(0,0,0,.194,.327,.43,6,iron,2)
      for(const s of [-1,1]){
        m.box(.257*s,.183,0,.188,.129,.328,goldTrim,2,0,-.2*s)
@@ -111,7 +138,21 @@ const Wild=(()=>{
    }
    for(const q of state.traps||[])trap(g,q)
    for(const p of state.players){
-     if(!p.hp||p.id===me)continue
+     if(!p.hp)continue
+     if(p.recall){
+       const q=p.recall
+       for(let i=0;i<6;i++){
+         const t=i*PI/3+clock
+         g.box(q.x+.49*sin(t),q.y+.039,q.z+.49*cos(t),.38,.041,.065,equipment.recall.color,4,t)
+       }
+     }
+     if(p.id===me)continue
+     if(p.bubble){
+       for(let j=0;j<2;j++){
+         const a=clock*2+j*PI/2,pt=t=>[p.x+.66*sin(t)*cos(a),p.y+p.eye*(.64+.66*cos(t)),p.z+.66*sin(t)*sin(a)]
+         for(let i=0;i<18;i++)if(i%3)g.bar(pt(i*PI/9),pt((i+1)*PI/9),.026,.024,equipment.bubble.color,4)
+       }
+     }
      if(p.jet||p.boots||p.armor>0)g.group([p.x,p.y,p.z],p.yaw,0,0,1,()=>{
        if(p.jet)g.group([0,p.slide?.73:1.2,-.28],0,0,0,.88,()=>{
          g.instance('gear-jet',m=>item(m,'jet'))
@@ -171,6 +212,7 @@ const Wild=(()=>{
    if(p.armor>0)status('ARMOUR +'+Math.ceil(p.armor),p.armor/40,equipment.armor.color)
    if(p.jet)status('SPACE  /  JET',p.fuel??1,equipment.jet.color)
    if(p.boots)status(equipment.boots.name,null,equipment.boots.color)
+   for(const key of ['bubble','recall'])if(p[key])status(equipment[key].name,null,equipment[key].color)
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
    if(p.burn>0)status('BURNING',p.burn/2,'#ff7b47')
  }

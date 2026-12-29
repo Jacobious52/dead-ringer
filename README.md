@@ -14,7 +14,12 @@ Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game
 
 ## Arenas and Wild arsenal
 
-Rotate all six starts with Night Market (64 × 64 m). Take the steps up to the monorail or cut beneath it through neon stalls and covered arcades. Next comes Sunken Abbey (72 × 72 m), where the same cloisters support sniper balconies above and sheltered crypt routes below. The four compact arenas follow. Bell Foundry has the original galleries. Rime Citadel has low-friction ice, Cinder Vault has damaging lava vents and Skybreaker Relay has launch pads to high decks. The overhead bell still triggers a shockwave.
+**Rotate all four** starts at Last Train. Choose a fixed arena to stay there between rounds.
+
+- **Last Train** — Board through the carriage doors, take the elevated crossing or flank through ticketing, maintenance and service tunnels.
+- **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. The chapel, prison, buttery and armoury connect the two levels.
+- **Afterburn** — Ride a launch vent to the catwalk, fight around the reactor or slip into the loading bays and side ducts.
+- **Bell Foundry** — The compact close-quarters arena. Shoot the hanging bell to launch nearby rivals.
 
 Classic keeps the base weapons. Wild deals a different opening weapon to each spawn. Every map includes seven new weapons alongside the 20 possible variants of the original five. Each variant keeps its modifier when swapped or dropped. The HUD describes each equipped effect. In **Firing range** use **1–5** then **M** to cycle variants.
 
@@ -26,7 +31,7 @@ Classic keeps the base weapons. Wild deals a different opening weapon to each sp
 | Bellblade | Phase Blade blinks, Stormcaller throws lightning, Soul Eater heals, Quake Maul erupts on the finisher |
 | Gravity Well | Supernova pushes in all directions, Gossamer lays frost traps, Null Field draws enemies in, Riftwalker teleports |
 
-Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots boost running speed and jetpacks burn fuel while holding Space in midair. Land to refuel. Gear resets each round.
+Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots boost running speed and jetpacks burn fuel while holding Space in midair. Land to refuel. The bubble absorbs one enemy hit including simultaneous pellets. The recall charm returns you to the pickup spot with 25 HP once on lethal damage. Gear resets each round.
 
 ## Controls
 
@@ -112,8 +117,10 @@ Each bot run exercises duels, three-player and four-player matches. Arguments se
 
 The standalone HTML plays locally. Online rooms need the Node server. Use Node 22 or newer. Run `node build.cjs` then `node server.cjs`. Open [multiplayer](http://127.0.0.1:8080/?online) in two windows. For a LAN, set HOST to your LAN address and use that address in both windows.
 
+The Sydney deployment spec in `.do/app.yaml` targets DigitalOcean App Platform with one 512 MB service, manual GitHub deploys and a health check at `/healthz`. Authorize only this private repository. Test two clients and the menu latency before switching invitations.
+
 For the configured Fly.io organization, run `bash Launch-Fly.command` on macOS from the project directory. It installs the official Fly CLI if missing, requests Fly login if needed, checks existing apps, and creates or updates dead-ringer-au-828 in jacob-gonzalez-828. It deploys the Dockerfile to one shared CPU Machine with 512 MB in Singapore, sets HTTPS and idle stop, checks the health endpoint, and opens a fresh invite in Chrome. With Node 22+ installed it also runs a two-client online smoke test before presenting the invite. Running Machines and traffic can incur charges. Stop the Machine from the dashboard when finished or close every game tab and allow autostop to work.
 
 Rooms are stored in memory on one Machine. Keep the instance count at one, including on dashboard deployments. A restart or deployment ends active matches. No database or persistent disk is required. For a manually deployed server, run `node verify-live.cjs https://YOUR-APP.fly.dev` to check that two clients can join, start and observe the same jump. A failed check means the public invite is unverified.
 
-The game uses a 60 Hz authoritative simulation, 20 Hz live snapshots over server-sent events and same-host input requests. Movement is predicted locally. There is no server rewind for latency, account system or persistent ranking. The deployment serves the compiled client and gameplay routes only. NPC grunts and possession are deferred.
+The game uses a 60 Hz authoritative simulation, 20 Hz live snapshots over server-sent events and same-host input requests. Movement is predicted locally. The client replays unacknowledged movement, smooths small corrections and interpolates remote players over 50 ms. For hitscan shots the server checks the on-screen target pose up to 10 ticks (167 ms) back. Projectiles, melee, parries and damage stay on the current tick. There are no player accounts or persistent rankings. The deployment serves the compiled client and gameplay routes only. NPC grunts and possession are deferred.
