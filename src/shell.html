@@ -40,10 +40,9 @@ svg{display:block}
 #lobbyActions button:disabled{background:#253040;color:#a2b0bc;cursor:default}
 #lobbyActions kbd{font:700 12px var(--mono);opacity:.75;color:inherit}
 #inviteFallback{position:absolute;width:100%;top:62px;background:#131f31;color:white}
-#help{position:fixed;background:#060a12bb;display:grid;place-items:center;backdrop-filter:blur(7px)}
-.panel{width:min(90vw,540px);background:#121923f5;border-top:4px solid var(--gold);padding:clamp(16px,3vh,36px);max-height:96vh;overflow:auto;box-shadow:0 20px 60px #0009}
-.panel h2{margin:0 0 2vh;text-transform:uppercase;font:italic 900 clamp(28px,5vh,52px) var(--impact);letter-spacing:.03em}
-.panel .row{height:clamp(30px,5vh,51px)}
+#help{background:#060a124d;display:grid;place-items:center;overflow:auto;padding:2vh 2vw}
+.panel{display:grid;gap:clamp(10px,1.6vh,20px);width:min(100%,886px);min-width:0;margin:auto}
+.panel h2{margin:0;text-transform:uppercase;font:italic 900 clamp(28px,4.8vh,46px) var(--impact);letter-spacing:.03em}
 kbd{font:700 13px var(--mono);color:var(--gold)}
 input{accent-color:var(--gold)}
 .panel p{color:#c7ccd4;font:14px/1.45 Arial,sans-serif;margin:1.6vh 0}
@@ -69,13 +68,13 @@ input{accent-color:var(--gold)}
 #tools{z-index:1}
 @media(max-height:700px){#logo{width:60%}#home{top:50%}#rooms p{display:none}}
 
-.panel{width:min(94vw,880px);background:linear-gradient(130deg,#162130fa,#0c121bfd);border-top:3px solid var(--gold);padding:clamp(18px,3.3vh,36px) clamp(20px,3vw,40px)}
-.panel h2{font-size:clamp(28px,4.8vh,46px);margin-bottom:0}
+.panel header{text-shadow:0 2px 6px #000,0 0 12px #000}
+.columns>div,.instructions{background:linear-gradient(130deg,#162130fa,#0c121bf5);border-top:3px solid var(--gold);padding:clamp(12px,2vh,24px) clamp(14px,2vw,28px);box-shadow:0 12px 32px #0006}
 .panel h3{margin:0 0 12px;color:var(--gold)}
 .panel header,.panel footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .panel header span{font:700 13px var(--mono);color:#b1becc;text-align:right;text-transform:uppercase}
-.columns{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,54px);margin:3vh 0 0}
-.panel .row{border-color:#90aace38;height:clamp(29px,4.45vh,46px);font-size:14px}
+.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.panel .row{border-color:#90aace38;height:auto;min-height:clamp(29px,4.25vh,46px);padding:4px 0;font-size:14px}
 .panel kbd{color:var(--cream);font-size:12px;text-align:right}
 .panel small{display:block;color:#9faebe;margin-top:10px;font:12px var(--mono)}
 .panel input{width:43%;cursor:pointer}
@@ -83,12 +82,19 @@ input{accent-color:var(--gold)}
 .panel input[type=checkbox]:before{content:'';display:block;width:12px;height:12px;border-radius:50%;background:#becbdd;transform:translate(3px,3px)}
 .panel input:checked{background:var(--gold);border-color:var(--gold)}
 .panel input:checked:before{background:#161e28;transform:translate(21px,3px)}
-.panel .brief{border-left:3px solid var(--gold);padding:0 0 0 15px;line-height:1.6;margin:2.5vh 0}
+.instructions{display:flex;align-items:center;justify-content:space-between;gap:18px;border-top:1px solid var(--line)}
+.panel footer{flex-shrink:0}
+.panel .brief{border-left:3px solid var(--gold);padding:0 0 0 15px;line-height:1.5;margin:0}
+/* Leave the slider visible over the arena while dragging. */
+#help:has(#fov:active),#help:has(#fov:active) .columns>div{background:transparent;box-shadow:none;border-color:transparent}
+#help:has(#fov:active) :is(header,.instructions,.columns>div>*:not(:has(#fov))){opacity:0}
+.row:has(#fov:active){background:#0c121bf5;box-shadow:0 0 0 10px #0c121bf5}
 .panel .brief strong{color:var(--cream)}
 .panel #back,.panel #quit{margin:0;width:auto;height:clamp(42px,7vh,62px)}
 .panel #back{padding:0 32px;min-width:42%;font-size:24px}
 .panel #quit{background:transparent;color:#efac97}
-@media(max-width:720px){.columns{grid-template-columns:1fr}.panel header span{font-size:10px}}
+@media(max-width:1120px){.instructions{display:grid;grid-template-columns:1fr}}
+@media(max-width:720px){.columns{grid-template-columns:1fr}.panel footer{flex-wrap:wrap}.panel header span{font-size:10px}}
 @media(max-height:820px){#home #logo{width:65%}#home #rule{margin:1.1vh .8% 1.4vh}#setup .row{height:clamp(29px,5.35vh,43px)}#setup .action{margin-top:1.25vh}#switchMode,#range{margin-top:5px}}
 </style>
 </head>
@@ -150,7 +156,7 @@ input{accent-color:var(--gold)}
 <div class="panel">
 <header><h2 id="panelTitle">Field guide</h2><span id="panelMap"></span></header>
 <div class="columns"><div>
-<h3 class="micro">Quick controls</h3>
+<h3 class="micro">Controls</h3>
 <div id="rangePicker" hidden><label class="row">Range weapon<select id="rangeGun"></select></label><label class="row">Try equipment<select id="rangeKit"><option value="">Choose gear</option><option value="grow">Grow</option><option value="shrink">Shrink</option><option value="shield">Held shield</option><option value="leash">Leash</option><option value="spikes">Spikes</option><option value="stealth">Cloak</option></select></label></div>
 <div class="row">Shield / spike trap<kbd>HOLD R / TAP R</kbd></div>
 <div class="row">Blade lock / possess grunt<kbd>TAP LMB / G</kbd></div>
@@ -164,9 +170,10 @@ input{accent-color:var(--gold)}
 <small>After death, G takes over or releases a grunt.</small>
 <small>Range · L guard drill · Scroll weapons · J jetpack · K gear · M variants · Backspace reset</small>
 </div><div>
-<h3 class="micro">Quick options</h3>
+<h3 class="micro">Options</h3>
 <div class="row">Mouse sensitivity<input id="sense" type="range" aria-label="Mouse sensitivity" min="2" max="30" value="10"></div>
 <div class="row">Aim sensitivity<input id="aimSense" type="range" aria-label="Aim sensitivity" min="25" max="135" value="90"></div>
+<div class="row"><label for="fov">Field of view <span id="fovValue"></span></label><input id="fov" type="range" min="60" max="100" value="78"></div>
 <div class="row">Camera effects<input id="motion" type="range" aria-label="Camera effects" min="0" max="100" value="70"></div>
 <div class="row">Master volume<input id="volume" type="range" aria-label="Volume" min="0" max="100" value="60"></div>
 <div class="row">Arena music<input id="music" type="range" aria-label="Arena music" min="0" max="100" value="28"></div>
@@ -177,8 +184,10 @@ input{accent-color:var(--gold)}
 <label class="row">Dismemberment<input id="breakup" type="checkbox" checked></label>
 <small>Instrumentals created with Suno</small>
 </div></div>
+<div class="instructions">
 <p class="brief"><strong>First to five round wins.</strong> Be the last player or team standing. At the buzzer, most health wins. Ties score nothing.<br><strong>Recall</strong> returns you to the pickup with 25 HP on a lethal hit. <strong>Bubble</strong> absorbs one hit.<br>Walk over your first weapon. Hold Space for jet thrust. Shoot to propel yourself in zero gravity.</p>
 <footer><button id="back" class="action">Back</button><button id="quit" class="small" hidden>Leave match</button></footer></div>
+</div>
 </section>
 <div id="error" hidden></div>
 <script>
