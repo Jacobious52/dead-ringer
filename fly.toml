@@ -1,9 +1,4 @@
-# fly.toml app configuration file generated for dead-ringer-au-828 on 2026-12-29T09:08:19Z
-#
-# See https://docs.fly.io/reference/configuration for information about how to use this file.
-#
-
-app = 'dead-ringer-au-828'
+# Pass the application name with --app at deploy time.
 primary_region = 'sin'
 
 [build]

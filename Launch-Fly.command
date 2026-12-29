@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$HOME/.fly/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-app=dead-ringer-au-828
-org=jacob-gonzalez-828
+app="${FLY_APP:?Set FLY_APP to your app name}"
+org="${FLY_ORG:?Set FLY_ORG to your organization slug}"
 if ! command -v fly >/dev/null; then
   if command -v flyctl >/dev/null; then
     fly() { flyctl "$@"; }

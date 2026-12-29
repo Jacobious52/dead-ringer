@@ -1,0 +1,16 @@
+node_modules/
+outputs/
+work/
+*.log
+.DS_Store
+.env*
+!.env.example
+*.pem
+*.p12
+*.key
+*.local
+*.local.*
+.fly/
+.aws/
+.ssh/
+.codex/

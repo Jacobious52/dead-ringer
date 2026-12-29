@@ -10,7 +10,7 @@ ingress:
 services:
   - name: game
     github:
-      repo: Jacobious52/dead-ringer
+      repo: OWNER/REPOSITORY
       branch: main
       deploy_on_push: false
     source_dir: /
