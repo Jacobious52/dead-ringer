@@ -116,3 +116,13 @@ test('mutations change hit volume, rebounds, fall speed, sprint, blast chains an
  assert.equal(fast.stamina,1);assert.ok(fast.vz>13)
  assert.ok(Math.abs(velocity('rubber',{fire:true}).vz)>Math.abs(velocity(null,{fire:true}).vz))
 })
+
+test('unused human-only seats cannot reopen the draft after all active builds are full',()=>{
+ const s=Sim.create(4,{extras:'draft'})
+ for(const id of [0,1])s.builds[id]=Object.keys(Sim.perks)
+ for(const id of [2,3])s.players[id].absent=true
+ s.phase='end';s.time=0
+ Sim.step(s,[])
+ assert.equal(s.phase,'live')
+ assert.equal(s.round,2)
+})

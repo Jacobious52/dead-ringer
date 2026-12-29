@@ -200,7 +200,8 @@ function createRoom(onEmpty=()=>{},settings={}){
       return;
     }
     tick++;
-    if(state.phase==='lobby'||state.phase==='countdown'||(state.phase==='live'&&state.waitingForPlayers)){
+    const paused=state.waitingForPlayers&&(state.phase==='live'||state.phase==='draft');
+    if(state.phase==='lobby'||state.phase==='countdown'||paused){
       if(state.phase==='countdown'&&(state.time-=DT)<=0){
         state.phase='live';state.time=90;epoch++;poses.clear();poses.record(tick,state.players);
       }

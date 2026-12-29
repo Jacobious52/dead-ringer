@@ -4,7 +4,7 @@ Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/
 
 ## Play with friends
 
-1. Open [the Sydney server](https://dead-ringer-ontrp.ondigitalocean.app/?online) and enter a callsign. Pick Free for all or 2 vs 2, an arena or rotation, bot difficulty and an arsenal. The HTTPS menu generates a room code.
+1. Open [the Sydney server](https://dead-ringer-ontrp.ondigitalocean.app/?online) and enter a callsign. Pick Free for all or 2 vs 2, an arena or rotation, bot difficulty, an arsenal and a Twist. The HTTPS menu generates a room code.
 2. Select **Join room** to claim the host seat. Select **Copy link** or press **I** in the lobby and share the copied link. You can also copy the link from the menu. Friends enter their own names and click **Join room**.
 3. The first person in sets the rules. In 2 vs 2, the first and third seats are Frost, the second and fourth Ember. Teammates share points and are immune to friendly fire. Join in the preferred order.
 4. The host clicks **Start match** or presses **Enter** to start a three-second countdown. With bots enabled, a late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
@@ -16,24 +16,35 @@ Hold **Tab** for the round, wins, kills, deaths and player ping. Press backtick 
 
 Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game server after one warm-up. The in-match latency readout measures acknowledged inputs. Room codes are invitations. Anyone with the link can join an available seat. For a different mode, start another room.
 
+## Match rules
+
+The host sets **Twist** before joining a new room. The invite carries the selection. Local bot matches have the same options.
+
+- **Standard** keeps the usual first-to-five rules without perks or mutations.
+- **Round mutations** applies one shared rule each round. Moonwalk halves gravity, Big Heads enlarges head hitboxes, Last Laugh makes fallen fighters explode, Pinball bounces hitscan shots once, Rubber Bones doubles knockback and Overdrive gives unlimited faster sprinting. Each rule appears once per shuffle. Melee-only and magic-only games skip Pinball.
+- **Roguelike draft** offers up to three perks between rounds. Press **1**, **2** or **3**, or click a card when the pointer is free. The first card locks in automatically after eight seconds. The next round starts early once everyone picks. Each perk lasts until the match ends. A rematch resets all builds.
+- **Draft + mutations** combines both. In a players-only duel, losing an opponent pauses the draft timer and preserves locked picks until play can resume.
+
 ## Arenas and Wild arsenal
+
+Shoot through glass, break crates and doors to open routes, or detonate barrels to hit nearby opponents. Cover resets each round.
 
 **Arena** chooses where you play. **Shuffle all 19** starts on a random arena and visits each one once before reshuffling. **All 19 in order** starts at Last Train. Both move one arena per round and continue through rematches in the same room or local session. A new room starts a new rotation. Choose a named arena to stay there.
 
 **Arsenal** chooses weapons independently. **Wild · Themed weapons** draws from the arena’s signature weapons plus modified classics. **All weapons · Random** draws from the full catalogue on every arena.
 
-- **Last Train** — Board through the carriage doors, take the elevated crossing or flank through ticketing, maintenance and service tunnels.
+- **Last Train** — Watch for the track signal and jump just before the train reaches you. Board through the carriage doors, take the elevated crossing or flank through ticketing, maintenance and service tunnels.
 - **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. The chapel, prison, buttery and armoury connect the two levels.
 - **Afterburn** — Ride a launch vent to the catwalk, fight around the reactor or slip into the loading bays and side ducts.
 - **Frostline** — Cross the viaduct above the ice or slip through the cloisters to a launch pad. Uses the Crownfall soundtrack.
 - **Night Market** — Jump between canopy roofs and ambush opponents from the stalls below. Uses the Last Train soundtrack.
-- **Sunken Choir** — Ride the updrafts to the organ galleries and fight above the flooded nave. Uses the Crownfall soundtrack.
+- **Sunken Choir** — The tide puts out fires and reverses direction. Use updrafts to reach the dry organ galleries. Uses the Crownfall soundtrack.
 - **Switchback** — Cut along the dry riverbed, use directional speed strips or cross the canyon on the high walk. Uses the Bell Foundry soundtrack.
 - **Parallax** — Match the coloured gates to move between heights while keeping momentum. The orrery marks the centre. Uses the Afterburn soundtrack.
 - **Sky Temple** — Rise on updrafts to contest the gilded high routes.
 - **Tomb of the Sun** — Fight over the burning pits of a sandstone tomb.
 - **Hollow House** — Use the mirrors to flank through the haunted mansion.
-- **Starliner** — Ride the thrust tubes between ship decks.
+- **Starliner** — Ride the thrust tubes between ship decks. Take cover behind a bulkhead when the extraction vents sound.
 - **Open Wide** — Skate around oversized dental equipment on slick floors.
 - **Cold Storage** — Use the acceleration strips to cut between server aisles.
 - **Inferno** — Cross the lava pools or ambush from the dark approaches.
@@ -65,6 +76,12 @@ Open **P** in the firing range to choose any weapon or new item. Try these combi
 - The Swap Scroll exchanges positions or blinks on right click. The Winter Staff shatters frozen targets. The Chaos Wand converts enemy missiles to friendly wisps.
 - Grow and Shrink change speed and hitboxes for 12 seconds. Cloak hides your body for up to seven seconds, leaving glints at close range. Firing or taking damage ends it.
 - Hold **R** to raise a 90-durability shield. It blocks from the front and prevents firing. With spike traps equipped instead, tap **R** on solid ground. Traps arm after 0.55 seconds.
+
+### Weapon combinations
+
+- Freeze a rival with the Winter Staff, then switch to a gun or blade. The first qualifying hit breaks the ice for 24 bonus damage and knockback.
+- Fire the Tesla Fork into the rising water in Sunken Choir. Its current reaches nearby enemies standing in the flood. Higher ground keeps you dry.
+- Shoot a Drift Coil field with the Microwave. The burst pushes enemies away, breaks overlapping stasis and sends hostile missiles back with their remaining fuse.
 
 ### New range controls
 
@@ -106,6 +123,7 @@ Aim with your feet planted to brace a heavy shot. Firing in midair pushes you ba
 | --- | --- |
 | Move and look | WASD and mouse |
 | Jump, wall kick | Space. Jump alongside a wall while moving forward to wall-run, then jump again to kick off. |
+| Mantle, rebound | Hold forward and Space at a reachable ledge to pull up. Tap Space again near a rival in midair to kick off them. Steer with the movement keys. |
 | Sprint | Hold Shift while moving forward for 50% extra ground speed (12.75 m/s) for up to 2.5 seconds. Stamina begins refilling after 0.55 seconds of rest and takes 2.5 seconds to refill from empty. If you run out, keep holding Shift to resume at the white mark (35%). Slides, dashes and wall runs use no stamina. |
 | Slide | W + C, double-tap W or double-tap ↑. Steer with movement keys and jump to carry speed. |
 | Side dash / backstep | A, D or S + C, or double-tap A, D, S or the matching arrow. Release and tap again after the bar above health refills. |
@@ -190,7 +208,7 @@ Press **P** to change Arena music and Master volume. Set Arena music to zero to 
 
 ## Development
 
-Use Node 22 or newer. No npm installation is needed. The build concatenates the source modules into a single HTML file. Run these commands from the project root.
+Use Node 22 or newer. Run `npm ci --ignore-scripts` to include WebSocket tests. The standalone build works without dependencies. The build concatenates the source modules into a single HTML file. Run these commands from the project root.
 
 ```sh
 node build.cjs
@@ -212,4 +230,4 @@ For Fly.io, set `FLY_APP` to a unique app name and `FLY_ORG` to your organisatio
 
 Rooms are stored in memory on one Machine. Keep the instance count at one, including on dashboard deployments. A restart or deployment ends active matches. No database or persistent disk is required. For a manually deployed server, run `node verify-live.cjs https://YOUR-APP.fly.dev` to check that two clients can join, start and observe the same jump. A failed check means the public invite is unverified.
 
-The game uses a 60 Hz authoritative simulation, 20 Hz live snapshots and a single WebSocket per player. If the upgrade fails, the browser falls back to server-sent events and credential-free input requests. Check `/healthz` for the connected player count before deployment. Movement is predicted locally. The client replays unacknowledged movement, smooths small corrections and adjusts the remote movement buffer from 50 to 100 ms as packet timing changes. It can extrapolate up to 33 ms through a late update. For hitscan shots the server checks the on-screen target pose up to 10 ticks (167 ms) back. Projectiles, melee, parries and damage stay on the current tick. There are no player accounts or persistent rankings. The deployment serves the compiled client and gameplay routes only.
+The game uses a 60 Hz authoritative simulation, 20 Hz live snapshots and a single WebSocket per player. If the upgrade fails, the browser falls back to server-sent events and credential-free input requests. Check `/healthz` for the connected player count before deployment. Movement is predicted locally. The client replays unacknowledged movement, smooths small corrections and adjusts the remote movement buffer from 50 to 100 ms as packet timing changes. It can extrapolate up to 33 ms through a late update. For hitscan shots the server checks the on-screen target pose up to 15 ticks (250 ms) back. Projectiles, melee, parries and damage stay on the current tick. There are no player accounts or persistent rankings. The deployment serves the compiled client and gameplay routes only.

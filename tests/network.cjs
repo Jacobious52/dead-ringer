@@ -480,3 +480,37 @@ test('mixed lobby drafts use host rules, one vote per player, shared builds and 
   assert.deepEqual(b.state.builds,[[left],[right],[],[]])
   assert.deepEqual(a.state.builds,b.state.builds)
 })
+
+test('a human-only draft holds votes and time across a disconnect and a map change',t=>{
+  const {send,lobby}=harness(t)
+  const join='/events?room=CARDS&lobby=1'
+  const a=send(join+'&skill=off&extras=chaos&map=rotate&loot=wild')
+  const b=send(join)
+  const step=n=>{while(n--)lobby.advance()}
+  const input=(c,seq,data)=>send('/input?room=CARDS',{
+    token:c.packet.token,epoch:c.packet.epoch,round:c.packet.state.round,seq,input:{},...data
+  })
+  input(a,1,{begin:true})
+  for(let i=0;i<6100&&a.packet.state.phase!=='draft';i++)lobby.advance()
+  assert.equal(a.packet.state.phase,'draft')
+  input(a,2,{pick:2})
+  step(6)
+  const {time,offers,mutation,map}=a.packet.state
+  b.close()
+  step(540)
+  assert.equal(a.packet.state.phase,'draft')
+  assert.ok(a.packet.state.waitingForPlayers)
+  assert.equal(a.packet.state.time,time)
+  const back=send(join+'&seat=1')
+  assert.deepEqual(back.packet.state.offers,offers)
+  assert.deepEqual(back.packet.state.votes,[2,-1,-1,-1])
+  input(back,1,{pick:1})
+  step(39)
+  assert.equal(a.packet.state.phase,'live')
+  assert.equal(a.packet.state.round,2)
+  assert.notEqual(a.packet.state.map,map)
+  assert.notEqual(a.packet.state.mutation,mutation)
+  assert.deepEqual(a.packet.state.builds,[[offers[0][2]],[offers[1][1]],[],[]])
+  assert.deepEqual(back.packet.state.builds,a.packet.state.builds)
+  assert.deepEqual(back.packet.state.integrity,a.packet.state.integrity)
+})

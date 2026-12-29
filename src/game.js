@@ -1761,7 +1761,8 @@ function draftScreen(){
  const done=vote>=0||!cards.length,remaining=max(0,s.time),accent=remaining<=2?'#ff8665':gold
  const buttons=cards.map((_,i)=>i+1).join('  /  ')
  const prompt=done?(remaining<=.5?'NEXT ROUND':'WAITING FOR OTHER PLAYERS'):('PRESS  '+buttons+(locked?'':'   OR CLICK A CARD')+'     ·     AUTO-PICK 1 AT TIMEOUT')
- const label='Perk draft. '+(vote>=0?Sim.perks[cards[vote]].name+' locked in. ':cards.map((id,i)=>'Press '+(i+1)+' for '+Sim.perks[id].name+'. '+Sim.perks[id].desc).join(' '))+
+ const waiting=s.waitingForPlayers?'TIMER PAUSED  /  WAITING FOR OPPONENT':''
+ const label='Perk draft. '+(waiting?'Timer paused. Waiting for opponent. ':'')+(vote>=0?Sim.perks[cards[vote]].name+' locked in. ':cards.map((id,i)=>'Press '+(i+1)+' for '+Sim.perks[id].name+'. '+Sim.perks[id].desc).join(' '))+
    (owned.length?' Active perks include '+owned.map(id=>Sim.perks[id].name).join(', '):'')
  if(label!==lastLabel){hud.setAttribute('aria-label',label);lastLabel=label}
  rect(0,0,w,h,'#030916c9')
@@ -1774,7 +1775,7 @@ function draftScreen(){
  cards.forEach((id,i)=>draftCard(id,i,cards.length,vote))
  if(!cards.length)txt('ALL PERKS ACTIVE',0,0,28,gold)
  const connecting=net?.status().phase==='reconnecting'
- txt(connecting?'RECONNECTING…':prompt,0,188,17,gold)
+ txt(connecting?'RECONNECTING…':waiting||prompt,0,188,17,gold)
  rect(-480,220,960,54,'#07111eac')
  txt('PERKS LAST ALL MATCH',-458,247,15,'#bacbdd','left')
  owned.forEach((id,i)=>perkIcon(id,436-48*(owned.length-i-1),247,32))

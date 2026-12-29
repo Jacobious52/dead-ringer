@@ -230,7 +230,7 @@ const Sim = (() => {
   }
   function openDraft(s){
     const keys=Object.keys(perks);
-    if(!s.builds||s.builds.every(b=>b.length===keys.length))return false;
+    if(!s.builds||s.builds.every((b,id)=>s.players[id].absent||b.length===keys.length))return false;
     s.phase='draft';s.time=8;
     s.votes=s.players.map(()=>-1);
     s.offers=s.builds.map(build=>{

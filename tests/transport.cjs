@@ -31,12 +31,12 @@ function harness(t){
     }
   }
   const Online=new Function('location','WebSocket','EventSource','fetch',src+'\nreturn Online')(site,BrowserSocket,assert.fail,assert.fail);
-  async function add(name){
+  async function add(name,options={}){
     const client={events:[]};
     client.net=Online.connect((state,events,id,humans)=>{
       Object.assign(client,{state,id,humans});
       client.events.push(...events);
-    },assert.fail,'WS1',{skill:'off',lobby:1,name});
+    },assert.fail,'WS1',{skill:'off',lobby:1,name,...options});
     clients.push(client);
     client.socket=peers.at(-1);
     await flush();
@@ -89,6 +89,35 @@ test('two real socket clients share snapshots, input, ping and occupancy with no
   assert.equal(a.state.waitingForPlayers,true);
   a.net.close();await flush();
   assert.deepEqual(health(),{humans:0});
+});
+test('WebSocket peers carry their draft into a new arena with fresh cover and mutation',wsTest,async t=>{
+  const {add,play,room}=harness(t);
+  const a=await add('HOST',{extras:'chaos',map:'rotate',loot:'wild'});
+  const b=await add('GUEST',{extras:'standard'});
+  await play(6);
+  assert.equal(b.state.extras,'chaos');
+  a.net.begin();
+  await play(190);
+  assert.equal(a.state.phase,'live');
+  assert.equal(b.state.map,1);
+  const original=a.state.mutation;
+  // Idle until timeout, draining the socket every snapshot.
+  for(let i=0;i<2000&&a.state.phase!=='draft';i++){
+    room.advance();room.advance();room.advance();await flush();
+  }
+  assert.equal(b.state.phase,'draft');
+  const builds=[[a.state.offers[0][1]],[b.state.offers[1][2]],[],[]];
+  a.net.pick(1);b.net.pick(2);
+  await play(42);
+  for(const {state} of [a,b]){
+    assert.equal(state.phase,'live');
+    assert.equal(state.map,2);
+    assert.notEqual(state.mutation,original);
+    assert.deepEqual(state.builds,builds);
+    assert.ok(state.integrity.length&&state.integrity.every(hp=>hp>0));
+    assert.ok(state.cycleTime<1);
+  }
+  assert.equal(a.state.mutation,b.state.mutation);
 });
 test('WebSocket reconnect keeps the original seat and previous match state',wsTest,async t=>{
   const {add,play,health,peers}=harness(t);

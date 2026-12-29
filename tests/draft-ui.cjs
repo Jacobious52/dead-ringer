@@ -43,6 +43,15 @@ test('draft short-circuits combat, confirms one number-key pick and clears held 
  const cmd=commands()
  assert.ok(!cmd.fire&&!cmd.jump)
 })
+test('a paused draft explains why the timer has stopped and keeps the cards available',()=>{
+ const {s,key,frame,labels,elements}=session()
+ s.waitingForPlayers=true
+ frame(.016)
+ assert.ok(labels.includes('TIMER PAUSED  /  WAITING FOR OPPONENT'))
+ assert.match(elements.overlay['aria-label'],/Timer paused.*Press 1/)
+ key('Digit1')
+ assert.equal(s.votes[0],0)
+})
 test('unlocked draft hit testing scales with viewport and centres the last two offers',()=>{
  const {s,key,click,frame,online,sent}=session()
  online();frame(.016)
