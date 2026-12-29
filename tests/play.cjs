@@ -27,7 +27,7 @@ function session(botInput,host){
    draws.push({cam,fov})
  }
  `+src('game')+`
- return {loop,get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
+ return {loop,get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
  const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host',code)(doc,on,tones,draws,assert.ok,botInput,host)
  const press=(code,action='keydown')=>listeners[action]({code,preventDefault:noop})
@@ -261,4 +261,39 @@ test('all seven Wild weapons fire through the range controller, including scope 
    run(90)
    assert.ok(tones.some(a=>a[0]==='shoot'&&a[1]===type),type)
  }
+})
+test('impact frames require contact, decay quickly, and respect the camera effects setting',()=>{
+ for(const [effect,miss] of [[100,false],[0,false],[100,true]]){
+   const {api,run,draws,elements,tap,click}=session()
+   elements.motion.value=String(effect)
+   elements.range.onclick();tap('Digit2');run(16)
+   Object.assign(api.s.players[1],{x:miss?6:0,z:-7.5})
+   click(1);run(2);click(1,false)
+   assert.equal(draws.some(d=>d.cam.contact>.3),!!effect&&!miss)
+   assert.ok(api.s.players[0].vz<0)
+   run(8)
+   assert.equal(draws.at(-1).cam.contact,0)
+ }
+})
+test('impact pause holds only the sword pose then carries through to recovery',()=>{
+ const {api,run,elements,tap,click}=session()
+ elements.range.onclick();tap('Digit5');run(16)
+ const [p,q]=api.s.players
+ p.z=-3.8
+ click(0);run(1);click(0,false)
+ for(let t=0;t<20&&q.hp===100;t++)run(1)
+ assert.ok(q.hp<100)
+ const impact=api.swingTime,elapsed=api.s.elapsed
+ run(2)
+ assert.equal(api.swingTime,impact)
+ assert.ok(api.s.elapsed>elapsed)
+ let maxStep=0,prev=impact
+ for(let t=0;t<22&&p.swing;t++){
+   run(1)
+   if(api.swingTime==null)break
+   maxStep=Math.max(maxStep,api.swingTime-prev)
+   prev=api.swingTime
+ }
+ assert.ok(prev>.38&&maxStep<.031,JSON.stringify({prev,maxStep,impact,weapon:p.weapon}))
+ assert.equal(api.swingTime,undefined)
 })

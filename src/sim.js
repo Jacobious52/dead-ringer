@@ -75,7 +75,10 @@ const Sim = (() => {
   const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
   const eye=p=>point(p,p.eye);
   function fx(events,type,p,at=p,extra) {
-    if(events) events.push({type,id:p.id,weapon:p.weapon,...(p.mod?{mod:p.mod}:{}),...point(at),...extra});
+    if(!events)return;
+    const event={type,id:p.id,weapon:p.weapon,...(p.mod?{mod:p.mod}:{}),...point(at),...extra};
+    events.push(event);
+    return event;
   }
   const sameTeam=(p,q)=>p&&q&&p!==q&&p.team!=null&&p.team===q.team;
   function reset(s) {
@@ -582,6 +585,17 @@ const Sim = (() => {
     p.impulse=max(p.impulse,min(.32,abs(power)*.025));
     if(p.vy>0){p.ground=false; p.airTime=.15;}
   }
+  // Muzzle reaction in m/s. Only planted feet can brace a shot. Aiming during
+  // a jump still tightens spread without costing the player their air boost.
+  function recoil(p,d,shot,hip,braced,air){
+    const airborne=!p.ground;
+    const brace=airborne||p.slideTime||p.dash?0:p.aim;
+    const power=airborne?air:hip+(braced-hip)*brace;
+    Object.assign(shot,{recoil:power,brace,airborne});
+    // Keep shallow downhill shots grounded, but let steep shots launch.
+    const axis=!airborne&&d.y<0?{...d,y:min(0,(d.y+.22)/.78)}:d;
+    kick(p,axis,-power);
+  }
   function ring(s,p,events){
     if(s.bell>0) return;
     s.bell=5;
@@ -794,7 +808,7 @@ const Sim = (() => {
       hurt(p,q,weapon,ice?24:18+22*strength,events,center,'body',{heavy:!ice,mod});
     }
   }
-  function gravity(s,p,d,pull,events){
+  function gravity(s,p,d,pull,events,shot){
     const o=eye(p),range=stats.gravity.range;
     const ray=trace(s,o,d,p.id,range);
     if(ray.bell) ring(s,p,events);
@@ -840,7 +854,7 @@ const Sim = (() => {
       hurt(p,q,'gravity',pull?14:29,events,center,'body',{pull});
     }
     if(!pull){
-      kick(p,d,-5.6);
+      recoil(p,d,shot,7,7,10.5);
       if(!caught)field(ray.at,'push');
     }else if(!caught){
       if(ray.wall&&ray.t>2.1){
@@ -879,7 +893,7 @@ const Sim = (() => {
       fx(events,'shoot',p,o,{alt:secondary,index:cut.index,heavy:!!cut.heavy,counter});
       return;
     }
-    fx(events,'shoot',p,o,{alt:secondary});
+    const shotFx=fx(events,'shoot',p,o,{alt:w==='shotgun'?shots===2:secondary});
     switch(w){
       case 'smg': case 'rifle': case 'sniper': {
         let spread=0;
@@ -893,7 +907,7 @@ const Sim = (() => {
           if(p.burst)p.cd=5/60;
         }else{
           spread=.072*(1-p.aim);
-          kick(p,d,-4);
+          recoil(p,d,shotFx,7.6,2.6,9.8);
         }
         const shot=spread?dir(p.yaw+noise(s)*spread,p.pitch+noise(s)*spread):d;
         fireRay(s,p,shot,info.damage,events,input.hitPoses);
@@ -919,7 +933,8 @@ const Sim = (() => {
         }else fireRay(s,p,d,info.damage,events,input.hitPoses);
         break;
       case 'shotgun': {
-        kick(p,d,shots===2?-13.5:-8);
+        if(shots===2)recoil(p,d,shotFx,14,7,17);
+        else recoil(p,d,shotFx,9,4.5,11.5);
         if(p.mod==='slug'){
           fireRay(s,p,d,shots===2?94:56,events,input.hitPoses);
           break;
@@ -942,9 +957,9 @@ const Sim = (() => {
           const speed=p.mod==='seeker'?24:info.speed;
           s.rockets.push({...o,id:p.id,vx:axis.x*speed,vy:axis.y*speed,vz:axis.z*speed,life:3,mod:p.mod||''});
         }
-        kick(p,d,-4.6);break;
+        recoil(p,d,shotFx,6.8,3.4,8.7);break;
       case 'gravity':
-        gravity(s,p,d,secondary,events);break;
+        gravity(s,p,d,secondary,events,shotFx);break;
     }
   }
   // Resolve wall normals from the same contact point as the swept trace.

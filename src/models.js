@@ -344,7 +344,6 @@ const Models=(()=>{
  // Local space poses. Positive yaw moves the tip to the right; negative pitch raises it.
  const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
  const blend=(a,b,u)=>a.map((v,i)=>v+(b[i]-v)*u)
- const rads=Math.PI/180
  function wrist(g,pos,elbow,twist=0,side=1){
     const a=blend(pos,elbow,.32),b=blend(pos,elbow,.48)
     g.bar(pos,elbow,.109,.105,'#29232a',2)
@@ -360,46 +359,105 @@ const Models=(()=>{
       g.box(-.052*side,.031,-.029,.047,.046,.107,'#754d38',3,0,0,.63)
     })
  }
- function bladePose(s,guard,block){
-    const rest=[.268,-.232,.513,-.13,-.80,-.29]
-    if(!s)return blend(rest,[.238,-.127,.594,-1.19,-.257,-.36],guard)
-    const dir=s.side||1, heavy=s.heavy
-    const t=s.t, f=(t-s.windup)/s.active
-    const u=s.blocked?Math.min(s.stop??.5,f):Math.min(1,f)
-    const wind=heavy?[.12,.14,.529,.03,-1.53,-1.31]:
-      [dir*.348,-.069,.501,dir*1.04,-.69,dir*-.94]
-    const end=heavy?[-.076,-.291,.713,-.20,.458,-1.64]:
-      [-.331*dir,-.211,.54,-dir*1.28,.142,dir*-1.33]
-    if(f<0)return blend(rest,wind,ease(t/s.windup))
-    let pose=blend(wind,end,u)
-    const arc=Math.sin(Math.PI*u)
-    pose[2]+=(heavy?.205:.158)*arc
-    pose[1]+=(heavy?-.032:.028)*arc
-    pose[4]+=(heavy?.36:.212)*arc
-    if(s.blocked){
-      const bounce=ease((f-u)*2.6)
-      pose[2]-=.114*bounce
-      pose[3]+=.35*dir*bounce
-      pose[4]-=.18*bounce
+ // Grip (x,y,z) and wrist (yaw,pitch,roll). Keep the contact interval
+ // bound to the simulation. The hands lead the edge during the windup
+ // and the head carries on moving after the arms begin to slow.
+ const ready=[.268,-.232,.513,-.13,-.80,-.29]
+ const axeReady=[.277,-.216,.556,.062,-.698,-.41]
+ const guardPose=[.238,-.127,.594,-1.19,-.257,-.36]
+ function bladePose(s,guard=0,axe=s?.weapon==='axe'){
+    const rest=axe?axeReady:blend(ready,guardPose,guard)
+    if(!s||s.t>=s.total)return rest
+    const {t,windup,active,total,heavy,counter}=s
+    const side=s.side||1
+    const wind=counter?[.31,-.146,.434,.72,-.31,-.18]:
+      heavy?(axe?[.163,.15,.474,.26,-1.41,-1.34]:[.237,.104,.465,.48,-1.26,-.94]):
+      axe?[.421,-.065,.469,1.23,-.32,-.62]:
+      side===1?[.368,-.062,.457,.98,-.52,-.72]:[-.302,-.055,.471,-.99,-.24,.19]
+    if(t<windup){
+      const u=Math.max(0,t/windup)
+      const pose=blend(rest,wind,ease(u))
+      const load=Math.sin(Math.PI*u)**2
+      pose[0]+=.046*side*load
+      pose[1]-=(heavy?.087:.047)*load
+      pose[2]-=(axe?.064:.039)*load
+      pose[3]-=.126*side*load
+      pose[4]+=(heavy?.248:.164)*load
+      return pose
     }
-    const recover=ease((t-s.windup-s.active-.018)/Math.max(.04,s.total-s.windup-s.active-.018))
-    const r=blend(pose,rest,recover)
-    r[1]-=.105*Math.sin(Math.PI*recover)
-    r[4]-=.37*Math.sin(Math.PI*recover)
+    const end=counter?[-.154,-.18,.695,-.765,.104,.104]:
+      heavy?(axe?[-.096,-.354,.784,-.201,.745,-1.29]:[-.15,-.315,.743,-.42,.572,-.78]):
+      axe?[-.38,-.181,.585,-1.222,.046,-.19]:
+      side===1?[-.315,-.225,.613,-1.054,.258,.043]:[.346,-.154,.59,1.03,.213,-.498]
+    // A guard or wall truncates the arc at the actual collision fraction.
+    const stop=s.blocked?Math.min(1,Math.max(0,s.stop??.5)):1
+    const u=Math.min(stop,(t-windup)/active),a=Math.sin(Math.PI*u)
+    const pose=blend(wind,end,.72*u+.28*ease(u))
+    pose[0]+=(heavy?-.04:counter?-.079:axe?-.019:-.028*side)*a
+    pose[1]+=(heavy?-.022:axe?.018:counter?.015:.051)*a
+    pose[2]+=(counter?.304:axe?.229:.197)*a
+    pose[4]+=(heavy?(axe?.606:.336):counter?.087:axe?.151:side>0?.128:.045)*a
+    pose[5]+=(heavy?-.34:axe?.43:.312*side)*a
+    const after=t-windup-stop*active
+    if(after<=0)return pose
+    const tail=total-windup-stop*active
+    if(s.blocked){
+      const bounce=ease(after/.073)
+      const ring=Math.sin(after*87)*Math.exp(-after*17)
+      pose[0]+=.073*side*bounce
+      pose[1]+=.044*bounce
+      pose[2]-=.096*bounce
+      pose[3]+=side*(.215*bounce+.075*ring)
+      pose[4]-=.166*bounce-.073*ring
+      pose[5]+=.126*ring
+      return blend(pose,rest,ease((after-.054)/(tail-.054)))
+    }
+    // Finish the cut, then roll the wrist below the sight line on the way back.
+    const carry=heavy?(axe?.138:.091):axe?.084:.043
+    const follow=1-(1-Math.min(1,after/carry))**3
+    pose[0]-=(heavy?.021:.053)*side*follow
+    pose[1]-=(heavy?.055:.061)*follow
+    pose[2]-=(heavy?.088:.042)*follow
+    pose[3]-=(heavy?.057:.149)*side*follow
+    pose[4]+=(heavy?.191:.077)*follow
+    pose[5]-=(axe?.221:.134)*side*follow
+    const v=ease((after-carry)/(tail-carry))
+    const r=blend(pose,rest,v),scoop=Math.sin(Math.PI*v)
+    r[1]-=(heavy?.079:.088)*scoop
+    r[2]-=(axe?.112:.074)*scoop
+    r[4]-=(heavy?.23:.31)*scoop
+    r[5]+=side*(axe?.53:.34)*scoop
+    // A diminishing kick as the grip catches the weight at ready.
+    const catchUp=Math.sin(2*Math.PI*v)*scoop
+    r[0]-=.036*catchUp
+    r[4]+=(axe?.196:.118)*catchUp
     return r
  }
- function trail(g,s,mod,axe=false){
-    if(!s||s.t<s.windup||s.t>s.windup+s.active+.062)return
-    // Reconstruct several earlier blade positions. The arc follows the actual swing direction.
-    let prev=null
-    for(let i=0;i<8;i++){
-       let t=Math.min(s.windup+s.active,s.t)-i*.008
-       if(t<s.windup)break
-       const [x,y,z,yaw,pitch,roll]=bladePose({...s,t})
-       const tip=q=>Graphics.add([x,y,z],Graphics.rotate([0,0,q],yaw,pitch,roll))
-       const a=tip((axe?.941:1.19)-i*.04),b=tip((axe?.59:.41)+i*(axe?.014:.061))
-       if(prev&&i<7)g.quad(prev[0],a,b,prev[1],i<2?'#eaffde':axe?tones.axe:Sim.modInfo[mod]?.color|| (i<4?'#64f3b9':'#20b099'),4)
-       prev=[a,b]
+ function trail(g,s,mod,axe,offset,tilt,jolt){
+    if(!s||s.t<=s.windup)return
+    const finish=s.windup+s.active*(s.blocked?s.stop??.5:1)
+    const span=axe?.069:s.counter?.038:.052
+    if(s.t>=finish+span)return
+    // Taper both time and thickness at the end of the arc. Never extend
+    // a trail past a wall or a parry. Use the same sway as the current hand.
+    const stamp=Math.min(s.t,finish),fade=1-ease((s.t-finish)/span)
+    const tail=Math.max(s.windup,s.t-span)
+    const tint=Sim.modInfo[mod]?.color||(axe?tones.axe:'#48e9ad')
+    let previous
+    for(let i=0;i<=7;i++){
+      const u=i/7,t=stamp-(stamp-tail)*u
+      const [x,y,z,ry,rx,rz]=bladePose({...s,t},0,axe)
+      const at=(side,q)=>Graphics.add(Graphics.add([x,y,z],offset),Graphics.rotate([side,0,q],ry,rx-.13*jolt,rz+tilt))
+      // The double axe's cutting surface lies to the side of the shaft.
+      const edge=axe?(s.heavy?.309:-.309):mod==='quake'?-.26:-.043*(s.side||1)
+      const outer=axe?.85:mod==='quake'?1.021:1.218
+      const width=(axe?.194:.342)*(1-.94*u)*fade
+      const a=at(edge,outer),b=at(edge,outer-.135*width),c=at(edge,outer-width)
+      if(previous){
+        g.quad(previous.a,a,b,previous.b,i<4?'#fffcdc':tint,4)
+        g.quad(previous.b,b,c,previous.c,i<3?tint:axe?'#b93824':'#26867b',4)
+      }
+      previous={a,b,c}
     }
  }
  function flashCone(g,w,life,heavy,mod){
@@ -532,16 +590,18 @@ const Models=(()=>{
    const jolt=Math.sin(Math.PI*clash)
    if(w==='fists'){
      const u=swing?Math.min(1,swing.t/(swing.total||.42)):0
-     const reach=ease(u/.27)*(1-ease((u-.32)/.65))
+     const load=ease(u/.114)*(1-ease((u-.114)/.139))
+     const reach=ease((u-.093)/.175)*(1-ease((u-.283)/(swing?.shove?.576:.449)))
      const phase=motion.clock||0
      for(const s of [-1,1]){
        const attack=s===1||swing?.shove?reach:0
        const curl=s===1&&!swing?.shove?ease(u/.14)*(1-ease((u-.48)/.49)):0
        const brace=Math.max(0,s*(motion.wall||0))*(1-attack)
        const open=swing?.shove?attack:0
-       const x=(.278-.191*attack+.042*open+.145*brace)*s+dx
+       const pull=s===1||swing?.shove?load:.46*reach
+       const x=(.278-.191*attack+.042*open+.145*brace+.027*pull)*s+dx
        const y=-.295+dy+.177*attack+.10*brace+.024*s*Math.sin(t)*walk+.007*Math.sin(phase*2.9+s)
-       const z=.537+.27*attack+.043*s*Math.cos(t)*walk+.037*brace
+       const z=.537-.062*pull+.328*attack+.043*s*Math.cos(t)*walk+.037*brace
        hand(g,[x,y,z],s,curl,attack,brace+open,tilt+.034*Math.cos(phase*2.7+s))
      }
    }else if(w==='tome'){
@@ -549,7 +609,8 @@ const Models=(()=>{
    }else if(w==='knife'||w==='bomb'){
      throwing(g,p,motion.clock||0,dx,dy,tilt,age,heavy)
    }else if(w==='sword'||w==='axe'){
-     const [x,y,z,ry,rx,rz]=bladePose(swing,guard,clash)
+     const axe=w==='axe'
+     const [x,y,z,ry,rx,rz]=bladePose(swing,guard,axe)
      const grip=[x+dx,y+dy-jolt*.027,z-jolt*.055]
      g.group(grip,ry,rx-.13*jolt,rz+tilt,1,()=>{
         weapon(g,w,p.mod)
@@ -557,12 +618,16 @@ const Models=(()=>{
         g.box(0,0,-.218,.105,.106,.095,gold,2,0,.785)
         g.box(0,0,-.259,.077,.079,.045,tones.sword,4,0,.785)
      })
-     wrist(g,grip,[.45,-.56,.17],-.33)
-     if(guard>.05||swing?.heavy||w==='axe'){
-       const left=Graphics.add(grip,Graphics.rotate([0,0,-.137],ry,rx,rz))
-       wrist(g,left,[-.28,-.525,.155],.27,-1)
+     const arc=(x-.268)*.21
+     wrist(g,grip,[.45+arc,-.56+.12*(y+.232),.17],-.33+.38*rz)
+     const support=axe?1:swing?.heavy?
+       ease(swing.t/(swing.windup*.57))*(1-ease((swing.t-swing.total+.13)/.13)):guard
+     if(support>.001){
+       const anchor=Graphics.add(grip,Graphics.rotate([0,0,axe?-.162:-.137],ry,rx-.13*jolt,rz+tilt))
+       const left=blend([-.27,-.56,.41],anchor,support)
+       wrist(g,left,[-.28+arc,-.525,.155],.27+.29*rz,-1)
      }
-     trail(g,swing,p.mod,w==='axe')
+     trail(g,swing,p.mod,axe,[dx,dy-jolt*.027,-jolt*.055],tilt,jolt)
    }else{
      const big=w==='rocket'||w==='gravity'
      const mag=w==='pistol', shot=w==='shotgun',pump=shot?Math.sin(Math.PI*ease((age-.19)/.41)):0
@@ -667,7 +732,7 @@ const Models=(()=>{
          b(.11*s,1.2,.46,.171,.183,.19,leather)
        }
        if(p.weapon==='sword'||p.weapon==='axe'){
-         const [x,y,z,ry,rx,rz]=bladePose(p.swing,p.guard?1:0,0)
+         const [x,y,z,ry,rx,rz]=bladePose(p.swing,p.guard?1:0,p.weapon==='axe')
          const loc=[x*.6,1.4+y,z*.9]
          g.bar([.29,1.01,.21],loc,.148,.15,iron,2)
          g.group(loc,ry,rx,rz,1.22,()=>weapon(g,p.weapon,p.mod))

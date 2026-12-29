@@ -115,7 +115,7 @@ const Graphics=(()=>{
  uniform vec3 eye;
  uniform highp sampler2DShadow shadow;
  uniform vec4 lights[12],flash,feet[4];
- uniform float time,extent;
+ uniform float time,extent,contact;
  uniform highp int pass,theme;
  out vec4 outColor;
  ${noise}
@@ -202,6 +202,13 @@ const Graphics=(()=>{
    float dist=distance(eye,P);
    vec3 fog=theme==1?vec3(.29,.45,.61):theme==2?vec3(.46,.66,.59):theme==3?vec3(.56,.24,.19):vec3(.43,.44,.53);
    color=mix(color,fog,pass==2?0.:min(.85,1.-exp(-(extent>18.?.00013:.00022)*dist*dist)));
+   // A short two-tone exposure on major confirmed hits. Keep the reticle
+   // and HUD in their own pass, untouched by the contrast change.
+   if(contact>0.){
+     float luma=dot(color,vec3(.2126,.7152,.0722));
+     vec3 ink=mix(vec3(.034,.021,.073),vec3(1.,.87,.63),smoothstep(.4,.69,luma));
+     color=mix(color,ink,contact*(pass==2?.52:.84));
+   }
    outColor=vec4(color,1.);
  }`
  const skyV=`#version 300 es
@@ -311,6 +318,7 @@ const Graphics=(()=>{
      camera(sky,cam,fov);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3)
      gl.enable(gl.DEPTH_TEST);camera(main,cam,fov)
      gl.uniform1i(loc(main,'pass'),0)
+     gl.uniform1f(loc(main,'contact'),cam.contact||0)
      gl.uniform4fv(loc(main,'flash'),flash)
      gl.uniform4fv(loc(main,'feet[0]'),Array.from({length:4},(_,i)=>players[i]?[players[i].x,players[i].y,players[i].z,1]:[0,0,0,0]).flat())
      arena.draw();actors.load(entities);actors.draw()

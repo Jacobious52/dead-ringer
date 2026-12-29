@@ -173,6 +173,7 @@ let dislodged=false,range=false,mode=0,respawn=0,rangeKills=0,chosen='pistol',co
 const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper']
 const reaction=()=>({age:3,roll:0,raise:0,tilt:0,ads:0,guard:0,clash:0,heavy:false,swing:null})
 let motion=reaction(),react=[],punch=0,sideKick=0,impulseY=0,impulseX=0,lean=0,vertical=0,shakeRoll=0,stair=0,arcDir=0,arcTime=0,marks=[],fall=[],timeAimed=0
+let contact=null,recoilRate=30
 let wallLean=0,wallPulse=0,glide=0,burstFov=0
 const smooth=n=>n*n*(3-2*n)
 const adsFov={pistol:48,shotgun:55,rocket:44,smg:57,rifle:41,sniper:17}
@@ -181,6 +182,7 @@ function clearMotion(){
  motion=reaction();punch=sideKick=impulseY=impulseX=lean=vertical=shakeRoll=stair=arcDir=arcTime=timeAimed=0
  waves=[];shock=heat=chill=0
  wallLean=wallPulse=glide=burstFov=0
+ contact=null;recoilRate=30
  confirmation=null;flashes=[];react=[];marks=[];fall=[]
 }
 function resetCamera(){
@@ -217,7 +219,7 @@ function equipRange(type){
  const p=state.players[0]
  chosen=type
  Object.assign(p,{weapon:type,burst:0,mod:'',backupMod:'',ammo:Sim.stats[type].ammo,backup:'fists',backupAmmo:-1,swing:null,cd:.13,buffer:0,combo:0,aim:0,guard:false,counter:0})
- motion=reaction();kick=0;switching=1;impact=0;SFX.play('draw',type,.6)
+ motion=reaction();kick=0;switching=1;impact=0;contact=null;SFX.play('draw',type,.6)
 }
 function resetRange(){
  dislodged=false
@@ -369,8 +371,60 @@ function burst(pos,count,color,speed){
 // Short held poses and view impulses are client-side only. The world keeps running.
 function freezeBlade(p,seconds){
  if(!p.swing)return
- motion.swing={...p.swing}
+ const a=p.swing
+ // A 20 Hz snapshot can be several frames past contact. Hold the blade at
+ // the actual stop on blocks, then resume the arc without skipping a pose.
+ const t=min(a.t,a.windup+a.active*(a.blocked?a.stop:.65))
+ motion.swing={...a,t}
  impact=max(impact,seconds)
+}
+function advanceSwing(vp,dt){
+ const a=vp.swing,b=motion.swing
+ if(!a||!b||a.weapon!==b.weapon||a.index!==b.index||a.counter!==b.counter||a.t<b.t-.09||vp.weapon!==b.weapon){
+   motion.swing=a?{...a}:null
+   return
+ }
+ if(impact>0)return
+ // Bound extrapolation to one snapshot. Pay back the brief hit pause
+ // over recovery rather than jumping to the newest network frame.
+ const elapsed=min(a.t+(net ? .05 : 0),b.t+dt*(1+clamp((a.t-b.t-dt)*10,-.28,.72)))
+ motion.swing={...a,t:min(a.total,elapsed)}
+}
+function accent(power,point,cool=false){
+ if(contact&&clock-contact.at<.19)return
+ contact={power,point,cool,at:clock}
+ shake=max(shake,.024*power)
+}
+function contactFrame(cam,fov,force){
+ if(!contact||!force)return 0
+ const elapsed=clock-contact.at
+ if(elapsed>.135){contact=null;return 0}
+ const {point,power}=contact
+ contact.x=null
+ const d=Graphics.sub(point,[cam.x,cam.y,cam.z])
+ const project=v=>Graphics.rotate(v,cam.yaw,-cam.pitch,cam.roll).reduce((n,x,i)=>n+x*d[i],0)
+ const depth=project([0,0,1])
+ if(depth<=.05)return 0
+ const size=h*.5/Math.tan(fov*PI/360)/depth
+ const x=w*.5+size*project([1,0,0]),y=h*.5-size*project([0,1,0])
+ if(x<0||x>w||y<0||y>h)return 0
+ Object.assign(contact,{x,y})
+ return power*force*(1-smooth(clamp((elapsed-.019)/.048,0,1)))
+}
+function drawContact(){
+ if(!contact||contact.x==null)return
+ const u=clamp((clock-contact.at)/.135,0,1),amp=contact.power*(+$('motion').value/100)
+ if(u>=1||!amp)return
+ ctx.save();ctx.translate(contact.x,contact.y)
+ ctx.globalAlpha=amp*(1-u)**2
+ // Broken, tapered rays around the contact point leave the reticle clear.
+ for(let i=0;i<13;i++){
+   ctx.rotate(2*PI/13+.093*sin(i*43))
+   const r=h*(.034+.088*u),end=r+h*(.033+.071*(i*7%13)/13)*(1-u)
+   ctx.fillStyle=i%3?'#fffae9':contact.cool?'#65eaff':'#ff8932'
+   ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(end,1);ctx.lineTo(r+4,2+i%4);ctx.fill()
+ }
+ ctx.restore()
 }
 // Each local tick or server snapshot contains every pellet of a shot.
 // Count only damage the simulation awarded, including overkill clamping.
@@ -381,6 +435,7 @@ function recordHit(hits,e,head){
    h={target,weapon,damage:0,kill:false,headshot:false,at:clock}
    hits.set(target,h)
  }
+ h.hard||=!!(e.heavy||e.direct||e.counter||e.slam)
  h.damage+=e.damage
  if(!h.zone||head||(!h.headshot&&zone==='body')){
    h.zone=zone;h.headshot=head
@@ -395,6 +450,11 @@ function confirmHits(hits){
  // One audible cue even when a blast catches several fighters.
  const rows=[...hits.values()].sort((a,b)=>b.kill-a.kill||b.headshot-a.headshot||b.damage-a.damage)
  const h=rows[0]
+ if(h.kill||h.hard||h.damage>=48||h.weapon==='sword'&&h.damage>=35){
+   const weight=h.kill?1:h.hard?.89:clamp(h.damage/100,.48,.85)
+   accent(weight,h.point,h.weapon==='gravity'||h.weapon==='tome')
+   if(h.weapon==='shotgun'||h.weapon==='sniper')impact=max(impact,.038*weight)
+ }
  confirmation={at:clock,rows,duration:range?1.08:h.kill?.88:.64}
  SFX.play('confirm',h.weapon,1,0,{local:true,damage:h.damage,headshot:h.headshot,kill:h.kill})
  for(const row of rows){
@@ -469,15 +529,21 @@ function events(list){
      if(local){
        motion.age=0;motion.heavy=!!e.alt;motion.roll=(Math.random()-.5)*1.35
        if(!melee){
-         const power=({smg:.24,rifle:.48,sniper:2.45,bomb:.59,knife:.29,tome:e.alt?-1.45:-.9,pistol:.72,shotgun:e.alt?2:1.47,rocket:1.76,gravity:e.alt?-.55:.98}[weapon]||1)*(1-.42*motion.ads)
+         const power=({smg:.24,rifle:.48,sniper:2.61,bomb:.59,knife:.29,tome:e.alt?-1.45:-.9,pistol:.72,shotgun:e.alt?2.46:1.84,rocket:2.08,gravity:e.alt?-.55:1.35}[weapon]||1)*(1-.42*(e.brace??motion.ads))*(e.airborne?1.12:1)
+         recoilRate=e.recoil?(weapon==='sniper'?24:weapon==='rocket'?21:26):30
          // Integrate an angular spring. The shot and camera use the same axis.
          impulseY+=3.43*power;impulseX+=1.04*motion.roll*power
-         shakeRoll+=.024*motion.roll*power;shake=.011*abs(power)
-         if(weapon==='rocket')shock=4
+         shakeRoll+=.024*motion.roll*power;shake=max(shake,.011*abs(power))
+         if(e.recoil){
+           dip=max(dip,min(.085,e.recoil*.005))
+           shakeRoll+=.012*power*(motion.roll>0?1:-1)
+         }
+         if(weapon==='shotgun')shock=e.alt?6:3.6
+         if(weapon==='rocket')shock=5.4
          if(weapon==='sniper')shock=2.6
          if(weapon==='tome'){chill=.42;shock=e.alt?-6:-2}
          if(weapon==='gravity')shock=e.alt?-3:4
-         kick=1
+         kick=e.recoil?1+min(.16,e.recoil*.012):1
          if(p.ammo===0)SFX.play('empty',weapon,.45)
        }
      }
@@ -525,7 +591,7 @@ function events(list){
      }
      if(local&&target!==me){
        recordHit(hits,e,head)
-       if(blade)freezeBlade(p,e.heavy?.1:.056)
+       if(blade)freezeBlade(p,e.heavy?.075:.041)
        else impact=max(impact,head?.04:.016)
      }
    }
@@ -543,7 +609,8 @@ function events(list){
    if(type==='parry'||type==='guard'){
      if(particles.length<105)burst([x,y,z],19,'#fff4b0',7)
      if(local||target===me){
-       shake=.027;motion.clash=1;freezeBlade(p,.07)
+       accent(type==='parry'?.95:.63,[x,y,z],true)
+       shake=.027;motion.clash=1;freezeBlade(p,.055)
        toast(type==='parry'?target===me?'PARRY   /   COUNTER NOW':'PARRIED':e.clash?'CLASH':'BLOCKED',.53)
      }
    }
@@ -768,6 +835,7 @@ function display(p,vp){
  const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+state.players.map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+p.hp+' health. '+Wild.name(p.weapon,p.mod)+(p.ammo>=0?', '+p.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+state.players[1].hp:'')+(watching?' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
  if(label+pingLabel!==lastLabel){lastLabel=label+pingLabel;hud.setAttribute('aria-label',lastLabel)}
  ctx.clearRect(0,0,w,h)
+ drawContact()
  const scale=clamp(min(w/1190,h/760),.65,1.75),W=w/scale,H=h/scale,X=W/2,Y=H/2
  ctx.save();ctx.scale(scale,scale)
  const fade=ctx.createRadialGradient(X,Y,H*.35,X,Y,hypot(X,Y))
@@ -780,7 +848,7 @@ function display(p,vp){
    edge.addColorStop(1,heat>chill?'#ff8025':'#70ecff')
    ctx.globalAlpha=.76*max(heat,chill);rect(0,0,W,H,edge);ctx.globalAlpha=1
  }
- if(lastHit?.kill&&clock-confirmation.at<.053)rect(0,0,W,H,'#ffba5a22')
+
  if(!watching&&(state.phase==='live'||range)){
    ctx.save();ctx.translate(X,Y)
    if(arcTime>0){
@@ -907,7 +975,7 @@ function display(p,vp){
 }
 function spring(dt){
    // Exact damped return, independent of display refresh. Aiming remains under direct mouse control.
-   const k=30,decay=Math.exp(-k*dt)
+   const k=recoilRate,decay=Math.exp(-k*dt)
    let a=impulseY+k*punch,b=impulseX+k*sideKick
    punch=(punch+dt*a)*decay;impulseY=(impulseY-k*a*dt)*decay
    sideKick=(sideKick+dt*b)*decay;impulseX=(impulseX-k*b*dt)*decay
@@ -1005,7 +1073,7 @@ function frame(dt){
  motion.raise=vertical+clamp(-vp.vy*.0031,-.038,.042)+force*(-dip*.48+back*.049-glide*.056+wallPulse*.021+glide*.005*sin(clock*93))
  motion.tilt=-look*1.62+force*(sideways*.005+side*rush*.19-wallLean*.145+glide*.36)
  motion.clash=max(0,motion.clash-dt*5)
- if(impact<=0||!motion.swing)motion.swing=vp.swing?{...vp.swing}:null
+ advanceSwing(vp,dt)
  const cam={x:cameraPose.x,y:cameraPose.y+cameraPose.eye+(.018*walk*sin(stepPhase*2)*(1-aimed)-dip+wallPulse*.046+glide*.008*sin(clock*96)-back*.065)*force-stair,z:cameraPose.z,
    yaw:(vp===p?yaw+sideKick:vp.yaw),pitch:(vp===p?pitch+punch:vp.pitch),roll:force*(lean+shakeRoll+shake*sin(clock*155))}
  const g=new Graphics.Mesh()
@@ -1040,10 +1108,12 @@ function frame(dt){
  effects(g,cam,dt)
  const gun=vp.hp?Models.view(vp,stepPhase,walk,kick,switching,look,motion):null
  const fov=74+min(13,max(0,speed-8)*.65+burstFov)*force
- render(cam,g,gun,t,shadows,flash,watching?72:shock*force+fov+((adsFov[vp.weapon]||74)-fov)*aimed,64-4*aimed)
+ const viewAngle=watching?72:shock*force+fov+((adsFov[vp.weapon]||74)-fov)*aimed
+ cam.contact=contactFrame(cam,viewAngle,force)
+ render(cam,g,gun,t,shadows,flash,viewAngle,64-4*aimed)
  display(p,vp)
  impact=max(0,impact-dt)
- if(!impact)kick*=Math.exp(-dt*19)
+ if(!impact)kick*=Math.exp(-dt*(recoilRate<30?14:19))
  motion.age+=dt
  arcTime=max(0,arcTime-dt);shakeRoll*=Math.exp(-dt*16);vertical*=Math.exp(-dt*15);stair*=Math.exp(-dt*22)
  shock*=Math.exp(-dt*12);heat*=Math.exp(-dt*8);chill*=Math.exp(-dt*9)

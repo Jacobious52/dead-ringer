@@ -33,6 +33,10 @@ Classic keeps the base weapons. Wild deals a different opening weapon to each sp
 
 Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots boost running speed and jetpacks burn fuel while holding Space in midair. Land to refuel. The bubble absorbs one enemy hit including simultaneous pellets. The recall charm returns you to the pickup spot with 25 HP once on lethal damage. Gear resets each round.
 
+## Heavy weapons and melee
+
+Aim with your feet planted to brace a heavy shot. Firing in midair pushes you back harder. Try jumping and firing both barrels at the ground with V to reach a ledge. Striking an opponent briefly holds the blade at contact, then carries the cut through. A parry or wall stops the cut short. The Camera effects slider controls the impact contrast and streaks. Set it to zero to disable them.
+
 ## Controls
 
 | Action | Input |
@@ -42,7 +46,7 @@ Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots 
 | Slide | W + Shift or C. Steer with movement keys and jump to carry speed. |
 | Side dash / backstep | A, D or S + Shift or C. Release and tap again after the bar above health refills. |
 | Attack | Left mouse or F |
-| Aim down sights | Hold right mouse or X with the Magnum, Double Barrel or Hellfire |
+| Aim down sights | Hold right mouse or X with the Magnum, Double Barrel, Hellfire, SMG, rifle or Longshot |
 | Guard, pull or shove | Hold right mouse or X with the Bellblade, Gravity Well or gauntlets |
 | Fire both barrels | Middle mouse or V |
 | Pick up | Walk through the first weapon. Press E close to subsequent weapons. |
