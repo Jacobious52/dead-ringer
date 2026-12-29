@@ -570,7 +570,7 @@ test('sprint is separate from slide, hints can be hidden and P toggles options',
  elements.range.onclick();press('KeyW');press('ShiftLeft');run(20)
  const p=api.s.players[0]
  assert.ok(p.sprinting&&!p.slide)
- assert.ok(p.stamina<1&&labels.includes('SPRINT'))
+ assert.ok(p.stamina<1&&!labels.includes('SPRINT'))
  assert.match(api.label,/Sprinting/)
  const before=p.stamina
  tap('KeyP');assert.ok(api.paused)
@@ -588,9 +588,9 @@ test('stamina is visible while winded and clears on a full refill, even with hin
  elements.range.onclick()
  Object.assign(api.s.players[0],{winded:true,stamina:0,sprintDelay:.55})
  run(3);assert.ok(labels.includes('WINDED'));assert.match(api.label,/Winded/)
- labels.length=0;run(95);assert.ok(labels.includes('STAMINA'))
+ labels.length=0;run(95);assert.match(api.label,/Stamina/)
  run(93);labels.length=0;run(2)
- assert.ok(!labels.includes('STAMINA'));assert.doesNotMatch(api.label,/Stamina/)
+ assert.doesNotMatch(api.label,/Stamina/)
 })
 test('both carried weapons are visible and switch places with Q',()=>{
  const {api,run,tap,elements,labels}=botMatch(()=>({}))
@@ -598,8 +598,11 @@ test('both carried weapons are visible and switch places with Q',()=>{
  const p=api.s.players[0]
  Object.assign(p,{weapon:'rifle',ammo:20,backup:'knife',backupAmmo:5})
  run(2)
- for(const s of ['OVERLOAD AR','THROWING KNIVES','2 OF 2'])assert.ok(labels.includes(s))
- tap('KeyQ');run(3);assert.equal(p.weapon,'knife');assert.equal(p.backup,'rifle')
+ for(const s of ['OVERLOAD AR',20])assert.ok(labels.includes(s))
+ // The reserve weapon is an unlabelled silhouette.
+ assert.ok(!labels.includes('THROWING KNIVES')&&!labels.includes('2 OF 2'))
+ labels.length=0;tap('KeyQ');run(3);assert.equal(p.weapon,'knife');assert.equal(p.backup,'rifle')
+ assert.ok(labels.includes('THROWING KNIVES'))
  api.s.time=.01;p.hp=99;run(3)
  assert.ok(labels.includes('TIME UP  /  MOST HEALTH'))
 })
@@ -764,13 +767,14 @@ test('a possessed swipe starts on input and is never restarted by network snapsh
  }
  assert.equal(tones.filter(a=>a[0]==='slash').length,1)
 })
-test('leash status distinguishes armed, reeling and being pulled even without hints',()=>{
+test('owned leash is a textless gear icon; being pulled still shows a status even without hints',()=>{
  const {api,labels,elements,run,click}=session()
  elements.range.onclick();run(13)
  elements.rangeKit.value='leash';elements.rangeKit.onchange();run(2)
- assert.ok(labels.includes('LEASH / NEXT HIT PULLS'))
+ assert.ok(api.s.players[0].leash)
  click(0);run(2);click(0,false)
- assert.ok(labels.includes('REELING IN'))
+ assert.ok(api.s.players[0].tether)
+ assert.ok(!labels.some(x=>/LEASH \/|REELING/.test(x)))
  api.s.players[1].tether={id:0,life:2}
  run(2)
  assert.ok(labels.includes('LEASHED'))
