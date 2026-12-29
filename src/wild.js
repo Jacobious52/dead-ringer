@@ -606,26 +606,68 @@ const Wild=(()=>{
      })
    }
  }
- function hud(p,W,H,X,Y,hints=true){
+ // Owned gear, as [glyph, fraction left, colour, active, short label].
+ function gearList(p){
+   const list=[],add=(glyph,amount,c,active=false,label=glyph)=>list.push([glyph,clamp(amount??1,0,1),c,active,label])
+   if(p.jet)add('JET',p.fuel??1,p.glide?'#b9e5ff':equipment.jet.color,!!(p.thrust||p.glide),p.glide?'GLIDE':'JET')
+   if(p.shield)add('SHIELD',p.shield/90,equipment.shield.color,!!p.shieldUp,p.shieldUp?'BLOCK':'SHIELD')
+   if(p.armor>0)add('ARMOUR',p.armor/40,equipment.armor.color)
+   if(p.spikes)add('SPIKES',p.spikes/2,equipment.spikes.color,false,'SPIKE×'+p.spikes)
+   if(p.tether)add('LEASH',p.tether.life/3.6,equipment.leash.color,true,'REEL')
+   else if(p.leash)add('LEASH',1,equipment.leash.color)
+   for(const [type,glyph] of [['grow','GIANT'],['shrink','MINI'],['stealth','CLOAK']])
+     if(p[type])add(glyph,p[type]/(type==='stealth'?7:12),equipment[type].color)
+   if(p.boots)add('SPRINT',1,equipment.boots.color,false,'BOOTS')
+   for(const key of ['bubble','recall'])if(p[key])add(key.toUpperCase(),1,equipment[key].color)
+   for(const key of ['mirror','ember','dynamo'])if(p[key]){
+     const active=key==='dynamo'&&!p.ground||key==='ember'&&p.hotStride>0
+     add(key.toUpperCase(),key==='ember'&&active?p.hotStride/1.7:1,equipment[key].color,active,key==='ember'?'CINDER':key.toUpperCase())
+   }
+   return list
+ }
+ const tile='#090f1966'
+ // Gear tiles above the health panel, each with a tiny name underneath.
+ // The lit part of each glyph rises from the bottom with what's left; the
+ // rest stays faint. Returns the y above the row so callers can keep stacking.
+ function gear(p,bottom){
+   if(!p.hp||p.grunt)return bottom
+   const list=gearList(p),size=26,top=bottom-12-size
+   if(!list.length)return bottom
+   list.forEach(([key,amount,c,active,label],i)=>{
+     const x=32+i*(size+12),level=top+size*(1-amount)
+     rect(x,top,size,size,tile)
+     rect(x,level,size,size*amount,c+'2e')
+     txt(label,x+size/2,bottom-4,9,c)
+     if(typeof ctx==='undefined')return
+     const glyph=statusIcons[key]
+     ctx.save();ctx.lineWidth=2;ctx.strokeStyle=c
+     if(active){ctx.globalAlpha=.6+.4*sin(clock*9);ctx.strokeRect(x+1,top+1,size-2,size-2)}
+     ctx.translate(x+size/2,top+size/2);ctx.scale(.95,.95)
+     ctx.globalAlpha=.28;ctx.stroke(glyph)
+     ctx.beginPath();ctx.rect(-size,(level-top-size/2)/.95,size*2,size*2);ctx.clip()
+     ctx.globalAlpha=1;ctx.stroke(glyph)
+     ctx.restore()
+   })
+   return top-6
+ }
+ function hud(p,W,H,X,Y,hints=true,top=H-150){
    if(!p.hp)return
    const mod=Sim.modInfo[p.mod]
-   if(mod&&hints)txt(mod.desc.toUpperCase(),W-36,H-31,12,mod.color,'right')
-   let y=H-146
+   if(mod&&hints)txt(mod.desc.toUpperCase(),W-36,H-10,11,mod.color,'right')
+   // Short-lived conditions: compact chips, stacked upward from top.
+   let y=top
    function status(label,amount,c,key){
-     rect(32,y,208,24,dark)
-     rect(32,y,3,24,c)
+     const width=34+label.length*6.8
+     rect(32,y-20,width,20,tile)
      if(typeof ctx!=='undefined'){
-       ctx.save();ctx.translate(48,y+12);ctx.scale(.85,.85);ctx.strokeStyle=c;ctx.lineWidth=2
+       ctx.save();ctx.translate(44,y-10);ctx.scale(.62,.62);ctx.strokeStyle=c;ctx.lineWidth=2.6
        const glyph=statusIcons[key||label.split(' ')[0]]
        if(glyph)ctx.stroke(glyph)
        ctx.restore()
      }
-     txt(label,64,y+12,11,c,'left')
-     if(amount!=null){
-       rect(151,y+9,78,6,'#434952')
-       rect(151,y+9,78*clamp(amount,0,1),6,c)
-     }
-     y-=28
+     txt(label,56,y-10,11,c,'left')
+     if(amount!=null)rect(32,y-2,width*clamp(amount,0,1),2,c)
+     y-=24
    }
    if(reaction&&clock-reaction.at<1.1){
      const [label,c,glyph]=reaction.data
@@ -640,33 +682,10 @@ const Wild=(()=>{
    if(p.drawTime>0)status(p.grapple?'GRAPPLING':'PULLED',null,'#c59bff','PULL')
    if(p.ground&&state.fields?.some(b=>b.weapon==='tar'&&abs(p.y-b.y)<.45&&
      hypot(p.x-b.x,p.y-b.y,p.z-b.z)<b.radius&&Sim.visible(b,{x:p.x,y:p.y+.28,z:p.z})))status('SLICK',null,'#c799ff','TAR')
-   if(!p.grunt&&p.stamina<1){
-     const color=p.winded?'#ff8862':p.sprinting?'#59f1ff':'#99f4c8'
-     const meterY=y+7
-     status(p.winded?'WINDED':p.sprinting?'SPRINT':'STAMINA',p.stamina,color,'SPRINT')
-     if(p.winded)rect(151+78*Sim.sprint.resume,meterY,2,10,'#fff2d9')
-   }
-   if(p.shield)status(p.shieldUp?'BLOCKING':'R / BLOCK',p.shield/90,equipment.shield.color,'SHIELD')
-   if(p.spikes)status('R / SPIKES   ×'+p.spikes,null,equipment.spikes.color,'SPIKES')
-   if(p.leash)status('LEASH / NEXT HIT PULLS',null,equipment.leash.color)
-   if(p.tether)status('REELING IN',p.tether.life/3.6,equipment.leash.color,'LEASH')
    const owner=state.players.find(a=>a.hp&&a.tether?.id===p.id)
-   if(owner){
-     status('LEASHED',owner.tether.life/3.6,'#ff9164','LEASH')
-     if(hints)status('BREAK LINE OF SIGHT',null,'#ff9164','LEASH')
-   }
-   for(const type of ['grow','shrink','stealth'])if(p[type])status(equipment[type].name,p[type]/(type==='stealth'?7:12),equipment[type].color)
-   if(p.armor>0)status('ARMOUR +'+Math.ceil(p.armor),p.armor/40,equipment.armor.color)
-   if(p.jet)status(p.glide?'GLIDE':hints?'SPACE / JET':'JETPACK',p.fuel??1,p.glide?'#b9e5ff':equipment.jet.color,'JET')
-   if(p.boots)status(equipment.boots.name,null,equipment.boots.color)
-   for(const key of ['bubble','recall'])if(p[key])status(equipment[key].name,null,equipment[key].color)
-   for(const key of ['mirror','ember','dynamo'])if(p[key]){
-     const {name,color}=equipment[key]
-     const active=key==='dynamo'&&!p.ground||key==='ember'&&p.hotStride>0
-     status(active?name+'  +':name,key==='ember'&&active?p.hotStride/1.7:null,active?'#fffad0':color,key.toUpperCase())
-   }
+   if(owner)status(hints?'LEASHED  /  BREAK SIGHT':'LEASHED',owner.tether.life/3.6,'#ff9164','LEASH')
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
    if(p.burn>0)status('BURNING',p.burn/2,'#ff7b47')
  }
- return {shieldView,event,encounters,fallenGrunt,draw,indicators,hud,rangeMod,reset,name,color}
+ return {shieldView,event,encounters,fallenGrunt,draw,indicators,hud,gear,rangeMod,reset,name,color}
 })()

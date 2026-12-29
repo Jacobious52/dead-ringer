@@ -1067,7 +1067,7 @@ function effects(g,cam,dt){
    for(let i=0;i<48;i++)g.bar(pt(i),pt(i+1),.08,.094,'#ffbc46',4)
  }
 }
-const cream='#fff2d9',gold='#ffbd43',dark='#090f19db'
+const cream='#fff2d9',gold='#ffbd43',dark='#090f19db',glass='#090f1973'
 function txt(text,x,y,size,color=cream,align='center',style='mono'){
  ctx.font=style==='mono'?'bold '+size+'px "SF Mono",Consolas,monospace':'italic 900 '+size+'px Impact,"DIN Condensed",sans-serif'
  ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=color
@@ -1177,7 +1177,7 @@ function motionHud(p,W,H,X,Y){
  }
  if(p.skid>0){
    ctx.globalAlpha=.86
-   rect(32,H-114,208,4,'#0e131bcc');rect(32,H-114,208*elapsed/.72,4,gold)
+   rect(32,H-124,208,4,'#0e131bcc');rect(32,H-124,208*elapsed/.72,4,gold)
  }
  ctx.restore()
 }
@@ -1206,27 +1206,56 @@ const icon=(weapon,x,y,size,tint)=>{
    ctx.fillStyle=tint;ctx.shadowColor='#030610';ctx.shadowBlur=5;ctx.shadowOffsetY=2
    ctx.fill(glyphs[weapon],'evenodd');ctx.restore()
  }
+// Equipped weapon sits in a panel; the reserve is a small muted silhouette above it.
 function inventory(p,W,H){
  const type=p.weapon,backup=p.backup,carry=backup&&backup!=='fists'
- const c=Wild.color(type,p.mod)
+ const c=Wild.color(type,p.mod),name=Wild.name(type,p.mod).toUpperCase()
  ctx.save()
  ctx.translate(W-32,H-32)
+ rect(-290,-87,290,85,glass)
  if(!range){
-   ctx.globalAlpha=carry?.8:.6
-   if(carry)icon(backup,-60,-120,.79,Wild.color(backup,p.backupMod))
+   ctx.globalAlpha=carry?.55:.3
+   if(carry)icon(backup,-52,-117,.62,'#9aa3b1')
    else{
-     ctx.strokeStyle=cream;ctx.lineWidth=1.7;ctx.setLineDash([5,4]);ctx.strokeRect(-56,-117,50,25)
+     ctx.strokeStyle='#9aa3b1';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.strokeRect(-46,-112,36,18);ctx.setLineDash([])
    }
-   txt(carry?Wild.name(backup,p.backupMod).toUpperCase():'EMPTY SLOT',-73,-111,14,cream,'right')
-   txt(hintsOn()&&carry?'Q / WHEEL   •   2 OF 2':(type==='fists'?0:carry?2:1)+' OF 2',-73,-94,11,cream,'right')
+   if(hintsOn()&&carry)txt('Q',-60,-103,11,cream,'right')
    ctx.globalAlpha=1
  }
- icon(type,-103,-80,1.42,c)
- txt(Wild.name(type,p.mod).toUpperCase(),-118,-46,22,cream,'right','impact')
- if(type!=='fists')txt(p.ammo<0?'∞':p.ammo,-118,-76,34,c,'right','impact')
+ icon(type,-277,-67,1.12,c)
+ const armed=type!=='fists'
+ txt(name,-16,armed?-27:-44,clamp(Math.floor(330/name.length),12,20),cream,'right','impact')
+ if(armed)txt(p.ammo<0?'∞':p.ammo,-16,-60,32,c,'right','impact')
  if(hintsOn()){
    const alt={pistol:'RMB  AIM',rocket:'RMB  AIM',shotgun:'RMB  AIM   V  DOUBLE',sword:'RMB  GUARD',gravity:'RMB  PULL / RETURN',fists:'LMB  PUNCH   RMB  SHOVE'}
-   txt((alt[type]||Sim.hints[type]).toUpperCase(),-4,-15,13,cream,'right')
+   txt((alt[type]||Sim.hints[type]).toUpperCase(),-4,10,12,cream,'right')
+ }
+ ctx.restore()
+}
+// Permanent stamina strip. Chevrons in their own slot past the bar's end show
+// whether it is draining or refilling; the pause after sprinting shows none.
+function staminaBar(p,x,y,width){
+ const amount=clamp(p.stamina??1,0,1),bar=width-24
+ const draining=p.sprinting&&amount<1,refilling=!p.sprinting&&amount<1&&!(p.sprintDelay>0)
+ const color=p.winded?'#ff8862':draining?'#59f1ff':'#99f4c8'
+ rect(x,y,bar,6,'#43495299')
+ ctx.save()
+ if(p.winded)ctx.globalAlpha=.65+.35*sin(clock*10)
+ rect(x,y,bar*amount,6,amount<1?color:color+'8c')
+ ctx.restore()
+ if(p.winded){
+   rect(x+bar*Sim.sprint.resume-1,y-3,2,12,cream)
+   txt('WINDED',x+width,y-50,11,color,'right')
+ }
+ const dir=draining?-1:refilling?1:0
+ if(!dir)return
+ // Three chevrons light in sequence along the direction of travel.
+ ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.lineJoin=ctx.lineCap='round'
+ const mid=y+3,step=Math.floor(clock*7)%3
+ for(let i=0;i<3;i++){
+   const at=x+bar+7+i*7,lit=(dir>0?i:2-i)===step
+   ctx.globalAlpha=lit?1:.35
+   ctx.beginPath();ctx.moveTo(at-dir*3,mid-5);ctx.lineTo(at+dir*3,mid);ctx.lineTo(at-dir*3,mid+5);ctx.stroke()
  }
  ctx.restore()
 }
@@ -1527,23 +1556,31 @@ function display(p,vp,viewAngle){
  }
  if(!watching){
  let hpColor=vp.hp<30?'#ff583c':cream
- rect(32,H-105,208,71,dark)
- rect(49,H-78,27,9,hpColor);rect(58,H-87,9,27,hpColor)
- txt(vp.hp,89,H-71,44,hpColor,'left','impact')
- for(let i=0;i<10;i++)rect(49+i*17.6,H-48,15,6,i<Math.ceil(vp.hp/(vp.grunt?2.5:10))?(vp.hp<30?'#ff583c':gold):'#525660')
- if(!vp.grunt)inventory(vp,W,H)
- if(state.builds?.[me]?.length&&!vp.grunt&&p.hp&&state.phase==='live'){
-   state.builds[me].forEach((k,i)=>perkIcon(k,45+i*24,H-122,21))
- }
- else{
+ // Health panel: stamina runs underneath; gear, perks and conditions stack above.
+ const top=H-119
+ rect(32,top,208,85,glass)
+ rect(49,top+22,27,9,hpColor);rect(58,top+13,9,27,hpColor)
+ txt(vp.hp,89,top+27,40,hpColor,'left','impact')
+ for(let i=0;i<10;i++)rect(49+i*17.6,top+52,15,6,i<Math.ceil(vp.hp/(vp.grunt?2.5:10))?(vp.hp<30?'#ff583c':gold):'#525660')
+ let stack=top-9
+ if(!vp.grunt){
+   staminaBar(vp,49,top+67,174)
+   inventory(vp,W,H)
+   stack=Wild.gear(vp,stack)
+   if(state.builds?.[me]?.length&&p.hp&&state.phase==='live'){
+     state.builds[me].forEach((k,i)=>perkIcon(k,45+i*24,stack-11,21))
+     stack-=26
+   }
+ }else{
    const ready=vp.cd<.00001&&!vp.wind
-   txt(vp.wind?'SWIPING':ready?'LMB   /   CLAWS':'CLAWS',W-40,H-71,24,ready?'#7bffcb':cream,'right','impact')
-   rect(W-185,H-49,145,6,'#303142');rect(W-185,H-49,145*clamp(vp.wind?0:1-vp.cd/Sim.claws.cool,0,1),6,'#7bffcb')
+   rect(W-202,top,170,85,glass)
+   txt(vp.wind?'SWIPING':ready?'LMB   /   CLAWS':'CLAWS',W-48,top+32,24,ready?'#7bffcb':cream,'right','impact')
+   rect(W-185,top+55,137,6,'#303142');rect(W-185,top+55,137*clamp(vp.wind?0:1-vp.cd/Sim.claws.cool,0,1),6,'#7bffcb')
  }
  if(clock-healedAt<.9){
    const u=(clock-healedAt)/.9
    ctx.save();ctx.globalAlpha=1-u*u
-   txt('+'+healing,187,H-79-26*u,26,'#78ff9c','left','impact');ctx.restore()
+   txt('+'+healing,187,H-92-26*u,26,'#78ff9c','left','impact');ctx.restore()
  }
  Wild.indicators(vp,W,H,X,Y)
  combatCues(p,X,Y)
@@ -1565,7 +1602,7 @@ function display(p,vp,viewAngle){
     }
     motionHud(p,W,H,X,Y)
  }
- Wild.hud(vp,W,H,X,Y,hintsOn())
+ Wild.hud(vp,W,H,X,Y,hintsOn(),stack)
  }
  feed=feed.filter(a=>a.time>clock)
  feed.slice(0,3).forEach((f,i)=>txt(f.msg,W-29,43+i*24,13,cream,'right'))
