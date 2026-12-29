@@ -23,9 +23,9 @@ test('all maps roll repeatable loot, with gear on clear floor and unique pistols
     assert.deepEqual(s,Sim.create(4,{wild:true,map,seed:104}))
     assert.equal(s.gear.length,6)
     assert.equal(new Set(s.pickups.filter(q=>q.type==='pistol').map(q=>q.mod)).size,4)
-    for(const item of s.pickups)assert.ok(Sim.mods[item.type].includes(item.mod))
+    for(const item of s.pickups)assert.ok(Sim.hints?.[item.type]||Sim.mods[item.type].includes(item.mod))
     for(const {x,z} of s.gear){
-      assert.ok(Arena.boxes.every(b=>b.y<0||Math.abs(x-b.x)>b.w/2+.24||Math.abs(z-b.z)>b.d/2+.24))
+      assert.ok(Arena.boxes.every(b=>b.y<0||b.y-b.h/2>=1.8||Math.abs(x-b.x)>b.w/2+.24||Math.abs(z-b.z)>b.d/2+.24))
     }
   }
 })

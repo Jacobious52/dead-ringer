@@ -249,3 +249,16 @@ test('range cycles modifiers for all five weapon families',()=>{
    tap('KeyM');assert.equal(api.s.players[0].mod,'')
  }
 })
+test('all seven Wild weapons fire through the range controller, including scope and secondary casts',()=>{
+ const {api,run,tones,draws,click,elements,tap}=session()
+ elements.range.onclick()
+ for(const [key,type] of Object.entries({Digit7:'bomb',Digit8:'tome',Digit9:'axe',Digit0:'knife',Minus:'smg',Equal:'rifle',Backslash:'sniper'})){
+   tap('KeyR');tap(key);run(16)
+   assert.equal(api.s.players[0].weapon,type)
+   if(type==='sniper'){click(2);run(24);assert.equal(draws.at(-1).fov,17)}
+   const button=['tome','knife','axe'].includes(type)?2:0
+   click(button);run(6);click(button,false);click(2,false)
+   run(90)
+   assert.ok(tones.some(a=>a[0]==='shoot'&&a[1]===type),type)
+ }
+})

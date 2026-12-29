@@ -23,11 +23,12 @@ $('scratch').innerHTML=distress
 let t=0
 function backdrop(){
  const cam={x:-6.2,y:(Arena.index?4.7:3)+.09*sin(t*.45),z:-12.8,yaw:.095+.025*sin(t*.19),pitch:Arena.index?-.085:.145}
+ if(Arena.index>=4)Object.assign(cam,{x:-11,y:9.3+.18*sin(t*.45),z:-19,yaw:.32+.045*sin(t*.19),pitch:-.29})
  render(cam,new Graphics.Mesh(),null,t,[],[0,0,0,0],55)
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
-    ctx.fillStyle='rgba('+['255,165,55','144,224,255','255,98,24','255,135,217'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
+    ctx.fillStyle='rgba('+['255,165,55','144,224,255','255,98,24','255,135,217','75,247,238','170,255,173'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
     ctx.fillRect(x,y,1+i%3,1+i%4)
  }
 }
@@ -46,14 +47,14 @@ function options(){
  return {mode:$('rules').value,map:$('arena').value,loot:$('loot').value,skill:choice('level')}
 }
 const menuState=()=>{
- const i=Number($('arena').value)||0
+ const i=$('arena').value==='rotate'?4:Number($('arena').value)||0
  Arena.select(i)
  $('mapName').textContent=Arena.maps[Arena.index].name
- $('mapNum').textContent=$('arena').value==='rotate'?'Rotation   /   01 of 04':'Arena   /   0'+(Arena.index+1)
+ $('mapNum').textContent=$('arena').value==='rotate'?'Rotation   /   01 of 06':'Arena   /   0'+(Arena.index+1)
  $('count').parentElement.hidden=netMode||$('rules').value==='teams'
  if(!netMode)$('rule').textContent=($('rules').value==='teams'?'2 vs 2':'Free for all')+'   /   First to 5'
 }
-for(const [key,id,values] of [['mode','rules',['ffa','teams']],['map','arena',['rotate','0','1','2','3']],['loot','loot',['wild','classic']]]){
+for(const [key,id,values] of [['mode','rules',['ffa','teams']],['map','arena',['rotate',...Arena.maps.map((_,i)=>String(i))]],['loot','loot',['wild','classic']]]){
  const val=url?.searchParams.get(key)
  if(values.includes(val))$(id).value=val
  $(id).onchange=menuState
@@ -70,6 +71,25 @@ if(hosted){
    try{$('callsign').value=localStorage.getItem('dr.name')||''}catch{}
    $('callsign').onchange=()=>{try{localStorage.setItem('dr.name',$('callsign').value)}catch{}}
    $('rooms').hidden=false
+   $('benchmark').onclick=async()=>{
+     const label=$('latency'),button=$('benchmark')
+     button.disabled=true;label.hidden=false
+     const samples=[]
+     try{
+       for(let i=0;i<=20;i++){
+         label.textContent=i?'Testing server · '+i+' / 20':'Connecting…'
+         const start=performance.now()
+         const response=await fetch('/healthz',{cache:'no-store',signal:AbortSignal.timeout(i?3000:12000)})
+         if(!response.ok)throw Error('Server unavailable')
+         await response.arrayBuffer()
+         if(i)samples.push(performance.now()-start)
+       }
+       samples.sort((a,b)=>a-b)
+       const median=Math.round((samples[9]+samples[10])/2)
+       label.textContent='20 round trips · '+median+' ms median · '+Math.round(samples[18])+' ms p95 · '+Math.round(samples[0])+' ms best'
+     }catch{label.textContent='Server unreachable. Try again.'}
+     finally{button.disabled=false}
+   }
    const input=$('code')
    input.value=roomCode
    const setCode=()=>{
@@ -149,12 +169,12 @@ function home(){
  if(document.pointerLockElement)document.exitPointerLock()
 }
 let dislodged=false,range=false,mode=0,respawn=0,rangeKills=0,chosen='pistol',confirmation=null,flashes=[]
-const loadout=['pistol','shotgun','rocket','gravity','sword','fists']
+const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper']
 const reaction=()=>({age:3,roll:0,raise:0,tilt:0,ads:0,guard:0,clash:0,heavy:false,swing:null})
 let motion=reaction(),react=[],punch=0,sideKick=0,impulseY=0,impulseX=0,lean=0,vertical=0,shakeRoll=0,stair=0,arcDir=0,arcTime=0,marks=[],fall=[],timeAimed=0
 let wallLean=0,wallPulse=0,glide=0,burstFov=0
 const smooth=n=>n*n*(3-2*n)
-const adsFov={pistol:48,shotgun:55,rocket:44}
+const adsFov={pistol:48,shotgun:55,rocket:44,smg:57,rifle:41,sniper:17}
 function clearMotion(){
  Wild.reset()
  motion=reaction();punch=sideKick=impulseY=impulseX=lean=vertical=shakeRoll=stair=arcDir=arcTime=timeAimed=0
@@ -185,7 +205,7 @@ function start(training=false){
  }else{
     if(range){resetRange();return}
     const opts=options()
-    state=Sim.create(choice('count')+2,{teams:opts.mode==='teams',map:Number(opts.map)||0,rotate:opts.map==='rotate',wild:opts.loot==='wild',seed:Math.random()*4294967296>>>0})
+    state=Sim.create(choice('count')+2,{teams:opts.mode==='teams',map:opts.map==='rotate'?4:Number(opts.map)||0,rotate:opts.map==='rotate',wild:opts.loot==='wild',seed:Math.random()*4294967296>>>0})
     brains=state.players.map(()=>Bots.create(choice('level')))
     warmup=1.2;resetCamera()
  }
@@ -195,7 +215,7 @@ $('range').onclick=()=>start(true)
 function equipRange(type){
  const p=state.players[0]
  chosen=type
- Object.assign(p,{weapon:type,mod:'',backupMod:'',ammo:Sim.stats[type].ammo,backup:'fists',backupAmmo:-1,swing:null,cd:.13,buffer:0,combo:0,aim:0,guard:false,counter:0})
+ Object.assign(p,{weapon:type,burst:0,mod:'',backupMod:'',ammo:Sim.stats[type].ammo,backup:'fists',backupAmmo:-1,swing:null,cd:.13,buffer:0,combo:0,aim:0,guard:false,counter:0})
  motion=reaction();kick=0;switching=1;impact=0;SFX.play('draw',type,.6)
 }
 function resetRange(){
@@ -268,8 +288,8 @@ addEventListener('keydown',e=>{
    if(e.code==='KeyR'){resetRange();return}
    if(e.code==='KeyG'){mode=mode===4?0:4;chosen='gravity';resetRange();return}
    if(e.code==='KeyT'){mode=mode===4?0:(mode+1)%4;if(mode===2)chosen='sword';if(mode===3)chosen='fists';resetRange();return}
-   const num=Number(e.code.replace('Digit',''))
-   if(num>=1&&num<=6){equipRange(loadout[num-1]);return}
+   const index=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal','Backslash'].indexOf(e.code)
+   if(index>=0){equipRange(loadout[index]);return}
  }
  // A modifier can already be down when the window captures the pointer.
  if(e.shiftKey&&/^Key[WASD]$/.test(e.code)&&!keys.ShiftLeft&&!keys.ShiftRight){
@@ -365,7 +385,8 @@ function recordHit(hits,e,head){
    h.zone=zone;h.headshot=head
    h.label=head?'HEADSHOT':e.reflected?'REFLECT':e.counter?'RIPOSTE':
      weapon==='sword'?e.heavy?'CLEAVE':'SLASH':weapon==='gravity'?e.slam?'SLAM':e.pull?'PULL':'PUSH':
-     weapon==='rocket'?e.direct?'DIRECT':'BLAST':zone.toUpperCase()
+     weapon==='axe'?e.heavy?'SUNDER':'CHOP':weapon==='tome'?'SPELL':weapon==='knife'?'PIERCED':
+     weapon==='rocket'||weapon==='bomb'?e.direct?'DIRECT':'BLAST':(zone||'hit').toUpperCase()
    h.point=[e.x,e.y,e.z]
  }
 }
@@ -385,8 +406,8 @@ function confirmHits(hits){
 function events(list){
  const p=state.players[me],sounds=new Set(),hits=new Map()
  for(const e of list){
-   const {type,id,target,x,y,z,weapon}=e,local=id===me,blade=weapon==='sword'
-   const head=e.zone==='head'&&(weapon==='pistol'||weapon==='shotgun')
+   const {type,id,target,x,y,z,weapon}=e,local=id===me,blade=weapon==='sword'||weapon==='axe'
+   const head=e.zone==='head'
    let r=hypot(x-p.x,z-p.z),pan=((x-p.x)*cos(yaw)-(z-p.z)*sin(yaw))/(r+.1)
    if(type==='field'){
      waves.push({...e,at:clock,life:e.action==='pull'?.42:e.action==='grapple'?.26:.205})
@@ -442,16 +463,18 @@ function events(list){
    if(type==='start'){resetCamera();clearInput();toast(Arena.maps[state.map].name,1.35);continue}
    if(type==='shoot'){
      const melee=blade||weapon==='fists'
-     if(!melee)flash=[x,y,z,weapon==='shotgun'?2.2:weapon==='gravity'?-2:weapon==='rocket'?3:1.3]
+     if(!melee&&weapon!=='knife'&&weapon!=='bomb')flash=[x,y,z,weapon==='tome'?-3:weapon==='smg'?.66:weapon==='sniper'?3.3:weapon==='shotgun'?2.2:weapon==='gravity'?-2:weapon==='rocket'?3:1.3]
      const a=react[id]??={};a.shot=clock
      if(local){
        motion.age=0;motion.heavy=!!e.alt;motion.roll=(Math.random()-.5)*1.35
        if(!melee){
-         const power=({pistol:.72,shotgun:e.alt?2:1.47,rocket:1.76,gravity:e.alt?-.55:.98}[weapon]||1)*(1-.42*motion.ads)
+         const power=({smg:.24,rifle:.48,sniper:2.45,bomb:.59,knife:.29,tome:e.alt?-1.45:-.9,pistol:.72,shotgun:e.alt?2:1.47,rocket:1.76,gravity:e.alt?-.55:.98}[weapon]||1)*(1-.42*motion.ads)
          // Integrate an angular spring. The shot and camera use the same axis.
          impulseY+=3.43*power;impulseX+=1.04*motion.roll*power
          shakeRoll+=.024*motion.roll*power;shake=.011*abs(power)
          if(weapon==='rocket')shock=4
+         if(weapon==='sniper')shock=2.6
+         if(weapon==='tome'){chill=.42;shock=e.alt?-6:-2}
          if(weapon==='gravity')shock=e.alt?-3:4
          kick=1
          if(p.ammo===0)SFX.play('empty',weapon,.45)
@@ -468,7 +491,7 @@ function events(list){
      if(!local&&u<.97&&!sounds.has('whiz')&&hypot(x+u*dx-p.x,y+u*dy-p.y-p.eye,z+u*dz-p.z)<1.16){
         SFX.play('whiz',weapon,.88,pan);sounds.add('whiz')
      }
-     beams.push({a:[x,y,z],b:[e.tx,e.ty,e.tz],id:e.bounce?-1:id,life:weapon==='shotgun'?.039:.061,color:Sim.modInfo[e.mod]?.color||(weapon==='shotgun'?'#ffb465':'#fff2be'),size:weapon==='shotgun'?.009:.015})
+     beams.push({a:[x,y,z],b:[e.tx,e.ty,e.tz],id:e.bounce?-1:id,life:weapon==='sniper'?.15:weapon==='shotgun'?.039:.061,color:Sim.modInfo[e.mod]?.color||(weapon==='shotgun'?'#ffb465':'#fff2be'),size:weapon==='sniper'?.03:weapon==='shotgun'?.009:.015})
    }
    if(type==='impact'){
      const origin=[x,y,z]
@@ -481,8 +504,8 @@ function events(list){
    }
    if(type==='boom'){
      for(const rag of fall)if(rag)Ragdoll.blast(rag.body,e)
-     waves.push({...e,at:clock,life:.57})
-     burst([x,y,z],39,'#ff7626',10);burst([x,y,z],16,'#fff09e',7)
+     waves.push({...e,at:clock,life:e.child?.35:.57})
+     burst([x,y,z],e.child?9:39,'#ff7626',e.child?6:10);burst([x,y,z],e.child?4:16,'#fff09e',7)
      flash=[x,y,z,5.5]
    }
    if(type==='hit'){
@@ -555,7 +578,7 @@ function drawWaves(g,cam){
    const {x,y,z,action,id,target}=w
    if(w.type==='boom'){
      // First the pressure front, then incandescent lobes cooling to cinders.
-     const t=min(1,age/.235),radius=.25+6.25*t*(1.6-.6*t)
+     const t=min(1,age/(w.child?.16:.235)),radius=.25+(w.child?3.15:w.weapon==='bomb'?5.35:6.25)*t*(1.6-.6*t)
      if(t<1){
        const point=(i,r)=>[x+cos(i*PI/20)*r,y+.06+.12*sin(i*PI/10)*t,z+sin(i*PI/20)*r]
        for(let i=0;i<40;i++){
@@ -564,11 +587,11 @@ function drawWaves(g,cam){
          g.bar(point(i,radius),point(i+1,radius),thick,thick*.49,i%3?'#ffb03a':'#ffe789',4)
        }
      }
-     for(let i=0;i<14;i++){
+     for(let i=0;i<(w.child?6:14);i++){
        const angle=i*2.4,k=u*(1+.34*sin(5*i))
        if(k>=1)continue
        const out=(1-(1-k)**6)*(i%3?.98:1.43)
-       const size=(.5+.29*cos(i*9))*(1-k*k)*min(1,.52+14*k)
+       const size=(w.child?.62:1)*(.5+.29*cos(i*9))*(1-k*k)*min(1,.52+14*k)
        const pos=[x+cos(angle)*out-w.dx*.24,y+out*(.35+sin(i*7)*.56)+k*1.35-w.dy*.22,z+sin(angle)*out-w.dz*.24]
        const color=k<.12?'#fff4a3':k<.26?'#ff9628':k<.44?'#fa4114':k<.55?'#873b26':'#494145'
        g.group(pos,angle,k*3,angle,size,()=>g.instance('blast'+color,m=>{
@@ -740,8 +763,9 @@ function display(p,vp){
  const lastHit=confirmation?.rows[0]
  const finishing=lastHit?.kill&&clock-confirmation.at<.52
  const watching=watchDeath(p)
+ const pingLabel=net&&net.status().rtt!=null?' '+net.status().rtt+' ms RTT.':''
  const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+state.players.map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+p.hp+' health. '+Wild.name(p.weapon,p.mod)+(p.ammo>=0?', '+p.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+state.players[1].hp:'')+(watching?' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
- if(label!==lastLabel){hud.setAttribute('aria-label',label);lastLabel=label}
+ if(label+pingLabel!==lastLabel){lastLabel=label+pingLabel;hud.setAttribute('aria-label',lastLabel)}
  ctx.clearRect(0,0,w,h)
  const scale=clamp(min(w/1190,h/760),.65,1.75),W=w/scale,H=h/scale,X=W/2,Y=H/2
  ctx.save();ctx.scale(scale,scale)
@@ -762,6 +786,25 @@ function display(p,vp){
      ctx.save();ctx.rotate(arcDir-yaw)
      ctx.globalAlpha=min(1,arcTime*3);ctx.strokeStyle='#ff5f36';ctx.lineWidth=4
      ctx.beginPath();ctx.arc(0,0,92,-PI*.59,-PI*.41);ctx.stroke();ctx.restore()
+   }
+   if(vp.weapon==='sniper'&&motion.ads>.72){
+     const radius=min(X,Y)*.87
+     ctx.save()
+     ctx.globalAlpha=clamp((motion.ads-.72)/.14,0,1)
+     ctx.fillStyle='#03060af5'
+     ctx.beginPath();ctx.rect(-X,-Y,W,H);ctx.arc(0,0,radius,0,2*PI);ctx.fill('evenodd')
+     ctx.strokeStyle='#89f9e988';ctx.lineWidth=2
+     ctx.beginPath();ctx.arc(0,0,radius-4,0,2*PI);ctx.stroke()
+     for(let j=0;j<4;j++){
+       rect(-.8,5,1.6,radius-6,'#0e1920')
+       rect(-2.7,radius*.65,5.4,radius*.35,'#0e1920')
+       for(let i=1;i<=8;i++){
+         const len=i%4?3:7
+         rect(-len,i*radius*.075,len*2,1.5,'#0e1920')
+       }
+       ctx.rotate(PI/2)
+     }
+     ctx.restore()
    }
    const gap=5+kick*11
    if(vp.weapon==='shotgun'){
@@ -790,7 +833,7 @@ function display(p,vp){
    if(mode===4){
      const wait=1.25-state.elapsed%2.45
      txt(state.rockets.some(r=>r.id===1)?'RETURN NOW   /   RMB':wait>0?'INCOMING IN  '+wait.toFixed(1):'G   /   EXIT DRILL',X,106,16,gold)
-   }else txt(mode===3?'W + SPACE  WALL RUN    SPACE  KICK OFF    R  RESET    T  EXIT DRILL':'1–6  LOADOUT    M  MOD    T  DRILLS    G  ROCKET RETURN    R  RESET',X,106,14,gold)
+   }else txt(mode===3?'W + SPACE  WALL RUN    SPACE  KICK OFF    R  RESET    T  EXIT DRILL':'SCROLL  ALL 13    7–0  WILD    − / + / \\  GUNS    M  MOD    T  DRILLS    G  RETURN    R  RESET',X,106,14,gold)
  }else{
  const n=state.players.length
  const left=X-n*61
@@ -814,7 +857,7 @@ function display(p,vp){
  rect(W-309,H-105,277,71,dark);rect(W-35,H-105,3,71,Wild.color(vp.weapon,vp.mod))
  txt(Wild.name(vp.weapon,vp.mod).toUpperCase(),W-293,H-79,min(25,345/Wild.name(vp.weapon,vp.mod).length),Wild.color(vp.weapon,vp.mod),'left','impact')
  const alt={pistol:'RMB  AIM',rocket:'RMB  AIM',shotgun:'RMB  AIM   V  DOUBLE',sword:'RMB  GUARD',gravity:'RMB  PULL / RETURN',fists:'LMB  PUNCH   RMB  SHOVE'}
- txt(alt[vp.weapon]||'PRIMARY',W-292,H-53,12,cream,'left')
+ txt(alt[vp.weapon]||Sim.hints?.[vp.weapon]||'PRIMARY',W-292,H-53,12,cream,'left')
  if(vp.weapon!=='fists')txt(vp.ammo<0?'∞':vp.ammo,W-51,H-69,39,cream,'right','impact')
  if(vp.backup!=='fists')txt('[Q]  '+Wild.name(vp.backup,vp.backupMod).toUpperCase(),W-37,H-123,14,cream,'right')
  let near=state.pickups.filter(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1.55&&Sim.visible({x:p.x,y:p.y+p.eye,z:p.z},{...q,y:q.y+.55})).sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
@@ -847,7 +890,7 @@ function display(p,vp){
  if(watching){
    const d=p.death
    const name=d.killer===me?'SELF':humanName(d.killer)
-   txt('ELIMINATED BY  '+name+'   /   '+names[d.weapon].toUpperCase(),X,Y+H*.29,17,gold)
+   txt('ELIMINATED BY  '+name+'   /   '+Wild.name(d.weapon).toUpperCase(),X,Y+H*.29,17,gold)
  }else if(p.hp<=0&&state.phase==='live'){
    txt('SPECTATING    '+humanName(vp.id),X,H-83,17,gold)
    if(!net)txt('HOLD SPACE  /  FAST FORWARD',X,H-57,13)

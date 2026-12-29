@@ -53,7 +53,7 @@ const SFX=(()=>{
       bus.connect(ceiling);ceiling.connect(master);master.connect(ctx.destination)
       room=hall()
       // Avoid constructing every sound on the start-button gesture.
-      const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal']
+      const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal','smg','rifle','sniper','knife','bomb','tome','axe','chop','pin','fragment','nova']
       const warm=()=>{ if(queue.length){sample(queue.shift());setTimeout(warm,55)} }
       setTimeout(warm,60)
     }
@@ -177,6 +177,86 @@ const SFX=(()=>{
         level=.37;wet=.38
         air(.005,.269,.43,512,4350,.004,4,.33)
         for(let i=0;i<5;i++)metal(i*i*.01,.44/(1+i*.29),2439-297*i,.25)
+        break
+      case 'smg':
+        // Short, suppressed snap with a bright cycling mechanism at 900 rpm.
+        level=.63;wet=.16
+        bolt(0,.42,1.63);ring(.001,.077,.69,492,124,.007)
+        air(.001,.057,.74,387,4650,.0005,5,.14)
+        air(.005,.122,.42,92,1160,.001,6,.32)
+        bolt(.037,.37,1.38);metal(.113,.058,3460,.079)
+        break
+      case 'rifle':
+        level=.72;wet=.32
+        air(0,.034,.94,2150,12000,.00023,6,.3)
+        pressure(.001,.83,.86)
+        ring(.006,.16,.5,291,76,.015)
+        bolt(.038,.41,.87);metal(.13,.081,1924,.162)
+        break
+      case 'sniper':
+        // Ballistic crack, two distant returns, then manual bolt and brass.
+        level=.98;wet=.6
+        air(0,.063,.97,2670,14300,.0002,5,.053)
+        pressure(.003,1.18,1.36)
+        ring(.002,.436,.69,386,49,.023)
+        ring(.016,.315,.24,2120,237,.067)
+        air(.076,.458,.47,93,2220,.013,4,.17)
+        air(.168,.487,.35,83,1523,.021,5,.31)
+        bolt(.245,.42,.62);air(.296,.147,.25,472,4200,.049,4,.22)
+        bolt(.397,.48,.79);metal(.448,.26,1461,.266)
+        air(.58,.16,.37,387,2701,.056,4,1.33)
+        bolt(.716,.52,.65);bolt(.785,.43,.89)
+        metal(.936,.136,2250,.213);metal(1.05,.085,1884,.138)
+        break
+      case 'bomb':
+        level=.63;wet=.25
+        bolt(0,.56,.77);metal(.022,.43,1423,.27)
+        air(.013,.253,.53,88,1400,.043,4,.163)
+        air(.043,.415,.29,1802,9194,.037,4,.44)
+        debris(.05,.18,8)
+        break
+      case 'pin':
+        level=.54;wet=.32
+        thud(0,.57);metal(.001,.52,487,.191);metal(.015,.24,1235,.17)
+        break
+      case 'fragment':
+        level=.69;wet=.41
+        pressure(0,.95,.76);debris(.017,.42,7)
+        air(.017,.277,.54,116,2201,.007,4,.28)
+        break
+      case 'knife':
+        level=.55;wet=.18
+        air(0,.116,.53,1180,7130,.01,4,.18)
+        ring(0,.155,.36,1662,176,.027,.007)
+        for(let i=0;i<(variant?3:1);i++)metal(i*.023,.37,1794+i*173,.263)
+        break
+      case 'axe':
+        level=.52;wet=.19
+        air(0,.249,.38,76,1130,.069,3,1.74)
+        thud(0,.29);metal(.039,.27,461,.195)
+        break
+      case 'chop':
+        level=.86;wet=.31
+        air(0,.286,.86,84,1320,.063,4,.12)
+        air(.037,.235,.46,500,3612,.034,4,.32)
+        ring(.005,.265,.49,373,56,.06,.052)
+        thud(.067,.68);metal(.072,.25,389,.276)
+        break
+      case 'tome':
+        level=.68;wet=.51
+        // Folio flutter and three curling, detuned motes leaving the page.
+        for(let i=0;i<3;i++){
+          air(i*.031,.083,.32,704,6020,.013,5,.41)
+          ring(i*.025,.451,.37,94+i*44,633+i*206,.119,.027)
+          ring(.07+i*.03,.4,.23,1328+i*166,187,.087,.047)
+        }
+        air(0,.39,.44,83,1760,.037,4,1.43)
+        break
+      case 'nova':
+        level=.8;wet=.56
+        thud(0,.86);ring(.006,.51,.55,471,46,.034)
+        air(0,.69,.6,165,4270,.029,5,.28)
+        for(let i=0;i<9;i++)metal(.02+i*.033,.31,1352+i*169,.404)
         break
       case 'pistol':
         level=.81;wet=.43
@@ -485,30 +565,35 @@ const SFX=(()=>{
     if(!ctx||!volumeSetting||!gain)return
     const dist=opts.local&&kind!=='boom'?0:Math.max(0,opts.distance||0)
     let key=kind
-    if(kind==='magic')key=({storm:'spark',arc:'spark',blink:'portal',warp:'portal',void:'portal',
+    if(kind==='magic'&&w==='tome'&&opts.mod==='frost')key='crystal'
+    else if(kind==='magic')key=({storm:'spark',arc:'spark',blink:'portal',warp:'portal',void:'portal',
       web:'crystal',leech:'siphon',blood:'siphon',mine:'pickup',dragon:'impact'})[opts.mod]||'fissure'
     else if(kind==='boom'&&(dist>11||opts.occluded))key='rumble'
+    else if(kind==='boom'&&w==='bomb'&&opts.child)key='fragment'
     else if(kind==='flyby')gain*=.37+.63*clamp(opts.strength??1,0,1)
     else if(kind==='dash'&&opts.direction==='back')key='backstep'
     else if(kind==='confirm')key=opts.kill?opts.headshot?'finishHead':'finish':opts.headshot?'critical':'tag'
     else if(kind==='shoot'){
       if(w==='sword')key=opts.heavy?'windHeavy':'windup'
       else if(w==='fists')key='punch'
+      else if(w==='tome'&&opts.alt)key='nova'
       else if(w==='shotgun'&&opts.alt)key='double'
       else if(w==='gravity'&&opts.alt)key='pull'
       else key=w
-    }else if(kind==='slash'&&opts.heavy)key='cleave'
+    }else if(kind==='slash'&&w==='axe')key='chop'
+    else if(kind==='slash'&&opts.heavy)key='cleave'
     else if(kind==='guard'&&opts.clash)key='clash'
     else if(kind==='hit'||kind==='hurt'){
-      key=opts.incoming||kind==='hurt'?'hurt':opts.headshot||opts.zone==='head'?'headshot':w==='sword'?'cut':'hit'
+      key=opts.incoming||kind==='hurt'?'hurt':opts.headshot||opts.zone==='head'?'headshot':['knife','sword','axe'].includes(w)?'cut':'hit'
       gain*=opts.damage?clamp(.73+opts.damage*.01,.79,1.22):1
-    }else if(kind==='impact'&&w==='sword')key='bladeWall'
+    }else if(kind==='impact'&&w==='bomb')key='pin'
+    else if(kind==='impact'&&['sword','axe','knife'].includes(w))key='bladeWall'
     else if(kind==='impact'&&opts.material==='metal')key='metal'
-    else if((kind==='pickup'||kind==='swap')&&w==='sword')key='draw'
+    else if((kind==='pickup'||kind==='swap')&&['axe','knife','sword'].includes(w))key='draw'
     else if(kind==='jump'&&opts.kick)key='kick'
     else if(kind==='land'&&opts.force)gain*=clamp(opts.force/12,.63,1.21)
-    const varied=['step','wallStep','pistol','hit','hurt','impact','slash','shotgun'].includes(key)
-    const voice=sample(key,varied?Math.floor(Math.random()*3):0)
+    const varied=['step','wallStep','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment'].includes(key)
+    const voice=sample(key,key==='knife'&&opts.alt?1:varied?Math.floor(Math.random()*3):0)
     if(!voice)return
     const src=ctx.createBufferSource(), g=ctx.createGain(), pos=ctx.createStereoPanner(), send=ctx.createGain()
     src.buffer=voice.buffer

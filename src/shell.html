@@ -44,7 +44,7 @@ input{accent-color:var(--gold)}
 #callsign,#code{width:56%;text-align:right;font:700 18px var(--mono);color:var(--gold);background:#090e18b5;padding:8px;border:1px solid var(--line);letter-spacing:.1em}
 #rooms .small{justify-content:center;border:1px solid var(--line);flex:1}
 #rooms p{font:14px/1.42 Arial,sans-serif;color:#eee5d3;margin:.7em 0}
-#rooms .roomButtons{display:flex;gap:9px}
+#rooms .roomButtons{display:flex;gap:6px;flex-wrap:wrap} #rooms #latency{display:block;color:var(--gold);font-family:var(--mono)}
 #error{padding:8vw;background:#151823;white-space:pre-wrap;overflow:auto;user-select:text;font:16px var(--mono);z-index:9}
 @media(max-aspect-ratio:6/5){#home{width:min(81vw,64vh)}#menu{background:#07101aaa}#map{bottom:2%}#setup{width:100%}}
 
@@ -96,12 +96,12 @@ input{accent-color:var(--gold)}
 <div class="row"><span>Opponents</span><div class="choices" id="count"><button>1</button><button class="active">2</button><button>3</button></div></div>
 <div class="row"><span>Bot skill</span><div class="choices" id="level"><button>Easy</button><button class="active">Normal</button><button>Hard</button></div></div>
 <label class="row"><span>Rules</span><select id="rules"><option value="ffa">Free for all</option><option value="teams">2 vs 2</option></select></label>
-<label class="row"><span>Arena</span><select id="arena"><option value="rotate">Rotate all four</option><option value="0">Bell Foundry</option><option value="1">Rime Citadel</option><option value="2">Cinder Vault</option><option value="3">Skybreaker Relay</option></select></label>
+<label class="row"><span>Arena</span><select id="arena"><option value="rotate">Rotate all six</option><option value="0">Bell Foundry</option><option value="1">Rime Citadel</option><option value="2">Cinder Vault</option><option value="3">Skybreaker Relay</option><option value="4">Night Market · large</option><option value="5">Sunken Abbey · large</option></select></label>
 <label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Wild</option><option value="classic">Classic</option></select></label>
 <div id="rooms" hidden>
 <label class="row"><span>Callsign</span><input id="callsign" autocomplete="off" maxlength="10" placeholder="PLAYER"></label>
 <label class="row">Room code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="OPEN"></label>
-<div class="roomButtons"><button class="small" id="newRoom">New code</button><button class="small" id="copyRoom">Copy link</button></div>
+<div class="roomButtons"><button class="small" id="newRoom">New code</button><button class="small" id="copyRoom">Copy link</button><button class="small" id="benchmark">Test ping</button></div><p id="latency" role="status" hidden></p>
 <p>First in sets the rules. Bots fill empty seats.</p>
 </div>
 <button class="action" id="play"><span>Enter arena</span><svg width="39" height="26" viewBox="0 0 42 26"><path fill="currentColor" d="M0 0H12L22 13L12 26H0L10 13ZM18 0H30L40 13L30 26H18L28 13Z"/></svg></button>
@@ -129,7 +129,7 @@ input{accent-color:var(--gold)}
 <div class="row">Camera effects<input id="motion" type="range" aria-label="Camera effects" min="0" max="100" value="70"></div>
 <div class="row">Sound effects<input id="volume" type="range" aria-label="Volume" min="0" max="100" value="60"></div>
 <p>Hold W and tap Shift to slide. Use A, D or S with Shift to dash left, right or back. Jump beside a wall while moving forward, then press Space again to kick off. The blue meter shows time left on the wall.</p>
-<p>Run over your first weapon. Hold right-click to aim, shove, guard or pull. Parry just before a hit, then attack to counter. Chain three sword swings for a heavy finish.</p>
+<p>Run over your first weapon. Right-click for sights or a secondary attack. Try the tome’s frost nova, a three-knife fan or an axe lunge. Parry just before a hit, then attack to counter. Chain three sword swings for a heavy finish.</p>
 <button id="back" class="action">Back</button><button id="quit" class="small" hidden>Leave match</button></div>
 </section>
 <div id="error" hidden></div>

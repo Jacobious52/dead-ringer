@@ -169,7 +169,7 @@ test('gravity catches an off-axis rocket, credits the new owner and does not als
 test('2v2 shares points with fallen teammates, rotates the map and wins together',()=>{
  const s=Sim.create(4,{wild:true,rotate:true,teams:true})
  for(let round=0;round<5;round++){
-   assert.equal(s.map,round%4)
+   assert.equal(s.map,round%Arena.maps.length)
    for(const p of s.players)if(p.id!==2)p.hp=0
    Sim.step(s,[])
    assert.deepEqual(s.players.map(p=>p.score),[round+1,0,round+1,0])

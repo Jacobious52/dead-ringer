@@ -85,6 +85,7 @@ const Graphics=(()=>{
  layout(location=3)in float mat;
  uniform vec3 eye, rightV, upV, dir;
  uniform vec2 scale,depthRange;
+ uniform float extent;
  uniform highp int pass;
  out vec3 P,N,K,L;
  flat out float M;
@@ -92,7 +93,7 @@ const Graphics=(()=>{
  void main(){
   P=pos;N=norm;K=tint;M=mat;
   vec3 sx=normalize(cross(sun,vec3(0,1,0)));
-  L=vec3(dot(sx,P),dot(cross(sun,sx),P),-dot(sun,P)*.55)/32.;
+  L=vec3(dot(sx,P),dot(cross(sun,sx),P),-dot(sun,P)*.55)/max(32.,extent*1.56);
   if(pass==1){gl_Position=vec4(L,1.);return;}
   vec3 v=P-eye;
   float z=dot(dir,v);
@@ -114,7 +115,7 @@ const Graphics=(()=>{
  uniform vec3 eye;
  uniform highp sampler2DShadow shadow;
  uniform vec4 lights[12],flash,feet[4];
- uniform float time;
+ uniform float time,extent;
  uniform highp int pass,theme;
  out vec4 outColor;
  ${noise}
@@ -169,7 +170,9 @@ const Graphics=(()=>{
      if(theme==1)light*=vec3(.81,.93,1.16);
      if(theme==2)light*=vec3(.98,.84,.92);
      if(theme==3)light*=vec3(1.,.92,1.19);
-     float edgeDistance=18.-max(abs(P.x),abs(P.z));
+     if(theme==4){lamp=vec3(.14,.94,1.);light*=vec3(.74,.78,1.09);}
+     if(theme==5){lamp=vec3(.22,1.,.63);light*=vec3(1.07,1.04,.87);}
+     float edgeDistance=extent-max(abs(P.x),abs(P.z));
      float corner=max(0.,n.y)*(1.-smoothstep(0.,.75,edgeDistance))*(1.-smoothstep(3.1,4.,P.y));
      light*=1.-.26*corner;
      for(int i=0;i<12;i++){
@@ -200,7 +203,9 @@ const Graphics=(()=>{
    if(M==10.)color=K*(.93+.54*sin(time*8.-abs(P.x)*17.));
    float dist=distance(eye,P);
    vec3 fog=theme==1?vec3(.71,.86,.98):theme==2?vec3(.56,.24,.19):theme==3?vec3(.52,.35,.74):vec3(.43,.44,.53);
-   color=mix(color,fog,pass==2?0.:min(.85,1.-exp(-.00022*dist*dist)));
+   if(theme==4)fog=vec3(.19,.15,.37);
+   if(theme==5)fog=vec3(.46,.66,.59);
+   color=mix(color,fog,pass==2?0.:min(.85,1.-exp(-(theme>=4?.00013:.00022)*dist*dist)));
    outColor=vec4(color,1.);
  }`
  const skyV=`#version 300 es
@@ -235,13 +240,24 @@ const Graphics=(()=>{
       col+=vec3(.99,.58,.29)*(.031/(sun+.04)+(1.-smoothstep(.183,.185,sun))*smoothstep(-.55,-.42,sin(r.y*173.)));
       col+=vec3(.72,.88,1.)*pow(hash(floor(uv*197.)),170.)*smoothstep(.48,.85,r.y);
     }
+    if(theme==4){
+      col=mix(vec3(.46,.12,.38),vec3(.023,.041,.117),smoothstep(.01,.53,r.y));
+      col+=vec3(.17,.29,.48)*smoothstep(.48,.96,cloud);
+      float moon=distance(r,normalize(vec3(-.35,.62,.93)));
+      col+=vec3(.48,.99,1.)*(.046/(moon+.1)+1.-smoothstep(.096,.099,moon));
+      col+=pow(hash(floor(uv*217.)),122.)*smoothstep(.12,.84,r.y);
+    }else if(theme==5){
+      col=mix(vec3(1.,.86,.52),vec3(.034,.33,.39),smoothstep(.04,.84,r.y));
+      col=mix(col,vec3(1.,.94,.72),.65*smoothstep(.33,.79,cloud));
+      col+=vec3(1.,.81,.39)*(.08/(f+.065)+1.-smoothstep(.066,.067,f));
+    }
     outColor=vec4(col,1.);
  }`
  // Enclose the entire near rectangle inside 18 cm even at ultrawide FOV.
  // The hand pass can then move close to the eye without taxing world depth.
  function clipPlanes(aspect,scale,viewmodel=false){
    if(viewmodel)return [.012,5]
-   return [Math.min(.135,.18/Math.hypot(1,aspect/scale,1/scale)),85]
+   return [Math.min(.135,.18/Math.hypot(1,aspect/scale,1/scale)),116]
  }
  function init(canvas){
    const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
@@ -281,11 +297,11 @@ const Graphics=(()=>{
      Arena.build(mesh);arena.load(mesh,true)
      gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
      gl.enable(gl.DEPTH_TEST);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT)
-     gl.useProgram(depth);gl.uniform1i(loc(depth,'pass'),1);arena.draw()
+     gl.useProgram(depth);gl.uniform1f(loc(depth,'extent'),Arena.extent||18);gl.uniform1i(loc(depth,'pass'),1);arena.draw()
      gl.bindFramebuffer(gl.FRAMEBUFFER,null)
      loaded=Arena.index
      gl.useProgram(sky);gl.uniform1i(loc(sky,'theme'),loaded)
-     gl.useProgram(main);gl.uniform1i(loc(main,'theme'),loaded)
+     gl.useProgram(main);gl.uniform1f(loc(main,'extent'),Arena.extent||18);gl.uniform1i(loc(main,'theme'),loaded)
      const lamps=new Float32Array(48)
      Arena.lights.slice(0,12).forEach((l,i)=>lamps.set([l.x,l.y,l.z,l.r],4*i))
      gl.uniform4fv(loc(main,'lights[0]'),lamps)

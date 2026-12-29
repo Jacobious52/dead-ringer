@@ -131,6 +131,116 @@ const Arena = (() => {
     }
   });
 
+  // The larger levels have stacked routes. A bridge is solid both above and
+  // below, while a canopy marks roofs that are accessible only by jetpack.
+  function district(name,extent,spawnX,spawnZ,build){
+    const map={name,extent,ceiling:14,boxes:[],pickups:[],spawns:[],lights:[],hazards:[]};
+    const box=(x,z,w,d,top,kind='wall',bottom=0)=>
+      map.boxes.push({x,z,w,d,y:(top+bottom)/2,h:top-bottom,kind});
+    const lamp=(x,z,y=2.6,r=7)=>map.lights.push({x,z,y,r});
+    const pad=(type,x,z,y=0)=>map.pickups.push({x,y,z,type});
+    const stairs=(x,z,dx,dz,width,n)=>{
+      for(let i=0;i<n;i++){
+        const t=(i+.5)*.5;
+        box(x+dx*t,z+dz*t,dx?.5:width,dz?.5:width,.3*(n-i),'step');
+      }
+    };
+    box(0,0,2*extent,2*extent,0,'floor',-1);
+    for(const s of sides){
+      box((extent+.5)*s,0,1,2*extent+2,map.ceiling,'outside');
+      box(0,(extent+.5)*s,2*extent,1,map.ceiling,'outside');
+    }
+    for(const [a,b] of corners){
+      map.spawns.push({x:a*spawnX,y:0,z:b*spawnZ,yaw:Math.atan2(-a,-b)});
+      pad('pistol',a*(spawnX-2.4),b*(spawnZ-2.4));
+    }
+    build({box,stairs,pad,lamp,map});
+    maps.push(map);
+  }
+
+  district('Night Market',32,27,27,({box,stairs,pad,lamp})=>{
+    // The fast, exposed route runs around an elevated rectangular monorail.
+    // Food stalls, service alleys and a pair of covered arcades run below.
+    for(const s of sides){
+      box(0,s*11,28,4,4.2,'bridge',3.6);
+      box(12*s,0,4,18,4.2,'bridge',3.6);
+      pad('rocket',0,11*s,4.2);
+      pad('gravity',12*s,0,4.2);
+      lamp(0,11*s);
+      lamp(12*s,0);
+
+      // The arcade has four entrances. Kiosks at its ends break long
+      // peripheral sightlines. A gap in its inner wall opens to the ring.
+      box(25*s,0,14,25,5.2,'canopy',4.6);
+      box(26*s,0,2,11,4.6,'stall');
+      box(24.5*s,13*s,7,2,5.8,'stall');
+      box(24.5*s,-13*s,7,2,5.8,'stall');
+      pad('sword',29*s,0);
+      lamp(29*s,0,3.2,10);
+      box(0,26*s,12,3,4.8,'stall');
+      box(0,19*s,6,2,2.7,'counter');
+      pad('shotgun',0,22*s);
+      lamp(0,22*s);
+      box(5*s,0,2.5,6,2.5,'counter');
+      pad('sword',0,5*s);
+    }
+    for(const [a,b] of corners){
+      stairs(12*a,13*b,0,b,4,14);
+      box(12*a,11*b,2,2,3.6,'pier');
+      box(18*a,7*b,1,11,4.6,'stall');
+      box(18*a,18*b,4,6,6.6,'stall');
+      box(12*a,26*b,3,6,3.7,'stall');
+      box(6*a,22*b,2,4,3.3,'stall');
+      box(6*a,6*b,3.6,1.7,1.45,'counter');
+      pad('shotgun',22*a,7*b);
+      pad('gravity',7*a,26*b);
+      lamp(21*a,19*b,2.7,9);
+    }
+  });
+
+  district('Sunken Abbey',36,32,31,({box,stairs,pad,lamp,map})=>{
+    // Two high cloisters run north-south. Their stone roofs form sniper
+    // balconies, their crypts provide sheltered exits into the central nave.
+    for(const s of sides){
+      box(s*23,0,10,38,6,'bridge',5.2);
+      box(s*28,0,1.5,26,5.2,'wall');
+      box(s*18,0,1.3,6,5.2,'wall');
+      box(s*23,0,2.5,5,5.2,'pier');
+      box(s*31.5,0,7,4,7,'wall');
+      pad('sword',s*20.5,0);
+      lamp(s*20.5,0,3.8,10);
+      // Side chapels have both a hidden through-route and a walkable roof.
+      box(0,23*s,19,9,3.6,'bridge',3);
+      box(0,27*s,7,1,3,'wall');
+      box(0,19*s,5,1,3,'wall');
+      box(0,32*s,4,8,6,'wall');
+      pad('rocket',0,23*s,3.6);
+      pad('shotgun',0,23*s);
+      lamp(0,s*23,2.5,8);
+      box(0,s*13,5,2,3.2,'altar');
+      box(s*9,0,2,8,3.1,'altar');
+      pad('gravity',s*13,0);
+      map.hazards.push({x:0,z:s*8,y:0,type:'lava',r:2.25});
+      lamp(0,s*8,1,8);
+    }
+    for(const [a,b] of corners){
+      stairs(a*20,b*19,0,b,4,20);
+      stairs(a*9.5,b*23,a,0,4,12);
+      box(a*18,b*11,1.3,9,5.2,'wall');
+      box(a*24,b*12,4.5,2.5,5.2,'pier');
+      box(a*28,b*20,5,2,7,'wall');
+      box(a*24,b*32,1,5,5,'wall');
+      box(a*11,b*31,2,8,5.4,'wall');
+      box(a*8,b*13,2.8,4,6.8,'pier');
+      box(a*5,b*6,2.1,2.1,5.7,'pier');
+      box(a*25,b*9,3,2,7.6,'parapet',6);
+      pad('gravity',23*a,6*b,6);
+      pad('shotgun',32*a,13*b);
+      pad('sword',13*a,15*b);
+      lamp(23*a,12*b,7.5,10);
+    }
+  });
+
   // The layout is the source of truth for all playable geometry. Relief on
   // walls stays inside the player's collision radius. Towers and roof trusses
   // are outside the playable volume, so they cannot obstruct a clear shot.
@@ -141,7 +251,9 @@ const Arena = (() => {
     const [base,wall,stone,trim,edge,sign,accent,floor]=[
       ['#18243d','#516681','#738cb3','#abbddc','#e7f5ff','#5ff3ff','#405dcf','#a4b9d9'],
       ['#1b151f','#493340','#583936','#a56a45','#ffc75d','#ff5722','#9a2b19','#614b46'],
-      ['#122239','#253758','#3d5478','#79a5d2','#ffd454','#6dffb4','#ff4ba6','#62718b']
+      ['#122239','#253758','#3d5478','#79a5d2','#ffd454','#6dffb4','#ff4ba6','#62718b'],
+      ['#10112c','#343451','#504367','#98a7ce','#fed779','#59fff5','#ff437b','#515872'],
+      ['#223839','#947053','#bf9467','#d9b776','#fff6bb','#65f2bb','#1f866d','#967e67']
     ][index-1];
     const disk=(x,y,z,r,c,m=2,n=32)=>C(x,y,z,r,r,.016,n,c,m);
     const ring=(x,y,z,r,width,c,m=4,n=32)=>{
@@ -149,7 +261,8 @@ const Arena = (() => {
       for(let i=0;i<n;i++)g.quad(pt(i,r),pt(i+1,r),pt(i+1,r-width),pt(i,r-width),c,m);
     };
     const diamond=(x,y,z,r,c,m=4)=>B(x,y,z,r,r,.018,c,m,0,PI/4);
-    for(const {x,y,z,w,h,d,kind} of map.boxes){
+    if(map.extent>18)districtMesh(g,map,{base,wall,stone,trim,edge,sign,accent,floor});
+    else for(const {x,y,z,w,h,d,kind} of map.boxes){
       if(y<0){B(x,y,z,w,h,d,floor,relay?9:1);continue;}
       if(h===10){B(x,y,z,w,h,d,wall,relay?9:1);continue;}
       if(kind==='step'){
@@ -253,6 +366,13 @@ const Arena = (() => {
       diamond(0,4.72,1.801,.178,base,2);
       if(relay)B(0,6.11,1.578,.45,.13,.088,accent,4);
     });
+    if(map.extent>18){
+      // Suspend the common target above an unobstructed circular plaza.
+      for(const [a,b] of corners)L([.38*a,7.34,.38*b],[15*a,14.42,15*b],.18,.18,trim,2);
+      B(0,14.43,0,2.86*map.extent,.51,.64,base,2,Math.PI*.25);
+      B(0,14.43,0,2.86*map.extent,.51,.64,base,2,-Math.PI*.25);
+      return;
+    }
     C(0,8.83,0,.282,.241,2.79,10,base,2);
     for(const a of sides){
       L([a*.4,7.42,0],[a*1.6,10.28,0],.152,.182,trim,2);
@@ -351,6 +471,116 @@ const Arena = (() => {
         }
       }
     });
+  }
+
+  function districtMesh(g,map,palette){
+    const {base,wall,stone,trim,edge,sign,accent,floor}=palette;
+    const {PI,sin,cos}=Math, B=g.box.bind(g), C=g.cyl.bind(g), L=g.bar.bind(g);
+    const market=map.name==='Night Market', E=map.extent;
+    const tile=market?9:1;
+    for(const {x,y,z,w,d,h,kind} of map.boxes){
+      const top=y+h/2,foot=y-h/2;
+      if(kind==='step'){
+        B(x,y,z,w,h,d,stone,tile);
+        const across=w>d;
+        B(x,top+.008,z,w-.02,.019,d-.02,trim,2);
+        for(const a of sides)B(x+(across?a*(w/2-.27):0),top+.024,z+(across?0:a*(d/2-.27)),across?.15:.4,.016,across?.4:.15,sign,4);
+        continue;
+      }
+      if(kind==='floor'||kind==='outside'){
+        B(x,y,z,w,h,d,kind==='floor'?floor:wall,tile);
+        continue;
+      }
+      if(kind==='bridge'||kind==='canopy'){
+        B(x,y,z,w,h,d,base,tile);
+        B(x,top-.067,z,w+.088,.14,d+.088,trim,2);
+        B(x,foot+.12,z,w+.05,.073,d+.05,sign,4);
+        // Roof and tunnel share a lit path on their respective surfaces.
+        const long=w>d;
+        for(const a of sides){
+          const px=x+(long?0:a*(w/2-.3)),pz=z+(long?a*(d/2-.3):0);
+          B(px,top+.015,pz,long?w-.9:.1,.022,long?.1:d-.9,edge,4);
+          B(px,foot-.04,pz,long?w-.3:.15,.08,long?.15:d-.3,market?accent:sign,4);
+        }
+        continue;
+      }
+      const color=x*z<0?sign:market?accent:edge;
+      B(x,y,z,w,h,d,kind==='pier'?stone:wall,tile);
+      B(x,foot+.18,z,w+.1,.36,d+.1,base,2);
+      B(x,top-.16,z,w+.135,.32,d+.135,stone,2);
+      B(x,top-.37,z,w+.158,.09,d+.158,market?color:trim,market?4:2);
+      for(let i=0;i<4;i++){
+        const span=i%2?d:w, face=(i%2?w:d)/2;
+        g.group([x,foot,z],i*PI/2,0,0,1,()=>{
+          if(market&&kind==='stall'&&span>2.8){
+            // Roller shutters with striped awnings and square shop emblems.
+            const height=Math.min(2.9,h-1.4);
+            B(0,.4+height/2,face+.022,span-.62,height,.063,base,9);
+            for(let j=1;j<8;j++)B(0,.4+j*height/8,face+.066,span-.69,.072,.044,wall,2);
+            for(let j=-3;j<=3;j++)B((span-.42)*j/7,h-.77,face+.05,(span-.42)/7,.55,.166,j%2?color:edge,4);
+            B(0,1.58,face+.097,1.1,1.1,.056,color,4,0,PI/4);
+            B(0,1.58,face+.137,.65,.65,.04,base,2,0,PI/4);
+            B(0,1.58,face+.169,.22,.22,.036,edge,4);
+          }else if(!market&&h>3){
+            // Fluted shafts and gilded pennants recessed into the stone.
+            for(const a of sides)B(a*(span/2-.2),h/2,face+.018,.22,h-.87,.11,stone,1);
+            if(span>1.7){
+              B(0,h*.56,face+.04,1.1,h*.55,.11,accent,5);
+              B(0,h*.61,face+.107,.58,.58,.07,edge,4,0,PI/4);
+              B(0,h*.61,face+.156,.32,.32,.059,base,2,0,PI/4);
+              B(0,h*.36,face+.11,.075,h*.22,.05,trim,2);
+            }
+          }else{
+            for(const a of sides)B(a*(span/2-.15),h/2,face+.037,.096,h-.79,.077,trim,2);
+          }
+        });
+      }
+    }
+    for(let k=0;k<4;k++)g.group([0,0,0],k*PI/2,0,0,1,()=>{
+      const neon=k%2?sign:market?accent:edge;
+      B(0,13.8,E-.02,2*E-.3,.38,.1,base,2);
+      B(0,13.42,E-.04,2*E-.5,.125,.1,neon,4);
+      for(let j=-3;j<=3;j++){
+        const x=j*E/3.6;
+        B(x,6.65,E-.06,.62,13.3,.12,base,2);
+        B(x,6.55,E-.135,.134,12.8,.065,trim,2);
+        if(market){
+          // Asymmetrical windows and roof antennae above the monorail.
+          const h=19+6*cos(1.78*j+k*4.5);
+          B(x,h/2,E+6,7.8,h,6,wall,9);
+          for(let r=0;r<5;r++)B(x,h-1-r*1.3,E+2.92,7,.54,.18,r===1?neon:base,4);
+          C(x,h+1.5,E+6,.16,.05,3,6,trim,2);
+          C(x,h+3,E+6,.22,.22,.3,6,accent,4);
+          for(let r=0;r<4;r++)B(x+2.1,5.6+r*1.62,E-.05,2.6,.63,.1,r===2?neon:stone,4);
+        }else{
+          C(x,8.3,E+4.1,3.3,2.82,16.6,10,stone,1);
+          C(x,16.62,E+4.1,3.08,3.54,.65,10,trim,2);
+          C(x,19.5,E+4.1,3.44,.07,5.3,10,accent,2);
+          C(x,22.22,E+4.1,.28,.02,1.2,8,edge,4);
+          for(const a of sides)L([x+a*3.28,8.56,E-.073],[x,12.06,E-.073],.43,.17,stone,1);
+          B(x,8.39,E-.15,1.32,3.4,.042,accent,5);
+          B(x,8.82,E-.182,.82,.82,.048,edge,4,0,PI/4);
+        }
+      }
+    });
+    if(market){
+      // String lights repeat above the shops, well clear of both decks.
+      for(const s of sides)for(const t of sides){
+        const pt=i=>[s*(3+1.8*i),11.7-1.85*sin(i*PI/16),t*18];
+        for(let i=0;i<16;i++){
+          L(pt(i),pt(i+1),.05,.05,base,2);
+          const [x,y,z]=pt(i);
+          C(x,y-.39,z,.26,.28,.64,8,i%3?accent:edge,4);
+          C(x,y-.74,z,.22,.22,.085,8,base,2);
+        }
+      }
+    }else{
+      // Rings of gold inset into the abbey floor guide players out of the nave.
+      for(let i=0;i<48;i++){
+        const a=i*PI/24;
+        B(4.85*sin(a),.013,4.85*cos(a),.5,.021,.1,i%3?trim:edge,2,a);
+      }
+    }
   }
 
   function build(g) {
@@ -655,6 +885,7 @@ const Arena = (() => {
   }
   return {
     maps,select,bell,build,
+    get extent(){return maps[index].extent||18},get ceiling(){return maps[index].ceiling||10},
     get index(){return index},get boxes(){return maps[index].boxes},get spawns(){return maps[index].spawns},
     get pickups(){return maps[index].pickups},get lights(){return maps[index].lights},
     get hazards(){return maps[index].hazards}

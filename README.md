@@ -10,13 +10,13 @@ Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/
 4. The host presses **Enter** to start a three-second countdown. Bots fill gaps. A late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
 5. Press **P** for controls or to leave. Online matches keep running. After match point, everyone returns to the lobby for a rematch. The last person leaving clears the room.
 
-The code is an invitation, not a password. Anyone with the link can join an available seat. For a different mode, start another room.
+Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game server after one warm-up. The in-match latency readout measures actual input requests. Room codes are invitations. Anyone with the link can join an available seat. For a different mode, start another room.
 
 ## Arenas and Wild arsenal
 
-Rotate all four changes the arena every round. Bell Foundry has the original galleries. Rime Citadel has low-friction ice, Cinder Vault has damaging lava vents and Skybreaker Relay has launch pads to high decks. The overhead bell still triggers a shockwave.
+Rotate all six starts with Night Market (64 × 64 m). Take the steps up to the monorail or cut beneath it through neon stalls and covered arcades. Next comes Sunken Abbey (72 × 72 m), where the same cloisters support sniper balconies above and sheltered crypt routes below. The four compact arenas follow. Bell Foundry has the original galleries. Rime Citadel has low-friction ice, Cinder Vault has damaging lava vents and Skybreaker Relay has launch pads to high decks. The overhead bell still triggers a shockwave.
 
-Classic keeps the base weapons. Wild deals four variants per weapon family across the map, with 20 possible variants. Each pickup carries its own modifier, including when swapped or dropped. The HUD describes each equipped effect. In **Firing range** use **1–5** then **M** to cycle variants.
+Classic keeps the base weapons. Wild deals a different opening weapon to each spawn. Every map includes seven new weapons alongside the 20 possible variants of the original five. Each variant keeps its modifier when swapped or dropped. The HUD describes each equipped effect. In **Firing range** use **1–5** then **M** to cycle variants.
 
 | Base | Variants |
 | --- | --- |
@@ -60,6 +60,8 @@ Lethal hits launch the victim based on their velocity and the weapon. A brief th
 Choose **Firing Range** from the menu. You start facing the target at head height. Aim and fire, wait for the sights to settle, then shoot again. Two Magnum headshots take down a full-health target. Try the same drill while moving.
 
 - Press **1–5** or use the wheel to equip the Magnum, Double Barrel, Hellfire, Gravity Well or Bellblade in that order. Press **6** to go unarmed. Ammunition replenishes.
+- Try **7** for a bouncing cluster bomb that splits into six bomblets, **8** for the Rift Tome’s seeking wisps, **9** for the War Axe or **0** for knives. Right-click to lob short, freeze nearby enemies, leap into a slam or throw three blades respectively.
+- Use **minus** for the full-auto SMG, **equals** for the three-round assault rifle and **backslash** for the scoped sniper. The scroll wheel cycles all thirteen slots.
 - **T** cycles between a stationary target, a strafing target, a sword opponent who attacks at regular intervals and a movement drill. Press **T** three times from the initial position to start on the left gallery. Run forward and jump to ride the wall. **R** restarts the current drill.
 - **G** starts the rocket return drill with the Gravity Well equipped. Face the incoming missile and right-click as it crosses the hall. Try sidestepping just after launch to hear it pass. Press **G** again to exit. In the stationary drill, use **R** to reposition a displaced target.
 - In the sword drill, face the target and raise your guard as the opponent starts to swing. Attack immediately after a successful parry for a 68-damage riposte. You have 480 ms to respond.

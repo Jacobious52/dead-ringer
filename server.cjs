@@ -7,7 +7,7 @@ const {join} = require('node:path');
 const {randomBytes} = require('node:crypto');
 const {performance} = require('node:perf_hooks');
 const code = ['arena','sim','bots'].map(f=>readFileSync(join(__dirname,'src',f+'.js'),'utf8')).join('\n');
-const {Sim,Bots} = new Function(code+'\nreturn {Sim,Bots}')();
+const {Sim,Bots,Arena} = new Function(code+'\nreturn {Sim,Bots,Arena}')();
 const DT=1/60;
 const empty=p=>({yaw:p.yaw,pitch:p.pitch});
 const clamp=(v,k=1)=>Number.isFinite(v)?Math.min(k,Math.max(-k,v)):0;
@@ -171,7 +171,7 @@ function handler(room){
         name:(params.get('name')||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,10).toUpperCase(),
         lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
         wild:params.get('loot')==='wild',rotate:params.get('map')==='rotate',
-        map:clamp(Number(params.get('map')),3)|0,
+        map:params.get('map')==='rotate'?4:Math.max(0,clamp(Number(params.get('map')),Arena.maps.length-1)|0),
         level:['0','1','2'].includes(params.get('skill'))?Number(params.get('skill')):1
       };
       return room.joinRoom(res,code,/^[0-3]$/.test(seat)?Number(seat):undefined,options);

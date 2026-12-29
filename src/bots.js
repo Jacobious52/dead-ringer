@@ -7,41 +7,53 @@ const Bots = (() => {
   const distance = (a,b) => hypot(a.x-b.x,a.z-b.z);
   const eye = p => ({x:p.x,y:p.y+p.eye,z:p.z});
 
-  // Bell Foundry has solid galleries. Bake a single walkable height per column
-  // with clearance for the player and a margin for rounding corners. Steps up
-  // are limited by the controller, but walking off a ledge is fine.
+  // Overpasses have separate floor and roof nodes. A fighter can run
+  // underneath or across the same tile, but must use an edge or a stair
+  // to switch layers. Original single-level maps use only one plane.
   function bake(boxes) {
     const size = .5, radius = .43, step = .47;
     const extent = Math.ceil(Math.max(...boxes.map(b => Math.max(Math.abs(b.x)+b.w/2, Math.abs(b.z)+b.d/2))) / size) + 2;
-    const width = extent*2+1, n = width*width;
+    const width = extent*2+1, plane = width*width;
+    const layers = boxes.some(b=>b.kind==='bridge') ? 2 : 1, n=layers*plane;
+    const ceilings = new Float32Array(plane).fill(Infinity);
     const heights = new Float32Array(n).fill(-Infinity);
     const edge = Array.from({length:n}, () => []);
     const X = i => (i%width-extent)*size;
-    const Z = i => (Math.floor(i/width)-extent)*size;
+    const Z = i => (Math.floor((i%plane)/width)-extent)*size;
     const index = p => Math.round(p.x/size)+extent+width*(Math.round(p.z/size)+extent);
     for (const b of boxes) {
-      if (b.y-b.h/2 > 5) continue;
+      if (b.kind==='canopy') continue;
       const rx = b.w/2+radius, rz = b.d/2+radius;
       for (let z=Math.ceil((b.z-rz)/size); z<=(b.z+rz)/size; ++z)
         for (let x=Math.ceil((b.x-rx)/size); x<=(b.x+rx)/size; ++x) {
           const i = x+extent + (z+extent)*width;
-          heights[i] = Math.max(heights[i],b.y+b.h/2);
+          if(b.kind==='bridge')ceilings[i]=b.y-b.h/2;
+          const j=b.y-b.h/2>0?i+plane:i;
+          heights[j] = Math.max(heights[j],b.y+b.h/2);
         }
     }
+    // Resolve a neighbour at the highest reachable floor. A roof cannot
+    // be dropped through, and a low tunnel requires headroom all the way.
+    function landing(j,y) {
+      if(layers>1 && isFinite(heights[j+plane]) && heights[j+plane]<=y+step)return j+plane;
+      return isFinite(heights[j]) && heights[j]<=y+step &&
+        Math.max(y,heights[j])+1.8<=ceilings[j] ? j : -1;
+    }
     for (let i=0; i<n; ++i) {
-      if (!isFinite(heights[i])) continue;
+      const y=heights[i],cell=i%plane;
+      if(!isFinite(y) || (i<plane && y+1.8>ceilings[i]))continue;
       for (const dz of [-width,0,width]) for (const dx of [-1,0,1]) {
-        const j = i+dx+dz;
-        if (i===j || !isFinite(heights[j]) || heights[j]>heights[i]+step) continue;
-        if (dx && dz && Math.max(heights[i+dx],heights[i+dz])>heights[i]+step) continue;
+        if (!dx&&!dz) continue;
+        const j=landing(cell+dx+dz,y);
+        if(j<0 || (dx&&dz&&(landing(cell+dx,y)<0||landing(cell+dz,y)<0)))continue;
         edge[i].push(j);
       }
     }
     function nearest(p) {
       const base = index(p);
       let best = base, min = Infinity;
-      for (let z=-2; z<=2; ++z) for (let x=-2; x<=2; ++x) {
-        const j = base+z*width+x;
+      for(let level=0;level<layers;level++)for (let z=-2; z<=2; ++z) for (let x=-2; x<=2; ++x) {
+        const j = level*plane+base+z*width+x;
         if (!edge[j]?.length) continue;
         const d = (X(j)-p.x)**2+(Z(j)-p.z)**2 + (heights[j]-p.y)**2*2;
         if (d<min) { best=j; min=d; }
@@ -74,9 +86,9 @@ const Bots = (() => {
       const steps = Math.max(1,Math.ceil(hypot(dx,dz)/.19));
       let y=p.y;
       for(let i=1; i<=steps; ++i) {
-        const h = heights[index({x:p.x+dx*i/steps,z:p.z+dz*i/steps})];
-        if (!isFinite(h) || h>y+step) return false;
-        y=h;
+        const j=landing(index({x:p.x+dx*i/steps,z:p.z+dz*i/steps}),y);
+        if(j<0)return false;
+        y=heights[j];
       }
       return true;
     }
@@ -248,10 +260,17 @@ const Bots = (() => {
     b.clear=!!foe && nav.clear(p,foe.x-p.x,foe.z-p.z);
   }
 
-  const spacing = {fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3};
+  const spacing = {fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24};
   function suitability(weapon,range,foe,favorite) {
     const preferred=weapon===favorite;
     switch(weapon){
+      case 'smg': return range<11?8:range<19?5:2;
+      case 'rifle': return range>8?8:6;
+      case 'sniper': return range>15?10:range>7?6:2;
+      case 'knife': return range<8?8:range<15?6:3;
+      case 'bomb': return range<5?0:range<17?8:2;
+      case 'tome': return range<20?8:4;
+      case 'axe':
       case 'sword': return range<4?10:range<8?7:range<15?(preferred?6:5):1;
       case 'shotgun': return range<5?9:range<9?7:range<14?(preferred?6:5):1;
       case 'rocket': return range<5?0:foe.guard?2:range<18?8:4;
@@ -262,18 +281,19 @@ const Bots = (() => {
   }
   function duel(b,p,q,d,out,turn) {
     const w=p.weapon, skill=b.skill;
-    const close = w==='sword' || w==='fists';
+    const close = w==='axe' || w==='sword' || w==='fists';
     const ready = b.attackTime<=0 && (close || (!b.cover && b.peek<=0 && !p.slide));
     // Track a little behind a moving target, compensate for rocket flight time.
-    const lead = w==='rocket'?Math.min(d/Sim.stats.rocket.speed,.8)*skill.lead : close ? 0 : -skill.lag;
+    const lead = Sim.stats[w].speed?Math.min(d/Sim.stats[w].speed,.8)*skill.lead : close ? 0 : -skill.lag;
     const dx=q.x-p.x+q.vx*lead,dz=q.z-p.z+q.vz*lead;
     // Skilled rivals occasionally line up a helmet shot. They still miss due
     // to turn limits, tracking lag and aim error, just as for a body shot.
-    const helmet=w==='pistol'&&skill.lead>.8&&d<11&&b.sign>0;
+    const helmet=['pistol','knife','rifle','sniper'].includes(w)&&skill.lead>.8&&d<11&&b.sign>0;
     const height=helmet?(q.slide?1.3:1.62):q.eye*(w==='rocket'&&d>5?.19:.72);
     const dy=q.y+height-p.y-p.eye-clamp(q.vy*skill.lag,.6);
-    const yaw = Math.atan2(dx,dz)+b.yawError;
-    const pitch = Math.atan2(dy,hypot(dx,dz))+b.pitchError;
+    const precision=w==='sniper'?.32:w==='rifle'?.67:1;
+    const yaw = Math.atan2(dx,dz)+b.yawError*precision;
+    const pitch = Math.atan2(dy,hypot(dx,dz))+b.pitchError*precision+(w==="bomb"?Math.min(.37,d*.015):0);
     out.yaw = p.yaw + clamp(wrap(yaw-p.yaw),turn);
     out.pitch = p.pitch + clamp(pitch-p.pitch,turn);
     const lined = Math.abs(wrap(yaw-out.yaw))<(close?.54:.12) && Math.abs(pitch-out.pitch)<.25;
@@ -282,22 +302,23 @@ const Bots = (() => {
     // oscillating between slots near the boundary of two effective ranges.
     if(canSwap && (p.ammo===0 || suitability(p.backup,d,q,b.favorite)>suitability(w,d,q,b.favorite)+1))out.swap=true;
     if (w==='sword' && d>3.3 && d<12 && b.sign>0 && q.weapon!=='fists') out.alt=true;
-    out.aim=skill.lead>.5&&d>6&&lined&&!b.cover&&(w==='shotgun'||w==='pistol');
+    out.aim=skill.lead>.5&&d>6&&lined&&!b.cover&&Sim.stats[w].ads===true && w!=='rocket';
     if(w==='sword'&&lined&&d<3.6&&skill.lead>.5&&b.sign>0&&!p.counter&&
        q.swing&&!q.swing.blocked&&q.swing.t>=skill.lag&&q.swing.t<q.swing.windup+q.swing.active){
       out.alt=true;
       return;
     }
     if (!ready || !lined || p.cd>0 || out.swap) return;
-    if (w==='rocket' && d<4.8) return;
-    const range = close ? (w==='fists'?2:3.28) : (w==='gravity'?14.9:w==='shotgun'?14:50);
+    if ((w==='rocket'||w==='bomb') && d<4.8) return;
+    const range = w==='bomb'?20:w==='axe'?4.2:w==='sniper'?75:close ? (w==='fists'?2:3.28) : (w==='gravity'?14.9:w==='shotgun'?14:50);
     if (d>range) return;
     b.burst++;
-    if ((w==='shotgun' && d<4.3 && p.ammo>=2 && Math.random()<.27) ||
+    if ((w==='tome' && d<4.7)||(w==='axe' && (d>3 || b.burst%3===0))||
+        (w==='knife' && d<6 && p.ammo>=3)||(w==='shotgun' && d<4.3 && p.ammo>=2 && Math.random()<.27) ||
         (w==='gravity' && d>9 && b.sign>0)) out.alt=true;
     else {out.alt=false; out.fire=true;}
     const rest=skill.rest*(.7+Math.random());
-    b.attackTime=Sim.stats[w].cd+(w==='sword' ? Math.min(.38,rest) : rest);
+    b.attackTime=w==='smg'&&b.burst%6!==0?0:Sim.stats[w].cd+(w==='sword' ? Math.min(.38,rest) : rest);
   }
 
   function think(b,s,id,dt=1/60) {
