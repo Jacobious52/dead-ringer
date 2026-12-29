@@ -28,7 +28,7 @@ function backdrop(){
  const scene=new Graphics.Mesh()
  Arena.maps[Arena.index].animate?.(scene,t)
  cam.bloom=$('bloom').checked
- render(cam,scene,null,t,[],[0,0,0,0],55)
+ render(cam,scene,null,t,[],[0,0,0,0],paused?baseFov:55)
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
@@ -181,12 +181,20 @@ for(const key of ['hints','breakup','bloom','killcam','doubleTap']){
  try{const saved=localStorage.getItem('dr.'+key);toggle.checked=key==='hints'?saved==='on':saved!=='off'}catch{}
  toggle.onchange=()=>{try{localStorage.setItem('dr.'+key,toggle.checked?'on':'off')}catch{}}
 }
-const pref=['sense','aimSense','volume','motion','music']
+const pref=['sense','aimSense','fov','volume','motion','music']
 for(const key of pref){
  const slider=$(key)
  try{const saved=localStorage.getItem('dr.'+key);if(saved!=null)slider.value=saved}catch{}
  slider.addEventListener('change',()=>{try{localStorage.setItem('dr.'+key,slider.value)}catch{}})
 }
+let baseFov,previewFov
+function updateFov(){
+ baseFov=+$('fov').value
+ $('fovValue').textContent=baseFov+'°'
+ if(playing&&paused&&!net)previewFov?.(baseFov)
+}
+$('fov').oninput=updateFov
+updateFov()
 settings()
 function mouseLock(){
  freeAim=false
@@ -217,6 +225,7 @@ $('quit').onclick=home
 function home(){
  $('lobbyActions').hidden=$('inviteFallback').hidden=true
  SFX.music(null)
+ previewFov=null
  range=false;playing=paused=false;warmup=0;menuState()
  hud.removeAttribute('aria-label');lastLabel='';net?.close();net=null;state=null;me=0;humans=[0];clearInput()
  $('menu').hidden=false;$('help').hidden=true
@@ -423,7 +432,7 @@ addEventListener('blur',()=>{if(playing&&!paused)panel()})
 addEventListener('mousemove',e=>{
  if(state?.phase==='draft'&&!locked&&!paused)draftHover=draftAt(e)
  if(!playing||paused||(!locked&&!freeAim)||(!state?.players[me]?.hp&&state?.players[me]?.possessing==null)||state.phase!=='live'||state.waitingForPlayers)return
- const zoom=motion.ads,rel=Math.tan((adsFov[state?.players[me]?.weapon]||74)*PI/360)/Math.tan(74*PI/360)
+ const zoom=motion.ads,rel=Math.tan((adsFov[state?.players[me]?.weapon]||baseFov)*PI/360)/Math.tan(baseFov*PI/360)
  const sens=.00022*+$('sense').value*(1+zoom*(rel*+$('aimSense').value/100-1))
  yaw+=e.movementX*sens;pitch=clamp(pitch-e.movementY*sens,-1.52,1.52)
  vertical=clamp(vertical+e.movementY*.00032,-.04,.04)
@@ -1415,7 +1424,7 @@ function combatCues(p,X,Y){
    }
  }
 }
-function display(p,vp){
+function display(p,vp,viewAngle){
  const seconds=Math.ceil(state.time)
  if(confirmation&&clock-confirmation.at>confirmation.duration)confirmation=null
  const lastHit=confirmation?.rows[0]
@@ -1472,7 +1481,7 @@ function display(p,vp){
    const gap=5+kick*11
    if(vp.weapon==='shotgun'){
      ctx.strokeStyle='#fef3dcd0';ctx.lineWidth=1.65
-     const radius=(.14-.064*motion.ads)*H/(2*Math.tan((74-19*motion.ads)*PI/360))
+     const radius=(.14-.064*motion.ads)*H/(2*Math.tan(viewAngle*PI/360))
      for(let j=0;j<4;j++){
        ctx.beginPath();ctx.arc(0,0,radius+kick*8,j*PI/2-.23,j*PI/2+.23);ctx.stroke()
      }
@@ -1981,8 +1990,8 @@ function frame(dt){
  }
  const gun=vp.hp?vp.grunt?gruntHands(vp,walk):Models.view(vp,stepPhase,walk,kick,switching,look,motion):null
  if(gun&&vp.shieldUp)Wild.shieldView(gun,vp)
- const fov=74+min(13,max(0,speed-8)*.65+burstFov)*force
- const viewAngle=watching?(cam.zoom||72):shock*force+fov+((adsFov[vp.weapon]||74)-fov)*aimed
+ const fov=baseFov+min(13,max(0,speed-8)*.65+burstFov)*force
+ const viewAngle=watching?(cam.zoom||72):shock*force+fov+((adsFov[vp.weapon]||baseFov)-fov)*aimed
  // View models render with a narrower lens. Match the projected muzzle
  // on the world pass, including the actual swing, recoil, sway and roll.
  if(gun?.emitter&&!watching){
@@ -1994,8 +2003,10 @@ function frame(dt){
  effects(g,cam,fxStep)
  cam.bloom=$('bloom').checked
  cam.contact=contactFrame(cam,viewAngle,force)
+ // Reuse the last local scene so previewing never advances physics or effects.
+ if(!net)previewFov=angle=>render(cam,g,gun,t,shadows,flash,angle,64-4*aimed)
  render(cam,g,gun,t,shadows,flash,viewAngle,64-4*aimed)
- display(p,vp)
+ display(p,vp,viewAngle)
  impact=max(0,impact-dt)
  if(!impact)kick*=Math.exp(-dt*(recoilRate<30?14:19))
  motion.age+=dt

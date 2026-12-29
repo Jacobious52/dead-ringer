@@ -14,6 +14,8 @@ function session(botInput,host){
  const doc={getElementById:id=>elements[id]??=element(),addEventListener:on,exitPointerLock(){this.pointerLockElement=null;listeners.pointerlockchange()}}
  for(const id of ['level','count'])doc.getElementById(id).children=Array.from({length:id==='level'?4:3},element)
  doc.getElementById('arena').value='0'
+ const html=fs.readFileSync(path.join(__dirname,'../src/shell.html'),'utf8')
+ doc.getElementById('fov').value=html.match(/id="fov"[^>]*value="(\d+)"/)[1]
  const code='const Path2D=class {};\n'+['arena','sim','bots','render','models','ragdoll','kit','wild'].map(src).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
@@ -38,6 +40,37 @@ function session(botInput,host){
  function click(button,down=true){listeners[down?'mousedown':'mouseup']({button})}
  return {api,run,tones,draws,labels,click,tap,press,elements,move:(movementX,movementY)=>listeners.mousemove({movementX,movementY})}
 }
+test('field of view changes the resting camera and keeps pistol zoom fixed',()=>{
+ const {elements,run,draws,click}=session()
+ elements.range.onclick();run(13)
+ assert.equal(draws.at(-1).fov,78)
+ for(const value of [60,74,100]){
+   elements.fov.value=String(value)
+   elements.fov.oninput()
+   run(1)
+   assert.equal(elements.fovValue.textContent,value+'°')
+   assert.equal(draws.at(-1).fov,value)
+ }
+ click(2);run(14)
+ assert.equal(draws.at(-1).fov,48)
+})
+test('FOV input redraws the paused scene without ticking the match',()=>{
+ const {api,elements,run,draws,tap}=session()
+ elements.play.onclick();run(90)
+ tap('KeyP')
+ const before=JSON.stringify(api.s),cam=draws.at(-1).cam
+ for(const value of [95,70]){
+   elements.fov.value=String(value)
+   elements.fov.oninput()
+   run(3)
+   assert.equal(draws.at(-1).fov,value)
+   assert.deepEqual(draws.at(-1).cam,cam)
+   assert.ok(api.paused)
+   assert.equal(JSON.stringify(api.s),before)
+ }
+ elements.back.onclick();run(1)
+ assert.equal(draws.at(-1).fov,70)
+})
 test('range ADS stays up across target respawns and the pause panel still works',()=>{
  const {api,run,tones,draws,click,elements,press}=session()
  elements.range.onclick();run(13)
