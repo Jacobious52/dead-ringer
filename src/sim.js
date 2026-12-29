@@ -3,20 +3,20 @@
 const Sim = (() => {
   const R=.36, H=1.8, STEP=.47, SPEED=8.5, EPS=.00001, TICK=1/60;
   const stats = {
-    fists:   { ammo:-1, cd:.42, range:2, damage:22 },
+    fists:   { ammo:-1, cd:.42, range:2.15, damage:29 },
     pistol:  { ammo:18, cd:.28, range:70, damage:22, ads:true, zones:{head:2.25,body:1,arm:.8,leg:.7} },
     shotgun: { ammo:10, cd:.79, range:28, damage:12, ads:true, zones:{head:1.5,body:1,arm:.88,leg:.8},
                pellets:10,spread:.14,tightSpread:.076 },
     rocket:  { ammo:6, cd:.98, range:70, damage:90, direct:120, speed:32, ads:true },
-    sword:   { ammo:-1, cd:.43, range:3.3, damage:43 },
+    sword:   { ammo:-1, cd:.43, range:3.5, damage:53 },
     gravity: { ammo:-1, cd:.76, range:15, damage:29 },
     smg:     { ammo:48, cd:4/60, range:54, damage:10, ads:true, zones:{head:1.7,body:1,arm:.82,leg:.75} },
     rifle:   { ammo:30, cd:.32, range:100, damage:20, ads:true, zones:{head:1.8,body:1,arm:.85,leg:.72} },
     sniper:  { ammo:5, cd:1.23, range:130, damage:80, ads:true, zones:{head:2.1,body:1,arm:.75,leg:.68} },
     bomb:    { ammo:5, cd:.89, range:28, damage:72, speed:21 },
-    knife:   { ammo:12, cd:.29, range:48, damage:51, speed:47, zones:{head:2.2,body:1,arm:.84,leg:.7} },
+    knife:   { ammo:12, cd:.27, range:48, damage:65, speed:58, zones:{head:2.2,body:1,arm:.84,leg:.7} },
     tome:    { ammo:18, cd:.71, range:35, damage:16, speed:20 },
-    axe:     { ammo:-1, cd:.67, range:3.65, damage:61 }
+    axe:     { ammo:-1, cd:.67, range:3.85, damage:76 }
   };
   const hints={
     bomb:'Cluster bomb / RMB short toss',
@@ -56,18 +56,18 @@ const Sim = (() => {
     warp:{name:'Riftwalker',desc:'Pull to blink forward',color:'#61ffbe'}
   };
   const cuts=[
-    {index:1,side:1,windup:.13,active:.14,total:.43,damage:43},
-    {index:2,side:-1,windup:.11,active:.15,total:.43,damage:45},
-    {index:3,side:1,windup:.24,active:.17,total:.73,damage:77,heavy:true}
+    {index:1,side:1,windup:.13,active:.14,total:stats.sword.cd,damage:stats.sword.damage},
+    {index:2,side:-1,windup:.11,active:.15,total:.43,damage:56},
+    {index:3,side:1,windup:.24,active:.17,total:.73,damage:92,heavy:true}
   ];
   const axeCuts=[
     {index:1,side:1,windup:.19,active:.22,total:stats.axe.cd,damage:stats.axe.damage},
-    {index:2,side:-1,windup:.15,active:.19,total:.55,damage:49},
-    {index:3,side:1,windup:.265,active:.18,total:.84,damage:81,heavy:true}
+    {index:2,side:-1,windup:.15,active:.19,total:.55,damage:66},
+    {index:3,side:1,windup:.265,active:.18,total:.84,damage:100,heavy:true}
   ];
-  const axeLeap={index:4,side:1,windup:.3,active:.17,total:1.02,damage:86,heavy:true,leap:true};
-  const riposte={index:1,side:1,windup:.067,active:.12,total:.38,damage:68,counter:true};
-  const punch={index:1,side:1,windup:.055,active:.12,total:.42,damage:22};
+  const axeLeap={index:4,side:1,windup:.3,active:.17,total:1.02,damage:100,heavy:true,leap:true};
+  const riposte={index:1,side:1,windup:.067,active:.12,total:.38,damage:84,counter:true};
+  const punch={index:1,side:1,windup:.055,active:.12,total:stats.fists.cd,damage:stats.fists.damage};
   const {sin,cos,max,min,abs,hypot}=Math;
   const clamp=(x,lo,hi)=>min(hi,max(lo,x));
   const point=(p,h=0)=>({x:p.x,y:p.y+h,z:p.z});
@@ -91,14 +91,14 @@ const Sim = (() => {
     if(advanceMap&&s.rotate&&s.round>1)s.map=(s.map+1)%Arena.maps.length;
     Arena.select(s.map);
     const n=s.players.length;
-    s.time=90; s.phase='live'; s.winner=-1; s.bell=0; s.rockets=[];
+    s.time=90; s.phase='live'; s.winner=-1; s.outcome=''; s.bell=0; s.rockets=[];
     s.pickups=Arena.pickups.map(q=>({...point(q),type:q.type,ammo:stats[q.type].ammo}));
     for(let i=0;i<n;i++){
       const index=n===2?[0,1,2,3,1,0,3,2][(2*(s.round-1)+i)%8]:(i+s.round-1)%4;
       const b=Arena.spawns[index];
       s.players[i]={id:i,team:s.teams?i%2:null,...point(b),yaw:b.yaw,pitch:0,hp:100,score:s.players[i].score,kills:s.players[i].kills||0,deaths:s.players[i].deaths||0,
         vx:0,vy:0,vz:0,weapon:'fists',backup:'fists',ammo:-1,backupAmmo:-1,
-        wall:0,ground:true,slide:false,eye:1.55,guard:false,cd:0,stun:0,
+        wall:0,ground:true,slide:false,sprinting:false,eye:1.55,guard:false,cd:0,stun:0,
         jumpHeld:false,slideHeld:false,swapHeld:false,useConsumed:false,airTime:0,wallTime:0,wallDelay:0,wallGrace:0,wallX:0,wallZ:0,
         slideQueue:0,slideF:0,slideR:0,slideTime:0,dash:0,evade:"",wallBeat:0,death:null,
         guardTime:0,pickDelay:0,jumpQueue:0,impulse:0,skid:0,swing:null,
@@ -336,7 +336,7 @@ const Sim = (() => {
     const mag=max(1,hypot(f,r)),sy=sin(p.yaw),cy=cos(p.yaw);
     let dx=(sy*f+cy*r)/mag,dz=(cy*f-sy*r)/mag;
     // Capture the intended direction at the press, including pre-landing taps.
-    // If Shift leads WASD slightly, wait for direction during the same buffer.
+    // If the evade press leads WASD slightly, wait for direction during the same buffer.
     if(input.slide&&!p.slideHeld){
       p.slideQueue=.155;p.slideF=input.evadeF??f;p.slideR=input.evadeR??r;
     }
@@ -385,6 +385,11 @@ const Sim = (() => {
       }
     }
     let target=(p.slide?4.6:SPEED)*(p.guard?.78:1)*(p.stun>0?.3:1)*(1-.2*p.aim);
+    // Boost only forward ground movement. Jumping keeps the takeoff velocity
+    // without adding another multiplier to wall runs, dashes or knockback.
+    p.sprinting=!!input.sprint&&f>0&&p.ground&&!p.slide&&!p.dash&&!p.impulse&&
+      !p.stun&&!p.aim&&!p.guard&&!(p.weapon==='sword'&&input.alt);
+    if(p.sprinting)target*=1.2;
     if(p.boots)target*=1.32;
     if(p.frost>0){
       target*=.53;
@@ -637,7 +642,7 @@ const Sim = (() => {
     const impact={target:q.id,damage,weapon,zone,direct:false,heavy:false,...extra};
     fx(events,'hit',p,at,impact);
     if(!q.hp){
-      q.swing=null;q.guard=false;q.aim=0;
+      q.swing=null;q.guard=false;q.aim=0;q.sprinting=false;
       // Resolve the return after all simultaneous contacts. No extra score,
       // invalid dead pose or second hit at the same location on this tick.
       if(q.recall){q.recalling=p.id;return;}
@@ -651,7 +656,7 @@ const Sim = (() => {
         weapon==='gravity'?[0,2]:weapon==='sword'?[extra.heavy?7:4,extra.heavy?7:4.6]:
         weapon==='pistol'&&zone==='head'?[5.8,4.4]:[3.2,2.5];
       const impulse={x:dir.x*push,y:up+max(0,-q.vy*.75),z:dir.z*push};
-      q.death={impulse,killer:p.id,weapon};
+      q.death={impulse,killer:p.id,weapon,zone,heavy:!!extra.heavy};
       fx(events,'death',p,at,{...impact,impulse});
     }
   }
@@ -805,7 +810,7 @@ const Sim = (() => {
       const force=a.shove?13:a.heavy?12:a.counter?8:blade?4:3;
       kick(q,d,force,a.shove?4:a.heavy?4.8:1.2);
       if(p.mod==='blood')heal(p,a.heavy?28:16,events);
-      hurt(p,q,a.weapon,a.shove?10:a.damage,events,ray.at,ray.zone,{heavy:a.heavy,counter:a.counter});
+      hurt(p,q,a.weapon,a.shove?15:a.damage,events,ray.at,ray.zone,{heavy:a.heavy,counter:a.counter});
     }
   }
   function nova(s,p,events,ice){
@@ -927,10 +932,10 @@ const Sim = (() => {
       }
       case 'tome': case 'knife': case 'bomb': {
         if(w==='tome'&&secondary){nova(s,p,events,true);p.cd=1.47;break;}
-        if(w==='knife'&&secondary)p.cd=.68;
+        if(w==='knife'&&secondary)p.cd=.58;
         const count=w==='tome'||shots===3?3:1;
         for(let i=0;i<count;i++){
-          const arc=(i-(count-1)/2)*(w==='tome'?.32:.112);
+          const arc=(i-(count-1)/2)*(w==='tome'?.32:.095);
           const scale=w==='bomb'&&secondary?.52:1;
           const speed=info.speed*scale,axis=dir(p.yaw+arc,p.pitch);
           const lift=w==='bomb'?5*scale:w==='knife'?.8:arc?1.2:0;
@@ -1220,6 +1225,7 @@ const Sim = (() => {
         winner=alive.length&&alive[0].hp!==alive[1]?.hp?alive[0]:null;
         if(winner)winner.score++;
       }
+      s.outcome=s.time?'last':'time';
       s.winner=winner?winner.id:-1; s.time=3;
       s.phase=winner&&winner.score>=5?'over':'end';
       fx(events,'end',winner||s.players[0],winner||s.players[0],{id:s.winner});

@@ -48,6 +48,21 @@ for(const [kind,w,opts] of cues){
   assert.ok(rms>.003 && rms<.55,kind+' '+rms)
   if(process.env.TRACE)console.log(kind,w,opts||'',Math.round(pcm.length/b.sampleRate*1000)+'ms',Math.round(20*Math.log10(rms))+'dB RMS')
 }
+// The sliding cloth builds gradually, stays audible through the slide
+// and tails off. Gunfire should still have its sharp attack.
+function envelope(kind,w){
+  SFX.play(kind,w)
+  const buffer=output.at(-1),pcm=buffer.getChannelData(0)
+  return (start,end)=>{
+    const samples=pcm.slice(start*buffer.sampleRate,end*buffer.sampleRate)
+    return Math.sqrt(samples.reduce((sum,v)=>sum+v*v,0)/samples.length)
+  }
+}
+const slide=envelope('slide'),pistol=envelope('shoot','pistol')
+assert.ok(slide(0,.015)<slide(.06,.14)*.3)
+assert.ok(slide(.21,.29)>slide(.06,.14)*.22)
+assert.ok(slide(.36,.43)<slide(.06,.14)*.3)
+assert.ok(pistol(0,.015)>slide(0,.015)*4)
 // A distant blast, even one fired by this player, loses its foreground crack.
 SFX.play('boom','rocket',1,0,{distance:2})
 const close=output.at(-1)

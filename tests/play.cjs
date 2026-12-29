@@ -16,7 +16,7 @@ function session(botInput,host){
  const code=['arena','sim','bots','render','models','ragdoll','wild'].map(src).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
- const history=host?.history,Online=host?.online,document=doc,localStorage={getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>0}
+ const Path2D=class {},history=host?.history,Online=host?.online,document=doc,localStorage={getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>0}
  const SFX={init(){},volume(){},music(map,level){this.track={map,level}},play(...a){recordings.push(a)}}
  Graphics.init=()=> (cam,g,gun,t,players,flash,fov)=>{
    for(const mesh of [g,gun])if(mesh){
@@ -166,6 +166,8 @@ test('hosted menu normalises the invite, joins the named room and shows connecte
  const live=host.create(4)
  host.receive(live,[],1,[0,1],true)
  run(4)
+ assert.ok(labels.includes('4 ALIVE'))
+ press('Backquote');run(1)
  assert.ok(labels.includes('ROOM MECH3   2/4 PLAYERS   15 MS'))
  assert.match(api.label,/PLAYER 1 0, YOU 0/)
  press('KeyP')
@@ -186,7 +188,7 @@ test('movement drill starts beside a wall and renders sided audio, kick and dash
  press('KeyW','keyup')
  tap('KeyT')
  for(const [key,name] of [['KeyA','left'],['KeyD','right'],['KeyS','back'],['KeyW','slide']]){
-   tap('KeyR');press(key);tap('ShiftLeft');run(6)
+   tap('KeyR');press(key);tap('KeyC');run(6)
    assert.equal(api.s.players[0].evade,name)
    assert.match(api.label,name==='slide'?/Sliding/:new RegExp('Dashing '+name))
    assert.ok(draws.at(-1).fov>78)
@@ -321,7 +323,7 @@ test('late hits never wind a running axe backwards during the same sweep',()=>{
  run(1)
  assert.ok(api.swingTime>=before)
 })
-test('Tab shows human pings, scores and reconnects only while held',()=>{
+test('Tab shows human pings, scores and round without debug counters',()=>{
  const host={url:new URL('https://game.example/?room=GROUP'),history:{replaceState(){}},
  online:{connect(receive){host.receive=receive;return {tick(){},status:()=>({phase:'live',rtt:27,humans:2,reconnects:1,lastDrop:'stream closed'})}}}}
  const {elements,labels,press,run}=session(null,host)
@@ -331,8 +333,9 @@ test('Tab shows human pings, scores and reconnects only while held',()=>{
  s.players[1].kills=9
  host.receive(s,[],0,[0,1],true)
  press('Tab');run(2)
- for(const value of ['SCOREBOARD','ACE  (YOU)','RIVAL','27 ms','43 ms','BOT','WINS','KILLS',9,'DEATHS','RECONNECTS  1  /  STREAM CLOSED     DELAYS  0'])
+ for(const value of ['SCOREBOARD','ACE  (YOU)','RIVAL','27 ms','43 ms','BOT','WINS','KILLS',9,'DEATHS','ROUND 1'])
    assert.ok(labels.includes(value),value)
+ assert.ok(!labels.some(x=>/RECONNECTS|DELAYS/.test(x)))
  labels.length=0;press('Tab','keyup');run(2)
  assert.ok(!labels.includes('SCOREBOARD'))
 })
@@ -387,4 +390,29 @@ test('Off in local play allows untimed solo exploration with respawn',()=>{
  assert.equal(api.s.phase,'live')
  assert.equal(api.s.players[0].hp,100)
  assert.equal(api.s.players[0].score,0)
+})
+test('sprint is separate from slide, hints can be hidden and P toggles options',()=>{
+ const {api,run,press,tap,elements,labels}=session()
+ elements.range.onclick();press('KeyW');press('ShiftLeft');run(20)
+ const p=api.s.players[0]
+ assert.ok(p.sprinting&&!p.slide)
+ tap('KeyP');assert.ok(api.paused)
+ elements.hints.checked=false;elements.hints.onchange()
+ tap('KeyP');assert.ok(!api.paused)
+ labels.length=0
+ press('KeyW');tap('KeyC');run(3)
+ assert.ok(p.slide)
+ assert.ok(!labels.includes('SLIDE')&&!labels.some(x=>/RMB|SCROLL/.test(x)))
+ tap('KeyP');tap('Escape');assert.ok(!api.paused)
+})
+test('both carried weapons are visible and switch places with Q',()=>{
+ const {api,run,tap,elements,labels}=session(()=>({}))
+ elements.play.onclick();run(77)
+ const p=api.s.players[0]
+ Object.assign(p,{weapon:'rifle',ammo:20,backup:'knife',backupAmmo:5})
+ run(2)
+ for(const s of ['RAPTOR AR','THROWING KNIVES','Q / WHEEL   •   2 OF 2'])assert.ok(labels.includes(s))
+ tap('KeyQ');run(3);assert.equal(p.weapon,'knife');assert.equal(p.backup,'rifle')
+ api.s.time=.01;p.hp=99;run(3)
+ assert.ok(labels.includes('TIME UP  /  MOST HEALTH'))
 })

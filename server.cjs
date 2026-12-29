@@ -12,12 +12,12 @@ const DT=1/60;
 const empty=p=>({yaw:p.yaw,pitch:p.pitch});
 const clamp=(v,k=1)=>Number.isFinite(v)?Math.min(k,Math.max(-k,v)):0;
 function command(packet,p){
-  const {forward,strafe,yaw,pitch,jump,slide,fire,aim,alt,use,swap}=packet;
+  const {forward,strafe,yaw,pitch,jump,slide,sprint,fire,aim,alt,use,swap}=packet;
   return {
     forward:clamp(forward),strafe:clamp(strafe),
     yaw:Number.isFinite(yaw)?yaw%(2*Math.PI):p.yaw,
     pitch:Number.isFinite(pitch)?clamp(pitch,1.56):p.pitch,
-    jump:!!jump,slide:!!slide,fire:!!fire,aim:!!aim,alt:!!alt,use:!!use,swap:!!swap
+    jump:!!jump,slide:!!slide,sprint:!!sprint,fire:!!fire,aim:!!aim,alt:!!alt,use:!!use,swap:!!swap
   };
 }
 
@@ -37,6 +37,21 @@ function poseBuffer(){
       return history.get(Math.max(tick-limit,viewTick));
     }
   };
+}
+// Both transports use the same authoritative room. Only framing and
+// backpressure differ. On the socket each packet is a JSON text frame.
+function streamHeader(res){
+  res.writeHead?.(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});
+}
+function emitPacket(res,packet){
+  const json=JSON.stringify(packet);
+  if(res.writeHead)res.write('data: '+json+'\n\n');
+  else res.send(json);
+}
+function rejectSeat(res,error){
+  emitPacket(res,{error});
+  if(res.writeHead)res.end();
+  else res.close();
 }
 function createRoom(onEmpty=()=>{},settings={}){
   const clients=new Map(),poses=poseBuffer();
@@ -66,10 +81,13 @@ function createRoom(onEmpty=()=>{},settings={}){
     tick=0;rematch=360;epoch++;poses.clear();poses.record(tick,state.players);
   }
   function send(c){
-    if(c.res.writableEnded||c.res.destroyed)return;
-    if(c.res.writableNeedDrain){
+    if(c.res.writableEnded||c.res.destroyed||c.res.readyState>1)return;
+    if(c.res.writableNeedDrain||c.res.bufferedAmount>128*1024){
       // Preserve events through short stalls, but never retain an unbounded queue.
-      if(++c.stalls>15)c.res.destroy();
+      if(++c.stalls>15){
+        if(c.res.writeHead)c.res.destroy();
+        else c.res.terminate();
+      }
       return;
     }
     c.stalls=0;
@@ -78,20 +96,20 @@ function createRoom(onEmpty=()=>{},settings={}){
     state.rejoins=returns;
     state.names=state.players.map(p=>clients.get(p.id)?.name||'');
     const message={id:c.id,token:c.token,humans:[...clients.keys()],state,epoch,tick,events:c.events,ack:c.ack};
-    c.res.write('data: '+JSON.stringify(message)+'\n\n');
+    emitPacket(c.res,message);
     c.events=[];
   }
   function joinRoom(res,code='',preferred,options={}){
-    res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});
+    streamHeader(res);
     if(!clients.size&&!idleTicks)restart();
     idleTicks=0;
     const available=state.players.filter(p=>!clients.has(p.id));
     // The proxy may leave the old stream open briefly. Retry the original
     // seat instead of silently switching player, team, inventory and score.
     if(preferred!==undefined&&clients.has(preferred))
-      return res.end('data: {"error":"Seat pending"}\n\n');
+      return rejectSeat(res,'Seat pending');
     const slot=available.find(p=>p.id===preferred)||available.find(p=>p.hp>0)||available[0];
-    if(!slot) return res.end('data: {"error":"Room full"}\n\n');
+    if(!slot) return rejectSeat(res,'Room full');
     if(preferred!==undefined){
       returns++;
       if(require.main===module)console.info('Client rejoined',state.phase,options.reason||'unknown','round',state.round);
@@ -135,12 +153,12 @@ function createRoom(onEmpty=()=>{},settings={}){
     });
     send(c);
   }
-  function update(packet){
+  function update(packet,peer){
     if(!packet||typeof packet!=='object')return 400;
     const {token,seq,input}=packet;
     if(!input||typeof input!=='object'||!Number.isSafeInteger(seq)||seq<0)return 400;
     const c=[...clients.values()].find(v=>v.token===token);
-    if(!c)return 403;
+    if(!c||(peer&&c.res!==peer))return 403;
     if(seq<=c.seq)return 204;
     if(packet.epoch!==undefined&&packet.epoch!==epoch)return 204;
     if(Number.isFinite(packet.rtt))c.rtt=Math.max(0,Math.min(9999,Math.round(packet.rtt)));
@@ -216,7 +234,7 @@ function createRoom(onEmpty=()=>{},settings={}){
       if(tick%3===0)send(c);
     }
   }
-  return {joinRoom,update,advance};
+  return {joinRoom,update,advance,get humans(){return clients.size;}};
 }
 
 // Codes are a routing convenience, not passwords. The empty code is the
@@ -225,32 +243,58 @@ function createLobby(limit=32){
   const rooms=new Map();
   return {
     get size(){return rooms.size;},
+    get humans(){let n=0;for(const r of rooms.values())n+=r.humans;return n;},
     joinRoom(res,code='',preferred,options={}){
       if(!rooms.has(code)){
         if(rooms.size>=limit){
-          res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store'});
-          return res.end('data: {"error":"Server at room limit"}\n\n');
+          streamHeader(res);
+          return rejectSeat(res,'Server at room limit');
         }
         rooms.set(code,createRoom(()=>rooms.delete(code),options));
       }
       return rooms.get(code).joinRoom(res,code,preferred,options);
     },
-    update(packet,code=''){return rooms.get(code)?.update(packet)??403;},
+    update(packet,code='',peer){return rooms.get(code)?.update(packet,peer)??403;},
     advance(){for(const room of rooms.values())room.advance();}
   };
 }
+function sameOrigin(req){
+  return !req.headers.origin||['https://','http://'].some(s=>req.headers.origin===s+req.headers.host);
+}
+function route(req,room){
+  const separator=req.url.indexOf('?');
+  const path=separator<0?req.url:req.url.slice(0,separator);
+  const params=new URLSearchParams(separator<0?'':req.url.slice(separator+1));
+  const code=(params.get('room')||'').toUpperCase();
+  if(params.getAll('room').length>1||(params.has('room')&&!/^[A-Za-z0-9]{1,12}$/.test(params.get('room'))))return;
+  if(code&&room.size===undefined)return;
+  return {path,params,code};
+}
+function joinPlayer(room,res,code,params){
+  const seat=params.get('seat');
+  const reason=params.get('reason');
+  const options={
+    reason:['stream closed','no snapshots','seat expired','input timeout','input failed'].includes(reason)?reason:null,
+    name:(params.get('name')||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,10).toUpperCase(),
+    lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
+    wild:params.get('loot')==='wild',rotate:params.get('map')==='rotate',
+    map:params.get('map')==='rotate'?1:Math.max(0,clamp(Number(params.get('map')),Arena.maps.length-1)|0),
+    noBots:params.get('skill')==='off',
+    level:['0','1','2'].includes(params.get('skill'))?Number(params.get('skill')):1
+  };
+  room.joinRoom(res,code,/^[0-3]$/.test(seat)?Number(seat):undefined,options);
+}
 function handler(room){
   return (req,res)=>{
-    const separator=req.url.indexOf('?');
-    const path=separator<0?req.url:req.url.slice(0,separator);
-    const params=new URLSearchParams(separator<0?'':req.url.slice(separator+1));
-    const raw=params.get('room')||'';
-    const code=raw.toUpperCase();
-    const seat=params.get('seat');
     const finish=code=>res.writeHead(code).end();
-    // Only accept browser gameplay requests from the same origin as the game.
-    if(req.headers.origin&&!['https://','http://'].some(s=>req.headers.origin===s+req.headers.host))return finish(403);
-    if(req.method==='GET'&&path==='/healthz')return finish(200);
+    if(!sameOrigin(req))return finish(403);
+    const target=route(req,room);
+    if(!target)return finish(400);
+    const {path,params,code}=target;
+    if(req.method==='GET'&&path==='/healthz'){
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+      return res.end(JSON.stringify({humans:room.humans}));
+    }
     const track=/^\/music\/([0-3])\.ogg$/.exec(path);
     if(req.method==='GET'&&track){
       const {readFile}=require('node:fs');
@@ -259,27 +303,13 @@ function handler(room){
         res.writeHead(200,{'Content-Type':'audio/ogg','Content-Length':data.length,'Cache-Control':'public, max-age=604800'}).end(data);
       });
     }
-    if(params.getAll('room').length>1||(params.has('room')&&!/^[A-Za-z0-9]{1,12}$/.test(raw)))return finish(400);
-    if(code&&room.size===undefined)return finish(400);
     if(req.method==='GET'&&path==='/'){
       let page;
       try{page=readFileSync(join(__dirname,'outputs','DeadRinger.html'));}
       catch{return res.writeHead(503,{'Content-Type':'text/plain'}).end('Build outputs/DeadRinger.html first.');}
       return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(page);
     }
-    if(req.method==='GET'&&path==='/events'){
-      const reason=params.get('reason');
-      const options={
-        reason:['stream closed','no snapshots','seat expired','input timeout','input failed'].includes(reason)?reason:null,
-        name:(params.get('name')||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,10).toUpperCase(),
-        lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
-        wild:params.get('loot')==='wild',rotate:params.get('map')==='rotate',
-        map:params.get('map')==='rotate'?1:Math.max(0,clamp(Number(params.get('map')),Arena.maps.length-1)|0),
-        noBots:params.get('skill')==='off',
-        level:['0','1','2'].includes(params.get('skill'))?Number(params.get('skill')):1
-      };
-      return room.joinRoom(res,code,/^[0-3]$/.test(seat)?Number(seat):undefined,options);
-    }
+    if(req.method==='GET'&&path==='/events')return joinPlayer(room,res,code,params);
     if(req.method==='POST'&&path==='/input'){
       let body='';
       req.setEncoding('utf8');
@@ -300,8 +330,49 @@ function handler(room){
   };
 }
 
+function createServer(room){
+  const server=http.createServer(handler(room));
+  // Keep dependency-free local runs playable on SSE. The hosted image
+  // installs the locked ws package and supports both transports.
+  try{require.resolve('ws');}catch{
+    console.warn('Using HTTP fallback. Run npm ci to enable WebSockets.');
+    return server;
+  }
+  const {WebSocketServer}=require('ws');
+  const wss=new WebSocketServer({noServer:true,perMessageDeflate:false,maxPayload:2048});
+  server.on('upgrade',(req,socket,head)=>{
+    const target=route(req,room);
+    if(!sameOrigin(req)||target?.path!=='/play')return socket.destroy();
+    const {code,params}=target;
+    wss.handleUpgrade(req,socket,head,ws=>{
+      ws.on('error',()=>ws.terminate());
+      // Release an unreachable seat well inside the reconnect window,
+      // even if TCP has not noticed a dead connection yet.
+      let alive=true;
+      ws.on('pong',()=>{alive=true;});
+      const timer=setInterval(()=>{
+        if(!alive)return ws.terminate();
+        alive=false;ws.ping();
+      },5000);
+      timer.unref();
+      ws.once('close',()=>clearInterval(timer));
+      ws.on('message',(bytes,binary)=>{
+        if(binary||ws.readyState!==1)return ws.terminate();
+        let packet;
+        try{packet=JSON.parse(bytes.toString());}catch{return ws.terminate();}
+        const status=room.update(packet,code,ws);
+        if(status===400||ws.bufferedAmount>256*1024)return ws.terminate();
+        // Receipt measures transport RTT without adding the snapshot interval.
+        // Snapshot ack is distinct and means the server simulated the input.
+        ws.send(JSON.stringify({receipt:packet.seq,status}));
+      });
+      joinPlayer(room,ws,code,params);
+    });
+  });
+  return server;
+}
 if(require.main===module){
-  const room=createLobby(10),server=http.createServer(handler(room));
+  const room=createLobby(10),server=createServer(room);
   const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||8080);
   server.listen(port,host,()=>{
     console.log('Dead Ringer: http://'+host+':'+port+'/?online');
@@ -313,4 +384,4 @@ if(require.main===module){
     },5);
   });
 }
-module.exports={createRoom,createLobby,handler,poseBuffer};
+module.exports={createRoom,createLobby,handler,poseBuffer,createServer};

@@ -6,7 +6,11 @@ const {EventEmitter}=require('node:events');
 class Response extends EventEmitter{
   writeHead(status,headers){this.status=status;this.headers=headers;return this;}
   write(data){this.message=JSON.parse(data.slice(6));return true;}
-  end(data){if(data)this.write(data);this.writableEnded=true;}
+  end(data){
+    if(data&&this.headers?.['Content-Type']==='application/json')this.message=JSON.parse(data);
+    else if(data)this.write(data);
+    this.writableEnded=true;
+  }
 }
 function mock(room){
   const service=handler(room);
@@ -117,8 +121,10 @@ test('a short jump tap survives two updates within one server tick',()=>{
 test('health and HTTPS requests behind a TLS terminator remain same-host only',()=>{
  const {send}=mock(createRoom())
  assert.equal(send('/healthz').status,200)
+ assert.deepEqual(send('/healthz').message,{humans:0})
  const c=send('/events',undefined,'https://localhost:8080')
  assert.equal(c.status,200)
+ assert.deepEqual(send('/healthz').message,{humans:1})
  const body=JSON.stringify({seq:1,input:{jump:true},token:c.message.token})
  assert.equal(send('/input',body,'https://localhost:8080').status,204)
  assert.equal(send('/input',body,'https://example.org').status,403)

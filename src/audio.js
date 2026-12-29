@@ -508,19 +508,18 @@ const SFX=(()=>{
         if(back)bolt(.148,.24,.66)
         break
       }
-      case 'slide':
-        level=.76;wet=.17
-        thud(.002,.92)
-        ring(.006,.243,.45,140,38,.053)
-        air(.006,.47,.59,310,4400,.012,3,.22)
-        air(.023,.385,.54,83,1050,.036,3,.43)
-        for(let i=0;i<9;i++){
-          const at=.037+i*.032
-          air(at,.061,.28-i*.017,1350,8700,.004)
-          if(i%3===0)metal(at,.145,940-i*53,.085)
+      case 'slide':{
+        // Cloth brushing stone, then slower, uneven scuffs as the knee
+        // drags to a stop. A slow attack leaves the weapon transients clear.
+        level=.52;wet=.065
+        air(0,.435,.38,330,2400,.052,2.4,.45)
+        air(.01,.38,.26,950,6300,.071,2.9,.38)
+        for(let i=0;i<8;i++){
+          const at=.025+i*.021+i*i*.0027+random(0,.008)
+          air(at,.082,.22-i*.017,500,4100-i*290,.022,3,.58)
         }
-        debris(.018,.18,12)
         break
+      }
       case 'swap':
       case 'pickup':
       case 'draw':
@@ -592,7 +591,7 @@ const SFX=(()=>{
     else if((kind==='pickup'||kind==='swap')&&['axe','knife','sword'].includes(w))key='draw'
     else if(kind==='jump'&&opts.kick)key='kick'
     else if(kind==='land'&&opts.force)gain*=clamp(opts.force/12,.63,1.21)
-    const varied=['step','wallStep','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment'].includes(key)
+    const varied=['step','wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment'].includes(key)
     const voice=sample(key,key==='knife'&&opts.alt?1:varied?Math.floor(Math.random()*3):0)
     if(!voice)return
     const src=ctx.createBufferSource(), g=ctx.createGain(), pos=ctx.createStereoPanner(), send=ctx.createGain()

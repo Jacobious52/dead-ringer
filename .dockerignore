@@ -3,6 +3,8 @@
 !src/*.js
 !src/shell.html
 !build.cjs
+!package.json
+!package-lock.json
 !server.cjs
 !Dockerfile
 !music/

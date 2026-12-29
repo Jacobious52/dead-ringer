@@ -508,8 +508,10 @@ const Arena = (() => {
         solid(10*side,23*end,2,4,6.4,'bulkhead');
       }
       for(const end of S){
-        solid(12*side,10*end,4,1,3.35,'support');
-        for(let n=0;n<13;n++)solid(12*side,end*(10.25+n*.5),4,.5,3.9-.3*n,'step');
+        // Tuck the strut under the gantry, clear of the top riser and
+        // its side faces. Ten half-metre treads leave a 2 m bottom landing.
+        solid(11.6*side,9.25*end,3.5,1,3.35,'support');
+        for(let n=0;n<10;n++)solid(11.6*side,end*(10.25+n*.5),3.8,.5,3.9-.39*n,'step');
       }
       solid(12*side,0,6,20,3.9,'bridge',3.35);
       solid(18*side,0,6,5,3.9,'bridge',3.35);

@@ -1,5 +1,7 @@
 // Forged equipment and articulated armour. Local forward = +Z.
 const Models=(()=>{
+ // Use the default matte surface for wraps, pages and grips. Material 3
+ // maps world-space floorboard seams across moving objects.
  const iron='#394350',ebony='#171d29',gold='#dc943b',silver='#98abb2',leather='#773723',ivory='#fff0ba',hot='#ff5b15',blue='#58eaff'
  const tones={pistol:'#ffd570',shotgun:'#ff8b40',gravity:blue,rocket:'#ff3c29',sword:'#99ffbb',fists:ivory,
    bomb:'#ff7327',tome:'#d693ff',axe:'#ff384d',knife:'#74ffbb',smg:'#eeff57',rifle:'#36cfff',sniper:'#ff669a'}
@@ -108,7 +110,7 @@ const Models=(()=>{
    })
    g.cyl(0,.103,0,.068,.056,.04,8,gold,2)
    g.cyl(0,.137,0,.04,.04,.034,8,ebony,2)
-   g.bar([0,.146,0],[.032,.215,.01],.018,.018,leather,3)
+   g.bar([0,.146,0],[.032,.215,.01],.018,.018,leather,0)
    g.box(.032,.215,.01,.034,.034,.034,ivory,4,.5,.5)
  }
  function grimoire(g){
@@ -116,21 +118,23 @@ const Models=(()=>{
    barrel(g,0,-.019,0,.046,.406,violet)
    for(const s of [-1,1])g.group([0,0,0],0,0,s*.19,1,()=>{
      // Split binding and stacked paper, metal corners, a painted diagram on each page.
-     b(s*.129,-.039,0,.265,.028,.394,violet,3)
-     b(s*.129,-.012,0,.243,.033,.37,'#c39e74',3)
-     b(s*.129,.008,0,.24,.009,.366,'#ffe4ad',3)
+     b(s*.129,-.039,0,.265,.028,.394,violet,0)
+     b(s*.129,-.012,0,.243,.033,.37,'#c39e74',0)
+     b(s*.129,.008,0,.24,.009,.366,'#ffe4ad',0)
      for(const d of [-1,1]){
        b(s*.234,-.027,d*.17,.065,.061,.064,gold,2)
        b(s*.237,.006,d*.17,.023,.018,.023,tones.tome,4,.785)
      }
-     for(let j=0;j<5;j++)b(s*.125,.013,-.043-j*.022,.145-(j%3)*.022,.003,.007,ink)
-     const at=a=>[s*.127+.071*Math.sin(a),.015,.064+.071*Math.cos(a)]
-     for(let j=0;j<8;j++)g.bar(at(j*.7854),at((j+1)*.7854),.006,.004,ink)
-     for(let j=0;j<5;j++)g.bar(at(j*2.5133),at((j+1)*2.5133),.006,.005,'#b02f6f')
+     // The paper ends at .0125. Keep each layer of ink above the paper,
+     // including the star tips which cross the outer octagon.
+     for(let j=0;j<5;j++)b(s*.125,.014,-.043-j*.022,.145-(j%3)*.022,.002,.007,ink)
+     const at=(a,y)=>[s*.127+.071*Math.sin(a),y,.064+.071*Math.cos(a)]
+     for(let j=0;j<8;j++)g.bar(at(j*.7854,.014),at((j+1)*.7854,.014),.006,.002,ink)
+     for(let j=0;j<5;j++)g.bar(at(j*2.5133,.016),at((j+1)*2.5133,.016),.006,.002,'#b02f6f')
      b(.129*s,.018,.064,.042,.006,.042,'#5a2370',2,.785)
      b(.129*s,.023,.064,.022,.006,.022,tones.tome,4,.785)
    })
-   b(.023,-.004,-.213,.035,.012,.123,'#bb3049',3,0,0,-.23)
+   b(.023,-.004,-.213,.035,.012,.123,'#bb3049',0,0,0,-.23)
  }
  function edgeWeapon(g,type){
    const axe=type==='axe',c=tones[type],tube=(...args)=>barrel(g,...args)
@@ -168,7 +172,7 @@ const Models=(()=>{
    const b=g.box.bind(g),tube=(...args)=>barrel(g,...args)
    const smg=type==='smg',long=type==='sniper',c=tones[type],chassis=smg?'#48583e':long?'#8c384e':'#446ea1'
    const front=smg?.326:long?.686:.543,length=smg?.518:long?1.222:.819
-   b(0,-.115,0,.093,.24,.11,ebony,3,0,0,.21)
+   b(0,-.115,0,.093,.24,.11,ebony,0,0,0,.21)
    b(0,.002,.076,.142,.139,.442,chassis,2)
    b(0,.074,.056,.114,.032,.402,ebony,2)
    b(0,0,-.15,.119,.114,.025,iron,2)
@@ -185,7 +189,7 @@ const Models=(()=>{
      b(0,-.068,-.342,.158,.091,.031,ebony,2)
    }else{
      b(0,-.074,-.261,.131,.166,.275,chassis,2,0,0,-.15)
-     b(0,-.083,-.394,.145,.21,.035,ebony,3)
+     b(0,-.083,-.394,.145,.21,.035,ebony,0)
      b(0,-.141,.186,.1,long?.152:.234,.123,ebony,2,0,0,long?0:-.22)
      if(!long)b(0,-.281,.229,.105,.089,.122,iron,2,0,0,-.39)
    }
@@ -241,7 +245,7 @@ const Models=(()=>{
      g.tri([-.074,0,1.09],[0,0,1.29],[.074,0,1.09],silver,2)
      return
    }
-   b(0,-.1,0,.091,.24,.11,leather,3,0,0,.18)
+   b(0,-.1,0,.091,.24,.11,leather,0,0,0,.18)
    b(0,-.22,-.018,.102,.032,.131,gold,2)
    if(type==='pistol'){
      b(0,.004,.098,.126,.112,.36,iron,2)
@@ -257,7 +261,7 @@ const Models=(()=>{
      b(0,.091,.26,.017,.033,.031,hot,4)
      b(0,0,-.085,.035,.046,.02,gold,2,0,.785)
    }else if(type==='shotgun'){
-     b(0,-.05,-.14,.17,.14,.35,leather,3,0,0,-.23)
+     b(0,-.05,-.14,.17,.14,.35,leather,0,0,0,-.23)
      b(0,0,.035,.25,.15,.21,gold,2)
      b(0,0,-.075,.213,.105,.026,iron,2)
      for(let s of [-1,1]){
@@ -268,7 +272,7 @@ const Models=(()=>{
        b(s*.064,.005,-.095,.03,.028,.012,hot,4)
      }
      b(0,.094,.78,.019,.038,.027,hot,4)
-     b(0,-.056,.37,.19,.053,.31,leather,3)
+     b(0,-.056,.37,.19,.053,.31,leather,0)
    }else if(type==='rocket'){
      tube(0,0,.19,.148,.82,iron)
      for(let z of [-.17,.11,.44,.58]) tube(0,0,z,.168,.059,gold)
@@ -297,48 +301,67 @@ const Models=(()=>{
    }
  }
  function bronze(){return '#b36b32'}
+ // Share the joint cross-sections between segments. A separate box at
+ // each knuckle used to cut through the adjacent joints as they curled.
+ const section=[[-.31,-.46],[.31,-.46],[.5,-.25],[.5,.25],[.31,.46],[-.31,.46],[-.5,.25],[-.5,-.25]]
+ function digit(g,points,widths,colors,axis){
+   const {unit,cross,sub,add}=Graphics
+   const axes=points.slice(1).map((p,i)=>unit(sub(p,points[i])))
+   let last
+   for(let i=0;i<points.length;i++){
+     const dir=i===0?axes[0]:i===axes.length?axes[i-1]:unit(add(axes[i-1],axes[i]))
+     const normal=unit(cross(axis,dir)),right=cross(dir,normal)
+     const ring=section.map(([u,v])=>points[i].map((x,k)=>x+widths[i]*(u*right[k]+v*normal[k])))
+     if(last)for(let j=0;j<ring.length;j++){
+       const next=(j+1)%ring.length
+       g.quad(last[j],ring[j],ring[next],last[next],colors[i-1])
+     }
+     else for(let j=2;j<ring.length;j++)g.tri(ring[0],ring[j-1],ring[j],colors[0])
+     last=ring
+   }
+   for(let j=2;j<last.length;j++)g.tri(last[0],last[j],last[j-1],colors[colors.length-1])
+ }
  // Empty hands. The local Y axis runs up the back of the hand from the wrist.
  // Each finger bends at three joints, closing on a punch and opening for a shove.
  function hand(g,base,s,curl,reach,brace,rock){
-   const wrap='#e2c7a2',skin='#c37a50',tip='#df9563',seam='#3c2d29'
+   const wrap='#e2c7a2',skin='#c37a50',tip='#df9563'
    const elbow=[s*.41,-.53,.18]
    const cuff=blend(base,elbow,.32)
-   g.bar(cuff,elbow,.106,.11,'#2b3742',3)
-   g.bar(base,cuff,.088,.087,'#97583d',3)
+   g.bar(cuff,elbow,.106,.11,'#2b3742',0)
    for(let i=0;i<4;i++){
-     const a=blend(base,cuff,i*.23),b=blend(base,cuff,i*.23+.245)
-     g.bar(a,b,.095+i*.003,.091+i*.004,i===2?'#aa886c':wrap,3)
+     const a=blend(base,cuff,i*.25),b=blend(base,cuff,(i+1)*.25)
+     g.bar(a,b,.095+i*.003,.091+i*.004,i===2?'#aa886c':wrap,0)
    }
    const lean=-.39*s+.09*reach*s+.24*s*brace
    g.group(base,lean,.52+.41*reach-.30*brace,s*(.28+.30*reach-.43*brace)+rock,.95,()=>{
      const b=g.box.bind(g)
-     // Tapered leather palm, thumb pad and two diagonal linen wraps.
-     g.cyl(0,.049,0,.049,.064,.108,8,'#6b4031',3,0,0,.3927)
-     b(-s*.022,.047,.017,.06,.074,.071,'#824b33',3,0,s*.25)
+     // Tapered leather palm, thumb pad and three diagonal linen wraps.
+     g.cyl(0,.049,0,.049,.064,.108,8,'#6b4031',0,0,0,.3927)
+     b(-s*.022,.047,.017,.06,.074,.071,'#824b33',0,0,s*.25)
      for(let j=0;j<3;j++){
-       b(0,.022+.021*j,-.048-j*.002,.09+j*.006,.024,.009,j===1?'#bda182':wrap,3,0,s*(j===1?-.19:.14))
+       b(0,.022+.021*j,-.048-j*.002,.09+j*.006,.024,.009,j===1?'#bda182':wrap,0,0,s*(j===1?-.19:.14))
      }
      for(let i=0;i<4;i++){
        const u=i-1.5, length=[.091,.099,.092,.074][i], width=[.026,.027,.025,.022][i]
        const spread=s*u*(.165+.067*brace-.14*curl)
-       const start=[s*u*.029,.102-.008*Math.max(0,i-1),-.02]
+       const start=[s*u*.029,.095-.008*Math.max(0,i-1),-.02]
        const flex=.063+i*.057+curl*1.1-.16*brace
+       const points=[start]
        let a=start,angle=flex
        for(let j=0;j<3;j++){
           if(j)angle+=curl*(j===1?1.42:1.08)+.18+i*.04-.10*brace
           const d=length*[.44,.32,.24][j]
           const end=[a[0]+Math.sin(spread)*d,a[1]+Math.cos(angle)*d,a[2]+Math.sin(angle)*d]
-          const w=width*(1-j*.08)
-          g.bar(a,end,w,w*.94,j===0?leather:j===1?skin:tip,3)
-          b(...a,w*.98,w*.88,w*.85,j?skin:seam,3)
+          if(j===2)points.push(blend(a,end,.75))
+          points.push(end)
           a=end
        }
+       digit(g,points,[1.06,1,.89,.81,.58].map(k=>width*k),[leather,skin,tip,tip],[1,0,0])
      }
      const joint=[-s*(.085-.025*curl),.081,.043+.015*curl]
      const thumb=[-s*(.098-.083*curl),.122-.023*curl,.045+.032*curl]
-     g.bar([-s*.032,.04,.018],joint,.046,.043,'#8d5337',3)
-     g.bar(joint,thumb,.034,.035,tip,3)
-     b(...joint,.036,.035,.032,skin,3)
+     digit(g,[[-s*.032,.04,.018],joint,blend(joint,thumb,.83),thumb],
+       [.047,.039,.033,.024],['#8d5337',skin,tip],[0,0,1])
    })
  }
  // Local space poses. Positive yaw moves the tip to the right; negative pitch raises it.
@@ -350,13 +373,13 @@ const Models=(()=>{
     g.bar(a,elbow,.133,.122,'#334453',2)
     g.bar(a,b,.14,.131,gold,2)
     g.group(pos,0,0,twist,1,()=>{
-      g.box(0,0,0,.119,.125,.128,'#392728',3)
+      g.box(0,0,0,.119,.125,.128,'#392728',0)
       for(let i=0;i<4;i++){
-         g.box(side*.022,.043-i*.028,.035,.123,.024,.082,'#633d2d',3)
+         g.box(side*.022,.043-i*.028,.035,.123,.024,.082,'#633d2d',0)
          g.box(side*.083,.043-i*.028,.01,.025,.022,.064,bronze(),2)
       }
       g.box(.06*side,.012,-.038,.04,.103,.1,iron,2)
-      g.box(-.052*side,.031,-.029,.047,.046,.107,'#754d38',3,0,0,.63)
+      g.box(-.052*side,.031,-.029,.047,.046,.107,'#754d38',0,0,0,.63)
     })
  }
  // Grip (x,y,z) and wrist (yaw,pitch,roll). Keep the contact interval
@@ -554,9 +577,9 @@ const Models=(()=>{
      // Turn a leaf on each cast.
      if(age<.52){
        const turn=Math.PI*ease(age/.52)
-       g.group([0,.022,0],0,0,.19+turn*.88,1,()=>{
-         g.box(.11,0,0,.215,.006,.316,ivory,3)
-         for(let i=-2;i<=2;i++)g.box(.11,0,i*.039,.16,.008,.013,'#4f224e',3)
+       g.group([0,.034,0],0,0,.19+turn*(1-.38/Math.PI),1,()=>{
+         g.box(.11,0,0,.215,.006,.316,ivory,0)
+         for(let i=-2;i<=2;i++)g.box(.11,0,i*.039,.16,.008,.013,'#4f224e',0)
        })
      }
      g.group([0,.138+.015*Math.sin(4*t),0],0,0,0,.5+.33*released,()=>wisp(g,t,c))
@@ -675,7 +698,7 @@ const Models=(()=>{
            }
          }
          if(shot){
-           for(let j=0;j<9;j++)g.box(0,-.069,.29+j*.028-pump*.123,.233,.089,.024,j%2?'#583226':'#9f5432',3)
+           for(let j=0;j<9;j++)g.box(0,-.069,.29+j*.028-pump*.123,.233,.089,.024,j%2?'#583226':'#9f5432',0)
            for(let s of [-1,1])g.box(.037*s,.101,.036,.013,.019,.034,ivory,4)
          }
          if(w==='gravity')coils(g,age,pull,motion.clock||0)

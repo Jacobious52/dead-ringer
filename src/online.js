@@ -2,7 +2,7 @@
 // damage and the result of every round come from the authoritative server.
 const Online = (() => {
   const dt=1/60;
-  const actions=['jump','slide','fire','aim','alt','use','swap'];
+  const actions=['jump','slide','sprint','fire','aim','alt','use','swap'];
   const lerp=(a,b,t)=>a+(b-a)*t;
   const zero=()=>({x:0,y:0,z:0});
   function connect(onFrame,onError,code='',options){
@@ -14,12 +14,16 @@ const Online = (() => {
     let source,controller,watchdog,retry,deadline,phase='joining',rtt=null;
     let reconnects=0,lastDrop='',lastSuccess=0
     let delays=0,delayed=false,startPending=false,nextStart=0
+    let useSocket=typeof WebSocket==='function'&&typeof location!=='undefined'&&/^https?:$/.test(location.protocol);
+    const receipts=new Map();
     function status(){
-      return {phase,rtt,reconnects,lastDrop,delays,delayed,humans:frame?.humans.length||0,slots:4};
+      return {phase,transport:useSocket?'ws':'http',rtt,reconnects,lastDrop,delays,delayed,humans:frame?.humans.length||0,slots:4};
     }
     function dispose(){
       clearTimeout(watchdog);clearTimeout(retry);
-      source?.close();controller?.abort();
+      controller?.abort();source?.close();source=null;
+      for(const entry of receipts.values())clearTimeout(entry.timeout);
+      receipts.clear();
     }
     function close(){
       if(closed)return;
@@ -44,22 +48,46 @@ const Online = (() => {
       retry=null;
       controller=new AbortController();
       const seat=frame?(join?'&':'?')+'seat='+frame.id+'&reason='+encodeURIComponent(lastDrop):'';
-      source=new EventSource('/events'+join+seat);
       const {signal}=controller;
-      source.onerror=()=>{if(!signal.aborted)reconnect('stream closed');};
+      let connected=false;
+      function unavailable(){
+        if(signal.aborted)return;
+        // Older servers and restrictive gateways can refuse the upgrade.
+        // Switch once before a seat is assigned, keeping any reconnect id.
+        if(useSocket&&!connected){
+          dispose();useSocket=false;open();
+        }else reconnect('stream closed');
+      }
+      if(useSocket){
+        const endpoint=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/play';
+        try{source=new WebSocket(endpoint+join+seat);}catch{return unavailable();}
+        source.onclose=unavailable;
+      }else source=new EventSource('/events'+join+seat);
+      source.onerror=unavailable;
       source.onmessage=e=>{
         if(signal.aborted)return;
-        const packet=JSON.parse(e.data);
+        let packet;
+        try{packet=JSON.parse(e.data);}catch{return unavailable();}
+        if(packet.receipt!==undefined){
+          const entry=receipts.get(packet.receipt);
+          if(!entry)return;
+          receipts.delete(packet.receipt);clearTimeout(entry.timeout);inflight--;
+          if(packet.status===204)success(entry.cmd,entry.started);
+          else if(packet.status===403&&entry.cmd.begin)startPending=false;
+          else reconnect('seat expired');
+          return;
+        }
         if(packet.error){
           if(phase==='reconnecting'&&['Room full','Seat pending'].includes(packet.error))return reconnect('seat pending')
           return fail(packet.error)
         }
+        connected=true;
         clearTimeout(deadline);deadline=null;
         clearTimeout(watchdog);
         watchdog=setTimeout(()=>reconnect('no snapshots'),5000);
         receive(packet);
       };
-      watchdog=setTimeout(()=>reconnect('no snapshots'),5000);
+      watchdog=setTimeout(unavailable,5000);
     }
     function display(events,resetView=false){
       const {id,humans,state}=frame;
@@ -97,19 +125,32 @@ const Online = (() => {
       predicted=next;frame=packet;age=0;
       display(packet.events,resetView);
     }
+    function success(cmd,started){
+      const sample=performance.now()-started;
+      delayed=false;
+      lastSuccess=Math.max(lastSuccess,cmd.seq);
+      rtt=Math.round(rtt===null?sample:lerp(rtt,sample,.15));
+    }
     function post(cmd){
       posted=cmd;inflight++;
       const {signal}=controller, started=performance.now();
       // Report which remote poses were on screen. Only the server owns their coordinates.
       const viewTick=frame.tick==null?undefined:Math.max(0,frame.tick-Math.max(0,4-age));
       const body=JSON.stringify({...cmd,token:frame.token,epoch:frame.epoch,rtt,presses,evadeInput,viewTick});
+      if(useSocket){
+        if(source.readyState!==1)return reconnect('stream closed');
+        const timeout=setTimeout(()=>reconnect('input timeout'),4000);
+        receipts.set(cmd.seq,{cmd,started,timeout});
+        try{source.send(body);}catch{reconnect('input failed');}
+        return;
+      }
       // A newer successful POST supersedes a lost input. Abort the stale
       // request alone, retaining the live stream and the player's seat.
       const request=new AbortController()
       const cancel=()=>request.abort()
       signal.addEventListener('abort',cancel,{once:true})
       const timeout=setTimeout(cancel,cmd.ping?4000:1800)
-      fetch('/input'+query,{method:'POST',headers:{'Content-Type':'application/json'},body,signal:request.signal})
+      fetch('/input'+query,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body,signal:request.signal})
         .then(r=>{
           if(signal.aborted||cmd.seq<lastSuccess)return
           if(!r.ok){
@@ -120,10 +161,7 @@ const Online = (() => {
             if(r.status>=500||r.status===429)throw Error('temporary input failure')
             return fail('Input rejected. Check the server build.')
           }
-          const sample=performance.now()-started
-          delayed=false
-          lastSuccess=Math.max(lastSuccess,cmd.seq)
-          rtt=Math.round(rtt===null?sample:lerp(rtt,sample,.15))
+          success(cmd,started)
         })
         .catch(()=>{
           if(signal.aborted||cmd.seq<lastSuccess)return

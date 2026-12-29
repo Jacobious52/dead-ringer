@@ -7,6 +7,33 @@ function runner(){
  Object.assign(p,{x:0,z:-11,yaw:0,vz:8.5})
  return {s,p}
 }
+test('sprint accelerates forward only, respects aim and yields to evasions in prediction and play',()=>{
+ const {s,p}=runner()
+ p.z=-12.5
+ p.weapon='pistol'
+ p.ammo=18
+ const copy=structuredClone(p)
+ const speed=()=>Math.hypot(p.vx,p.vz)
+ function advance(ticks,keys){
+   const cmd={sprint:true,...keys}
+   for(let i=0;i<ticks;i++){
+     Sim.step(s,[cmd]);Sim.predict(copy,cmd)
+     for(const k of ['x','z','vx','vz','sprinting','slide','dash','aim'])assert.equal(p[k],copy[k],k)
+   }
+ }
+ advance(6,{forward:1})
+ assert.ok(p.sprinting&&Math.abs(speed()-10.2)<.001&&!p.skid)
+ advance(12,{forward:1,aim:true})
+ assert.ok(!p.sprinting&&speed()<7)
+ advance(12,{strafe:1})
+ assert.ok(!p.sprinting&&speed()===8.5)
+ advance(12,{strafe:1,forward:1})
+ assert.ok(p.sprinting&&Math.abs(speed()-10.2)<.001)
+ advance(1,{forward:1,slide:true})
+ assert.ok(!p.sprinting&&p.slide&&p.vz>15)
+ advance(1,{forward:1,jump:true})
+ assert.ok(!p.sprinting&&!p.ground&&p.vz>14)
+})
 test('an early slide is buffered through landing and a slide jump keeps momentum',()=>{
  const {s,p}=runner()
  Object.assign(p,{ground:false,y:.47,vy:-9,airTime:.46})

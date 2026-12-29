@@ -64,9 +64,12 @@ test('a sweeping axe can hit both sides and its heavy attack leaps before a dela
   s.players.push({...s.players[1],id:2,x:1.7})
   run(s,1,{fire:true})
   run(s,25)
-  assert.equal(s.players[1].hp,39)
-  assert.equal(s.players[2].hp,39)
+  assert.equal(s.players[1].hp,24)
+  assert.equal(s.players[2].hp,24)
   const leap=duel('axe',3.2)
+  // A direct strike now kills before landing. Keep a bystander off the
+  // blade's path so the round continues through the ground wave.
+  leap.players.push({...leap.players[1],id:2,x:-2.2})
   run(leap,1,{alt:true})
   run(leap,8)
   assert.ok(leap.players[0].y>.25)
@@ -74,6 +77,27 @@ test('a sweeping axe can hit both sides and its heavy attack leaps before a dela
   const wave=run(leap,28)
   assert.ok(wave.some(e=>e.type==='magic'&&e.mod==='quake'))
   assert.equal(leap.players[1].hp,0)
+  assert.ok(leap.players[2].hp<100&&leap.players[2].hp>0)
+})
+test('the overhead axe finisher can drop a fresh opponent without the leap wave',()=>{
+  const s=duel('axe',2)
+  s.players[0].combo=2
+  s.players[0].comboTime=.3
+  const events=run(s,27,{fire:true})
+  assert.equal(s.players[1].hp,0)
+  assert.ok(events.some(e=>e.type==='hit'&&e.heavy&&e.damage===100))
+  assert.ok(!events.some(e=>e.type==='magic'))
+})
+test('knives cover seven metres in eight ticks and a body hit deals 65',()=>{
+  const s=duel('knife')
+  const throwBlade={fire:true,pitch:-.055}
+  run(s,6,throwBlade)
+  assert.equal(s.players[1].hp,100)
+  const hit=run(s,2,throwBlade).find(e=>e.type==='hit')
+  assert.equal(hit.zone,'body')
+  assert.equal(hit.damage,65)
+  run(s,10,throwBlade)
+  assert.equal(s.players[0].ammo,10)
 })
 test('throwing knives take time to arrive, headshots kill and fan fire consumes three blades',()=>{
   const s=duel('knife')

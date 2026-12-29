@@ -12,9 +12,9 @@ Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/
 
 For a human-only game choose **Bots → Off** before joining a new room and share that invite. Two opponents can start, including one per side in team mode. Extra players joining mid-round spectate until the next round. If one side disconnects, play pauses until an opponent returns. A replacement starts the current round again.
 
-Hold **Tab** for wins, kills, deaths, player ping, your reconnect count and input delays. Each player reports their recent input round-trip time. Lobby and spectator pings refresh once a second. A lost stream retries for up to 22 seconds. With bots enabled, a bot can take over the disconnected seat while others play.
+Hold **Tab** for the round, wins, kills, deaths and player ping. Press backtick for the network transport, reconnects and input delays. Each player reports their recent input round-trip time. Lobby and spectator pings refresh once a second. A lost stream retries for up to 22 seconds. With bots enabled, a bot can take over the disconnected seat while others play.
 
-Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game server after one warm-up. The in-match latency readout measures actual input requests. Room codes are invitations. Anyone with the link can join an available seat. For a different mode, start another room.
+Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game server after one warm-up. The in-match latency readout measures acknowledged inputs. Room codes are invitations. Anyone with the link can join an available seat. For a different mode, start another room.
 
 ## Arenas and Wild arsenal
 
@@ -49,19 +49,22 @@ Aim with your feet planted to brace a heavy shot. Firing in midair pushes you ba
 | --- | --- |
 | Move and look | WASD and mouse |
 | Jump, wall kick | Space. Jump alongside a wall while moving forward to wall-run, then jump again to kick off. |
-| Slide | W + Shift or C. Steer with movement keys and jump to carry speed. |
-| Side dash / backstep | A, D or S + Shift or C. Release and tap again after the bar above health refills. |
+| Sprint | Hold Shift while moving forward for 20% extra ground speed. |
+| Slide | W + C. Steer with movement keys and jump to carry speed. |
+| Side dash / backstep | A, D or S + C. Release and tap again after the bar above health refills. |
 | Attack | Left mouse or F |
 | Aim down sights | Hold right mouse or X with the Magnum, Double Barrel, Hellfire, SMG, rifle or Longshot |
 | Guard, pull or shove | Hold right mouse or X with the Bellblade, Gravity Well or gauntlets |
 | Fire both barrels | Middle mouse or V |
 | Pick up | Walk through the first weapon. Press E close to subsequent weapons. |
 | Swap | Q or scroll the wheel |
-| Pause and adjust mouse speed, aim sensitivity, camera effects or volume | Esc or P |
+| Open or close the controls and options panels | Esc or P |
 | Fast forward after elimination | Hold Space in a local bot match |
 | Rematch | Enter on the final scoreboard |
 | Scoreboard and ping | Hold Tab |
 | FPS and movement speed | Backtick |
+
+Gameplay hints and dismemberment can be switched off in Quick options. Settings persist locally. The blue wall meter and movement cooldown still work with hints disabled. Heavy blade finishes, explosions and lethal headshots can separate pieces of the fallen fighter. These effects never influence hit detection.
 
 If the browser denies mouse capture, click inside the arena again or use the arrow keys to look around.
 
@@ -80,7 +83,7 @@ Choose **Firing Range** from the menu. You start facing the target at head heigh
 - Use **minus** for the full-auto SMG, **equals** for the three-round assault rifle and **backslash** for the scoped sniper. The scroll wheel cycles all thirteen slots.
 - **T** cycles between a stationary target, a strafing target, a sword opponent who attacks at regular intervals and a movement drill. Press **T** three times from the initial position to start on the left gallery. Run forward and jump to ride the wall. **R** restarts the current drill.
 - **G** starts the rocket return drill with the Gravity Well equipped. Face the incoming missile and right-click as it crosses the hall. Try sidestepping just after launch to hear it pass. Press **G** again to exit. In the stationary drill, use **R** to reposition a displaced target.
-- In the sword drill, face the target and raise your guard as the opponent starts to swing. Attack immediately after a successful parry for a 68-damage riposte. You have 480 ms to respond.
+- In the sword drill, face the target and raise your guard as the opponent starts to swing. Attack immediately after a successful parry for an 84-damage riposte. You have 480 ms to respond.
 
 ## Combat
 
@@ -101,10 +104,12 @@ Aiming tightens shotgun spread. Recoil moves your point of aim. A short input bu
 
 Start by moving forward for the Magnum. The Bellblade and double barrel are on the ground near the outer walls. Look for the Gravity Well on the high galleries and the Hellfire rocket launcher near the centre. Shots into the bell send fighters flying. The bell takes five seconds to recover.
 
-- **Empty hands** punch or shove.
+- **Empty hands** deal 29 damage per punch or 15 per shove.
+- **War Axe** chains 76, 66 and 100 damage. The leap deals 100 on direct contact.
+- **Throwing Knives** travel at 58 metres per second and deal 65 damage to the body. Right-click throws a fan of three.
 - **Magnum** fires rapidly with 18 rounds. Hold the trigger to keep firing.
 - **Double Barrel** fires one or both shells. Aim down and fire as you jump for extra height.
-- **Bellblade** chains two cuts and a heavy cleave for 43, 45 and 77 damage. Walls stop a cut and blades can clash. A held frontal guard reduces bullet damage and blocks light strikes. A heavy finisher breaks a held guard for 20 damage. Raise your guard within 220 ms of contact to parry melee attacks or return a rocket. The window for reflecting bullets is 200 ms.
+- **Bellblade** chains two cuts and a heavy cleave for 53, 56 and 92 damage. Walls stop a cut and blades can clash. A held frontal guard reduces bullet damage and blocks light strikes. A heavy finisher breaks a held guard for 20 damage. Raise your guard within 220 ms of contact to parry melee attacks or return a rocket. The window for reflecting bullets is 200 ms.
 - **Gravity Well** pushes harder up close. Knock fighters into a wall for up to 48 additional damage. Right-click pulls them into melee range or grapples toward a surface within 15 metres. An incoming rocket takes priority. Left-click redirects it along your aim and right-click sends it toward its shooter. A return travels in a straight line, so the shooter can still dodge.
 - **Hellfire** launches rockets at 32 metres per second. Direct hits are lethal. Splash damage falls off over 4.8 metres, with a weaker shove out to 6.5 metres. Cover stops both. Shoot at your feet for a rocket jump or behind you for a forward boost. Your own splash damage is reduced to 36%.
 
@@ -137,7 +142,7 @@ Each bot run exercises duels, three-player and four-player matches. Arguments se
 
 ## Hosting the game
 
-The standalone HTML plays locally. Online rooms need the Node server. Use Node 22 or newer. Run `node build.cjs --hosted` to fetch music on demand, then `node server.cjs`. Open [multiplayer](http://127.0.0.1:8080/?online) in two windows. For a LAN, set HOST to your LAN address and use that address in both windows.
+The standalone HTML plays locally. Online rooms need the Node server. Use Node 22 or newer. Run `npm ci --ignore-scripts` to enable WebSockets. Run `node build.cjs --hosted` to fetch music on demand, then `node server.cjs`. Open [multiplayer](http://127.0.0.1:8080/?online) in two windows. For a LAN, set HOST to your LAN address and use that address in both windows.
 
 The Sydney deployment spec in `.do/app.yaml` targets DigitalOcean App Platform with one 512 MB service, manual GitHub deploys and a health check at `/healthz`. After pushing to main, deploy the latest commit from App Platform between matches. Keep the service at one instance. The Singapore Fly app has been scaled to zero and is only a fallback.
 
@@ -145,4 +150,4 @@ For the configured Fly.io organization, run `bash Launch-Fly.command` on macOS f
 
 Rooms are stored in memory on one Machine. Keep the instance count at one, including on dashboard deployments. A restart or deployment ends active matches. No database or persistent disk is required. For a manually deployed server, run `node verify-live.cjs https://YOUR-APP.fly.dev` to check that two clients can join, start and observe the same jump. A failed check means the public invite is unverified.
 
-The game uses a 60 Hz authoritative simulation, 20 Hz live snapshots over server-sent events and same-host input requests. Movement is predicted locally. The client replays unacknowledged movement, smooths small corrections and interpolates remote players over 50 ms. For hitscan shots the server checks the on-screen target pose up to 10 ticks (167 ms) back. Projectiles, melee, parries and damage stay on the current tick. There are no player accounts or persistent rankings. The deployment serves the compiled client and gameplay routes only. NPC grunts and possession are deferred.
+The game uses a 60 Hz authoritative simulation, 20 Hz live snapshots and a single WebSocket per player. If the upgrade fails, the browser falls back to server-sent events and credential-free input requests. Check `/healthz` for the connected player count before deployment. Movement is predicted locally. The client replays unacknowledged movement, smooths small corrections and interpolates remote players over 50 ms. For hitscan shots the server checks the on-screen target pose up to 10 ticks (167 ms) back. Projectiles, melee, parries and damage stay on the current tick. There are no player accounts or persistent rankings. The deployment serves the compiled client and gameplay routes only. NPC grunts and possession are deferred.

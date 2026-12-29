@@ -71,6 +71,7 @@ test('a brief click just before recovery ends queues one shot but an early click
 });
 test('sword winds up, alternates two cuts, then commits to a heavier finisher',()=>{
   const s=arena('sword',2),p=s.players[0];
+  s.players[1].armor=40;
   const hits=[],swings=[];
   for(let i=0;i<80;i++){
     const ev=run(s,1,{fire:true,swap:i===57});
@@ -80,8 +81,33 @@ test('sword winds up, alternates two cuts, then commits to a heavier finisher',(
     hits.push(...ev.filter(e=>e.type==='hit'));
   }
   assert.deepEqual(swings,[[1,1,false,.13],[2,-1,false,.11],[3,1,true,.24]]);
-  assert.deepEqual(hits.map(e=>e.damage),[43,45,12]);
+  assert.deepEqual(hits.map(e=>e.damage),[18,51,31]);
   assert.ok(hits[2].heavy&&p.z> -1);
+  assert.equal(s.players[1].death.heavy,true);
+  assert.equal(s.players[1].death.zone,hits[2].zone);
+});
+test('two sword cuts beat an unarmoured opponent and round results explain the point',()=>{
+  const s=arena('sword',2);
+  const hits=run(s,45,{fire:true}).filter(e=>e.type==='hit');
+  assert.deepEqual(hits.map(e=>e.damage),[53,47]);
+  assert.equal(s.winner,0);
+  assert.equal(s.outcome,'last');
+  assert.equal(s.players[1].death.heavy,false);
+  Sim.reset(s);
+  assert.equal(s.outcome,'');
+  s.time=.01;
+  s.players[0].hp=80;
+  run(s,1);
+  assert.equal(s.winner,1);
+  assert.equal(s.outcome,'time');
+});
+test('an unarmed jab deals damage while a two-hand shove trades damage for distance',()=>{
+  const jab=arena('fists',1.8),shove=arena('fists',1.8);
+  run(jab,8,{fire:true});
+  run(shove,8,{alt:true});
+  assert.equal(jab.players[1].hp,71);
+  assert.equal(shove.players[1].hp,85);
+  assert.ok(shove.players[1].vz>jab.players[1].vz*2);
 });
 test('guard timing determines whether a block earns a fast counterattack',()=>{
   for(const prior of [0,20]){
@@ -93,7 +119,7 @@ test('guard timing determines whether a block earns a fast counterattack',()=>{
     assert.equal(s.players[1].counter>0,!prior);
     if(!prior){
       const riposte=run(s,12,{}, {fire:true});
-      assert.equal(riposte.find(e=>e.type==='hit').damage,68);
+      assert.equal(riposte.find(e=>e.type==='hit').damage,84);
       assert.equal(s.players[1].counter,0);
     }
   }

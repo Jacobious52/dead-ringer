@@ -67,3 +67,17 @@ test('a nearby explosion wakes fallen armour while a pillar shelters it',()=>{
  Ragdoll.blast(body,{x:11.1,y:.1,z:7.4})
  assert.ok(!body.asleep&&body.pelvis.vy>2&&body.pelvis.vz>0)
 })
+test('finishing blows release only selected pieces and still collide with the arena',()=>{
+ for(const [weapon,zone,heavy,n] of [['rocket','body',false,4],['axe','leg',false,2],['sword','body',true,2],['pistol','head',false,1],['pistol','body',false,0]]){
+   const player={...fighter,death:{weapon,zone,heavy,killer:0}}
+   const body=Ragdoll.create(player,impulse,true)
+   assert.equal(body.points.filter(p=>p.free).length,n)
+   assert.ok(!Ragdoll.create(player,impulse,false).broken)
+   assert.ok(body.links.every(l=>!!l.a.free===!!l.b.free))
+   Ragdoll.step(body,1.8)
+   const mesh=new Graphics.Mesh()
+   Ragdoll.draw(mesh,body,.1)
+   assert.ok(mesh.packed().every(Number.isFinite))
+   assert.ok(body.points.every(p=>p.y>=p.r-.001))
+ }
+})

@@ -1,8 +1,8 @@
 // Client-only weapon presentation. Modifiers, gear and spell contacts are server data.
 const Wild=(()=>{
  const equipment={
-   bubble:{name:'BUBBLE  /  ONE HIT',hint:'BUBBLE   /   BLOCKS THE NEXT HIT',color:'#5bffec'},
-   recall:{name:'RECALL  /  ARMED',hint:'RECALL   /   RETURN HERE ON DEATH',color:'#f19aff'},
+   bubble:{name:'BUBBLE  /  BLOCK 1 HIT',hint:'BUBBLE   /   BLOCKS THE NEXT HIT',color:'#5bffec'},
+   recall:{name:'RECALL  /  REVIVE 25 HP',hint:'RECALL   /   RETURN HERE ON DEATH',color:'#f19aff'},
    armor:{name:'ARMOUR',hint:'+40 ARMOUR',color:'#60cfff'},
    boots:{name:'SPRINT BOOTS',hint:'SPRINT BOOTS',color:'#92ffa8'},
    jet:{name:'JETPACK',hint:'JETPACK   /   HOLD SPACE',color:'#ffbb39'}
@@ -26,7 +26,7 @@ const Wild=(()=>{
    const local=e.id===me,point=[e.x,e.y,e.z],tint=color(e.weapon,e.mod)
    if(e.type==='gear'&&equipment[e.gear]){
      burst(point,15,equipment[e.gear].color,4)
-     if(local)toast(equipment[e.gear].hint,1.7)
+     if(local&&hintsOn())toast(equipment[e.gear].hint,1.7)
    }
    if(e.type==='shield'||e.type==='recall'){
      const warp=e.type==='recall',c=equipment[warp?'recall':'bubble'].color
@@ -190,14 +190,10 @@ const Wild=(()=>{
      }
    }
  }
- function hud(p,W,H,X,Y){
+ function hud(p,W,H,X,Y,hints=true){
    if(!p.hp)return
    const mod=Sim.modInfo[p.mod]
-   if(mod){
-     const y=H-(p.backup&&p.backup!=='fists'?161:136)
-     rect(W-309,y,277,28,dark);rect(W-35,y,3,28,mod.color)
-     txt(mod.desc.toUpperCase(),W-293,y+14,12,mod.color,'left')
-   }
+   if(mod&&hints)txt(mod.desc.toUpperCase(),W-36,H-31,12,mod.color,'right')
    let y=H-146
    function status(label,amount,c){
      rect(32,y,208,24,dark)
@@ -210,7 +206,7 @@ const Wild=(()=>{
      y-=28
    }
    if(p.armor>0)status('ARMOUR +'+Math.ceil(p.armor),p.armor/40,equipment.armor.color)
-   if(p.jet)status('SPACE  /  JET',p.fuel??1,equipment.jet.color)
+   if(p.jet)status(hints?'SPACE  /  JET':'JETPACK',p.fuel??1,equipment.jet.color)
    if(p.boots)status(equipment.boots.name,null,equipment.boots.color)
    for(const key of ['bubble','recall'])if(p[key])status(equipment[key].name,null,equipment[key].color)
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
