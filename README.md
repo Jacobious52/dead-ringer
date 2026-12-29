@@ -4,7 +4,7 @@ Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/
 
 ## Play with friends
 
-1. Open the hosted game and enter a callsign. Pick Free for all or 2 vs 2, an arena or rotation, bot difficulty and an arsenal. The HTTPS menu generates a room code.
+1. Open [the Sydney server](https://dead-ringer-ontrp.ondigitalocean.app/?online) and enter a callsign. Pick Free for all or 2 vs 2, an arena or rotation, bot difficulty and an arsenal. The HTTPS menu generates a room code.
 2. Select **Join room** to claim the host seat. Press **I** in the lobby and share the copied link. You can also copy the link from the menu. Friends enter their own names and click **Join room**.
 3. The first person in sets the rules. In 2 vs 2, the first and third seats are Frost, the second and fourth Ember. Teammates share points and are immune to friendly fire. Join in the preferred order.
 4. The host presses **Enter** to start a three-second countdown. Bots fill gaps. A late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
@@ -103,6 +103,17 @@ Start by moving forward for the Magnum. The Bellblade and double barrel are on t
 
 Your second pickup stores the previous weapon as backup. With both slots occupied, you trade the current weapon for a floor pickup. Finite weapons are discarded when exhausted. Ammunition lasts for one round.
 
+## Soundtrack
+
+Press **P** to change Arena music and Master volume. Set Arena music to zero to keep effects only. During a match the cue follows the arena and dips at round end. Practice and the menu stay quiet. The four instrumental tracks were created with Suno for this personal, noncommercial playtest. Some tracks were generated on the free plan. Replace or clear them before commercial use. See [Suno’s licensing guidance](https://help.suno.com/en/articles/2425729).
+
+| Arena | Suno cue | Sound |
+| --- | --- | --- |
+| Bell Foundry | [Brass Knuckles](https://suno.com/song/79d3e3c4-c5a9-4041-a8e7-bfedf008be3a) | Brass and rock |
+| Last Train | [Signal Lost](https://suno.com/song/133bb8d2-454d-4959-b5af-4cde2eb84a6e) | Piano and drum and bass |
+| Crownfall | [Siege Engine](https://suno.com/song/641b62a5-3e74-47c4-bb45-fd843ca495db) | Hurdy-gurdy and Celtic percussion |
+| Afterburn | [Pressure Vessel](https://suno.com/song/76137ca2-81c6-4765-bfb5-a4c3b3c2e972) | Industrial breakbeat |
+
 ## Development
 
 Use Node 22 or newer. No npm installation is needed. The build concatenates the source modules into a single HTML file. Run these commands from the project root.
@@ -119,9 +130,9 @@ Each bot run exercises duels, three-player and four-player matches. Arguments se
 
 ## Hosting the game
 
-The standalone HTML plays locally. Online rooms need the Node server. Use Node 22 or newer. Run `node build.cjs` then `node server.cjs`. Open [multiplayer](http://127.0.0.1:8080/?online) in two windows. For a LAN, set HOST to your LAN address and use that address in both windows.
+The standalone HTML plays locally. Online rooms need the Node server. Use Node 22 or newer. Run `node build.cjs --hosted` to fetch music on demand, then `node server.cjs`. Open [multiplayer](http://127.0.0.1:8080/?online) in two windows. For a LAN, set HOST to your LAN address and use that address in both windows.
 
-The Sydney deployment spec in `.do/app.yaml` targets DigitalOcean App Platform with one 512 MB service, manual GitHub deploys and a health check at `/healthz`. Authorize only this private repository. Test two clients and the menu latency before switching invitations.
+The Sydney deployment spec in `.do/app.yaml` targets DigitalOcean App Platform with one 512 MB service, manual GitHub deploys and a health check at `/healthz`. After pushing to main, deploy the latest commit from App Platform between matches. Keep the service at one instance. The Singapore Fly app has been scaled to zero and is only a fallback.
 
 For the configured Fly.io organization, run `bash Launch-Fly.command` on macOS from the project directory. It installs the official Fly CLI if missing, requests Fly login if needed, checks existing apps, and creates or updates dead-ringer-au-828 in jacob-gonzalez-828. It deploys the Dockerfile to one shared CPU Machine with 512 MB in Singapore, sets HTTPS and idle stop, checks the health endpoint, and opens a fresh invite in Chrome. With Node 22+ installed it also runs a two-client online smoke test before presenting the invite. Running Machines and traffic can incur charges. Stop the Machine from the dashboard when finished or close every game tab and allow autostop to work.
 

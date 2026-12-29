@@ -5,3 +5,5 @@
 !build.cjs
 !server.cjs
 !Dockerfile
+!music/
+!music/*.ogg

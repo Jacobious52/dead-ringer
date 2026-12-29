@@ -180,6 +180,14 @@ function handler(room){
     // Only accept browser gameplay requests from the same origin as the game.
     if(req.headers.origin&&!['https://','http://'].some(s=>req.headers.origin===s+req.headers.host))return finish(403);
     if(req.method==='GET'&&path==='/healthz')return finish(200);
+    const track=/^\/music\/([0-3])\.ogg$/.exec(path);
+    if(req.method==='GET'&&track){
+      const {readFile}=require('node:fs');
+      return readFile(join(__dirname,'music',track[1]+'.ogg'),(err,data)=>{
+        if(err)return finish(404);
+        res.writeHead(200,{'Content-Type':'audio/ogg','Content-Length':data.length,'Cache-Control':'public, max-age=604800'}).end(data);
+      });
+    }
     if(params.getAll('room').length>1||(params.has('room')&&!/^[A-Za-z0-9]{1,12}$/.test(raw)))return finish(400);
     if(code&&room.size===undefined)return finish(400);
     if(req.method==='GET'&&path==='/'){

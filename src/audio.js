@@ -636,5 +636,53 @@ const SFX=(()=>{
     last.connect(send);send.connect(room)
     src.start()
   }
-  return {init,play,volume}
+  // Bypass the weapon compressor and the stone hall. Only the active map
+  // gets decoded, and late completions can't start a previous arena's cue.
+  const tracks=/* embeddedMusic */null
+  let current=null
+  function music(map,amount=0){
+    if(!ctx)return
+    if(current && current.map!==map){
+      current.request.abort()
+      if(current.source){
+        current.gain.gain.setTargetAtTime(0,ctx.currentTime,.075)
+        current.source.stop(ctx.currentTime+.45)
+      }
+      current=null
+    }
+    if(!Number.isInteger(map)||map<0||map>3)return
+    const level=clamp(Number(amount)||0,0,1)
+    if(current){
+      if(current.level!==level){
+        current.level=level
+        current.gain.gain.setTargetAtTime(level,ctx.currentTime,.06)
+      }
+      return
+    }
+    if(!level||!volumeSetting)return
+    const cue=current={map,level,gain:ctx.createGain(),request:new AbortController()}
+    cue.gain.gain.value=0
+    cue.gain.connect(master)
+    async function load(){
+      const url=tracks?tracks[map]:'/music/'+map+'.ogg?v=1'
+      const response=await fetch(url,{signal:cue.request.signal})
+      if(!response.ok)throw Error('Track '+response.status)
+      const bytes=await response.arrayBuffer()
+      if(current!==cue)return
+      const buffer=await ctx.decodeAudioData(bytes)
+      if(current!==cue)return
+      const source=cue.source=ctx.createBufferSource()
+      source.buffer=buffer
+      source.loop=true
+      source.connect(cue.gain)
+      source.onended=()=>{source.disconnect();cue.gain.disconnect()}
+      source.start()
+      cue.gain.gain.setTargetAtTime(cue.level,ctx.currentTime,.18)
+    }
+    load().catch(error=>{
+      cue.gain.disconnect()
+      if(current===cue)console.warn('Arena music unavailable',error)
+    })
+  }
+  return {init,play,volume,music}
 })()

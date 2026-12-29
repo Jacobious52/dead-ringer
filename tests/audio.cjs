@@ -65,3 +65,32 @@ const before=output.length
 SFX.volume(0);SFX.play('shoot','shotgun')
 assert.equal(output.length,before)
 console.log('Audio synthesis checks passed for '+cues.length+' cues and mute.')
+const test=require('node:test')
+test('music skips muted starts, rejects stale decodes, loops and fades on map change',async()=>{
+ const fetches=[],pending=[],started=[],stopped=[]
+ class MusicContext extends Context{
+   decodeAudioData(bytes){return new Promise(resolve=>pending.push(()=>resolve(bytes)))}
+   createBufferSource(){return {connect(){},start(){started.push(this)},stop(at){stopped.push(at)}}}
+ }
+ const request=async (url,{signal})=>{
+   fetches.push({url,signal})
+   return {ok:true,arrayBuffer:async()=>url}
+ }
+ const flush=()=>new Promise(resolve=>setImmediate(resolve))
+ const mixer=new Function('window','setTimeout','fetch',source+'\nreturn SFX')({AudioContext:MusicContext},()=>{},request)
+ mixer.init()
+ mixer.music(0,0);mixer.volume(0);mixer.music(0,.4)
+ assert.equal(fetches.length,0)
+ mixer.volume(.7);mixer.music(0,.4);await flush()
+ mixer.music(1,.4);mixer.music(1,.25);await flush()
+ assert.equal(fetches.length,2)
+ assert.equal(fetches[0].signal.aborted,true)
+ pending[1]();pending[0]();await flush()
+ assert.equal(started.length,1)
+ assert.equal(started[0].loop,true)
+ assert.match(started[0].buffer,/^\/music\/1\.ogg/)
+ mixer.music(1,0);mixer.music(1,.5)
+ assert.equal(fetches.length,2)
+ mixer.music(null)
+ assert.deepEqual(stopped,[.45])
+})

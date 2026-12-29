@@ -17,7 +17,7 @@ function session(botInput,host){
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
  const history=host?.history,Online=host?.online,document=doc,localStorage={getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>0}
- const SFX={init(){},volume(){},play(...a){recordings.push(a)}}
+ const SFX={init(){},volume(){},music(map,level){this.track={map,level}},play(...a){recordings.push(a)}}
  Graphics.init=()=> (cam,g,gun,t,players,flash,fov)=>{
    for(const mesh of [g,gun])if(mesh){
      const p=mesh.packed()
@@ -27,7 +27,7 @@ function session(botInput,host){
    draws.push({cam,fov})
  }
  `+src('game')+`
- return {loop,get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
+ return {loop,get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
  const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host',code)(doc,on,tones,draws,assert.ok,botInput,host)
  const press=(code,action='keydown')=>listeners[action]({code,preventDefault:noop})
@@ -296,4 +296,14 @@ test('impact pause holds only the sword pose then carries through to recovery',(
  }
  assert.ok(prev>.38&&maxStep<.031,JSON.stringify({prev,maxStep,impact,weapon:p.weapon}))
  assert.equal(api.swingTime,undefined)
+})
+test('music follows the played map, ducks while paused and stops on quit or practice',()=>{
+ const {api,run,elements,press}=session()
+ elements.music.value='40'
+ elements.play.onclick();run(75)
+ assert.deepEqual(api.track,{map:api.s.map,level:.4})
+ press('KeyP');run(1);assert.equal(api.track.level,.06)
+ elements.music.value='0';run(1);assert.equal(api.track.level,0)
+ elements.quit.onclick();assert.equal(api.track.map,null)
+ elements.range.onclick();run(2);assert.equal(api.track.map,null)
 })

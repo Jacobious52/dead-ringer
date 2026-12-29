@@ -123,3 +123,23 @@ test('health and HTTPS requests behind a TLS terminator remain same-host only',(
  assert.equal(send('/input',body,'https://localhost:8080').status,204)
  assert.equal(send('/input',body,'https://example.org').status,403)
 })
+test('only the four music routes serve cacheable, distinct Ogg files',async()=>{
+ const service=handler(createRoom());
+ const get=url=>new Promise(resolve=>{
+   const res=new Response()
+   res.end=body=>resolve({status:res.status,headers:res.headers,body})
+   service({headers:{},method:'GET',url},res)
+ })
+ const sizes=new Set()
+ for(let i=0;i<4;i++){
+   const {status,headers,body}=await get('/music/'+i+'.ogg?v=1')
+   assert.equal(status,200)
+   assert.equal(headers['Content-Type'],'audio/ogg')
+   assert.match(headers['Cache-Control'],/max-age=/)
+   assert.equal(body.subarray(0,4).toString(),'OggS')
+   assert.equal(body.length,headers['Content-Length'])
+   sizes.add(body.length)
+ }
+ assert.equal(sizes.size,4)
+ for(const url of ['/music/4.ogg','/music/../server.cjs','/music/1.ogg/x','/music/1.mp3'])assert.equal((await get(url)).status,404)
+})

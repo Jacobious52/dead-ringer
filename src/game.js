@@ -140,7 +140,7 @@ $('volume').oninput=settings
 $('full').onclick=async()=>{
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('full').title='Use your browser’s fullscreen shortcut'}
 }
-const pref=['sense','aimSense','volume','motion']
+const pref=['sense','aimSense','volume','motion','music']
 for(const key of pref){
  const slider=$(key)
  try{const saved=localStorage.getItem('dr.'+key);if(saved!=null)slider.value=saved}catch{}
@@ -164,6 +164,7 @@ $('controls').onclick=panel
 $('back').onclick=()=>{paused=false;$('help').hidden=true;clearInput();if(playing){mouseLock();SFX.init();settings()}}
 $('quit').onclick=home
 function home(){
+ SFX.music(null)
  range=false;playing=paused=false;warmup=0;menuState()
  hud.removeAttribute('aria-label');lastLabel='';net?.close();net=null;state=null;me=0;humans=[0];clearInput()
  $('menu').hidden=false;$('help').hidden=true
@@ -1131,6 +1132,9 @@ function loop(now){
    while(acc>=1/60){spring(1/60);tick();acc-=1/60}
    frame(dt)
  }
+ const match=playing&&!range&&state&&(state.phase==='live'||state.phase==='end')
+ const mix=paused ? .15 : state?.phase==='end' ? .32 : 1
+ SFX.music(match ? state.map : null,+$('music').value/100*mix)
  requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)
