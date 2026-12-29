@@ -28,7 +28,7 @@ function session(botInput,host){
    draws.push({cam,fov})
  }
  `+src('game')+`
- return {loop,get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
+ return {loop,get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
  let i=0
  const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host','time',code)(doc,on,tones,draws,assert.ok,botInput,host,()=>i*1000/60)
@@ -539,4 +539,62 @@ test('holding arrows looks, long gaps and menu transitions cancel taps, disablin
  elements.doubleTap.checked=false
  tap('KeyA');run(4);tap('KeyA');run(1);assert.equal(p.evade,'')
  press('KeyA');tap('KeyC');run(1);assert.equal(p.evade,'left')
+})
+
+test('guard drill shows the opponent blocking, with axe leap and unarmed shove preserved',()=>{
+ const {api,run,tap,click,elements}=session()
+ elements.range.onclick();tap('KeyL')
+ for(const weapon of ['fish','flail','sword','hammer','axe','fists']){
+   elements.rangeGun.value=weapon;elements.rangeGun.onchange();run(10)
+   click(2);run(3)
+   const [p,q]=api.s.players
+   assert.ok(q.guard)
+   if(weapon==='axe')assert.ok(p.swing.leap&&!p.guard)
+   else if(weapon==='fists')assert.ok(p.swing.shove&&!p.guard)
+   else assert.ok(p.guard&&q.weapon===weapon)
+   click(2,false);tap('Backspace')
+ }
+})
+test('local rematches advance the current shuffle instead of starting over',()=>{
+ const {api,run,tap,elements}=session(()=>({}))
+ elements.arena.value='shuffle';elements.play.onclick();run(78)
+ const next=api.s.route[1]
+ api.s.players[0].score=4;api.s.players[1].hp=0;run(2)
+ assert.equal(api.s.phase,'over')
+ tap('Enter');run(2)
+ assert.equal(api.s.map,next)
+ assert.equal(api.s.stop,1)
+ assert.equal(api.s.round,1)
+})
+
+test('a possessed swipe starts on input and is never restarted by network snapshots',()=>{
+ const host={url:new URL('https://game.example/?room=TEST&grunts=on'),history:{replaceState(){}},
+   online:{connect(receive){host.receive=receive;return {tick(){},status:()=>({phase:'live',humans:3})}}}}
+ const {api,run,press,elements,tones}=session(null,host)
+ elements.play.onclick()
+ const s=host.create(3,{grunts:true}),p=s.players[0],g=s.grunts[0]
+ Object.assign(p,{hp:0,possessing:g.id})
+ Object.assign(g,{owner:0,cd:0,swipeId:0})
+ host.receive(s,[],0,[0,1,2],true);run(3)
+ press('KeyF');run(2);press('KeyF','keyup')
+ const first=api.claw
+ assert.equal(first.id,1)
+ run(5)
+ for(const wind of [.14,.09,.04,0]){
+   Object.assign(g,{swipeId:1,wind,cd:wind?0:.54})
+   host.receive(s,[],0,[0,1,2],false);run(3)
+   assert.equal(api.claw,first)
+ }
+ assert.equal(tones.filter(a=>a[0]==='slash').length,1)
+})
+test('leash status distinguishes armed, reeling and being pulled even without hints',()=>{
+ const {api,labels,elements,run,click}=session()
+ elements.range.onclick();run(13)
+ elements.rangeKit.value='leash';elements.rangeKit.onchange();run(2)
+ assert.ok(labels.includes('LEASH / NEXT HIT PULLS'))
+ click(0);run(2);click(0,false)
+ assert.ok(labels.includes('REELING IN'))
+ api.s.players[1].tether={id:0,life:2}
+ run(2)
+ assert.ok(labels.includes('LEASHED'))
 })

@@ -80,7 +80,7 @@ test('a returning blade passes below aim instead of making a second cut',()=>{
   }
 })
 
-test('the rail hammer braces across the sightline and returns to its upright rest',()=>{
+test('the rail hammer braces across the sightline and returns to a low outside carry',()=>{
  const p=Sim.create(2).players[0]
  Object.assign(p,{weapon:'hammer',ammo:-1})
  const tip=guard=>{
@@ -89,10 +89,32 @@ test('the rail hammer braces across the sightline and returns to its upright res
    return Graphics.add(head.o,Graphics.mul(head.c,.85))
  }
  const rest=tip(0),brace=tip(1)
- assert.ok(rest[0]>.25&&rest[1]>.18)
+ assert.ok(rest[0]>.56&&rest[1]<0)
  assert.ok(brace[0]<-.4&&Math.abs(brace[1])<.09)
  assert.ok(brace[2]>.51)
  const scene=new Graphics.Mesh()
  Models.enemy(scene,{...p,guard:true},1,false,false)
  assert.ok(scene.packed().every(Number.isFinite))
+})
+
+test('all melee rests clear aim, each guarded weapon has its own pose and visible parry colour',()=>{
+ const p=Sim.create(2).players[0],poses=new Set()
+ for(const weapon of ['axe','hammer','sword','flail','fish','fists']){
+   Object.assign(p,{weapon,ammo:-1})
+   for(const clock of [0,.27,.8,1.45]){
+     const rest=Models.view(p,0,0,0,0,0,{clock}).packed()
+     for(let i=0;i<rest.length;i+=10)
+       assert.ok(Math.hypot(rest[i],rest[i+1])>.115*rest[i+2],weapon+' idle aim')
+   }
+   if(weapon==='axe'||weapon==='fists')continue
+   const high=Models.bladePose(null,1,weapon==='hammer',weapon)
+   poses.add(high.join(','))
+   for(const guardTime of [0,.35]){
+     const g=new Graphics.Mesh()
+     Models.enemy(g,{...p,guard:true,guardTime},1,false,false)
+     const vertices=g.packed(),tint=guardTime?[255,190,57]:[123,255,243]
+     assert.ok(vertices.some((v,i)=>i%10===6&&vertices[i+3]===4&&tint.every((c,j)=>Math.round(vertices[i+j]*255)===c)))
+   }
+ }
+ assert.equal(poses.size,4)
 })

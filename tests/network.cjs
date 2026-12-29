@@ -443,3 +443,15 @@ test('empty seats do not take kills or share round points in a no-fill team matc
  assert.deepEqual(a.state.players.map(p=>p.score),[1,0,0,0])
  assert.deepEqual(a.state.players.map(p=>p.kills),[1,0,0,0])
 })
+
+test('an online shuffle is owned by the host, independent of the arsenal and shared by late joiners',async t=>{
+ const {add,play}=harness(t)
+ const a=await add('TOUR',{map:'shuffle',skill:'off',loot:'classic',lobby:1})
+ const b=await add('TOUR',{map:'3',loot:'wild',lobby:1})
+ await play(10,()=>({}))
+ assert.ok(a.state.shuffle&&b.state.rotate)
+ assert.equal(a.state.loot,'classic')
+ assert.deepEqual(a.state.route,b.state.route)
+ assert.equal(new Set(a.state.route).size,19)
+ assert.equal(b.state.map,a.state.route[0])
+})

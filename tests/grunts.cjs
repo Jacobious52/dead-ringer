@@ -189,3 +189,23 @@ test('a grunt falls from its animated pose, releases struck limbs, and clears th
     assert.ok(!fall[g.id])
   }
 })
+
+test('possessed claws respond immediately, alternate, and recover while running',()=>{
+ const {s,p,g}=fixed('pistol',1.65)
+ s.players[1].hp=0
+ const cmd={possess:true,fire:true,yaw:Math.PI}
+ run(s,1,[{},cmd])
+ assert.equal(g.wind,Sim.claws.wind)
+ assert.equal(g.swipeId,1)
+ run(s,8,[{},cmd])
+ assert.equal(p.hp,55)
+ assert.ok(run(s,1,[{},cmd]).some(e=>e.type==='gruntSwipe'))
+ assert.equal(p.hp,51)
+ run(s,33,[{},cmd])
+ assert.equal(g.swipeId,2)
+ assert.ok(g.wind>0)
+ const x=g.x
+ run(s,7,[{},{...cmd,strafe:1}])
+ assert.ok(Math.abs(g.x-x)>.1)
+ assert.equal(Sim.gruntPose(g).limbs[0].hand[2]>Sim.gruntPose(g).limbs[1].hand[2],true)
+})

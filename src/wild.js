@@ -4,7 +4,7 @@ const Wild=(()=>{
    grow:{name:'GIANT',hint:'GIANT   /   STRONGER MELEE',color:'#ff7c53'},
    shrink:{name:'MINI',hint:'MINI   /   SMALLER + FASTER',color:'#96ed42'},
    shield:{name:'BULWARK',hint:'HOLD R   /   FACE ATTACKER TO BLOCK',color:'#5acbff'},
-   leash:{name:'LEASH',hint:'LEASH   /   NEXT HIT TETHERS A RIVAL',color:'#ffd256'},
+   leash:{name:'LEASH',hint:'LEASH   /   NEXT HIT PULLS A RIVAL IN',color:'#ffd256'},
    spikes:{name:'SPIKES',hint:'R   /   SET A SPIKE TRAP',color:'#ff5682'},
    stealth:{name:'CLOAK',hint:'CLOAK   /   BREAKS ON ATTACK OR DAMAGE',color:'#b589ff'},
    ...(typeof Kit!=='undefined'?Kit.equipment:{}),
@@ -543,7 +543,13 @@ const Wild=(()=>{
    }
    if(p.shield)status(p.shieldUp?'BLOCKING':'R / BLOCK',p.shield/90,equipment.shield.color,'SHIELD')
    if(p.spikes)status('R / SPIKES   ×'+p.spikes,null,equipment.spikes.color,'SPIKES')
-   if(p.leash||p.tether)status(p.leash?'LEASH / NEXT HIT':'LEASH',p.tether?p.tether.life/3.6:null,equipment.leash.color)
+   if(p.leash)status('LEASH / NEXT HIT PULLS',null,equipment.leash.color)
+   if(p.tether)status('REELING IN',p.tether.life/3.6,equipment.leash.color,'LEASH')
+   const owner=state.players.find(a=>a.hp&&a.tether?.id===p.id)
+   if(owner){
+     status('LEASHED',owner.tether.life/3.6,'#ff9164','LEASH')
+     if(hints)status('BREAK LINE OF SIGHT',null,'#ff9164','LEASH')
+   }
    for(const type of ['grow','shrink','stealth'])if(p[type])status(equipment[type].name,p[type]/(type==='stealth'?7:12),equipment[type].color)
    if(p.armor>0)status('ARMOUR +'+Math.ceil(p.armor),p.armor/40,equipment.armor.color)
    if(p.jet)status(p.glide?'GLIDE':hints?'SPACE / JET':'JETPACK',p.fuel??1,p.glide?'#b9e5ff':equipment.jet.color,'JET')

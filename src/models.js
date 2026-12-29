@@ -686,13 +686,21 @@ const Models=(()=>{
  // Grip (x,y,z) and wrist (yaw,pitch,roll). Keep the contact interval
  // bound to the simulation. The hands lead the edge during the windup
  // and the head carries on moving after the arms begin to slow.
- const ready=[.268,-.232,.513,-.13,-.80,-.29]
- const axeReady=[.277,-.216,.556,.062,-.698,-.41]
- const guardPose=[.264,-.161,.564,-1.32,-.23,-.38]
- // Bring the haft across the lower sightline, head out on the left.
- const heavyGuard=[.327,-.187,.608,-1.465,-.206,-.09]
- function bladePose(s,guard=0,axe=s?.weapon==='axe'){
-    const rest=blend(axe?axeReady:ready,axe?heavyGuard:guardPose,ease(guard))
+ // Grip low and to the outside when travelling. Each guard has a
+ // different pivot, leading hand and silhouette in both perspectives.
+ const stances={
+   sword:{low:[.345,-.313,.562,.053,-.437,-.36],high:[.275,-.21,.552,-1.12,-.411,-.74],lift:.037,roll:-.27,hold:-.136},
+   axe:{low:[.382,-.321,.604,.174,-.433,-.41],high:null,hold:-.162},
+   hammer:{low:[.415,-.35,.619,.249,-.375,-.30],high:[.327,-.187,.608,-1.465,-.206,-.09],lift:.032,roll:0,hold:.488},
+   flail:{low:[.323,-.258,.615,-.03,-.52,-.25],high:[.275,-.12,.66,-1.334,.093,-.07],lift:.084,roll:.42,hold:.69},
+   fish:{low:[.393,-.338,.586,.136,-.31,-.64],high:[.308,-.219,.678,-1.433,-.105,-1.51],lift:.021,roll:-.45,hold:.555}
+ }
+ function bladePose(s,guard=0,axe=s?.weapon==='axe',w=s?.weapon||(axe?'axe':'sword')){
+    const stance=stances[w]||stances.sword,brace=ease(guard)
+    const rest=blend(stance.low,stance.high||stance.low,brace)
+    const turn=Math.sin(brace*Math.PI)
+    rest[1]+=turn*(stance.lift||0)
+    rest[5]+=turn*(stance.roll||0)
     if(!s||s.t>=s.total)return rest
     const {t,windup,active,total,heavy,counter}=s
     const side=s.side||1
@@ -937,7 +945,7 @@ const Models=(()=>{
        const open=swing?.shove?attack:0
        const pull=s===1||swing?.shove?load:.46*reach
        const x=(.278-.191*attack+.042*open+.145*brace+.027*pull)*s+dx
-       const y=-.295+dy+.177*attack+.10*brace+.024*s*Math.sin(t)*walk+.007*Math.sin(phase*2.9+s)
+       const y=-.339+dy+.177*attack+.10*brace+.024*s*Math.sin(t)*walk+.007*Math.sin(phase*2.9+s)
        const z=.537-.062*pull+.328*attack+.043*s*Math.cos(t)*walk+.037*brace
        hand(g,[x,y,z],s,curl,attack,brace+open,tilt+.034*Math.cos(phase*2.7+s))
      }
@@ -961,10 +969,10 @@ const Models=(()=>{
    }else if(Sim.stats[w].blade){
      const axe=w==='axe'||w==='hammer'
      const bind=Math.min(1,motion.bind||0),now=motion.clock||0
-     const pose=bladePose(swing,guard,axe)
+     const pose=bladePose(swing,guard,axe,w)
      const [x,y,z,ry,rx,rz]=blend(pose,[.238,-.174+.009*Math.sin(now*83),.529,-1.117,-.423,-.66+.031*Math.sin(now*68)],bind)
-     const brace=ease(guard),lift=Math.sin(guard*Math.PI)*.032
-     const grip=[x+dx*(1-.76*brace),y+dy*(1-.74*brace)+lift-jolt*.027,z-jolt*(.055+.042*brace)]
+     const brace=ease(guard)
+     const grip=[x+dx*(1-.76*brace),y+dy*(1-.74*brace)-jolt*.027,z-jolt*(.055+.042*brace)]
      g.group(grip,ry,rx-.13*jolt,rz+tilt,1,()=>{
         if(w==='flail'){
           const extend=swing?Math.sin(Math.PI*ease(swing.t/(swing.windup*2+swing.active))):0
@@ -983,7 +991,8 @@ const Models=(()=>{
        ease(swing.t/(swing.windup*.57))*(1-ease((swing.t-swing.total+.13)/.13)):guard
      if(support>.001){
        // Slide the support hand up the haft as the right arm raises it.
-       const hold=axe?-.162+.65*ease(guard):-.137
+       const start=axe?-.162:-.137
+       const hold=start+(stances[w].hold-start)*brace
        const anchor=Graphics.add(grip,Graphics.rotate([0,0,hold],ry,rx-.13*jolt,rz+tilt))
        const left=blend([-.27,-.56,.41],anchor,support)
        wrist(g,left,[-.28+arc,-.525,.155],.27+.29*rz,-1)
@@ -1088,6 +1097,8 @@ const Models=(()=>{
  function enemy(g,p,t,flinch,dead,reaction={}){
    const c=flinch?'#fff9de':teams[p.id],b=g.box.bind(g),glow=flinch?4:0
    const move=Math.min(1,Math.hypot(p.vx,p.vz)/7),walk=p.walk??Math.sin(t*13+p.id)*move
+   const brace=dead||p.swing||p.bind?0:reaction.brace??(p.guard?1:0)
+   const set=ease(brace)
    const fall=dead?ease((reaction.deathAge??1)/.34):0
    const recoil=Math.sin(Math.PI*ease((reaction.age??1)/.225))
    const head=reaction.zone==='head', body=reaction.zone==='body'
@@ -1120,7 +1131,13 @@ const Models=(()=>{
          b(.33*s,1.31,0,.233,.235,.4,c,glow)
          b(.33*s,1.391,0,.243,.06,.423,gold,2)
          g.bar([.33*s,1.28,.06],[.29*s,1.01,.21],.165,.154,ebony,2)
-         if(!Sim.stats[p.weapon]?.blade){
+         if(p.weapon==='fists'){
+           const hit=p.swing&&(s===1||p.swing.shove)?Math.sin(Math.PI*ease(p.swing.t/.27)):0
+           const fist=[s*(.245-.153*hit),1.135+.171*hit,.39+.43*hit]
+           g.bar([.29*s,1.01,.21],fist,.15,.144,iron,2)
+           b(...fist,.173,.191,.179,leather)
+           b(fist[0],fist[1]-.073,fist[2]+.086,.178,.047,.018,ivory,2)
+         }else if(!Sim.stats[p.weapon]?.blade){
            g.bar([.29*s,1.01,.21],[.11*s,1.2,.46],.153,.152,iron,2)
            b(.11*s,1.2,.46,.171,.183,.19,leather)
          }
@@ -1133,19 +1150,37 @@ const Models=(()=>{
          b(.333*a,1.443,0,.19,.04,.324,'#ffec64',4)
          if(!p.ground)for(let j=0;j<3;j++)b(.333*a,1.50+j*.064,.023*Math.sin(t*31+j),.047,.052,.047,'#fff492',4,t)
        }
+       // A depth-tested forward chevron stays visible outside the weapon.
+       // Match the crosshair's cyan parry window and gold sustained guard.
+       if(p.guard&&!dead){
+         const fresh=p.guardTime<=.22
+         const color=fresh?'#7bfff3':'#ffbe39',span=.46+.09*set+(fresh?.065:0)
+         for(const side of [-1,1]){
+           const a=[side*span,1.36,.62],z=.59
+           for(const dir of [-1,1]){
+             const end=[side*(span-.139),1.36+dir*.19,z]
+             g.bar(a,end,.056,.051,color,4)
+             g.bar(end,[side*(span-.224),end[1],z],.053,.05,color,4)
+           }
+         }
+       }
        if(Sim.stats[p.weapon]?.blade){
          const [x,y,z,ry,rx,rz]=p.bind?[.29,-.13+.012*Math.sin(70*t),.79,-.83,-.42,-.66]:
-           bladePose(p.swing,p.guard?1:0,p.weapon==='axe'||p.weapon==='hammer')
-         const loc=[x*.6,1.4+y,z*.9]
-         const offhand=p.guard&&p.weapon==='hammer'?.495:-.114
+           bladePose(p.swing,brace,p.weapon==='axe'||p.weapon==='hammer',p.weapon)
+         const loc=[x*(.6+.49*set),1.4+y+.196*set,z*.9]
+         const offhand=(-.114+(stances[p.weapon].hold+.114)*set)*1.22
          const left=Graphics.add(loc,Graphics.rotate([0,0,offhand],ry,rx,rz))
          for(const s of [-1,1]){
-           const hand=s>0?loc:p.guard||p.bind||p.weapon==='axe'||p.weapon==='hammer'?left:[-.22,1.17,.41]
+           const hand=s>0?loc:p.bind||p.weapon==='axe'||p.weapon==='hammer'?left:blend([-.22,1.17,.41],left,set)
            g.bar([.29*s,1.01,.21],hand,.148,.15,iron,2)
            b(...hand,.153,.153,.159,leather)
          }
-         g.group(loc,ry,rx,rz,1.22,()=>weapon(g,p.weapon,p.mod))
-       }else{
+         g.group(loc,ry,rx,rz,1.22,()=>{
+           if(p.weapon==='flail')flail(g,Math.max(set,p.swing?Math.sin(Math.PI*ease(p.swing.t/(p.swing.windup*2+p.swing.active))):0),p.swing?.side||1,t)
+           else if(p.weapon==='fish')fish(g,t)
+           else weapon(g,p.weapon,p.mod)
+         })
+       }else if(p.weapon!=='fists'){
          const k=Math.max(0,1-(reaction.shotAge??2)*7)
          g.group([.07,1.275+.081*(p.aim||0),.49-.092*k],0,-p.pitch-.136*k,0,1,()=>{
             if(p.weapon==='tome')g.group([0,0,.051],0,-.51,0,1,()=>{weapon(g,'tome');g.group([0,.213,0],0,0,0,.69,()=>wisp(g,t,tones.tome))})

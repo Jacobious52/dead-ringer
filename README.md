@@ -18,7 +18,9 @@ Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game
 
 ## Arenas and Wild arsenal
 
-**Rotate all 19** starts at Last Train. Choose a fixed arena to stay there between rounds.
+**Arena** chooses where you play. **Shuffle all 19** starts on a random arena and visits each one once before reshuffling. **All 19 in order** starts at Last Train. Both move one arena per round and continue through rematches in the same room or local session. A new room starts a new rotation. Choose a named arena to stay there.
+
+**Arsenal** chooses weapons independently. **Wild · Themed weapons** draws from the arena’s signature weapons plus modified classics. **All weapons · Random** draws from the full catalogue on every arena.
 
 - **Last Train** — Board through the carriage doors, take the elevated crossing or flank through ticketing, maintenance and service tunnels.
 - **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. The chapel, prison, buttery and armoury connect the two levels.
@@ -90,7 +92,7 @@ Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear
 
 ### Grunts and healing
 
-Set **Grunts** separately from rival bots. Grunts have 25 HP, telegraph a four-damage swipe and cannot land the killing blow. A grunt kill restores up to 20 HP and never scores a round. While eliminated, press **G** to take over an available grunt or release it. Move with WASD and left-click to swipe. With grunts off, look for respawning health packs worth up to 25 HP.
+Set **Grunts** separately from rival bots. Grunts have 25 HP, telegraph a four-damage swipe and cannot land the killing blow. A grunt kill restores up to 20 HP and never scores a round. While eliminated, press **G** to take over an available grunt or release it. Move with WASD and left-click to swipe. Piloted grunts alternate claws, strike after 150 ms and recover for 550 ms. With grunts off, look for respawning health packs worth up to 25 HP.
 
 Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots boost running speed and jetpacks burn fuel while holding Space in midair. Land to refuel. The bubble absorbs one enemy hit including simultaneous pellets. The recall charm returns you to the pickup spot with 25 HP once on lethal damage. Gear resets each round.
 
@@ -123,6 +125,8 @@ Gameplay hints start off and dismemberment starts on. Change either in Quick opt
 
 If the browser denies mouse capture, click inside the arena again or hold the arrow keys to look around.
 
+**Leash** attaches on your next damaging hit against a visible opponent within 22 metres. It reels them towards you for up to 3.6 seconds and tugs you slightly towards them. Get behind cover or move over 23 metres apart to break it.
+
 ## Movement and knockback
 
 Double-tap the same direction within 235 ms to evade. To disable this shortcut, open **P → Quick options → Double-tap to slide / dash**. C works either way. Forward diagonals start a turning slide. Backward diagonals give a backstep. Dashes leave you standing and able to shoot. All four moves share a 720 ms cooldown. Tap slide up to 155 ms before landing to slide on contact. Steer while sliding, jump out of the slide, then run along a wall with forward held. The cyan meter shows which side the wall is on and how much run time remains. You can kick off for 115 ms after leaving a wall run. A slide preserves a stronger existing shotgun or rocket launch. The backtick speed readout helps compare routes.
@@ -138,7 +142,8 @@ Choose **Firing Range** from the menu. You start facing the target at head heigh
 - Use **minus** for the full-auto SMG, **equals** for the three-round assault rifle and **backslash** for the scoped sniper. The scroll wheel cycles all 33 slots, including empty hands.
 - **T** cycles between a stationary target, a strafing target, a sword opponent who attacks at regular intervals and a movement drill. Press **T** three times from the initial position to start on the left gallery. Run forward and jump to ride the wall. **Backspace** restarts the current drill. **R** also resets it if you have no shield or spike traps.
 - **G** starts the rocket return drill with the Gravity Well equipped. Face the incoming missile and right-click as it crosses the hall. Try sidestepping just after launch to hear it pass. Press **G** again to exit. In the stationary drill, use **R** to reposition a displaced target.
-- In the sword drill, face the target and raise your guard as the opponent starts to swing. Attack immediately after a successful parry for an 84-damage riposte. You have 480 ms to respond.
+- **L** toggles the guard drill. Equip a sword, fish, hammer or flail and the target mirrors your weapon. Cyan brackets mark the parry window and gold brackets indicate a held block.
+- In the sword drill, face the target and raise your guard as the opponent starts to swing. Attack immediately after a successful parry for an 84-damage riposte. You have 620 ms to respond. You can keep holding guard while pressing attack. A cyan meter shows how much time remains.
 
 ## Combat
 

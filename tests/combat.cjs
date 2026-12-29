@@ -199,3 +199,32 @@ test('held axe chains sweep, rising backhand, grounded overhead and repeats',()=
   run(s,1,{fire:true})
   assert.equal(p.swing.index,1)
 })
+
+test('holding guard and tapping attack counters at the outer edge, even late or just before contact',()=>{
+ for(const weapon of ['sword','fish','flail','hammer']){
+   for(const delay of [-4,2,18,34,41]){
+     const s=arena('sword',3.35),[a,b]=s.players
+     Object.assign(a,{z:-10})
+     Object.assign(b,{z:-6.65,weapon})
+     const events=[]
+     let parry
+     for(let tick=0;tick<70;tick++){
+       const fire=delay<0?tick===7:tick===parry+delay
+       const step=run(s,1,{fire:tick===0},{alt:true,fire})
+       if(step.some(e=>e.type==='parry'))parry=tick
+       events.push(...step)
+     }
+     assert.ok(parry,weapon)
+     const hits=events.filter(e=>e.type==='hit'&&e.counter)
+     assert.equal(hits.length,delay>37?0:1,weapon+' delay '+delay)
+     assert.equal(b.hp,100)
+     assert.equal(b.counter,0)
+   }
+ }
+})
+test('blink does not teleport through a parried opponent during a counter',()=>{
+ const s=arena('sword',2)
+ s.players[1].mod='blink'
+ run(s,14,{fire:true},{alt:true})
+ assert.ok(run(s,14,{}, {fire:true,alt:true}).some(e=>e.type==='hit'&&e.counter))
+})

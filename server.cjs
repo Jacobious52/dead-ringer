@@ -71,8 +71,8 @@ function createRoom(onEmpty=()=>{},settings={}){
     state.waitingForPlayers=sides.size<2;
     if(state.waitingForPlayers&&state.phase==='countdown')state.phase='lobby';
   }
-  function restart(){
-    state=Sim.create(4,{...settings,seed:settings.wild?randomBytes(4).readUInt32LE():12345});
+  function restart(resume){
+    state=Sim.create(4,{...settings,resume,seed:settings.wild||settings.shuffle?randomBytes(4).readUInt32LE():12345});
     if(settings.lobby)state.phase='lobby';
     state.level=settings.level??1;
     state.noBots=noBots;
@@ -225,7 +225,7 @@ function createRoom(onEmpty=()=>{},settings={}){
       }
     }
     poses.record(tick,state.players);
-    if(state.phase==='over'&&--rematch<=0)restart();
+    if(state.phase==='over'&&--rematch<=0)restart(state);
     for(const c of clients.values()){
       if(state.round!==round||tick===0){
         c.viewTick=undefined;c.press={};c.input=empty(state.players[c.id]);
@@ -278,7 +278,7 @@ function joinPlayer(room,res,code,params){
     reason:['stream closed','no snapshots','seat expired','input timeout','input failed'].includes(reason)?reason:null,
     name:(params.get('name')||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,10).toUpperCase(),
     lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
-    loot:params.get('loot'),wild:['wild','all','melee','guns','magic'].includes(params.get('loot')),rotate:params.get('map')==='rotate',
+    loot:params.get('loot'),wild:['wild','all','melee','guns','magic'].includes(params.get('loot')),rotate:params.get('map')==='rotate',shuffle:params.get('map')==='shuffle',
     map:params.get('map')==='rotate'?1:Math.max(0,clamp(Number(params.get('map')),Arena.maps.length-1)|0),
     noBots:params.get('skill')==='off',grunts:params.get('grunts')==='on',
     level:['0','1','2'].includes(params.get('skill'))?Number(params.get('skill')):1

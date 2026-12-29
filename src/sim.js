@@ -135,6 +135,7 @@ const Sim = (() => {
     {index:3,side:1,windup:.265,active:.18,total:.84,damage:100,heavy:true}
   ];
   const axeLeap={index:4,side:1,windup:.3,active:.17,total:1.02,damage:100,heavy:true,leap:true};
+  const counterWindow=.62;
   const riposte={index:1,side:1,windup:.067,active:.12,total:.38,damage:84,counter:true};
   const punch={index:1,side:1,windup:.055,active:.12,total:stats.fists.cd,damage:stats.fists.damage};
   const {sin,cos,max,min,abs,hypot}=Math;
@@ -156,8 +157,31 @@ const Sim = (() => {
     return event;
   }
   const sameTeam=(p,q)=>p&&q&&p!==q&&p.team!=null&&p.team===q.team;
+  // The host owns the tour. Consume a stop only when a new round begins,
+  // including the first round of a rematch. Rejoins keep the same stop.
+  function tour(s,prior){
+    const n=Arena.maps.length;
+    if(prior&&prior.stop+1<n){
+      s.route=prior.route;
+      s.stop=prior.stop+1;
+    }else{
+      s.stop=0;
+      s.route=Arena.maps.map((_,i)=>((prior?prior.map+1:s.map)+i)%n);
+      if(s.shuffle){
+        // Separate from the loot and weapon spread stream.
+        let seed=s.seed;
+        for(let i=n-1;i>0;i--){
+          seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+          const j=Math.floor((i+1)*seed/4294967296);
+          [s.route[i],s.route[j]]=[s.route[j],s.route[i]];
+        }
+        if(prior&&n>1&&s.route[0]===prior.map)[s.route[0],s.route[1]]=[s.route[1],s.route[0]];
+      }
+    }
+    s.map=s.route[s.stop];
+  }
   function reset(s,advanceMap=true) {
-    if(advanceMap&&s.rotate&&s.round>1)s.map=(s.map+1)%Arena.maps.length;
+    if(advanceMap&&s.rotate&&s.round>1)tour(s,s);
     Arena.select(s.map);
     const n=s.players.length;
     s.time=90; s.phase='live'; s.winner=-1; s.outcome=''; s.bell=0; s.rockets=[];
@@ -185,6 +209,11 @@ const Sim = (() => {
     const s={players:Array.from({length:clamp(count|0,1,4)},()=>({score:0})),round:1,elapsed:0,seed:12345};
     Object.assign(s,{map:Number.isInteger(opts.map)&&Arena.maps[opts.map]?opts.map:0,teams:!!opts.teams,
       loot:Object.hasOwn(decks,opts.loot)||opts.loot==='wild'?opts.loot:opts.wild?'wild':'classic',rotate:!!opts.rotate,seed:opts.seed??12345});
+    if(opts.shuffle){s.shuffle=true;s.rotate=true;}
+    if(s.rotate){
+      const prior=opts.resume;
+      tour(s,prior?.rotate&&!!prior.shuffle===!!s.shuffle?prior:null);
+    }
     s.wild=s.loot!=='classic';
     if(opts.solo&&s.players.length===1)s.solo=true;
     if(typeof opts.grunts==='boolean')s.gruntsEnabled=opts.grunts;
@@ -751,19 +780,23 @@ const Sim = (() => {
   // Live mesh, shot tests and the first frame of a fall share these local
   // joints. Keep the horn tips cosmetic so a shot through the gap misses.
   const gruntScale=.70,gruntEye=1.65*gruntScale;
+  // The AI broadcasts a longer tell. Pilots get a quick left/right rake.
+  const claws={wind:.15,cool:.55,recovery:.255};
   function gruntPose(q){
     const phase=q.stride||0,speed=min(1,hypot(q.vx,q.vz)/3.4),air=!q.ground;
     const step=air?.35:sin(phase)*speed;
     const ease=t=>t*t*(3-2*t);
-    const lunge=q.wind>0?ease(clamp(1-q.wind/.116,0,1)):ease(clamp((q.cd-1.81)/.31,0,1));
-    const load=q.wind>0?ease(clamp((.5-q.wind)/.32,0,1))*(1-lunge):0;
+    const pilot=q.owner!=null,wind=pilot?claws.wind:.5,cool=pilot?claws.cool:2.12;
+    const lunge=q.wind>0?ease(clamp(1-q.wind/(pilot?.085:.116),0,1)):
+      ease(clamp(1-(cool-q.cd)/(pilot?claws.recovery:.31),0,1));
+    const load=q.wind>0?ease(clamp((wind-q.wind)/(pilot?.071:.32),0,1))*(1-lunge):0;
     const bob=.025*sin(phase*.34)+.092*abs(step)-.17*load+.053*lunge;
     const reach=.26*lunge-.15*load,lean=.053*step;
     const rig={chest:[lean,1.24+bob,reach],pelvis:[lean,.906+bob,reach*.48],
       head:[lean,1.645+bob,.115+reach*1.24],limbs:[],load,lunge};
     for(const s of [-1,1]){
       const stride=step*s,lift=air?.24:max(0,cos(phase)*s)*speed*.22;
-      const attack=s===(q.id%2?1:-1),sweep=attack?lunge:0;
+      const attack=s===(pilot?(q.swipeId%2?1:-1):(q.id%2?1:-1)),sweep=attack?lunge:0;
       rig.limbs.push({
         hip:[.153*s+lean,.815+bob,reach*.42],
         knee:[.208*s,.448+.49*lift+.33*bob,.147+.24*stride+.086*load],
@@ -975,7 +1008,11 @@ const Sim = (() => {
     return stats[q.weapon]?.blade&&q.stun<=0&&d.x*sin(q.yaw)+d.z*cos(q.yaw)<-.32;
   }
   function guard(p,q,perfect,at,events,clash=false){
-    if(perfect)q.counter=.48;
+    if(perfect){
+      q.counter=counterWindow;
+      // A successful parry cancels any residual draw or swap recovery.
+      q.cd=0;
+    }
     fx(events,perfect?'parry':'guard',p,at,{target:q.id,clash});
   }
   function fireRay(s,p,d,damage,events,poses,start=eye(p),bounce=false){
@@ -1073,6 +1110,7 @@ const Sim = (() => {
     if(a.t>=a.total){p.swing=null;return;}
     if(a.blocked||a.t<=a.windup||last>=a.windup+a.active)return;
     const axe=a.weapon==='axe',blade=stats[a.weapon].blade;
+    const reach=stats[a.weapon].range+(a.counter?.42:0);
     const from=max(0,(last-a.windup)/a.active),to=min(1,(a.t-a.windup)/a.active);
     if(from===0){
       if(blade){
@@ -1090,12 +1128,13 @@ const Sim = (() => {
             if(!q.hp||q===p||sameTeam(p,q)||gap>distance(at,far)||!visible(at,mid))continue;
             if(distance(mid,add(at,axis,gap))>(a.heavy?2.3:1.3))continue;
             // A remote shockwave never double-hits a target inside the head's reach.
-            if(gap<stats.hammer.range)continue;
+            if(gap<reach+(a.counter?.48:0))continue;
+            a.hit.push(q.id);
             kick(q,axis,14,10);
             hurt(p,q,a.weapon,a.heavy?62:36,events,mid,'leg',{heavy:true});
           }
         }
-        if(p.mod==='blink'){
+        if(p.mod==='blink'&&!a.counter){
           blink(s,p,dir(p.yaw,0),a.heavy?8:5.5,events);
           p.impulse=.2;
         }
@@ -1131,7 +1170,7 @@ const Sim = (() => {
       const rise=axe&&a.side<0;
       const pitch=(.5-t)*(a.heavy?.84:rise?-.4:axe?.2:blade?.52:.15)-(a.leap?.29:.083);
       const d=dir(p.yaw+yaw,p.pitch+pitch);
-      const ray=trace(s,o,d,p.id,stats[a.weapon].range,.09),q=ray.victim;
+      const ray=trace(s,o,d,p.id,reach,.09),q=ray.victim;
       // Every ray stops at cover, but the far edge of the damage fan is
       // not solid steel. Only a close obstruction ahead catches the swing.
       if(ray.wall&&(abs(yaw)>.29||ray.t>(axe?1.34:blade?1.28:.87)))continue;
@@ -1156,7 +1195,8 @@ const Sim = (() => {
           }
           return;
         }
-        kick(p,d,perfect?-8:-5,1.2);kick(q,d,clash?5:2,1);
+        // Stagger in place on a parry so the defender can answer in reach.
+        kick(p,d,perfect?-4.2:-5,1.2);kick(q,d,perfect?.35:clash?5:2,1);
         stopSwing(p,t);
         if(clash)stopSwing(q,(b.t-b.windup)/b.active);
         if(perfect){p.stun=.3;p.cd=max(p.cd,.46);}
@@ -1489,7 +1529,7 @@ const Sim = (() => {
     const trigger=!!(input.fire||alt||w==='rifle'&&p.burst);
     if(p.heat)p.heat=max(0,p.heat-dt*1.2);
     p.buffer=max(0,p.buffer-dt);
-    if(trigger&&!p.fireHeld){p.buffer=.115;p.bufferAlt=alt;}
+    if(trigger&&!p.fireHeld){p.buffer=p.guard?.16:.115;p.bufferAlt=alt;}
     p.fireHeld=trigger;
     if(p.hp<=0||p.cd>EPS||p.stun>0||p.ammo===0||(!trigger&&!p.buffer))return;
     const counter=info.blade&&p.counter>0;
@@ -1875,7 +1915,7 @@ const Sim = (() => {
       if(a.left&&max(a.taps,b.taps)<5)continue;
       for(const [u,v] of [[p,q],[q,p]]){
         const win=u.bind.taps>v.bind.taps,loss=u.bind.taps<v.bind.taps;
-        u.stun=loss?.68:win?0:.16;u.cd=u.stun;u.counter=win?.62:0;
+        u.stun=loss?.68:win?0:.16;u.cd=u.stun;u.counter=win?counterWindow:0;
         u.bindDelay=4;u.fireHeld=true;
         if(!win)kick(u,dir(Math.atan2(u.x-v.x,u.z-v.z),0),loss?7:5,2.2);
         fx(events,'breakGuard',u,point(u,1),{win,loss});
@@ -1991,7 +2031,7 @@ const Sim = (() => {
     if(g.owner==null)return;
     delete s.players[g.owner].possessing;
     delete g.owner;
-    g.wind=0;g.scan=0;g.cd=max(g.cd,1);
+    delete g.swipeId;g.wind=0;g.scan=0;g.cd=max(g.cd,1);
   }
   function possession(s,inputs){
     for(const g of s.grunts){
@@ -2006,7 +2046,7 @@ const Sim = (() => {
         if(p.possessing!=null)releaseGrunt(s,s.grunts[p.possessing-4]);
         else{
           const g=s.grunts.filter(g=>g.hp&&g.owner==null).sort((a,b)=>distance(a,p)-distance(b,p))[0];
-          if(g){g.owner=p.id;p.possessing=g.id;g.wind=0;}
+          if(g){g.owner=p.id;p.possessing=g.id;g.wind=0;g.cd=0;g.swipeId=0;}
         }
       }
       p.possessHeld=pressed;
@@ -2079,9 +2119,12 @@ const Sim = (() => {
       g.cd=max(0,g.cd-dt);
       if(g.wind){
         g.wind=max(0,g.wind-dt);
-        if(!g.wind){swipe(g,live,events);g.cd=2.12;}
-      }else if(!g.cd&&cmd.fire&&!g.stun)g.wind=.5;
-      const scale=g.wind?0:controlled?.69/max(1,hypot(cmd.forward||0,cmd.strafe||0)):1;
+        if(g.wind<EPS){g.wind=0;swipe(g,live,events);g.cd=controlled?claws.cool:2.12;}
+      }else if(g.cd<EPS&&cmd.fire&&!g.stun){
+        g.wind=controlled?claws.wind:.5;
+        if(controlled)g.swipeId++;
+      }
+      const scale=controlled?(g.wind?.58:.69)/max(1,hypot(cmd.forward||0,cmd.strafe||0)):g.wind?0:1;
       move(g,{yaw:g.wind&&!controlled?g.yaw:cmd.yaw,pitch:cmd.pitch,forward:(cmd.forward||0)*scale,
         strafe:(cmd.strafe||0)*scale,jump:!g.wind&&cmd.jump},dt,null,s.fields);
     }
@@ -2177,5 +2220,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal};
+  return {counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal};
 })();

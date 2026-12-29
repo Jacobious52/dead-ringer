@@ -51,10 +51,10 @@ function options(){
  return {mode:$('rules').value,map:$('arena').value,loot:$('loot').value,grunts:$('grunts').value==='on'?'on':'off',skill:choice('level')===3?'off':choice('level')}
 }
 const menuState=()=>{
- const i=$('arena').value==='rotate'?1:Number($('arena').value)||0
+ const mode=$('arena').value,i=mode==='rotate'||mode==='shuffle'?1:Number(mode)||0
  Arena.select(i)
  $('mapName').textContent=Arena.maps[Arena.index].name
- $('mapNum').textContent=$('arena').value==='rotate'?'Rotation   /   01 of '+String(Arena.maps.length).padStart(2,'0'):'Arena   /   '+String(Arena.index+1).padStart(2,'0')
+ $('mapNum').textContent=mode==='shuffle'?'Arena preview   /   Random start':mode==='rotate'?'Rotation   /   01 of '+String(Arena.maps.length).padStart(2,'0'):'Arena   /   '+String(Arena.index+1).padStart(2,'0')
  const off=choice('level')===3
  $('count').parentElement.hidden=netMode||off||$('rules').value==='teams'
  $('rules').parentElement.hidden=!netMode&&off
@@ -62,7 +62,7 @@ const menuState=()=>{
  if(!netMode&&off){$('rule').textContent='Solo practice   /   No bots';return}
  if(!netMode)$('rule').textContent=($('rules').value==='teams'?'2 vs 2':'Free for all')+'   /   First to 5'
 }
-for(const [key,id,values] of [['mode','rules',['ffa','teams']],['map','arena',['rotate',...Arena.maps.map((_,i)=>String(i))]],['loot','loot',['wild','classic','all','melee','guns','magic']],['grunts','grunts',['on','off']]]){
+for(const [key,id,values] of [['mode','rules',['ffa','teams']],['map','arena',['shuffle','rotate',...Arena.maps.map((_,i)=>String(i))]],['loot','loot',['wild','classic','all','melee','guns','magic']],['grunts','grunts',['on','off']]]){
  const val=url?.searchParams.get(key)
  if(values.includes(val))$(id).value=val
  $(id).onchange=menuState
@@ -252,7 +252,7 @@ function resetCamera(){
  kick=shake=damage=switching=dip=impact=noticeTime=0
  flash=[0,0,0,0];particles=[];beams=[];glint=[];feed=[];ring=-1
 }
-function start(training=false){
+function start(training=false,resume=null){
  range=training===true;mode=0;rangeKills=0;chosen='pistol';respawn=0
  SFX.init();settings();SFX.play('click');playing=true;paused=false;$('menu').hidden=true;$('help').hidden=true
  clearInput();if(!netMode)mouseLock();acc=clock=0;last=performance.now();warmup=0
@@ -262,8 +262,10 @@ function start(training=false){
       const reset=resetView||!state||state.round!==s.round||me!==id
       state=s;me=id;humans=ids
       if(s.phase==='lobby'&&locked&&(reset||s.waitingForPlayers||s.host!==me))document.exitPointerLock()
-      if(s.phase==='lobby'&&s.loot&&$('loot').value!==s.loot){
-        $('loot').value=s.loot;$('loot').onchange()
+      const selection=s.shuffle?'shuffle':s.rotate?'rotate':String(s.map)
+      if(s.phase==='lobby'&&s.loot&&($('loot').value!==s.loot||$('arena').value!==selection)){
+        $('arena').value=selection;$('loot').value=s.loot;$('loot').onchange()
+        Arena.select(s.map)
       }
       if(reset){resetCamera();clearInput();if(s.phase==='live')toast(Arena.maps[s.map].name,1.35)}
       events(ev)
@@ -272,7 +274,7 @@ function start(training=false){
     if(range){resetRange();return}
     const opts=options()
     const solo=opts.skill==='off'
-    state=Sim.create(solo?1:choice('count')+2,{solo,teams:!solo&&opts.mode==='teams',map:opts.map==='rotate'?1:Number(opts.map)||0,rotate:opts.map==='rotate',loot:opts.loot,grunts:opts.grunts==='on',seed:Math.random()*4294967296>>>0})
+    state=Sim.create(solo?1:choice('count')+2,{solo,teams:!solo&&opts.mode==='teams',map:opts.map==='rotate'?1:Number(opts.map)||0,rotate:opts.map==='rotate',shuffle:opts.map==='shuffle',resume,loot:opts.loot,grunts:opts.grunts==='on',seed:Math.random()*4294967296>>>0})
     brains=solo?[null]:state.players.map(()=>Bots.create(choice('level')))
     warmup=1.2;resetCamera()
  }
@@ -292,6 +294,7 @@ function resetRange(){
  Object.assign(p,{x:0,z:-10,yaw:0,pitch:0})
  if(mode===3)Object.assign(p,{x:-17.5,y:3,z:-8})
  Object.assign(q,{x:0,z:mode===2?-7.4:-1.5,yaw:Math.PI,pitch:0,weapon:mode===2?'sword':'fists',ammo:-1})
+ if(mode===5)Object.assign(q,{z:-5.65})
  if(mode===4)Object.assign(q,{z:3.5,weapon:'rocket',ammo:6})
  resetCamera();equipRange(chosen);respawn=0
 }
@@ -303,6 +306,10 @@ function practice(input){
     return
  }
  const u={yaw:Math.atan2(p.x-q.x,p.z-q.z),pitch:0}
+ if(mode===5){
+    q.weapon=['sword','fish','flail','hammer'].includes(p.weapon)?p.weapon:'sword'
+    u.alt=state.elapsed%2.5<1.76
+ }
  if(mode===1)u.strafe=.4*Math.sin(state.elapsed*1.9)
  if(mode===2){
     u.forward=Math.hypot(q.x-p.x,q.z-p.z)>2.56?.49:0
@@ -333,7 +340,7 @@ document.addEventListener('pointerlockchange',()=>{
   if(was&&!locked&&playing&&!paused&&state?.phase!=='lobby')panel()
 })
 function rematch(){
- if(state?.phase==='over'&&!net){start()}
+ if(state?.phase==='over'&&!net){start(false,state)}
 }
 addEventListener('keydown',e=>{
  if(e.code==='Escape'||e.code==='KeyP'&&playing){
@@ -365,8 +372,13 @@ addEventListener('keydown',e=>{
    }
    if(e.code==='KeyM'){Wild.rangeMod(state.players[0]);return}
    if((e.code==='KeyR'&&!state.players[0].shield&&!state.players[0].spikes)||e.code==='Backspace'){resetRange();return}
+   if(e.code==='KeyL'){
+     mode=mode===5?0:5
+     if(mode===5&&!['sword','fish','flail','hammer'].includes(chosen))chosen='sword'
+     resetRange();return
+   }
    if(e.code==='KeyG'){mode=mode===4?0:4;chosen='gravity';resetRange();return}
-   if(e.code==='KeyT'){mode=mode===4?0:(mode+1)%4;if(mode===2)chosen='sword';if(mode===3)chosen='fists';resetRange();return}
+   if(e.code==='KeyT'){mode=mode>=4?0:(mode+1)%4;if(mode===2)chosen='sword';if(mode===3)chosen='fists';resetRange();return}
    const index=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal','Backslash','BracketLeft','BracketRight','Semicolon','KeyZ','KeyN','KeyB','KeyH','KeyY','KeyU'].indexOf(e.code)
    if(index>=0){equipRange(loadout[index]);return}
  }
@@ -440,8 +452,17 @@ function tick(){
  const cmd=paused||dead&&state.players[me].possessing==null?
    {yaw,pitch,jump:!paused&&!!(keys.Space||press.Space),possess:!paused&&!range&&!!(keys.KeyG||press.KeyG)}:commands()
  if(dead)press={}
+ if(net&&dead&&cmd.fire&&controlled!=null){
+   const g=state.grunts.find(a=>a.id===controlled)
+   if(g?.owner===me&&!g.wind&&!g.stun&&g.cd<.00001&&(!motion.claw||clock-motion.claw.at>Sim.claws.wind+Sim.claws.cool-.04))
+     startClaw((g.swipeId||0)+1)
+ }
  if(net){net.tick(cmd);return}
  prevPose=state.players.map(({x,y,z,eye,recalled})=>({x,y,z,eye,recalled}))
+ if(dead&&controlled!=null){
+   const g=state.grunts.find(q=>q.id===controlled)
+   if(g)prevPose[g.id]={x:g.x,y:g.y,z:g.z,eye:g.eye}
+ }
  if(range){practice(cmd);return}
  const inputs=brains.map((b,i)=>i===me?cmd:state.phase==='live'?Bots.think(b,state,i,1/60):{})
  const foot=state.players[me].y
@@ -751,7 +772,8 @@ function events(list){
        accent(type==='parry'?.95:.63,[x,y,z],true)
        guardCue={at:clock,color:type==='parry'?'#80ffec':target===me?gold:'#ff7848'}
        shake=.027;motion.clash=1;freezeBlade(p,.055)
-       toast(type==='parry'?target===me?'PARRY   /   COUNTER NOW':'PARRIED':e.clash?'CLASH':'BLOCKED',.53)
+       if(type==='parry'&&target===me)noticeTime=0
+       else toast(type==='parry'?'PARRIED':e.clash?'CLASH':'BLOCKED',.34)
      }
    }
    if(type==='jump'&&e.pad){
@@ -1091,7 +1113,7 @@ function scoreboard(W,H){
    txt(p.kills,425,y+24,18,cream,'right');txt(p.deaths,524,y+24,18,cream,'right')
    txt(latency,636,y+24,15,human?cream:'#93a6b3','right')
  })
- txt(Arena.maps[state.map].name.toUpperCase()+'  /  '+(state.loot||'classic').toUpperCase(),24,height-24,14,cream,'left')
+ txt(arenaLabel()+'  /  '+(state.loot||'classic').toUpperCase(),24,height-24,14,cream,'left')
  if(!state.solo)txt(state.teams?'LAST TEAM STANDING  /  MOST TOTAL HP AT TIME':'LAST ALIVE  /  MOST HP AT TIME',636,height-24,12,'#bac8d7','right')
  ctx.restore()
 }
@@ -1128,6 +1150,12 @@ function combatCues(p,X,Y){
    if(p.guard&&!flash)rect(-18,24,36*max(0,1-p.guardTime/.22),3,c)
    ctx.restore()
  }
+ if(p.counter>0&&!bind&&p.weapon!=='axe'&&!p.shieldUp&&!p.stun){
+   const cyan='#80ffec'
+   rect(X-89,Y+67,178,29,dark)
+   txt('LMB   /   COUNTER',X,Y+81,15,cyan)
+   rect(X-89,Y+96,178*min(1,p.counter/Sim.counterWindow),3,cyan)
+ }
  if(bind){
    rect(X-151,Y+72,302,68,dark)
    txt('TAP ATTACK   /   BREAK GUARD',X,Y+91,16,gold)
@@ -1136,7 +1164,7 @@ function combatCues(p,X,Y){
      rect(X+112-j*25,Y+109,21,10,j<state.players[bind.other].bind?.taps?'#ff6557':'#344351')
    }
    rect(X-151,Y+137,302*bind.left/1.4,3,gold)
- }else if(!range&&noticeTime<=0){
+ }else if(!p.counter&&!range&&noticeTime<=0){
    const pad=state.restock?.find(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<2.24)
    if(pad&&!state.pickups.some(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1.55)){
      rect(X-73,Y+83,146,39,dark)
@@ -1155,7 +1183,7 @@ function display(p,vp){
  const pingLabel=(status?.transport?' '+status.transport.toUpperCase()+'.':'')+(status?.rtt!=null?' '+status.rtt+' ms RTT.':'')+(status?.reconnects?' '+status.reconnects+' reconnects.':'')+(status?.delays?' '+status.delays+' delays.':'')
  const pilot=vp.grunt?vp:p
  const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+pilot.hp+' health. '+(pilot.grunt?'Claws':Wild.name(pilot.weapon,pilot.mod))+(pilot.ammo>=0?', '+pilot.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+state.players[1].hp:'')+(watching?fall[p.id].portrait?' Death camera. Killer focus.':' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
- const extra=(p.bind?' Blade lock. Tap attack.':'')+(vp.grunt?' Possessing grunt.':'')+(vp.zeroG?' Zero gravity.':'')+(vp.thrust?' Jet thrust.':vp.glide?' Gliding.':'')+(state.gruntsEnabled?' Grunts active.':'')
+ const extra=(pilot.counter&&pilot.weapon!=='axe'?' Counter ready.':'')+(pilot.guard?' Guarding.':'')+(p.bind?' Blade lock. Tap attack.':'')+(vp.grunt?' Possessing grunt.':'')+(vp.zeroG?' Zero gravity.':'')+(vp.thrust?' Jet thrust.':vp.glide?' Gliding.':'')+(state.gruntsEnabled?' Grunts active.':'')
  if(label+pingLabel+extra!==lastLabel){lastLabel=label+pingLabel+extra;hud.setAttribute('aria-label',lastLabel)}
  ctx.clearRect(0,0,w,h)
  drawContact()
@@ -1220,13 +1248,14 @@ function display(p,vp){
  if(range){
    const q=state.players[1]
    rect(X-183,20,366,62,dark)
-   if(!hintsOn())txt('P   /   LOADOUT',X,98,13,gold)
-   txt('RANGE   /   '+['STILL','STRAFE','PARRY','MOVEMENT','ROCKET RETURN'][mode]+'   /   '+rangeKills+' KILLS',X,39,15,cream)
+   if(mode===5)txt('L  /  EXIT GUARD DRILL     •     P  /  LOADOUT',X,98,13,gold)
+   else if(!hintsOn())txt('P  /  LOADOUT     •     L  /  GUARD DRILL',X,98,13,gold)
+   txt('RANGE   /   '+['STILL','STRAFE','PARRY','MOVEMENT','ROCKET RETURN','GUARD'][mode]+'   /   '+rangeKills+' KILLS',X,39,15,cream)
    rect(X-150,56,300,7,'#555961');rect(X-150,56,q.hp*3,7,'#ed5337')
    if(hintsOn()&&mode===4){
      const wait=1.25-state.elapsed%2.45
      txt(state.rockets.some(r=>r.id===1)?'RETURN NOW   /   RMB':wait>0?'INCOMING IN  '+wait.toFixed(1):'G   /   EXIT DRILL',X,106,16,gold)
-   }else if(hintsOn())txt(mode===3?'W + SPACE  WALL RUN    SPACE  KICK OFF    R  RESET    T  EXIT DRILL':'P  LOADOUT    SCROLL  ALL 33    K  GEAR    M  MOD    T  DRILLS    G  RETURN    R  RESET',X,106,14,gold)
+   }else if(mode!==5&&hintsOn())txt(mode===3?'W + SPACE  WALL RUN    SPACE  KICK OFF    R  RESET    T  EXIT DRILL':'P  LOADOUT    SCROLL  ALL 33    K  GEAR    M  MOD    T  DRILLS    G  RETURN    R  RESET',X,106,14,gold)
  }else{
    if(state.phase==='live'){
      if(state.solo)txt('SOLO PRACTICE',X,38,15,cream)
@@ -1247,9 +1276,9 @@ function display(p,vp){
  for(let i=0;i<10;i++)rect(49+i*17.6,H-48,15,6,i<Math.ceil(vp.hp/(vp.grunt?2.5:10))?(vp.hp<30?'#ff583c':gold):'#525660')
  if(!vp.grunt)inventory(vp,W,H)
  else{
-   const ready=vp.cd<=0&&!vp.wind
+   const ready=vp.cd<.00001&&!vp.wind
    txt(vp.wind?'SWIPING':ready?'LMB   /   CLAWS':'CLAWS',W-40,H-71,24,ready?'#7bffcb':cream,'right','impact')
-   rect(W-185,H-49,145,6,'#303142');rect(W-185,H-49,145*clamp(1-vp.cd/2.12,0,1),6,'#7bffcb')
+   rect(W-185,H-49,145,6,'#303142');rect(W-185,H-49,145*clamp(vp.wind?0:1-vp.cd/Sim.claws.cool,0,1),6,'#7bffcb')
  }
  if(clock-healedAt<.9){
    const u=(clock-healedAt)/.9
@@ -1258,19 +1287,19 @@ function display(p,vp){
  }
  Wild.indicators(vp,W,H,X,Y)
  combatCues(p,X,Y)
- let near=state.pickups.filter(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1.55&&Sim.visible({x:p.x,y:p.y+p.eye,z:p.z},{...q,y:q.y+.55})).sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
+ const near=state.pickups.filter(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1.55&&Sim.visible({x:p.x,y:p.y+p.eye,z:p.z},{...q,y:q.y+.55})).sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
  if(p.hp&&state.phase==='live'){
-    if(!hintsOn()&&near&&glyphs[near.type]&&p.weapon!=='fists'&&!lastHit?.kill&&noticeTime<=0){
+    if(!p.counter&&!hintsOn()&&near&&glyphs[near.type]&&p.weapon!=='fists'&&!lastHit?.kill&&noticeTime<=0){
        const c=Wild.color(near.type,near.mod)
        icon(near.type,X-8,Y+52,.57,c)
        txt('⇄',X-18,Y+64,20,cream)
-    }else if(hintsOn()&&near&&p.weapon!=='fists'&&!lastHit?.kill){
+    }else if(!p.counter&&hintsOn()&&near&&p.weapon!=='fists'&&!lastHit?.kill){
        rect(X-150,Y+60,300,39,dark);txt('[E]   '+Wild.name(near.type,near.mod).toUpperCase(),X,Y+80,17,Wild.color(near.type,near.mod))
-    }else if(noticeTime>0&&!lastHit?.kill&&!p.bind)txt(notice.toUpperCase(),X,Y+72,16,gold)
+    }else if(!p.counter&&noticeTime>0&&!lastHit?.kill&&!p.bind)txt(notice.toUpperCase(),X,Y+72,16,gold)
     if(hintsOn()&&!range&&p.weapon==='fists'&&warmup<=0&&clock-visibleSince<7)txt('WASD   /   RUN OVER A WEAPON',X,H-74,16,cream)
     if(hintsOn()&&p.swing?.weapon==='axe'){
       txt(['','I   SWEEP','II   RISING CUT','III   SUNDER','LEAP SLAM'][p.swing.index],X,Y+111,13,Wild.color(vp.weapon,vp.mod))
-    }else if(hintsOn()&&!p.bind&&(p.guard||Sim.stats[p.swing?.weapon]?.blade)){
+    }else if(!p.counter&&hintsOn()&&!p.bind&&(p.guard||Sim.stats[p.swing?.weapon]?.blade)){
       const call=p.guard?'GUARD':p.swing.counter?'RIPOSTE':p.swing.heavy?'III   CLEAVE':p.swing.index===2?'II   BACKHAND':'I   CUT'
       txt(call,X,Y+111,13,Wild.color(vp.weapon,vp.mod))
     }
@@ -1337,6 +1366,11 @@ function display(p,vp){
    const reason=state.outcome==='time'?(draw?'TIME UP  /  EQUAL HEALTH':state.teams?'TIME UP  /  MOST TEAM HEALTH':'TIME UP  /  MOST HEALTH'):draw?'NO SURVIVORS':state.teams?'LAST TEAM STANDING':'LAST ONE STANDING'
    txt(draw?'NO POINT AWARDED':victor+'   +1    /    '+state.players[state.winner].score+' OF 5 ROUNDS',X,Y+6,19,gold)
    txt(reason,X,Y+35,14,cream)
+   if(state.route){
+     const next=state.route[state.stop+1]
+     const name=next!=null?Arena.maps[next].name:state.shuffle?'New shuffle':Arena.maps[state.route[0]].name
+     txt('ARENA  '+(state.stop+1)+' / '+state.route.length+'     •     NEXT   '+name.toUpperCase(),X,Y+98,15,gold)
+   }
    txt(over?(net?'NEXT MATCH SOON':'ENTER   /   REMATCH      •      ESC   /   MENU'):'NEXT ROUND IN  '+seconds,X,Y+65,16,cream)
  }
  if(state.waitingForPlayers&&state.phase==='live'){
@@ -1404,6 +1438,10 @@ function deathCamera(cam,p,body){
  const dx=focus.x-best.x,dz=focus.z-best.z
  Object.assign(cam,best,{yaw:Math.atan2(dx,dz),pitch:Math.atan2(focus.y-best.y,hypot(dx,dz)),roll:0})
 }
+function arenaLabel(){
+ const progress=state.route?'  '+(state.stop+1)+'/'+state.route.length:''
+ return Arena.maps[state.map].name.toUpperCase()+progress
+}
 function lobbyScreen(){
  const scale=min(w/780,h/590),X=w/scale/2,Y=h/scale/2
  ctx.save();ctx.scale(scale,scale)
@@ -1415,7 +1453,7 @@ function lobbyScreen(){
  if(lastLabel!==label){hud.setAttribute('aria-label',label);lastLabel=label}
  txt('DEAD RINGER    /    '+(state.teams?'2 VS 2':'FREE FOR ALL')+'    /    '+humans.length+' OF 4',X,Y-203,16,gold)
  txt(room,X,Y-151,51,cream,'center','impact')
- txt(Arena.maps[state.map].name.toUpperCase()+(state.rotate?'  + ROTATION':'')+'    /    '+(state.loot||'classic').toUpperCase()+(state.gruntsEnabled?'  /  GRUNTS':'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS'),X,Y-106,12,cream)
+ txt(arenaLabel()+'    /    '+(state.loot||'classic').toUpperCase()+(state.gruntsEnabled?'  /  GRUNTS':'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS'),X,Y-106,12,cream)
  state.players.forEach((a,i)=>{
    const y=Y-59+i*48,c=teams[i],human=humans.includes(i)
    rect(X-270,y-21,540,42,i===me?'#2c3b4d':'#182331')
@@ -1439,15 +1477,31 @@ function lobbyScreen(){
  scoreboard(X*2,Y*2)
  ctx.restore()
 }
+// Start on local input. The matching server swipe number confirms it
+// without restarting the motion at each 20 Hz snapshot.
+function startClaw(id,elapsed=0){
+ const side=id%2?1:-1
+ motion.claw={id,side,at:clock-elapsed}
+ if(elapsed<Sim.claws.wind)SFX.play('slash',null,.42,side*.24)
+}
 function gruntHands(vp,walk){
- const g=new Graphics.Mesh(),time=motion.swing?.t||0
- const load=smooth(min(1,time/.45)),snap=smooth(clamp((time-.44)/.085,0,1))
- const reset=1-smooth(clamp((time-.54)/.22,0,1))
+ const {wind,cool,recovery}=Sim.claws
+ const id=vp.swipeId||0
+ const age=vp.wind?wind-vp.wind:wind+cool-vp.cd
+ if(id>(motion.claw?.id||0)&&age<wind+recovery)startClaw(id,age)
+ const time=motion.claw?clock-motion.claw.at:2
+ const easeIn=u=>smooth(clamp(u,0,1))
+ const ready=easeIn(time/.072),strike=easeIn((time-.059)/(wind-.021))
+ const settle=easeIn((time-wind-.038)/(recovery-.038))
+ const pull=ready*(1-strike),rake=strike*(1-settle)
+ const g=new Graphics.Mesh()
  for(const side of [-1,1]){
-   const swing=side===1?snap*reset:0,lift=load*reset
-   const x=side*(.292+.096*lift-.44*swing),y=-.258+.019*walk*sin(stepPhase)*side+.145*lift-.037*swing+.008*sin(clock*4+side)
-   const fire=vp.wind?'#ffdf6b':'#64ffce'
-   g.group([x,y,.53+.216*swing],-side*(.38+swing*.72),-.26+lift*.19,side*(.25+lift*.44),1,()=>{
+   const active=motion.claw?.side===side
+   const swing=active?rake:0,lift=active?pull:.25*pull
+   const x=side*(.283+.093*lift-.45*swing+(active?0:.06*rake))
+   const y=-.27+.014*walk*sin(stepPhase)*side+.146*lift+.095*Math.sin(strike*PI)*(active?1:0)-.035*rake+.006*sin(clock*4+side)
+   const fire=pull+rake>.18?'#ffdf6b':'#64ffce'
+   g.group([x,y,.53-.052*lift+.23*swing],-side*(.38+swing*.72),-.26+lift*.19,side*(.25+lift*.64-.77*swing),1,()=>{
      g.bar([.034*side,-.21,-.32],[0,0,0],.121,.112,'#a33d28')
      g.box(0,-.048,-.079,.151,.129,.093,'#482336',2,0,0,-.41)
      g.box(0,-.029,-.042,.153,.132,.018,fire,4,0,0,-.41)
@@ -1487,7 +1541,7 @@ function frame(dt){
    look=vertical=0
  }
  function pose(a){
-    if(!prevPose||net||state.phase!=='live'||!a.hp||!p.hp)return a
+    if(!prevPose||net||state.phase!=='live'||!a.hp||(!p.hp&&!a.grunt))return a
     const q=prevPose[a.id],blend=clamp(1-acc*60,0,1)
     if(!q||q.recalled!==a.recalled)return a
     return {...a,x:a.x+(q.x-a.x)*blend,y:a.y+(q.y-a.y)*blend,z:a.z+(q.z-a.z)*blend,eye:a.eye+(q.eye-a.eye)*blend}
@@ -1523,9 +1577,7 @@ function frame(dt){
  motion.raise=vertical+(live?clamp(-vp.vy*.0031,-.038,.042):0)+force*(-dip*.48+back*.049-glide*.056+wallPulse*.021+glide*.005*sin(clock*93))
  motion.tilt=-look*1.62+force*(sideways*.005+side*rush*.19-wallLean*.145+glide*.36)
  motion.clash=max(0,motion.clash-dt*5)
- advanceSwing(vp,dt)
- if(vp.grunt)motion.swing=vp.wind>0||vp.cd>1.86?
-   {weapon:'fists',windup:.5,active:.08,total:.76,side:1,index:1,heavy:false,t:vp.wind>0?.5-vp.wind:.5+2.12-vp.cd}:null
+ if(!vp.grunt)advanceSwing(vp,dt)
  const cam={x:cameraPose.x,y:cameraPose.y+cameraPose.eye+(.018*walk*sin(stepPhase*2)*(1-aimed)-dip+wallPulse*.046+glide*.008*sin(clock*96)-back*.065)*force-stair,z:cameraPose.z,
    yaw:(vp===p||vp.grunt?yaw+sideKick:vp.yaw),pitch:(vp===p||vp.grunt?pitch+punch:vp.pitch),roll:force*(lean+shakeRoll+shake*sin(clock*155))}
  if(watching)deathCamera(cam,p,replay.body)
@@ -1562,8 +1614,9 @@ function frame(dt){
        continue
     }
     if(a===vp)continue
-    const r=react[a.id]||{}
-    const sample={age:clock-(r.hit??-1),zone:r.zone,side:r.side,shotAge:clock-(r.shot??-1)}
+    const r=react[a.id]??={}
+    r.brace=(r.brace||0)+((a.guard?1:0)-(r.brace||0))*(1-Math.exp(-dt*24))
+    const sample={brace:r.brace,age:clock-(r.hit??-1),zone:r.zone,side:r.side,shotAge:clock-(r.shot??-1)}
     if(a.stealth>0&&!(glint[a.id]>clock)){
       shadows[a.id]=null
       if(hypot(a.x-cam.x,a.z-cam.z)>14)continue
