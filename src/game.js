@@ -41,6 +41,7 @@ const url=hosted?new URL(location.href):null
 let netMode=false
 const codeOf=value=>value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)
 const roomCode=codeOf(url?.searchParams.get('room')||'')
+let fromInvite=!!roomCode||url?.searchParams.has('open')
 function renderChoices(group,disabled=false,value=group.value){
  group.setAttribute('aria-disabled',disabled)
  for(const button of group.children){
@@ -107,6 +108,13 @@ function showSetup(screen){
 $('joinGame').disabled=$('hostGame').disabled=!hosted
 $('practice').onclick=()=>showSetup('practice')
 $('modeBack').onclick=()=>{
+ if(fromInvite){
+   $('level').value='off'
+   $('rules').value='ffa'
+   $('grunts').value='on'
+   for(const id of ['arena','loot','extras'])$(id).selectedIndex=0
+   fromInvite=false
+ }
  showSetup(null)
  if(hosted){
    for(const key of ['room','online','open','local','skill','mode','map','grunts','loot','extras'])url.searchParams.delete(key)
@@ -175,7 +183,7 @@ if(hosted){
      showSetup('host')
      $('newRoom').onclick()
    }
-   if(roomCode||url.searchParams.has('open')){
+   if(fromInvite){
      showSetup('join')
      input.value=roomCode
      setCode()

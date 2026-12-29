@@ -96,6 +96,20 @@ test('host buttons update the shared settings and preserve skill numbers',()=>{
    assert.equal(params().get('skill'),String(skill))
  }
 })
+test('leaving an invite restores local defaults once',()=>{
+ const host={url:new URL('https://game.example/?room=TEST&mode=teams&skill=2&grunts=off'),history:{replaceState(){}}}
+ const {elements}=session(null,host)
+ assert.equal(elements.level.value,'2')
+ elements.modeBack.onclick()
+ elements.practice.onclick()
+ assert.equal(elements.level.value,'off')
+ assert.equal(elements.rules.value,'ffa')
+ assert.equal(elements.grunts.value,'on')
+ elements.level.children[1].onclick()
+ elements.modeBack.onclick()
+ elements.practice.onclick()
+ assert.equal(elements.level.value,'0')
+})
 test('Join, Host and Practice open setup while Firing Range starts immediately',()=>{
  const host={url:new URL('https://game.example/'),history:{replaceState(_,__,url){host.link=url.href}}}
  const {elements,api}=session(null,host)
