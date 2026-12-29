@@ -222,6 +222,7 @@ function home(){
  if(document.pointerLockElement)document.exitPointerLock()
 }
 let dislodged=false,range=false,mode=0,respawn=0,rangeKills=0,chosen='pistol',confirmation=null,flashes=[]
+let targetSpawn,targetBorn=0
 const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand']
 $('rangeGun').innerHTML=loadout.map(key=>'<option value="'+key+'">'+Wild.name(key)+'</option>').join('')
 $('rangeGun').onchange=()=>{if(range)equipRange($('rangeGun').value)}
@@ -289,34 +290,43 @@ function equipRange(type){
 }
 function resetRange(){
  dislodged=false
- state=Sim.create(2);state.pickups=[]
+ state=Sim.create(2);state.training=true;state.pickups=[]
  const [p,q]=state.players
  Object.assign(p,{x:0,z:-10,yaw:0,pitch:0})
  if(mode===3)Object.assign(p,{x:-17.5,y:3,z:-8})
  Object.assign(q,{x:0,z:mode===2?-7.4:-1.5,yaw:Math.PI,pitch:0,weapon:mode===2?'sword':'fists',ammo:-1})
  if(mode===5)Object.assign(q,{z:-5.65})
  if(mode===4)Object.assign(q,{z:3.5,weapon:'rocket',ammo:6})
+ targetSpawn={...q};targetBorn=0
  resetCamera();equipRange(chosen);respawn=0
 }
 function practice(input){
- const [p,q]=state.players
+ const p=state.players[0]
  if(respawn>0){
     respawn-=1/60
     if(respawn<=0)resetRange()
     return
  }
+ const last=state.players[1]
+ if(!last.hp&&state.elapsed-last.death.at>=.5-1e-8){
+    state.players[1]={...targetSpawn,kills:last.kills,deaths:last.deaths}
+    targetBorn=state.elapsed
+    dislodged=false
+    fall[1]=react[1]=prevPose[1]=null;glint[1]=0
+ }
+ const q=state.players[1],age=state.elapsed-targetBorn
  const u={yaw:Math.atan2(p.x-q.x,p.z-q.z),pitch:0}
  if(mode===5){
     q.weapon=['sword','fish','flail','hammer'].includes(p.weapon)?p.weapon:'sword'
-    u.alt=state.elapsed%2.5<1.76
+    u.alt=age%2.5<1.76
  }
- if(mode===1)u.strafe=.4*Math.sin(state.elapsed*1.9)
+ if(mode===1)u.strafe=.4*Math.sin(age*1.9)
  if(mode===2){
     u.forward=Math.hypot(q.x-p.x,q.z-p.z)>2.56?.49:0
-    u.fire=!u.forward&&state.elapsed>1&&state.elapsed%1.65<.12
+    u.fire=!u.forward&&age>1&&age%1.65<.12
  }
  if(mode===4){
-    const remaining=1.25-state.elapsed%2.45
+    const remaining=1.25-age%2.45
     u.fire=remaining<=0&&remaining>-.04
     u.pitch=Math.atan2(p.y+p.eye-q.y-q.eye,hypot(p.x-q.x,p.z-q.z))
     if(!q.ammo)q.ammo=6
@@ -326,10 +336,9 @@ function practice(input){
  const ev=Sim.step(state,[input,u])
  if(p.tether||ev.some(e=>e.type==='magic'&&e.mod==='warp'||e.type==='deploy'&&['orbit','spring','tar'].includes(e.weapon)||e.target===1&&(e.type==='pressure'||e.type==='field'||e.type==='hit'&&(e.mod||['shotgun','tow','mortar','fish','hammer','blower','scroll','elephant'].includes(e.weapon)))))dislodged=true
  events(ev)
- if(p.hp===0||q.hp===0){
-   if(!q.hp)rangeKills++
-   respawn=1.13
- }else if(mode===0&&!dislodged&&!q.stun){
+ if(ev.some(e=>e.type==='death'&&e.target===1))rangeKills++
+ if(!p.hp)respawn=1.13
+ else if(q.hp&&mode===0&&!dislodged&&!q.stun){
    q.vx=q.vy=q.vz=0;q.x=0;q.y=0;q.z=-1.5
  }
 }
@@ -1252,8 +1261,8 @@ function display(p,vp){
    else if(!hintsOn())txt('P  /  LOADOUT     •     L  /  GUARD DRILL',X,98,13,gold)
    txt('RANGE   /   '+['STILL','STRAFE','PARRY','MOVEMENT','ROCKET RETURN','GUARD'][mode]+'   /   '+rangeKills+' KILLS',X,39,15,cream)
    rect(X-150,56,300,7,'#555961');rect(X-150,56,q.hp*3,7,'#ed5337')
-   if(hintsOn()&&mode===4){
-     const wait=1.25-state.elapsed%2.45
+   if(hintsOn()&&mode===4&&q.hp){
+     const wait=1.25-(state.elapsed-targetBorn)%2.45
      txt(state.rockets.some(r=>r.id===1)?'RETURN NOW   /   RMB':wait>0?'INCOMING IN  '+wait.toFixed(1):'G   /   EXIT DRILL',X,106,16,gold)
    }else if(mode!==5&&hintsOn())txt(mode===3?'W + SPACE  WALL RUN    SPACE  KICK OFF    R  RESET    T  EXIT DRILL':'P  LOADOUT    SCROLL  ALL 33    K  GEAR    M  MOD    T  DRILLS    G  RETURN    R  RESET',X,106,14,gold)
  }else{

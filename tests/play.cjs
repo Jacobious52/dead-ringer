@@ -38,7 +38,7 @@ function session(botInput,host){
  function click(button,down=true){listeners[down?'mousedown':'mouseup']({button})}
  return {api,run,tones,draws,labels,click,tap,press,elements,move:(movementX,movementY)=>listeners.mousemove({movementX,movementY})}
 }
-test('range ADS changes camera and yields two accurate headshots, resets and opens the pause panel',()=>{
+test('range ADS stays up across target respawns and the pause panel still works',()=>{
  const {api,run,tones,draws,click,elements,press}=session()
  elements.range.onclick();run(13)
  click(2);run(14);assert.equal(api.ads,1);assert.equal(draws.at(-1).fov,48)
@@ -46,8 +46,42 @@ test('range ADS changes camera and yields two accurate headshots, resets and ope
  assert.match(api.label,/HEADSHOT 50/);assert.equal(api.s.players[1].hp,50)
  assert.ok(tones.some(a=>a[0]==='hit'&&a[4].headshot))
  run(19);click(0);run(2);click(0,false);assert.equal(api.s.players[1].hp,0)
- run(75);assert.equal(api.s.players[1].hp,100)
+ const s=api.s,p=s.players[0],ammo=p.ammo
+ assert.equal(s.phase,'live')
+ press('KeyD');run(12);press('KeyD','keyup')
+ assert.ok(p.x>.1);assert.equal(s.players[1].hp,0)
+ run(23);assert.equal(s.players[1].hp,100)
+ run(40);assert.equal(api.s,s);assert.equal(api.s.players[0],p)
+ assert.equal(p.ammo,ammo);assert.equal(api.ads,1);assert.ok(p.x>.1)
+ assert.equal(p.score,0);assert.equal(p.kills,1)
  press('KeyP');assert.ok(api.paused);elements.back.onclick();assert.ok(!api.paused)
+})
+test('range keeps the loadout and counts each kill once beyond five, then allows a manual reset',()=>{
+ const {api,run,tap,click,labels,elements}=session()
+ elements.range.onclick();run(16)
+ const s=api.s,p=s.players[0]
+ tap('KeyJ');p.hp=72
+ for(let i=1;i<=6;i++){
+   const target=s.players[1]
+   target.hp=1
+   click(0);run(2);click(0,false);run(35)
+   assert.equal(target.hp,0);assert.equal(s.players[1].hp,100)
+   assert.equal(s.players[1].death,null);assert.equal(p.kills,i)
+   assert.equal(p.hp,72);assert.ok(p.jet);assert.equal(s.phase,'live')
+   assert.ok(labels.includes('RANGE   /   STILL   /   '+i+' KILLS'))
+ }
+ tap('Backspace');run(2);assert.equal(api.s.players[0].hp,100);assert.ok(api.s.elapsed<.1)
+})
+test('range lets held automatic fire continue during a target death and restarts on player death',()=>{
+ const {api,run,tap,click,elements}=session()
+ elements.range.onclick();tap('Minus');run(16)
+ const [p,q]=api.s.players
+ q.hp=1;click(0);run(3);assert.equal(q.hp,0)
+ const ammo=p.ammo
+ run(16);assert.ok(p.ammo<ammo);assert.equal(api.s.players[1].hp,0)
+ click(0,false);run(20);assert.equal(api.s.players[1].hp,100)
+ p.hp=0;run(75);assert.equal(api.s.players[0].hp,100)
+ assert.equal(api.s.players[0].weapon,'smg')
 })
 test('all five range weapons fire; double barrel consumes two, target movement and blade drill work',()=>{
  const {api,run,click,tap,tones,elements}=session()

@@ -135,7 +135,7 @@ Lethal hits launch the victim based on their velocity and the weapon. A brief th
 
 ## Firing range
 
-Choose **Firing Range** from the menu. You start facing the target at head height. Aim and fire, wait for the sights to settle, then shoot again. Two Magnum headshots take down a full-health target. Try the same drill while moving.
+Choose **Firing Range** from the menu. You start facing the target at head height. Aim and fire, wait for the sights to settle, then shoot again. Two Magnum headshots take down a full-health target. The target respawns after half a second. You can keep moving, aiming and firing throughout the drill.
 
 - Press **1–5** or use the wheel to equip the Magnum, Double Barrel, Hellfire, Gravity Well or Bellblade in that order. Press **6** to go unarmed. Ammunition replenishes.
 - Try **7** for a bouncing cluster bomb that splits into six bomblets, **8** for the Rift Tome’s seeking wisps, **9** for the War Axe or **0** for knives. Right-click to lob short, freeze nearby enemies, leap into a slam or throw three blades respectively.

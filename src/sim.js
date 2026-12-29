@@ -2193,6 +2193,8 @@ const Sim = (() => {
       if(g.death)g.death.at??=s.elapsed;
       releaseGrunt(s,g);
     }
+    // The firing range owns its respawns. A target kill never scores a round.
+    if(s.training&&s.players[0].hp)return events;
     let alive=s.players.filter(p=>p.hp>0);
     if(s.solo){
       if(!alive.length){s.phase='end';s.time=1.4;}
