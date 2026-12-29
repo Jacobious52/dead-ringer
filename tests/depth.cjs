@@ -78,3 +78,25 @@ test('the world depth range clears the wall trim and resolves layered surfaces',
  const [near,far]=Graphics.clipPlanes(16/9,1,true)
  assert.ok(near<.02&&far>=3)
 })
+
+test('all menu cameras see one material on each roof and box top',()=>{
+ try {
+  for(const [map,{name}] of Arena.maps.entries()){
+   Arena.select(map)
+   const mesh=new Graphics.Mesh()
+   Arena.build(mesh)
+   const d=mesh.packed(), planes=new Map()
+   for(let i=0;i<d.length;i+=30){
+    if(d[i+4]<.99999||d[i+1]<0)continue
+    const y=Math.round(d[i+1]*1000)
+    const triangle=[0,10,20].map(j=>[d[i+j],d[i+j+2]])
+    const color=d.slice(i+6,i+10).join()
+    if(!planes.has(y))planes.set(y,[])
+    const surface=planes.get(y)
+    for(const other of surface)if(other.color!==color)
+      assert.ok(!overlaps(other.triangle,triangle),name+' overlapping faces at '+[d[i],d[i+1],d[i+2]])
+    surface.push({triangle,color})
+   }
+  }
+ }finally{Arena.select(0)}
+})

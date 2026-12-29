@@ -481,9 +481,9 @@ const Arena = (() => {
     for(const {x,y,z,w,d,h,kind} of map.boxes){
       const top=y+h/2,foot=y-h/2;
       if(kind==='step'){
-        B(x,y,z,w,h,d,stone,tile);
+        B(x,y-.007,z,w,h-.014,d,stone,tile);
         const across=w>d;
-        B(x,top+.008,z,w-.02,.019,d-.02,trim,2);
+        B(x,top-.006,z,w,.018,d,trim,2);
         for(const a of sides)B(x+(across?a*(w/2-.27):0),top+.024,z+(across?0:a*(d/2-.27)),across?.15:.4,.016,across?.4:.15,sign,4);
         continue;
       }
@@ -492,20 +492,21 @@ const Arena = (() => {
         continue;
       }
       if(kind==='bridge'||kind==='canopy'){
-        B(x,y,z,w,h,d,base,tile);
-        B(x,top-.067,z,w+.088,.14,d+.088,trim,2);
+        B(x,y-.06,z,w,h-.12,d,base,tile);
+        B(x,top-.07,z,w+.088,.14,d+.088,trim,2);
         B(x,foot+.12,z,w+.05,.073,d+.05,sign,4);
         // Roof and tunnel share a lit path on their respective surfaces.
         const long=w>d;
         for(const a of sides){
           const px=x+(long?0:a*(w/2-.3)),pz=z+(long?a*(d/2-.3):0);
           B(px,top+.015,pz,long?w-.9:.1,.022,long?.1:d-.9,edge,4);
-          B(px,foot-.04,pz,long?w-.3:.15,.08,long?.15:d-.3,market?accent:sign,4);
+          B(px,foot-.047,pz,long?w-.3:.15,.08,long?.15:d-.3,market?accent:sign,4);
         }
         continue;
       }
       const color=x*z<0?sign:market?accent:edge;
-      B(x,y,z,w,h,d,kind==='pier'?stone:wall,tile);
+      // Let the cap supply the only top surface, including at long view distances.
+      B(x,y-.155,z,w,h-.31,d,kind==='pier'?stone:wall,tile);
       B(x,foot+.18,z,w+.1,.36,d+.1,base,2);
       B(x,top-.16,z,w+.135,.32,d+.135,stone,2);
       B(x,top-.37,z,w+.158,.09,d+.158,market?color:trim,market?4:2);
