@@ -120,7 +120,79 @@ const Wild=(()=>{
      }
    }
  }
+ // Match the visible boundary to the server radius.
+ function fields(g){
+   for(const {x,y,z,radius:r,weapon,life} of state.fields||[]){
+     const zero=weapon==='orbit',edge=zero?'#71edff':'#ff6c2b',w=min(1,life*3)
+     if(zero){
+       g.group([x,y,z],clock*.37,0,0,r,()=>g.instance('drift-shell',m=>{
+         for(let j=-1;j<=1;j++){
+           const pt=i=>[sin(i*PI/24)*Math.sqrt(1-j*j*.32),j*.565,cos(i*PI/24)*Math.sqrt(1-j*j*.32)]
+           for(let i=0;i<48;i++)if(i%4)m.bar(pt(i),pt(i+1),.004,.006,i%3?edge:'#c6acff',4)
+         }
+         for(let a=0;a<4;a++){
+           const pt=i=>[cos(a*PI/2)*cos(i*PI/30),sin(i*PI/30),sin(a*PI/2)*cos(i*PI/30)]
+           for(let i=-14;i<14;i++)if(i%3)m.bar(pt(i),pt(i+1),.005,.004,'#5992ff',4)
+         }
+       }))
+     }else{
+       const at=i=>[x+r*sin(i*PI/16),y+.055,z+r*cos(i*PI/16)]
+       for(let i=0;i<32;i++)if(i%4)g.bar(at(i),at(i+1),.052*w,.037,edge,4)
+     }
+     for(let i=0;i<(zero?28:20);i++){
+       const a=i*2.4+clock*(zero?.29:.94),u=(clock*(zero?.25:1.6)+i*.387)%1
+       const d=r*(zero?(.38+.58*(i%7)/6)*Math.sqrt(4*u*(1-u)):(.29+.7*(i%5)/4))
+       const px=x+sin(a)*d,pz=z+cos(a)*d
+       if(zero)g.box(px,y+(2*u-1)*r,pz,.052*w,.079*w,.052*w,i%3?edge:'#efe3ff',4,a,a*2)
+       else g.cyl(px,y+.06+.39*u,pz,.21*(1-u)*w,.013,.16+.65*u*w,5,edge,7,.15*sin(a))
+     }
+   }
+ }
+ function indicators(p,W,H,X,Y){
+   if(!p.hp)return
+   const zero=p.zeroG
+   if(p.jet&&(p.thrust||p.glide)||zero){
+     const c=zero?'#79ecff':p.glide?'#b9e5ff':'#ffbe55'
+     ctx.save()
+     for(const side of [-1,1]){
+       ctx.save();ctx.translate(X+side*54,Y+9)
+       ctx.lineWidth=2.5;ctx.strokeStyle=c;ctx.shadowBlur=4;ctx.shadowColor='#00112b'
+       if(zero){
+         ctx.beginPath();ctx.arc(0,-6,11,0,2*PI);ctx.stroke()
+         rect(11*cos(clock*2)-2,11*sin(clock*2)-8,4,4,c)
+       }else{
+         const sign=p.glide?1:-1
+         for(let i=0;i<3;i++){
+           const u=(i/3+clock*.84)%1
+           ctx.globalAlpha=1-u*.75
+           ctx.beginPath();ctx.moveTo(-6,sign*24*u-14);ctx.lineTo(0,sign*(24*u+5)-14);ctx.lineTo(6,sign*24*u-14);ctx.stroke()
+         }
+       }
+       ctx.restore()
+       ctx.globalAlpha=.29
+       for(let j=0;j<12;j++){
+         const u=(j*.39+clock*(zero?.16:p.glide?.42:.86))%1
+         rect(X+side*(X-18-j*3.8),H*(p.glide?1-u:u),1.6,zero?4:18,c)
+       }
+       ctx.globalAlpha=1
+     }
+     ctx.restore()
+   }
+   if(p.grunt&&p.wind>0){
+     ctx.beginPath();ctx.arc(X,Y,31,-PI/2,-PI/2+2*PI*clamp(1-p.wind/.5,0,1));ctx.strokeStyle='#ff904d';ctx.lineWidth=3;ctx.stroke()
+   }
+ }
+ const statusIcons=typeof Path2D==='undefined'?{}:Object.fromEntries(Object.entries({
+   JET:'M-7 7V-4L0-10L7-4V7L0 1ZM0 5V10',
+   BUBBLE:'M0-9L8-6V0Q6 7 0 10Q-6 7-8 0V-6ZM-4-3H4',
+   RECALL:'M-8 0A8 8 0 1 1-5 6M-9-6L-8 1L-2-2M0-4V4M-4 0H4',
+   ARMOUR:'M-9-6L-4-9Q0-2 4-9L9-6L6 8H-6ZM-4 1H4',
+   SPRINT:'M-9-6L-3 0L-9 6M-2-6L4 0L-2 6M5-6L11 0L5 6',
+   FROZEN:'M0-10V10M-9-5L9 5M-9 5L9-5',
+   BURNING:'M-1-10Q9-1 6 5Q0 14-7 5L-6-4L-3 0Z'
+ }).map(([k,v])=>[k,new Path2D(v)]))
  function draw(g,cam){
+   fields(g)
    for(const q of state.gear||[]){
      if(!equipment[q.type])continue
      const c=equipment[q.type].color
@@ -156,9 +228,9 @@ const Wild=(()=>{
      if(p.jet||p.boots||p.armor>0)g.group([p.x,p.y,p.z],p.yaw,0,0,1,()=>{
        if(p.jet)g.group([0,p.slide?.73:1.2,-.28],0,0,0,.88,()=>{
          g.instance('gear-jet',m=>item(m,'jet'))
-         if(p.thrust)for(const s of [-1,1]){
-           const f=.42+.14*sin(clock*94+4*s)
-           g.cyl(s*.165,-.3-f/2,0,.002,.094,f,7,'#ff9d32',7)
+         if(p.thrust||p.glide)for(const s of [-1,1]){
+           const f=p.glide?.18:.65+.14*sin(clock*86+4*s)
+           g.cyl(s*.165,-.3-f/2,0,.002,.094,f,7,p.glide?'#94faff':'#ff9d32',p.glide?4:7)
          }
        })
        if(p.armor>0)for(const s of [-1,1])g.box(.33*s,p.slide?.98:1.385,0,.251,.099,.258,'#60cfff',4)
@@ -190,15 +262,96 @@ const Wild=(()=>{
      }
    }
  }
+ // The moving limb anchors follow the same stride and stance as fighterRay.
+ // Give hostiles a single hot eye and a hunched, horned outline at distance.
+ // Bright claws pull back to signal a dodgeable swipe. Possession lights
+ // the horns and a separate ring, so it is legible even without colour.
+ function grunt(g,q,flash){
+   const wind=q.wind>0,owned=q.owner!=null
+   const hide=flash?'#fff5d5':'#b94320',shell=flash?'#fffdf2':'#492237',bone='#ffd498'
+   const hot=wind?'#fff692':owned?'#67ffd5':'#ff7822',joint='#301c31'
+   const charge=wind?1-q.wind*2:0,strike=q.cd>1.91?(q.cd-1.91)/.21:0
+   const walk=q.walk||0,bob=abs(walk)*.052+.016*sin(clock*4+q.id)
+   g.group([q.x,q.y,q.z],q.yaw,0,0,1,()=>{
+     for(const s of [-1,1]){
+       const knee=[.18*s,.45,.14+.22*s*walk],foot=[.18*s,.132,.34*s*walk]
+       g.bar([.15*s,.8+bob,0],knee,.177,.202,hide)
+       g.bar(knee,foot,.133,.134,joint)
+       g.box(...foot,.185,.181,.32,shell)
+       g.box(foot[0],.1,foot[2]+.166,.139,.072,.095,bone)
+     }
+     g.group([0,bob,0],0,-wind*.065+strike*.11,0,1,()=>{
+       g.instance('imp-'+hot+hide+owned,m=>{
+         m.cyl(0,1.05,-.04,.181,.342,.52,7,hide)
+         m.cyl(0,1.351,-.042,.359,.21,.225,7,shell)
+         m.box(0,1.151,.236,.176,.176,.057,joint,0,0,PI/4)
+         m.box(0,1.151,.273,.11,.11,.027,hot,4,0,PI/4)
+         m.cyl(0,1.653,.055,.178,.255,.367,7,hide)
+         m.box(0,1.646,.248,.337,.18,.106,joint)
+         m.box(0,1.647,.313,.246,.121,.029,hot,4)
+         m.box(0,1.647,.333,.039,.116,.017,joint)
+         for(const s of [-1,1]){
+           m.box(.306*s,1.319,-.02,.232,.16,.335,shell,0,0,-s*.2)
+           m.bar([.17*s,1.756,.005],[.281*s,1.877,-.04],.091,.096,bone)
+           m.cyl(.3*s,1.947,-.04,.066,0,.183,5,owned?'#67ffd5':bone,owned?4:0,0,-.23*s)
+           m.cyl(.094*s,1.509,.247,0,.043,.115,5,bone)
+           m.bar([.005*s,1.72,.299],[.205*s,1.785,.245],.052,.054,shell)
+           m.bar([.062*s,1.13,-.259],[.196*s,1.32,-.291],.046,.042,hot,4)
+         }
+       })
+       for(const s of [-1,1]){
+         const elbow=[s*(.363+charge*.094),1.051+charge*.19,.131-.16*charge]
+         const claw=[s*(.215+charge*.23),1.098+charge*.36+.067*walk*s,.36+.53*strike-.3*charge]
+         g.bar([.306*s,1.26,.02],elbow,.153,.141,joint)
+         g.bar(elbow,claw,.156,.167,hide)
+         g.box(...claw,.183,.15,.154,wind?hot:shell,wind?4:0)
+         for(const f of [-1,1])g.cyl(claw[0]+f*.05,claw[1]-.072,claw[2]+.076,0,.034,.176,5,bone,0,-.55)
+       }
+     })
+     if(owned){
+       const ring=i=>[.248*sin(i*PI/5),2.146+.026*sin(clock*5),.248*cos(i*PI/5)]
+       for(let i=0;i<10;i++)g.bar(ring(i),ring(i+1),.031,.034,'#67ffd5',4)
+     }
+   })
+ }
+ function encounters(g,vp,glint){
+   for(const q of state.grunts||[])if(q.hp&&q.id!==vp.id)grunt(g,q,glint[q.id]>clock)
+   for(const a of state.packs||[]){
+     g.group([a.x,a.y,a.z],0,0,0,1,()=>{
+       g.instance('kit-pad',m=>m.cyl(0,.029,0,.462,.462,.056,12,iron,2))
+       const lit=12*(1-a.respawn/18)
+       for(let j=0;j<12;j++){
+         const t=j*PI/6
+         g.box(.379*sin(t),.065,.379*cos(t),.154,.023,.052,j<lit?'#62ffa9':'#31493e',4,t)
+       }
+       if(a.respawn)return
+       g.group([0,.59+.069*sin(clock*2.8+a.x),0],clock*1.65,0,0,1,()=>g.instance('kit',m=>{
+         m.box(0,0,0,.544,.416,.276,'#165e50',2)
+         m.box(0,.237,0,.216,.052,.098,iron,2)
+         for(const s of [-1,1]){
+           m.box(.25*s,0,0,.062,.436,.297,'#62ffa9',4)
+           m.box(0,0,s*.149,.288,.095,.031,'#efffea',4)
+           m.box(0,0,s*.15,.098,.283,.036,'#efffea',4)
+         }
+       }))
+     })
+   }
+ }
  function hud(p,W,H,X,Y,hints=true){
    if(!p.hp)return
    const mod=Sim.modInfo[p.mod]
    if(mod&&hints)txt(mod.desc.toUpperCase(),W-36,H-31,12,mod.color,'right')
    let y=H-146
-   function status(label,amount,c){
+   function status(label,amount,c,key){
      rect(32,y,208,24,dark)
      rect(32,y,3,24,c)
-     txt(label,42,y+12,12,c,'left')
+     if(typeof ctx!=='undefined'){
+       ctx.save();ctx.translate(48,y+12);ctx.scale(.85,.85);ctx.strokeStyle=c;ctx.lineWidth=2
+       const glyph=statusIcons[key||label.split(' ')[0]]
+       if(glyph)ctx.stroke(glyph)
+       ctx.restore()
+     }
+     txt(label,64,y+12,11,c,'left')
      if(amount!=null){
        rect(151,y+9,78,6,'#434952')
        rect(151,y+9,78*clamp(amount,0,1),6,c)
@@ -206,11 +359,11 @@ const Wild=(()=>{
      y-=28
    }
    if(p.armor>0)status('ARMOUR +'+Math.ceil(p.armor),p.armor/40,equipment.armor.color)
-   if(p.jet)status(hints?'SPACE  /  JET':'JETPACK',p.fuel??1,equipment.jet.color)
+   if(p.jet)status(p.glide?'GLIDE':hints?'SPACE / JET':'JETPACK',p.fuel??1,p.glide?'#b9e5ff':equipment.jet.color,'JET')
    if(p.boots)status(equipment.boots.name,null,equipment.boots.color)
    for(const key of ['bubble','recall'])if(p[key])status(equipment[key].name,null,equipment[key].color)
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
    if(p.burn>0)status('BURNING',p.burn/2,'#ff7b47')
  }
- return {event,draw,hud,rangeMod,reset,name,color}
+ return {event,encounters,draw,indicators,hud,rangeMod,reset,name,color}
 })()

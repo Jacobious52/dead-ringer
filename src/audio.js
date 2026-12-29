@@ -132,6 +132,23 @@ const SFX=(()=>{
       ring(t,.15,g*.83,176,58,.011,.002)
     }
     switch(key){
+      case 'orbit':
+        level=.62;wet=.48
+        air(0,.62,.48,70,1420,.048,4,.33)
+        ring(0,.63,.65,490,65,.093,.018)
+        ring(.025,.6,.27,99,613,.17,.017)
+        break
+      case 'disc':
+        level=.61;wet=.25
+        air(.002,.28,.58,750,5800,.003,3,.27)
+        ring(0,.23,.44,180,920,.052,.007)
+        ring(.005,.45,.22,2032,540,.28,.002)
+        break
+      case 'flask':
+        level=.53;wet=.32
+        air(.003,.39,.52,130,1980,.04,4,.26)
+        ring(.003,.18,.26,1366);ring(.03,.14,.11,2000)
+        break
       case 'jet':
         level=.47;wet=.22
         bolt(0,.31,.57)
@@ -564,7 +581,9 @@ const SFX=(()=>{
     if(!ctx||!volumeSetting||!gain)return
     const dist=opts.local&&kind!=='boom'?0:Math.max(0,opts.distance||0)
     let key=kind
-    if(kind==='magic'&&w==='tome'&&opts.mod==='frost')key='crystal'
+    if(kind==='deploy')key=w==='orbit'?'portal':'fissure'
+    else if(kind==='impact'&&w==='disc')key='metal'
+    else if(kind==='magic'&&w==='tome'&&opts.mod==='frost')key='crystal'
     else if(kind==='magic')key=({storm:'spark',arc:'spark',blink:'portal',warp:'portal',void:'portal',
       web:'crystal',leech:'siphon',blood:'siphon',mine:'pickup',dragon:'impact'})[opts.mod]||'fissure'
     else if(kind==='boom'&&(dist>11||opts.occluded))key='rumble'
@@ -683,5 +702,34 @@ const SFX=(()=>{
       if(current===cue)console.warn('Arena music unavailable',error)
     })
   }
-  return {init,play,volume,music}
+  // One continuous filtered turbine voice. Fades on release or landing.
+  let engine=null
+  function flight(mode,vy=0){
+    if(!ctx||!mode&&!engine)return
+    if(!engine){
+      const loop=ctx.createBuffer(1,rate,rate),samples=loop.getChannelData(0)
+      let low=0
+      for(let i=0;i<rate;i++){
+        low+=(random(-1,1)-low)*.23
+        samples[i]=low+.055*Math.sin(i*pi2*121/rate)+.025*Math.sin(i*pi2*243/rate)
+      }
+      const src=ctx.createBufferSource(),g=ctx.createGain(),filter=ctx.createBiquadFilter()
+      src.buffer=loop;src.loop=true;filter.type='lowpass';filter.Q.value=.4
+      g.gain.value=0;src.connect(filter);filter.connect(g);g.connect(bus);src.start()
+      engine={src,g,filter}
+    }
+    const {src,g,filter}=engine,now=ctx.currentTime
+    if(!mode){
+      g.gain.setTargetAtTime(0,now,.043);src.stop(now+.24);engine=null;return
+    }
+    const boost=mode===2
+    if(engine.mode!==mode){
+      g.gain.setTargetAtTime(boost?.33:.12,now,.06)
+      filter.frequency.setTargetAtTime(boost?2770:980,now,.088)
+      engine.mode=mode
+    }
+    const rateTarget=boost?1.06+clamp(vy*.018,-.3,.31):.66
+    if(rateTarget!==engine.speed){src.playbackRate.setTargetAtTime(rateTarget,now,.088);engine.speed=rateTarget}
+  }
+  return {init,play,volume,music,flight}
 })()

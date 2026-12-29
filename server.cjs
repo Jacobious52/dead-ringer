@@ -12,16 +12,16 @@ const DT=1/60;
 const empty=p=>({yaw:p.yaw,pitch:p.pitch});
 const clamp=(v,k=1)=>Number.isFinite(v)?Math.min(k,Math.max(-k,v)):0;
 function command(packet,p){
-  const {forward,strafe,yaw,pitch,jump,slide,sprint,fire,aim,alt,use,swap}=packet;
+  const {forward,strafe,yaw,pitch,jump,slide,sprint,fire,aim,alt,use,swap,possess}=packet;
   return {
     forward:clamp(forward),strafe:clamp(strafe),
     yaw:Number.isFinite(yaw)?yaw%(2*Math.PI):p.yaw,
     pitch:Number.isFinite(pitch)?clamp(pitch,1.56):p.pitch,
-    jump:!!jump,slide:!!slide,sprint:!!sprint,fire:!!fire,aim:!!aim,alt:!!alt,use:!!use,swap:!!swap
+    jump:!!jump,slide:!!slide,sprint:!!sprint,fire:!!fire,aim:!!aim,alt:!!alt,use:!!use,swap:!!swap,possess:!!possess
   };
 }
 
-const buttons=['fire','alt','jump','slide','use','swap'];
+const buttons=['fire','alt','jump','slide','use','swap','possess'];
 // At most ten ticks (167ms) of target history, scoped to one room and round.
 // Rewind only hitscan targets. Damage, parries, ammunition and motion stay live.
 function poseBuffer(){
@@ -95,7 +95,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     state.pings=state.players.map(p=>clients.get(p.id)?.rtt??null);
     state.rejoins=returns;
     state.names=state.players.map(p=>clients.get(p.id)?.name||'');
-    const message={id:c.id,token:c.token,humans:[...clients.keys()],state,epoch,tick,events:c.events,ack:c.ack};
+    const message={id:c.id,token:c.token,humans:[...clients.keys()],state,epoch,tick,events:c.events,ack:c.ack,held:Math.max(0,tick-c.last-1)};
     emitPacket(c.res,message);
     c.events=[];
   }
@@ -138,6 +138,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     }
     res.once('close',()=>{
       clients.delete(c.id);
+      delete state.players[c.id].possessing;
       if(noBots){
         const player=state.players[c.id];
         departed.set(c.id,{round:state.round,player});
@@ -279,7 +280,7 @@ function joinPlayer(room,res,code,params){
     lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
     wild:params.get('loot')==='wild',rotate:params.get('map')==='rotate',
     map:params.get('map')==='rotate'?1:Math.max(0,clamp(Number(params.get('map')),Arena.maps.length-1)|0),
-    noBots:params.get('skill')==='off',
+    noBots:params.get('skill')==='off',grunts:params.get('grunts')==='on',
     level:['0','1','2'].includes(params.get('skill'))?Number(params.get('skill')):1
   };
   room.joinRoom(res,code,/^[0-3]$/.test(seat)?Number(seat):undefined,options);

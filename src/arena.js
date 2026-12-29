@@ -691,7 +691,179 @@ const Arena = (() => {
     }
   }
 
-  maps.push(metro(),fort(),works());
+  // Frostline: a processional walk above frozen baths. A wide, exposed
+  // crossing bisects two cloisters, each with four sheltered exits.
+  // Night Market: a rooftop bazaar. Shortcut over the billboards, or
+  // duck into the parallel shopping lanes below the food courts.
+  function district(night){
+    const E=32, {PI,cos,sin}=Math
+    const map={name:night?'Night Market':'Frostline',extent:E,ceiling:14,boxes:[],pickups:[],spawns:[],lights:[],hazards:[],draw,
+      preview:night?{x:-8.6,y:5.97,z:-12,yaw:.51,pitch:.075}:{x:-10,y:5.3,z:-12.5,yaw:.69,pitch:.08}}
+    const add=(x,z,w,d,h,y=0,kind='wall')=>map.boxes.push({x,y:y+h/2,z,w,h,d,kind})
+    const pad=(type,x,z,y=0)=>map.pickups.push({type,x,y,z})
+    const glow=(x,z,y=2.5,r=7)=>map.lights.push({x,y,z,r})
+    const launch=(x,z)=>map.hazards.push({type:'jump',x,z,y:0,r:1.05})
+    function stairs(x,z,axis,sign,w){
+      for(let i=0;i<14;i++){
+        const t=sign*(i+.5)*.55
+        add(x+(axis?t:0),z+(axis?0:t),axis?.55:w,axis?w:.55,(i+1)*.3,0,'step')
+      }
+    }
+    add(0,0,64,64,1,-1,'floor')
+    for(const s of sides){
+      add(s*32.5,0,1,66,14,0,'rim');add(0,s*32.5,64,1,14,0,'rim')
+      add(0,s*27,4,10,7,0,'gate')
+      add(s*27,0,10,4,7,0,'gate')
+    }
+    for(const [a,b] of corners){
+      const x=a*26,z=b*27
+      map.spawns.push({x,y:0,z,yaw:-a*PI/2})
+      pad('pistol',a*23,z)
+      add(a*23,b*22,18,2,6,0,'gate')
+      add(a*12,b*26,2,10,6,0,'gate')
+      add(a*22,b*13.5,2,9,6,0,'gate')
+      pad('gravity',a*28,b*11)
+      glow(a*15,b*20)
+    }
+    if(!night){
+      for(const s of sides){
+        // Two staircases ascend to a common viaduct running east-west.
+        stairs(s*21.7,0,true,-s,5)
+        add(s*12,0,4,5,4.2,0,'base')
+        pad('shotgun',s*12,0,4.2)
+        add(s*6,0,1.7,2.6,3.6,0,'pillar')
+        add(0,s*15,11,2,6.7,0,'gate')
+        pad('sword',0,s*19)
+        pad('rocket',0,s*7)
+        glow(0,s*8,1.6,10)
+        launch(s*9,-s*5.5)
+        for(const b of sides){
+          add(s*15,b*14,5,7,7.5,0,'shrine')
+          add(s*7,b*10,2,3,3.8,0,'pillar')
+          add(s*19,b*7,7,1.5,3.4,0,'gate')
+          pad('sword',s*18.8,b*13)
+          map.hazards.push({type:'ice',x:s*2.9,z:b*8.8,y:0,r:2.72})
+          glow(s*11,b*7)
+        }
+      }
+      add(0,0,20,5,.6,3.6,'bridge')
+      add(0,0,2.6,2.6,3.9,4.2,'obelisk')
+    }else{
+      for(const s of sides){
+        // Opposing roof lanes with diagonally alternating access stairs.
+        stairs(s*9,-s*20.7,false,s,4)
+        add(s*9,0,4,26,.5,3.7,'roof')
+        add(s*9,s*15,4,4,4.2,0,'stall')
+        pad('rocket',s*9,s*9,4.2)
+        pad('sword',s*9,-s*8,4.2)
+        add(s*2.8,-s*9,1.4,12,4.5,0,'sign')
+        add(s*16,-s*5,3,11,6.7,0,'gate')
+        add(s*16,s*9,3,8,5.2,0,'gate')
+        launch(s*5.2,s*9)
+        pad('gravity',s*6,-s*16)
+        pad('shotgun',s*5.4,0)
+        glow(0,s*7,3,9)
+        for(const b of sides){
+          add(s*9,b*5,4,4,3.7,0,'stall')
+          add(s*2.4,b*18,4,2,2.8,0,'stall')
+          pad('shotgun',s*19,b*6)
+          glow(s*12,b*5)
+        }
+      }
+      add(0,0,14,3.5,.5,3.7,'roof')
+      add(0,0,2,2,3.7,0,'sign')
+      pad('gravity',0,0,4.2)
+    }
+    return map
+    function draw(g){
+      const B=g.box.bind(g),C=g.cyl.bind(g),L=g.bar.bind(g)
+      const dark=night?'#241833':'#223154',wall=night?'#41304c':'#627b95',trim=night?'#ff3e82':'#94faff',glint=night?'#ffbf52':'#fdfaff',cap=night?'#155264':'#c2e8ff'
+      for(const b of map.boxes){
+        const {x,y,z,w,d,h,kind:k}=b,top=y+h/2
+        if(k==='floor'){B(x,y,z,w,h,d,night?'#323049':'#899fb6',night?9:1);continue}
+        if(k==='rim'){
+          B(x,1,z,w,2,d,dark,1)
+          B(x,2.06,z,w+.09,.13,d+.09,cap,2)
+          // Luminous boundary grid above the parapet.
+          for(let i=-30;i<=30;i+=4)B(x||i,7.95,z||i,.075,12,.075,trim,4)
+          for(let i=3;i<14;i+=3)B(x,i,z,w,.034,d,trim,4)
+          continue
+        }
+        const inset=['step','roof','bridge','base'].includes(k)?0:.07
+        B(x,y-inset,z,w,h-2*inset,d,k==='step'||k==='roof'?cap:k==='sign'?dark:wall,night?9:1)
+        if(k==='step'){
+          B(x,top-.06,z,w+.018,.066,d+.018,trim,4);continue
+        }
+        if(k==='roof'||k==='bridge'||k==='base'){
+          B(x,top-.18,z,w+.047,.093,d+.047,trim,4)
+          B(x,top-.045,z,w+.071,.08,d+.071,dark,2)
+          continue
+        }
+        const tint=x*z<0?glint:trim
+        B(x,top-.28,z,w+.12,.12,d+.12,tint,4)
+        B(x,top-.103,z,w+.18,.194,d+.18,cap,2)
+        B(x,.19,z,w+.072,.38,d+.072,dark,2)
+        if(night){
+          if(k==='stall'){
+            for(const a of sides){
+              B(x+a*(w/2+.041),1.46,z,.095,1.6,d*.85,dark)
+              for(let i=0;i<7;i++){
+                const dz=(i-3)*d/7
+                B(x+a*(w/2+.15),2.54,z+dz,.32,.15,d/7,i%2?tint:cap,2,0,.13*a)
+                B(x+a*(w/2+.11),1.1,z+dz,.11,.45+.35*sin(i*5),.14,i%3?glint:trim,4)
+              }
+              B(x+a*(w/2+.08),.75,z,.22,.12,d*.94,'#b47456',3)
+              C(x+a*.31*w,2,z+d/2+.12,.16,.16,.55,8,glint,4)
+            }
+          }else{
+            for(const a of sides)for(let i=-1;i<=1;i++){
+              const px=x+a*(w/2+.064),py=top*.6+i*.74
+              B(px,py,z,.08,.5,.5,tint,4,0,0,.785)
+              B(px+a*.045,py,z,.04,.25,.25,dark,2,0,0,.785)
+            }
+          }
+        }else{
+          for(const u of sides)for(const v of sides){
+            const px=x+u*(w/2-.13),pz=z+v*(d/2-.13)
+            B(px,y,pz,.4,h+.014,.4,dark,2)
+            B(px,top-.53,pz,.44,.18,.44,'#c79867',2)
+          }
+          if(k==='shrine'||k==='gate'||k==='obelisk'){
+            C(x,top+1.5,z,.49,0,3,6,cap,8)
+            C(x,top+.28,z,.75,.57,.51,8,dark,2)
+            if(k!=='gate')for(const a of sides){
+              B(x,top-1.7,z+a*(d/2+.052),1.31,1.31,.12,tint,4,0,.785)
+              B(x,top-1.7,z+a*(d/2+.119),.82,.82,.042,dark,2,0,.785)
+            }
+          }
+        }
+      }
+      for(const h of map.hazards){
+        if(h.type==='ice'){C(h.x,.016,h.z,h.r,h.r,.03,20,'#9ceaff',8);continue}
+        C(h.x,.04,h.z,h.r,.9,.07,12,dark,2)
+        for(const a of sides)for(const i of [-1,0,1])L([h.x+.56*a,.085,h.z+i*.42-.15],[h.x,.085,h.z+i*.42+.15],.1,.035,glint,4)
+      }
+      // Skyline kept beyond playable edges, with suspended lanterns across the market.
+      for(let j=0;j<36;j++){
+        const t=j*PI/18,r=(40+j%4*3)/Math.max(Math.abs(sin(t)),Math.abs(cos(t))),x=sin(t)*r,z=cos(t)*r,h=11+16*(.5+.5*cos(j*11))
+        if(night){
+          B(x,h/2-2,z,5,h+4,5,dark,9)
+          for(let i=2;i<h;i+=1.75)B(x,i,z,5.05,.29,5.05,(i+j)%4<2?trim:'#40ddea',4)
+        }else{
+          C(x,h*.5-3,z,11,.1,h+6,6,wall,1)
+          C(x,h*.872,z,11*(.256*h)/(h+6)+.14,0,h*.256+.12,6,cap,8)
+        }
+      }
+      if(night)for(const s of sides)for(let i=-8;i<=8;i++){
+        const y=8.4+i*i*.035,x=i*1.9,z=s*6.25
+        if(i<8)L([x,y,z],[x+1.9,8.4+(i+1)**2*.035,z],.037,.037,dark)
+        C(x,y-.53,z,.28,.26,.81,8,i%2?glint:trim,4)
+        for(const dy of [-.94,-.13])C(x,y+dy,z,.31,.31,.084,8,dark,2)
+      }
+    }
+  }
+
+  maps.push(metro(),fort(),works(),district(false),district(true));
 
   function build(g) {
     if(index>0)return maps[index].draw(g);

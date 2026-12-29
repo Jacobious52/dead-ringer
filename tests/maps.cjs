@@ -5,7 +5,7 @@ const code=['arena','sim','render'].map(n=>fs.readFileSync(path.join(__dirname,'
 const {Arena,Sim,Graphics}=new Function(code+';return {Arena,Sim,Graphics}')()
 
 test('each arena has four unobstructed openings, accessible pads and a complete finite mesh',()=>{
-  assert.equal(Arena.maps.length,4)
+  assert.equal(Arena.maps.length,6)
   const layouts=new Set()
   for(const [map,world] of Arena.maps.entries()){
     const s=Sim.create(4,{map})
@@ -28,7 +28,7 @@ test('each arena has four unobstructed openings, accessible pads and a complete 
       assert.ok(Math.hypot(spawn.x-p.x,spawn.z-p.z)>7.8)
     }
   }
-  assert.equal(layouts.size,4)
+  assert.equal(layouts.size,6)
 })
 
 test('Afterburn launch pads carry fighters onto upper decks',()=>{
@@ -78,7 +78,7 @@ test('changing maps rebuilds static geometry and shadow depth once per switch',(
 })
 
 test('large levels keep all spawn pairs out of sight and give each a clear opening run',()=>{
-  for(const map of [1,2,3]){
+  for(const map of [1,2,3,4,5]){
     const s=Sim.create(4,{map})
     assert.ok(Arena.extent>=30)
     assert.ok(s.pickups.length>=18)

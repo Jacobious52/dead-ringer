@@ -2,14 +2,14 @@
 // damage and the result of every round come from the authoritative server.
 const Online = (() => {
   const dt=1/60;
-  const actions=['jump','slide','sprint','fire','aim','alt','use','swap'];
+  const actions=['jump','slide','sprint','fire','aim','alt','use','swap','possess'];
   const lerp=(a,b,t)=>a+(b-a)*t;
   const zero=()=>({x:0,y:0,z:0});
   function connect(onFrame,onError,code='',options){
     let query=code?'?room='+encodeURIComponent(code.toUpperCase()):'';
     const join=query+(options?(query?'&':'?')+new URLSearchParams(options):'');
-    let closed=false, seq=0, pending=[], posted=null, frame, previous, predicted, visual;
-    let age=0, inflight=0, offset=zero(), presses={}, lastInput={};
+    let closed=false, seq=0, pending=[], posted=null, frame, predicted;
+    let inflight=0, offset=zero(), presses={}, lastInput={};
     let evadeInput=null
     let source,controller,watchdog,retry,deadline,phase='joining',rtt=null;
     let reconnects=0,lastDrop='',lastSuccess=0
@@ -17,7 +17,7 @@ const Online = (() => {
     let useSocket=typeof WebSocket==='function'&&typeof location!=='undefined'&&/^https?:$/.test(location.protocol);
     const receipts=new Map();
     function status(){
-      return {phase,transport:useSocket?'ws':'http',rtt,reconnects,lastDrop,delays,delayed,humans:frame?.humans.length||0,slots:4};
+      return {bufferMs:Math.round(buffer*dt*1000),jitterMs:Math.round(jitter*dt*1000),phase,transport:useSocket?'ws':'http',rtt,reconnects,lastDrop,delays,delayed,humans:frame?.humans.length||0,slots:4};
     }
     function dispose(){
       clearTimeout(watchdog);clearTimeout(retry);
@@ -89,40 +89,156 @@ const Online = (() => {
       };
       watchdog=setTimeout(unavailable,5000);
     }
-    function display(events,resetView=false){
-      const {id,humans,state}=frame;
-      visual=state.players.map((p,i)=>{
-        if(i===id){
-          return {...predicted,x:predicted.x+offset.x,y:predicted.y+offset.y,z:predicted.z+offset.z};
+    // Draw remote bodies against a continuous server clock. New snapshots
+    // adjust the clock slowly rather than starting a new tween on arrival.
+    // All time here is measured in simulation ticks, including in replays.
+    const snapshots=[],barriers=new Map();
+    let step=0,cursor=0,phaseOffset=0,lastArrival=0,jitter=0,buffer=3,rate=1,viewTick=0;
+    let priorLocal,ackedInput;
+    function enqueue(packet,continuous){
+      const {tick,state}=packet;
+      const last=snapshots.at(-1);
+      const phaseSample=tick-step;
+      if(!continuous||!last||tick-last.tick>15||step-lastArrival>15){
+        snapshots.length=0;barriers.clear();
+        cursor=tick-3;phaseOffset=phaseSample;viewTick=tick;
+        rate=1;jitter=0;buffer=3;
+      }else{
+        // At steady 20 Hz this costs just one snapshot. Reserve up to
+        // another 50 ms if the network bunches several snapshots together.
+        const error=Math.abs((step-lastArrival)-(tick-last.tick));
+        jitter=lerp(jitter,Math.min(6,error),.12);
+        buffer=3+Math.min(3,Math.max(0,jitter-.35)*1.1);
+        phaseOffset=lerp(phaseOffset,phaseSample,.12);
+        for(const ev of packet.events){
+          if(ev.type==='recall'||ev.type==='magic'&&['blink','warp'].includes(ev.mod))barriers.set(ev.id,tick);
         }
-        const q=previous?.[i];
-        if(!q||q.recalled!==p.recalled||age>=3||q.hp<=0||p.hp<=0)return {...p};
-        const t=age/3;
-        const yaw=q.yaw+t*Math.atan2(Math.sin(p.yaw-q.yaw),Math.cos(p.yaw-q.yaw));
-        return {...p,x:lerp(q.x,p.x,t),y:lerp(q.y,p.y,t),z:lerp(q.z,p.z,t),yaw,
-          eye:lerp(q.eye,p.eye,t),walk:lerp(q.walk,p.walk,t),pitch:lerp(q.pitch,p.pitch,t)};
+        for(const group of ['players','grunts']){
+          state[group]?.forEach((p,i)=>{
+            const q=last.state[group]?.[i];
+            if(!q||!q.hp||!p.hp||p.owner!==q.owner||q.recalled!==p.recalled||
+                Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>3.5)barriers.set(p.id,tick);
+          });
+        }
+      }
+      lastArrival=step;
+      snapshots.push(packet);
+      if(snapshots.length>8)snapshots.shift();
+    }
+    function playback(){
+      step++;
+      const error=step+phaseOffset-buffer-cursor-1;
+      rate=1+Math.max(-.12,Math.min(.12,error*.09));
+      cursor=Math.min(cursor+rate,frame.tick+2);
+      // Reacquire promptly after a stalled socket. Never spend several
+      // seconds chasing a backlog when the stream resumes.
+      if(cursor<frame.tick-10)cursor=frame.tick-buffer;
+    }
+    function sample(p,a,b,t,extra,projectile=false){
+      if(!a||!b||(!projectile&&!p.hp))return p;
+      const out={...p};
+      if(extra>0){
+        // Dead reckon only a very short gap. Do not continue a fast dash
+        // through cover or predict a jump, hit or landing on another actor.
+        const k=Math.min(extra*dt,(projectile?1.45:.55)/(Math.hypot(b.vx,b.vy,b.vz)||1));
+        out.x=b.x+b.vx*k;out.y=b.y+b.vy*k;out.z=b.z+b.vz*k;
+        if(!projectile&&!Sim.visible({...p,y:p.y+p.eye},{...out,y:out.y+p.eye}))return p;
+        return out;
+      }
+      out.x=lerp(a.x,b.x,t);out.y=lerp(a.y,b.y,t);out.z=lerp(a.z,b.z,t);
+      if(!projectile){
+        out.yaw=a.yaw+t*Math.atan2(Math.sin(b.yaw-a.yaw),Math.cos(b.yaw-a.yaw));
+        out.pitch=lerp(a.pitch,b.pitch,t);
+        out.eye=lerp(a.eye,b.eye,t);
+        out.walk=lerp(a.walk,b.walk,t);
+      }
+      return out;
+    }
+    function localPose(){
+      return {...predicted,x:predicted.x+offset.x,y:predicted.y+offset.y,z:predicted.z+offset.z};
+    }
+    function display(events,resetView=false,fraction=null){
+      const {id,humans,state}=frame;
+      if(state.phase!=='live'||state.waitingForPlayers){
+        onFrame(state,events,id,humans,resetView);
+        return;
+      }
+      const at=Math.max(snapshots[0].tick,Math.min(cursor+rate*(fraction??0),frame.tick+2));
+      let i=0;
+      while(i+1<snapshots.length&&snapshots[i+1].tick<=at)i++;
+      const left=snapshots[i],right=snapshots[i+1]||left;
+      const t=left===right?0:(at-left.tick)/(right.tick-left.tick),extra=at-right.tick;
+      viewTick=Math.max(viewTick,Math.min(frame.tick,Math.round(at)));
+      const remote=(p,i,group)=>{
+        const barrier=barriers.get(p.id);
+        if(barrier>left.tick){
+          const arrival=snapshots.find(q=>q.tick===barrier);
+          const atArrival=arrival?.state[group]?.[i];
+          return atArrival&&p.hp?{...p,x:atArrival.x,y:atArrival.y,z:atArrival.z}:p;
+        }
+        return sample(p,left.state[group]?.[i],right.state[group]?.[i],t,extra);
+      };
+      const players=state.players.map((p,i)=>{
+        if(i!==id)return remote(p,i,'players');
+        const local=localPose();
+        if(priorLocal&&fraction!==null){
+          // The render loop may run at 120 or 144 Hz. Blend adjacent
+          // predicted positions while keeping aim and button state current.
+          for(const k of ['x','y','z','eye'])local[k]=lerp(priorLocal[k],local[k],fraction);
+        }
+        return local;
       });
-      onFrame({...state,players:visual},events,id,humans,resetView);
+      const visual={...state,players};
+      if(state.grunts?.length)visual.grunts=state.grunts.map((g,i)=>remote(g,i,'grunts'));
+      if(state.rockets?.length)visual.rockets=state.rockets.map(r=>{
+        if(r.uid==null)return r;
+        const match=q=>q.uid===r.uid&&q.id===r.id;
+        const a=left.state.rockets.find(match),b=right.state.rockets.find(match);
+        return sample(r,a,b,t,extra,true);
+      });
+      onFrame(visual,events,id,humans,resetView);
+    }
+    function render(fraction){
+      if(frame&&phase==='live'&&frame.state.phase==='live'&&!frame.state.waitingForPlayers)
+        display([],false,Math.max(0,Math.min(1,fraction)));
     }
     function receive(packet){
       const {id,state,ack}=packet;
       Arena.select(state.map);
       const resetView=phase!=='live'||frame?.epoch!==packet.epoch||frame?.id!==id;
-      const continuous=!resetView&&!state.waitingForPlayers&&state.phase==='live'&&frame.state.phase==='live';
-      previous=continuous?visual:null;
+      const continuous=!resetView&&!state.waitingForPlayers&&!frame.state.waitingForPlayers&&state.phase==='live'&&frame.state.phase==='live';
+      enqueue(packet,continuous);
       const next={...state.players[id]};
       if(phase!=='live'){inflight=0;lastSuccess=seq;delayed=false}
       if(state.waitingForPlayers||state.phase!=='lobby'||state.host!==id)startPending=false
       phase='live';
-      if(!continuous||!next.hp){presses={};lastInput={};posted=null;evadeInput=null;}
-      pending=continuous&&next.hp>0?pending.filter(cmd=>cmd.seq>ack):[];
-      for(const cmd of pending) Sim.predict(next,cmd.input,dt);
-      if(continuous&&next.hp>0&&predicted.recalled===next.recalled){
-        // Decay small corrections visually. Use corrected physics immediately.
+      if(!continuous||Boolean(next.hp)!==Boolean(predicted.hp)){
+        presses={};lastInput={};posted=null;evadeInput=null;ackedInput=null;
+      }
+      if(continuous&&next.hp){
+        // An ack confirms receipt of a command, not one command per
+        // physics tick. Skip identical inputs the server already held
+        // between sends. Always replay a fresh tap or direction change.
+        ackedInput=pending.find(c=>c.seq===ack)?.input||ackedInput;
+        pending=pending.filter(cmd=>cmd.seq>ack);
+        let held=packet.held||0;
+        for(const cmd of pending){
+          const input=cmd.input;
+          if(held>0&&ackedInput&&input.forward===ackedInput.forward&&input.strafe===ackedInput.strafe&&
+              input.yaw===ackedInput.yaw&&input.pitch===ackedInput.pitch&&actions.every(k=>input[k]===ackedInput[k])){
+            held--;continue;
+          }
+          held=0;
+          Sim.predict(next,input,dt,undefined,state.fields);
+        }
+      }else pending=[];
+      if(continuous&&next.hp&&predicted.hp&&barriers.get(id)!==packet.tick){
+        // Correct physics now. Blend small visual errors, but never
+        // interpolate across a recall, blink, respawn or round reset.
         for(const k of ['x','y','z'])offset[k]+=predicted[k]-next[k];
-        if(Math.hypot(offset.x,offset.y,offset.z)>1.35)offset=zero();
-      }else offset=zero();
-      predicted=next;frame=packet;age=0;
+        if(Math.hypot(offset.x,offset.y,offset.z)>1.35){offset=zero();priorLocal=null;}
+      }else{offset=zero();priorLocal=null;}
+      predicted=next;frame=packet;
       display(packet.events,resetView);
     }
     function success(cmd,started){
@@ -135,7 +251,6 @@ const Online = (() => {
       posted=cmd;inflight++;
       const {signal}=controller, started=performance.now();
       // Report which remote poses were on screen. Only the server owns their coordinates.
-      const viewTick=frame.tick==null?undefined:Math.max(0,frame.tick-Math.max(0,4-age));
       const body=JSON.stringify({...cmd,token:frame.token,epoch:frame.epoch,rtt,presses,evadeInput,viewTick});
       if(useSocket){
         if(source.readyState!==1)return reconnect('stream closed');
@@ -185,30 +300,39 @@ const Online = (() => {
         nextStart=performance.now()+2200
         post({seq:++seq,input:{},begin:true})
       }
-      if(!startPending&&options?.lobby&&(frame.state.waitingForPlayers||frame.state.phase!=='live'||!predicted.hp)&&!inflight&&performance.now()>=nextPing){
+      const controlling=frame.state.gruntsEnabled&&!predicted.hp&&
+        (predicted.possessing!=null||input?.possess||lastInput.possess||posted?.input.possess||presses.possess>frame.ack);
+      if(!controlling&&!startPending&&options?.lobby&&(frame.state.waitingForPlayers||frame.state.phase!=='live'||!predicted.hp)&&!inflight&&performance.now()>=nextPing){
         // Keep pings fresh for the lobby and spectators without sending movement.
         nextPing=performance.now()+1000
         post({seq:++seq,input:{},ping:true})
       }
       if(frame.state.waitingForPlayers||frame.state.phase!=='live')return;
-      age++;
-      if(predicted.hp>0){
+      playback();
+      if(predicted.hp>0||controlling){
         const cmd={seq:++seq,input:{...(input||{yaw:predicted.yaw,pitch:predicted.pitch})}};
-        pending.push(cmd);
-        if(pending.length>30)pending.shift();
-        Sim.predict(predicted,cmd.input,dt);
-        predicted.cd=Math.max(0,predicted.cd-dt);
+        if(predicted.hp){
+          priorLocal=localPose();
+          pending.push(cmd);
+          if(pending.length>30)pending.shift();
+          Sim.predict(predicted,cmd.input,dt,undefined,frame.state.fields);
+        }
         for(const k of actions)if(cmd.input[k]&&!lastInput[k])presses[k]=seq;
         if(cmd.input.slide&&!lastInput.slide){
           evadeInput={forward:cmd.input.forward,strafe:cmd.input.strafe}
         }
         lastInput=cmd.input;
         // Send changes immediately, with a 30 Hz refresh while held.
-        if(inflight<4&&(!posted||seq-posted.seq>=2||
+        // Four outstanding HTTP requests are plenty for the fallback.
+        // Sockets can pipeline 30 Hz input at 200+ ms RTT without waiting
+        // on receipts, while retaining a finite cap under backpressure.
+        const ready=useSocket?inflight<16&&!(source.bufferedAmount>16384):inflight<4;
+        if(ready&&(!posted||seq-posted.seq>=2||
           actions.some(k=>!!cmd.input[k]!==!!posted.input[k])||
           cmd.input.forward!==posted.input.forward||cmd.input.strafe!==posted.input.strafe))post(cmd);
       }
-      offset.x*=.65;offset.y*=.65;offset.z*=.65;
+      const decay=Math.hypot(offset.x,offset.y,offset.z)>.42?.72:.84;
+      offset.x*=decay;offset.y*=decay;offset.z*=decay;
       display([]);
     }
     open();
@@ -218,7 +342,7 @@ const Online = (() => {
       nextStart=performance.now()+2200
       post({seq:++seq,input:{},begin:true});
     }
-    return {tick,close,status,begin};
+    return {tick,render,close,status,begin};
   }
   return {connect};
 })();

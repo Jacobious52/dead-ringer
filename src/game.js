@@ -29,7 +29,7 @@ function backdrop(){
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
-    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
+    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
     ctx.fillRect(x,y,1+i%3,1+i%4)
  }
 }
@@ -45,13 +45,13 @@ for(const el of ['count','level']){
  Array.from($(el).children).forEach((btn,i)=>btn.onclick=()=>{choose(el,i);menuState();SFX.play('click',null,.3)})
 }
 function options(){
- return {mode:$('rules').value,map:$('arena').value,loot:$('loot').value,skill:choice('level')===3?'off':choice('level')}
+ return {mode:$('rules').value,map:$('arena').value,loot:$('loot').value,grunts:$('grunts').value==='on'?'on':'off',skill:choice('level')===3?'off':choice('level')}
 }
 const menuState=()=>{
  const i=$('arena').value==='rotate'?1:Number($('arena').value)||0
  Arena.select(i)
  $('mapName').textContent=Arena.maps[Arena.index].name
- $('mapNum').textContent=$('arena').value==='rotate'?'Rotation   /   01 of 04':'Arena   /   0'+(Arena.index+1)
+ $('mapNum').textContent=$('arena').value==='rotate'?'Rotation   /   01 of 06':'Arena   /   0'+(Arena.index+1)
  const off=choice('level')===3
  $('count').parentElement.hidden=netMode||off||$('rules').value==='teams'
  $('rules').parentElement.hidden=!netMode&&off
@@ -59,11 +59,13 @@ const menuState=()=>{
  if(!netMode&&off){$('rule').textContent='Solo practice   /   No bots';return}
  if(!netMode)$('rule').textContent=($('rules').value==='teams'?'2 vs 2':'Free for all')+'   /   First to 5'
 }
-for(const [key,id,values] of [['mode','rules',['ffa','teams']],['map','arena',['rotate',...Arena.maps.map((_,i)=>String(i))]],['loot','loot',['wild','classic']]]){
+for(const [key,id,values] of [['mode','rules',['ffa','teams']],['map','arena',['rotate',...Arena.maps.map((_,i)=>String(i))]],['loot','loot',['wild','classic']],['grunts','grunts',['on','off']]]){
  const val=url?.searchParams.get(key)
  if(values.includes(val))$(id).value=val
  $(id).onchange=menuState
 }
+// Old shared rooms retain the original players-only rules.
+if(roomCode&&!url.searchParams.has('grunts'))$('grunts').value='off'
 const skill=url?.searchParams.get('skill')
 if(netMode||skill==='off')choose('level',skill==='off'?3:['0','1','2'].includes(skill)?Number(skill):1)
 menuState()
@@ -107,7 +109,7 @@ if(hosted){
      history.replaceState(null,'',url)
      $('copyRoom').textContent='Copy link'
    }
-   for(const id of ['rules','arena','loot'])$(id).onchange=()=>{menuState();setCode()}
+   for(const id of ['rules','arena','loot','grunts'])$(id).onchange=()=>{menuState();setCode()}
    $('level').onclick=setCode
    input.oninput=setCode
    $('newRoom').onclick=()=>{
@@ -131,6 +133,7 @@ let playing=false,paused=false,locked=false,freeAim=false,muted=false
 let keys={},press={},yaw=0,pitch=0,look=0,acc=0,last=performance.now(),clock=0
 let damage=0,shake=0,dip=0,ring=-1,kick=0,switching=0,impact=0,stepPhase=0
 let flash=[0,0,0,0],particles=[],beams=[],glint=[],feed=[],notice='',noticeTime=0
+let healedAt=-10,healing=0,controlled=null
 let endTime=0,visibleSince=0,uiMessage='',warmup=0,spectating=-1,showStats=false,fps=60
 function roster(){return state.noBots?state.players.filter(a=>humans.includes(a.id)):state.players}
 function humanName(id){return state?.noBots&&!humans.includes(id)?'OPEN':range&&id!==me?'TARGET':id===me?'YOU':humans.includes(id)?state?.names?.[id]||'PLAYER '+(id+1):['SLAG','CINDER','ANVIL','HEX'][id]}
@@ -149,7 +152,7 @@ $('full').onclick=async()=>{
 const hintsOn=()=>$('hints').checked!==false
 for(const key of ['hints','breakup']){
  const toggle=$(key)
- try{toggle.checked=localStorage.getItem('dr.'+key)!=='off'}catch{}
+ try{const saved=localStorage.getItem('dr.'+key);toggle.checked=key==='hints'?saved==='on':saved!=='off'}catch{}
  toggle.onchange=()=>{try{localStorage.setItem('dr.'+key,toggle.checked?'on':'off')}catch{}}
 }
 const pref=['sense','aimSense','volume','motion','music']
@@ -184,7 +187,7 @@ function home(){
  if(document.pointerLockElement)document.exitPointerLock()
 }
 let dislodged=false,range=false,mode=0,respawn=0,rangeKills=0,chosen='pistol',confirmation=null,flashes=[]
-const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper']
+const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask']
 const reaction=()=>({age:3,roll:0,raise:0,tilt:0,ads:0,guard:0,clash:0,heavy:false,swing:null})
 let motion=reaction(),react=[],punch=0,sideKick=0,impulseY=0,impulseX=0,lean=0,vertical=0,shakeRoll=0,stair=0,arcDir=0,arcTime=0,marks=[],fall=[],timeAimed=0
 let contact=null,recoilRate=30
@@ -192,7 +195,7 @@ let wallLean=0,wallPulse=0,glide=0,burstFov=0
 const smooth=n=>n*n*(3-2*n)
 const adsFov={pistol:48,shotgun:55,rocket:44,smg:57,rifle:41,sniper:17}
 function clearMotion(){
- Wild.reset()
+ Wild.reset();healedAt=-10;controlled=null
  motion=reaction();punch=sideKick=impulseY=impulseX=lean=vertical=shakeRoll=stair=arcDir=arcTime=timeAimed=0
  waves=[];shock=heat=chill=0
  wallLean=wallPulse=glide=burstFov=0
@@ -223,7 +226,7 @@ function start(training=false){
     if(range){resetRange();return}
     const opts=options()
     const solo=opts.skill==='off'
-    state=Sim.create(solo?1:choice('count')+2,{solo,teams:!solo&&opts.mode==='teams',map:opts.map==='rotate'?1:Number(opts.map)||0,rotate:opts.map==='rotate',wild:opts.loot==='wild',seed:Math.random()*4294967296>>>0})
+    state=Sim.create(solo?1:choice('count')+2,{solo,teams:!solo&&opts.mode==='teams',map:opts.map==='rotate'?1:Number(opts.map)||0,rotate:opts.map==='rotate',wild:opts.loot==='wild',grunts:opts.grunts==='on',seed:Math.random()*4294967296>>>0})
     brains=solo?[null]:state.players.map(()=>Bots.create(choice('level')))
     warmup=1.2;resetCamera()
  }
@@ -268,7 +271,7 @@ function practice(input){
  state.time=90
  if(p.ammo===0)p.ammo=Sim.stats[p.weapon].ammo
  const ev=Sim.step(state,[input,u])
- if(ev.some(e=>e.target===1&&(e.type==='pressure'||e.type==='field'||e.type==='hit'&&(e.mod||e.weapon==='shotgun'))))dislodged=true
+ if(ev.some(e=>e.type==='deploy'&&e.weapon==='orbit'||e.target===1&&(e.type==='pressure'||e.type==='field'||e.type==='hit'&&(e.mod||e.weapon==='shotgun'))))dislodged=true
  events(ev)
  if(p.hp===0||q.hp===0){
    if(!q.hp)rangeKills++
@@ -303,11 +306,14 @@ addEventListener('keydown',e=>{
    return
  }
  if(range&&!e.repeat){
+   if(e.code==='KeyJ'){
+     const p=state.players[me];p.jet=true;p.fuel=1;p.dry=false;SFX.play('gear');return
+   }
    if(e.code==='KeyM'){Wild.rangeMod(state.players[0]);return}
    if(e.code==='KeyR'){resetRange();return}
    if(e.code==='KeyG'){mode=mode===4?0:4;chosen='gravity';resetRange();return}
    if(e.code==='KeyT'){mode=mode===4?0:(mode+1)%4;if(mode===2)chosen='sword';if(mode===3)chosen='fists';resetRange();return}
-   const index=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal','Backslash'].indexOf(e.code)
+   const index=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal','Backslash','BracketLeft','BracketRight','Semicolon'].indexOf(e.code)
    if(index>=0){equipRange(loadout[index]);return}
  }
  // A modifier can already be down when the window captures the pointer.
@@ -325,7 +331,7 @@ addEventListener('keyup',e=>{
 })
 addEventListener('blur',()=>{if(playing&&!paused)panel()})
 addEventListener('mousemove',e=>{
- if(!playing||paused||(!locked&&!freeAim)||!state?.players[me]?.hp||state.phase!=='live'||state.waitingForPlayers)return
+ if(!playing||paused||(!locked&&!freeAim)||(!state?.players[me]?.hp&&state?.players[me]?.possessing==null)||state.phase!=='live'||state.waitingForPlayers)return
  const zoom=motion.ads,rel=Math.tan((adsFov[state?.players[me]?.weapon]||74)*PI/360)/Math.tan(74*PI/360)
  const sens=.00022*+$('sense').value*(1+zoom*(rel*+$('aimSense').value/100-1))
  yaw+=e.movementX*sens;pitch=clamp(pitch-e.movementY*sens,-1.52,1.52)
@@ -355,7 +361,7 @@ function commands(){
  pitch=clamp(pitch+(k('ArrowUp')-k('ArrowDown'))*.031,-1.52,1.52)
  const firearm=!!Sim.stats[state.players[me].weapon].ads,right=k('right')||k('KeyX')
  const packet={forward:k('KeyW')-k('KeyS'),strafe:k('KeyD')-k('KeyA'),yaw:yaw+sideKick,pitch:clamp(pitch+punch,-1.55,1.55),aim:firearm&&right,
-  fire:k('fire')||k('KeyF'),alt:(!firearm&&right)||k('alt')||k('KeyV'),jump:k('Space'),sprint:k('ShiftLeft')||k('ShiftRight')||k('modifier'),slide:k('KeyC'),swap:k('KeyQ'),use:k('KeyE')}
+  fire:k('fire')||k('KeyF'),alt:(!firearm&&right)||k('alt')||k('KeyV'),jump:k('Space'),sprint:k('ShiftLeft')||k('ShiftRight')||k('modifier'),slide:k('KeyC'),swap:k('KeyQ'),use:k('KeyE'),possess:!range&&k('KeyG')}
  press={}
  return packet
 }
@@ -365,7 +371,8 @@ function tick(){
  if(!state)return
  if(warmup>0){warmup-=1/60;return}
  const dead=!state.players[me].hp
- const cmd=paused||dead?{yaw,pitch,jump:!paused&&!!(keys.Space||press.Space)}:commands()
+ const cmd=paused||dead&&state.players[me].possessing==null?
+   {yaw,pitch,jump:!paused&&!!(keys.Space||press.Space),possess:!paused&&!range&&!!(keys.KeyG||press.KeyG)}:commands()
  if(dead)press={}
  if(net){net.tick(cmd);return}
  prevPose=state.players.map(({x,y,z,eye,recalled})=>({x,y,z,eye,recalled}))
@@ -375,7 +382,7 @@ function tick(){
  events(Sim.step(state,inputs,1/60))
  const step=state.players[me].y-foot
  if(state.players[me].ground&&step>0&&step<.49)stair=Math.min(.32,stair+step)
- if(!state.players[me].hp&&cmd.jump){
+ if(!state.players[me].hp&&state.players[me].possessing==null&&cmd.jump){
    for(let j=0;j<4&&state.phase==='live';j++){
      const fast=brains.map((b,i)=>i===me?{}:Bots.think(b,state,i,1/60))
      events(Sim.step(state,fast,1/60).filter(e=>e.type==='death'||e.type==='end'))
@@ -495,6 +502,30 @@ function events(list){
    const {type,id,target,x,y,z,weapon}=e,local=id===me,blade=weapon==='sword'||weapon==='axe'
    const head=e.zone==='head'
    let r=hypot(x-p.x,z-p.z),pan=((x-p.x)*cos(yaw)-(z-p.z)*sin(yaw))/(r+.1)
+   if(type==='heal'){
+     if(local){healedAt=clock;healing=e.amount;SFX.play('siphon',null,.64)}
+     burst([x,y,z],12,'#67ff9a',3);continue
+   }
+   if(type==='gruntSwipe'){
+     if(local&&e.damage){damage=max(.14,damage);shake=max(.009,shake)}
+     SFX.play('punch',null,local?.7:min(.55,4/(1+r)),pan)
+     continue
+   }
+   if(type==='gruntHit'||type==='gruntDeath'){
+     const kill=type==='gruntDeath'
+     burst([x,y,z],kill?22:6,kill?'#80ffa6':'#ffb05b',kill?6:3)
+     glint[target]=clock+.09
+     if(local){
+       if(!kill){react[target]??={};recordHit(hits,e,head)}
+       else if(hits.has(target))hits.get(target).gruntKill=true
+     }
+     if(kill)SFX.play('fragment',null,min(.62,6/(1+r)),pan)
+     continue
+   }
+   if(type==='deploy'){
+     burst([x,y,z],24,weapon==='orbit'?'#69eaff':'#ff792b',7)
+     if(local)shock=weapon==='orbit'?-4:2
+   }
    if(type==='field'){
      waves.push({...e,at:clock,life:e.action==='pull'?.42:e.action==='grapple'?.26:.205})
      const b=[e.tx,e.ty,e.tz],pull=e.action==='pull'||e.action==='grapple'
@@ -796,7 +827,7 @@ function drawConfirmation(c,X,Y){
    const y=-40+pop*9-i*39, color=h.headshot?'#ffda55':h.kill?'#ff7854':'#fffbea'
    txt(h.damage,47,y,34+pop*11,color,'left','impact')
    const offset=55+String(h.damage).length*(22+pop*7)
-   txt(h.label,offset,y,15,color,'left')
+   txt(h.gruntKill?'GRUNT':h.label,offset,y,15,h.gruntKill?'#83ffaa':color,'left')
    if(h.kill)kills.push(humanName(h.target))
  }
  if(kills.length){
@@ -852,6 +883,9 @@ function motionHud(p,W,H,X,Y){
 }
 // Silhouettes share a 72 x 40 view box. Keep their alpha independent of the scene.
 const glyphs=Object.fromEntries(Object.entries({
+ orbit:'M5 16L18 6H39L49 12H26V25H49L39 31H29L25 39H14L16 30L5 23ZM42 19L53 8L64 19L53 30ZM47 19L53 25L59 19L53 13Z',
+ disc:'M4 15H25L32 8L35 1L42 6L51 3L54 10L64 13L60 20L64 28L54 29L50 37L41 32L33 37L30 29L23 24H18L13 35H6L9 24H4ZM36 19A7 7 0 1 0 50 19A7 7 0 1 0 36 19Z',
+ flask:'M17 30L25 14L28 12V4H43V12L47 14L55 30L52 36H20ZM24 27H48L43 18H29ZM48 9L57 1L54 10L62 14L52 13Z',
  pistol:'M7 7H61V17H44L40 24H30L26 36H11L17 17H7ZM32 17L31 21H38L40 17ZM15 4H20V7H15ZM54 4H58V7H54Z',
  shotgun:'M1 24L21 13H68V18H36L27 24H21L5 35ZM37 20H68V24H37ZM16 10H29V13H16Z',
  rocket:'M6 10H17V12H48L56 6H64V32H56L48 26H36L34 36H25L26 26H17V28H6ZM20 5H35V10H20ZM41 12V26H44V12Z',
@@ -866,14 +900,14 @@ const glyphs=Object.fromEntries(Object.entries({
  sniper:'M1 18H18L23 14H45V17H65V15H71V21H44L41 23H33V30H26V23H21L18 31H12L13 24L1 29ZM19 4H24V6H37V3H44V13H37V11H24V13H19Z',
  fists:'M18 9H25V21H18ZM27 5H34V20H27ZM36 4H43V19H36ZM45 7H52V19H45ZM18 23H34V28H47V25H36V21H54L51 31L45 38H26Z'
 }).map(([key,d])=>[key,new Path2D(d)]))
-function inventory(p,W,H){
- const type=p.weapon,backup=p.backup,carry=backup&&backup!=='fists'
- const c=Wild.color(type,p.mod)
- const icon=(weapon,x,y,size,tint)=>{
+const icon=(weapon,x,y,size,tint)=>{
    ctx.save();ctx.translate(x,y);ctx.scale(size,size)
    ctx.fillStyle=tint;ctx.shadowColor='#030610';ctx.shadowBlur=5;ctx.shadowOffsetY=2
    ctx.fill(glyphs[weapon],'evenodd');ctx.restore()
  }
+function inventory(p,W,H){
+ const type=p.weapon,backup=p.backup,carry=backup&&backup!=='fists'
+ const c=Wild.color(type,p.mod)
  ctx.save()
  ctx.translate(W-32,H-32)
  if(!range){
@@ -935,7 +969,8 @@ function display(p,vp){
  const status=net?.status()
  const pingLabel=(status?.transport?' '+status.transport.toUpperCase()+'.':'')+(status?.rtt!=null?' '+status.rtt+' ms RTT.':'')+(status?.reconnects?' '+status.reconnects+' reconnects.':'')+(status?.delays?' '+status.delays+' delays.':'')
  const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+p.hp+' health. '+Wild.name(p.weapon,p.mod)+(p.ammo>=0?', '+p.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+state.players[1].hp:'')+(watching?' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
- if(label+pingLabel!==lastLabel){lastLabel=label+pingLabel;hud.setAttribute('aria-label',lastLabel)}
+ const extra=(vp.grunt?' Possessing grunt.':'')+(vp.zeroG?' Zero gravity.':'')+(vp.thrust?' Jet thrust.':vp.glide?' Gliding.':'')+(state.gruntsEnabled?' Grunts active.':'')
+ if(label+pingLabel+extra!==lastLabel){lastLabel=label+pingLabel+extra;hud.setAttribute('aria-label',lastLabel)}
  ctx.clearRect(0,0,w,h)
  drawContact()
  const scale=clamp(min(w/1190,h/760),.65,1.75),W=w/scale,H=h/scale,X=W/2,Y=H/2
@@ -1004,7 +1039,7 @@ function display(p,vp){
    if(hintsOn()&&mode===4){
      const wait=1.25-state.elapsed%2.45
      txt(state.rockets.some(r=>r.id===1)?'RETURN NOW   /   RMB':wait>0?'INCOMING IN  '+wait.toFixed(1):'G   /   EXIT DRILL',X,106,16,gold)
-   }else if(hintsOn())txt(mode===3?'W + SPACE  WALL RUN    SPACE  KICK OFF    R  RESET    T  EXIT DRILL':'SCROLL  ALL 13    7–0  WILD    − / + / \\  GUNS    M  MOD    T  DRILLS    G  RETURN    R  RESET',X,106,14,gold)
+   }else if(hintsOn())txt(mode===3?'W + SPACE  WALL RUN    SPACE  KICK OFF    R  RESET    T  EXIT DRILL':'SCROLL  ALL 16   [ ] ;  NEW    − / + / \\  GUNS    M  MOD    T  DRILLS    G  RETURN    R  RESET',X,106,14,gold)
  }else{
    if(state.phase==='live'){
      if(state.solo)txt('SOLO PRACTICE',X,38,15,cream)
@@ -1021,11 +1056,21 @@ function display(p,vp){
  rect(32,H-105,208,71,dark)
  rect(49,H-78,27,9,hpColor);rect(58,H-87,9,27,hpColor)
  txt(vp.hp,89,H-71,44,hpColor,'left','impact')
- for(let i=0;i<10;i++)rect(49+i*17.6,H-48,15,6,i<Math.ceil(vp.hp/10)?(vp.hp<30?'#ff583c':gold):'#525660')
- inventory(vp,W,H)
+ for(let i=0;i<10;i++)rect(49+i*17.6,H-48,15,6,i<Math.ceil(vp.hp/(vp.grunt?2.5:10))?(vp.hp<30?'#ff583c':gold):'#525660')
+ if(!vp.grunt)inventory(vp,W,H)
+ if(clock-healedAt<.9){
+   const u=(clock-healedAt)/.9
+   ctx.save();ctx.globalAlpha=1-u*u
+   txt('+'+healing,187,H-79-26*u,26,'#78ff9c','left','impact');ctx.restore()
+ }
+ Wild.indicators(vp,W,H,X,Y)
  let near=state.pickups.filter(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1.55&&Sim.visible({x:p.x,y:p.y+p.eye,z:p.z},{...q,y:q.y+.55})).sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
  if(p.hp&&state.phase==='live'){
-    if(hintsOn()&&near&&p.weapon!=='fists'&&!lastHit?.kill){
+    if(!hintsOn()&&near&&glyphs[near.type]&&p.weapon!=='fists'&&!lastHit?.kill&&noticeTime<=0){
+       const c=Wild.color(near.type,near.mod)
+       icon(near.type,X-8,Y+52,.57,c)
+       txt('⇄',X-18,Y+64,20,cream)
+    }else if(hintsOn()&&near&&p.weapon!=='fists'&&!lastHit?.kill){
        rect(X-150,Y+60,300,39,dark);txt('[E]   '+Wild.name(near.type,near.mod).toUpperCase(),X,Y+80,17,Wild.color(near.type,near.mod))
     }else if(noticeTime>0&&!lastHit?.kill)txt(notice.toUpperCase(),X,Y+72,16,gold)
     if(hintsOn()&&!range&&p.weapon==='fists'&&warmup<=0&&clock-visibleSince<7)txt('WASD   /   RUN OVER A WEAPON',X,H-74,16,cream)
@@ -1040,7 +1085,7 @@ function display(p,vp){
  Wild.hud(vp,W,H,X,Y,hintsOn())
  feed=feed.filter(a=>a.time>clock)
  feed.slice(0,3).forEach((f,i)=>txt(f.msg,W-29,43+i*24,13,cream,'right'))
- if(showStats&&status)txt((status.transport||'').toUpperCase()+'   RECONNECTS '+(status.reconnects||0)+'   DELAYS '+(status.delays||0)+(status.lastDrop?'   '+status.lastDrop.toUpperCase():''),24,103,12,cream,'left')
+ if(showStats&&status)txt((status.transport||'').toUpperCase()+'   BUFFER '+Math.round(status.bufferMs||0)+' MS   JITTER '+Math.round(status.jitterMs||0)+' MS   RECONNECTS '+(status.reconnects||0)+'   DELAYS '+(status.delays||0)+(status.lastDrop?'   '+status.lastDrop.toUpperCase():''),24,103,12,cream,'left')
  if(showStats)txt(Math.round(fps)+' FPS    '+Math.round(state.phase==='live'?hypot(p.vx,p.vz):0)+' M/S',24,31,13,cream,'left')
  if(warmup>0){
     txt(state.solo?'PRACTICE':'ROUND  '+state.round,X,Y-95,48,cream,'center','impact')
@@ -1059,8 +1104,10 @@ function display(p,vp){
    const name=d.killer===me?'SELF':humanName(d.killer)
    txt('ELIMINATED BY  '+name+'   /   '+Wild.name(d.weapon).toUpperCase(),X,Y+H*.29,17,gold)
  }else if(p.hp<=0&&state.phase==='live'){
-   txt((p.waiting?'JOINING NEXT ROUND    /    ':'SPECTATING    ')+humanName(vp.id),X,H-83,17,gold)
-   if(!net&&!state.solo&&hintsOn())txt('HOLD SPACE  /  FAST FORWARD',X,H-57,13)
+   if(vp.grunt)txt('GRUNT    /    G  RELEASE',X,H-83,15,'#81ffac')
+   else if(state.gruntsEnabled&&!p.waiting&&state.grunts.some(g=>g.hp&&g.owner==null))txt('G    /    POSSESS GRUNT',X,H-112,15,'#81ffac')
+   if(!vp.grunt)txt((p.waiting?'JOINING NEXT ROUND    /    ':'SPECTATING    ')+humanName(vp.id),X,H-83,17,gold)
+   if(!net&&!state.solo&&!vp.grunt&&hintsOn())txt('HOLD SPACE  /  FAST FORWARD',X,H-57,13)
  }
  if(state.solo&&state.phase==='end'){txt('RESPAWNING…',X,Y+55,18,gold)}
  else if(!range&&state.phase!=='live'&&!finishing&&!watching){
@@ -1087,7 +1134,7 @@ function spring(dt){
    sideKick=(sideKick+dt*b)*decay;impulseX=(impulseX-k*b*dt)*decay
  }
 function watchDeath(p){
- return !p.hp&&p.death&&fall[p.id]&&clock-fall[p.id].at<(range?1.13:.80)
+ return !p.hp&&p.possessing==null&&p.death&&fall[p.id]&&clock-fall[p.id].at<(range?1.13:.80)
 }
 // Hold the camera near the point of death so the victim sees the launch.
 // Choose an unobstructed view. Never move the camera through a solid wall.
@@ -1120,7 +1167,7 @@ function lobbyScreen(){
  if(lastLabel!==label){hud.setAttribute('aria-label',label);lastLabel=label}
  txt('DEAD RINGER    /    '+(state.teams?'2 VS 2':'FREE FOR ALL')+'    /    '+humans.length+' OF 4',X,Y-203,16,gold)
  txt(room,X,Y-151,51,cream,'center','impact')
- txt(Arena.maps[state.map].name.toUpperCase()+(state.rotate?'  + ROTATION':'')+'    /    '+(state.wild?'WILD':'CLASSIC')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS'),X,Y-106,14,cream)
+ txt(Arena.maps[state.map].name.toUpperCase()+(state.rotate?'  + ROTATION':'')+'    /    '+(state.wild?'WILD':'CLASSIC')+(state.gruntsEnabled?'  /  GRUNTS':'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS'),X,Y-106,12,cream)
  state.players.forEach((a,i)=>{
    const y=Y-59+i*48,c=teams[i],human=humans.includes(i)
    rect(X-270,y-21,540,42,i===me?'#2c3b4d':'#182331')
@@ -1146,7 +1193,12 @@ function frame(dt){
  }
  if(!p.hp&&!watching&&(state.phase==='live'||!range)){
    if(!state.players[spectating]?.hp)spectating=state.players.findIndex(a=>a.hp>0)
-   vp=state.players[spectating]||p
+   const proxy=state.grunts?.find(g=>g.hp&&g.owner===me&&g.id===p.possessing)
+   vp=proxy||state.players[spectating]||p
+   if(proxy&&controlled!==proxy.id){
+      yaw=proxy.yaw;pitch=proxy.pitch;controlled=proxy.id;motion=reaction();punch=sideKick=impulseY=impulseX=0
+   }
+   if(!proxy)controlled=null
    look=vertical=0
  }
  function pose(a){
@@ -1186,10 +1238,13 @@ function frame(dt){
  motion.tilt=-look*1.62+force*(sideways*.005+side*rush*.19-wallLean*.145+glide*.36)
  motion.clash=max(0,motion.clash-dt*5)
  advanceSwing(vp,dt)
+ if(vp.grunt)motion.swing=vp.wind>0||vp.cd>1.86?
+   {weapon:'fists',windup:.5,active:.08,total:.76,side:1,index:1,heavy:false,t:vp.wind>0?.5-vp.wind:.5+2.12-vp.cd}:null
  const cam={x:cameraPose.x,y:cameraPose.y+cameraPose.eye+(.018*walk*sin(stepPhase*2)*(1-aimed)-dip+wallPulse*.046+glide*.008*sin(clock*96)-back*.065)*force-stair,z:cameraPose.z,
-   yaw:(vp===p?yaw+sideKick:vp.yaw),pitch:(vp===p?pitch+punch:vp.pitch),roll:force*(lean+shakeRoll+shake*sin(clock*155))}
+   yaw:(vp===p||vp.grunt?yaw+sideKick:vp.yaw),pitch:(vp===p||vp.grunt?pitch+punch:vp.pitch),roll:force*(lean+shakeRoll+shake*sin(clock*155))}
  const g=new Graphics.Mesh()
  Models.items(g,state,t)
+ Wild.encounters(g,vp,glint)
  const shadows=state.players.slice()
  for(const a of state.players){
     if(a.absent||a.waiting){shadows[a.id]=null;continue}
@@ -1242,11 +1297,15 @@ function loop(now){
  else if(!paused||net){
    t+=dt;clock+=dt;acc+=dt
    while(acc>=1/60){spring(1/60);tick();acc-=1/60}
+   net?.render?.(acc*60)
    frame(dt)
  }
+ const pilot=state?.players[me]
+ const flying=playing&&!paused&&state?.phase==='live'&&!state.waitingForPlayers&&pilot?.hp
+ SFX.flight?.(flying?(pilot.thrust?2:pilot.glide?1:0):0,pilot?.vy)
  const match=playing&&!range&&state&&(state.phase==='live'||state.phase==='end')
  const mix=paused ? .15 : state?.phase==='end' ? .32 : 1
- SFX.music(match ? state.map : null,+$('music').value/100*mix)
+ SFX.music(match ? [0,1,2,3,2,1][state.map] : null,+$('music').value/100*mix)
  requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)

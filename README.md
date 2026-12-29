@@ -1,6 +1,6 @@
 # Dead Ringer
 
-Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose one to three opponents and a difficulty. Select **Bots → Off** to explore the map alone with unlimited time and automatic respawns. Each round starts unarmed. The last player or team standing scores a point. First to five wins. At 90 seconds the highest total surviving health wins. Ties are draws.
+Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose one to three opponents and a difficulty. Select **Bots → Off** and **Grunts → Off** to explore the map alone with unlimited time and automatic respawns. Each round starts unarmed. The last player or team standing scores a point. First to five wins. At 90 seconds the highest total surviving health wins. Ties are draws.
 
 ## Play with friends
 
@@ -10,7 +10,7 @@ Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/
 4. The host presses **Enter** to start a three-second countdown. With bots enabled, a late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
 5. Press **P** for controls or to leave. Online matches keep running. After match point, everyone returns to the lobby for a rematch. An empty active invite room pauses for up to 25 seconds to survive simultaneous connection loss.
 
-For a human-only game choose **Bots → Off** before joining a new room and share that invite. Two opponents can start, including one per side in team mode. Extra players joining mid-round spectate until the next round. If one side disconnects, play pauses until an opponent returns. A replacement starts the current round again.
+For a human-only game choose **Bots → Off** and **Grunts → Off** before joining a new room and share that invite. Two opponents can start, including one per side in team mode. Extra players joining mid-round spectate until the next round. If one side disconnects, play pauses until an opponent returns. A replacement starts the current round again.
 
 Hold **Tab** for the round, wins, kills, deaths and player ping. Press backtick for the network transport, reconnects and input delays. Each player reports their recent input round-trip time. Lobby and spectator pings refresh once a second. A lost stream retries for up to 22 seconds. With bots enabled, a bot can take over the disconnected seat while others play.
 
@@ -18,16 +18,18 @@ Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game
 
 ## Arenas and Wild arsenal
 
-**Rotate all four** starts at Last Train. Choose a fixed arena to stay there between rounds.
+**Rotate all six** starts at Last Train. Choose a fixed arena to stay there between rounds.
 
 - **Last Train** — Board through the carriage doors, take the elevated crossing or flank through ticketing, maintenance and service tunnels.
 - **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. The chapel, prison, buttery and armoury connect the two levels.
 - **Afterburn** — Ride a launch vent to the catwalk, fight around the reactor or slip into the loading bays and side ducts.
+- **Frostline** — Cross the viaduct above the ice or slip through the cloisters to a launch pad. Uses the Crownfall soundtrack.
+- **Night Market** — Jump between canopy roofs and ambush opponents from the stalls below. Uses the Last Train soundtrack.
 - **Bell Foundry** — The compact close-quarters arena. Shoot the hanging bell to launch nearby rivals.
 
 Hold left click with the War Axe to chain a sweep, rising backhand and grounded overhead chop. Right click leaps and slams. Use **9** in the firing range to equip the axe.
 
-Classic keeps the base weapons. Wild deals a different opening weapon to each spawn. Every map includes seven new weapons alongside the 20 possible variants of the original five. Each variant keeps its modifier when swapped or dropped. The HUD describes each equipped effect. In **Firing range** use **1–5** then **M** to cycle variants.
+Classic keeps the base weapons. Wild deals a different opening weapon to each spawn. Each arena draws from a different set of five or six special weapons alongside variants of the original five. The Drift Coil never occupies a starting weapon pad. Each variant keeps its modifier when swapped or dropped. Enable Gameplay hints to see alternate attacks. In **Firing range** use **1–5** then **M** to cycle variants.
 
 | Base | Variants |
 | --- | --- |
@@ -36,6 +38,17 @@ Classic keeps the base weapons. Wild deals a different opening weapon to each sp
 | Hellfire | Locust splits into three, Bloodhound homes in, Limpet lays mines, Black Hole leaves a vortex |
 | Bellblade | Phase Blade blinks, Stormcaller throws lightning, Soul Eater heals, Quake Maul erupts on the finisher |
 | Gravity Well | Supernova pushes in all directions, Gossamer lays frost traps, Null Field draws enemies in, Riftwalker teleports |
+
+### New range controls
+
+- **[** selects the Drift Coil. Fire to place a five-second, five-metre-radius zero-gravity field, or right-click to cast around yourself. It deals no damage. Switch weapons and shoot against the direction you want to travel.
+- **]** selects the Ripsaw. Bank the disc off a wall or right-click for a triple fan.
+- **Semicolon** selects Firewater. Throw a flask to leave a burning pool or right-click for a short toss.
+- **J** equips a jetpack. Thrust ramps up, the engine sound follows it and the pack slows your fall when you run out.
+
+### Grunts and healing
+
+Set **Grunts** separately from rival bots. Grunts have 25 HP, telegraph a four-damage swipe and cannot land the killing blow. A grunt kill restores up to 20 HP and never scores a round. While eliminated, press **G** to take over an available grunt or release it. Move with WASD and left-click to swipe. With grunts off, look for respawning health packs worth up to 25 HP.
 
 Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots boost running speed and jetpacks burn fuel while holding Space in midair. Land to refuel. The bubble absorbs one enemy hit including simultaneous pellets. The recall charm returns you to the pickup spot with 25 HP once on lethal damage. Gear resets each round.
 
@@ -64,7 +77,7 @@ Aim with your feet planted to brace a heavy shot. Firing in midair pushes you ba
 | Scoreboard and ping | Hold Tab |
 | FPS and movement speed | Backtick |
 
-Gameplay hints and dismemberment can be switched off in Quick options. Settings persist locally. The blue wall meter and movement cooldown still work with hints disabled. Heavy blade finishes, explosions and lethal headshots can separate pieces of the fallen fighter. These effects never influence hit detection.
+Gameplay hints start off and dismemberment starts on. Change either in Quick options. Settings persist locally. The blue wall meter and movement cooldown still work with hints disabled. Lethal hits to a head, arm or leg separate that part of the fallen fighter. Explosions and heavy blade finishes can also separate pieces. These effects never influence hit detection.
 
 If the browser denies mouse capture, click inside the arena again or use the arrow keys to look around.
 
@@ -150,4 +163,4 @@ For the configured Fly.io organization, run `bash Launch-Fly.command` on macOS f
 
 Rooms are stored in memory on one Machine. Keep the instance count at one, including on dashboard deployments. A restart or deployment ends active matches. No database or persistent disk is required. For a manually deployed server, run `node verify-live.cjs https://YOUR-APP.fly.dev` to check that two clients can join, start and observe the same jump. A failed check means the public invite is unverified.
 
-The game uses a 60 Hz authoritative simulation, 20 Hz live snapshots and a single WebSocket per player. If the upgrade fails, the browser falls back to server-sent events and credential-free input requests. Check `/healthz` for the connected player count before deployment. Movement is predicted locally. The client replays unacknowledged movement, smooths small corrections and interpolates remote players over 50 ms. For hitscan shots the server checks the on-screen target pose up to 10 ticks (167 ms) back. Projectiles, melee, parries and damage stay on the current tick. There are no player accounts or persistent rankings. The deployment serves the compiled client and gameplay routes only. NPC grunts and possession are deferred.
+The game uses a 60 Hz authoritative simulation, 20 Hz live snapshots and a single WebSocket per player. If the upgrade fails, the browser falls back to server-sent events and credential-free input requests. Check `/healthz` for the connected player count before deployment. Movement is predicted locally. The client replays unacknowledged movement, smooths small corrections and adjusts the remote movement buffer from 50 to 100 ms as packet timing changes. It can extrapolate up to 33 ms through a late update. For hitscan shots the server checks the on-screen target pose up to 10 ticks (167 ms) back. Projectiles, melee, parries and damage stay on the current tick. There are no player accounts or persistent rankings. The deployment serves the compiled client and gameplay routes only.

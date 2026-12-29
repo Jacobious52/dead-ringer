@@ -81,3 +81,13 @@ test('finishing blows release only selected pieces and still collide with the ar
    assert.ok(body.points.every(p=>p.y>=p.r-.001))
  }
 })
+test('lethal rifle hits release the struck limb on the correct side',()=>{
+ for(const side of [-1,1])for(const zone of ['arm','leg','head']){
+   const body=Ragdoll.create({...fighter,death:{weapon:'rifle',zone,side}},impulse,true)
+   const i=side<0?0:1
+   const detached=zone==='arm'?[body.arms[i].hand,body.arms[i].elbow]:
+     zone==='leg'?[body.legs[i].foot,body.legs[i].knee]:[body.head]
+   assert.deepEqual(new Set(body.points.filter(p=>p.free)),new Set(detached))
+   assert.ok(body.links.every(l=>!!l.a.free===!!l.b.free))
+ }
+})

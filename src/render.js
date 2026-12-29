@@ -109,6 +109,23 @@ const Graphics=(()=>{
    vec2 i=floor(p);vec2 a=fract(p);a=a*a*(3.-2.*a);
    return mix(mix(hash(i),hash(i+vec2(1.,0)),a.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),a.x),a.y);
  }`
+ // Soft highlight rolloff and printed stipple in the shadows.
+ // Keep the HUD and crosshair out of the grading pass.
+ const inkGrade=`
+ vec3 grade(vec3 c){
+    c=max(vec3(0.),c);
+    vec3 peak=max(vec3(0.),c-.72);
+    c=min(c,vec3(.72))+.28*(1.-exp(-peak*3.57));
+    float lum=dot(c,vec3(.23,.7,.07));
+    float shade=1.-smoothstep(.09,.58,lum);
+    vec3 split=c*vec3(.94,1.,1.09)+vec3(.014,.007,.022);
+    c=mix(c,split,shade*.69);
+    c=mix(vec3(lum),c,1.09);
+    vec2 grid=mat2(.8,.6,-.6,.8)*gl_FragCoord.xy/4.2;
+    float dotSize=smoothstep(.15,.39,length(fract(grid)-.5));
+    c+=(dotSize-.75)*shade*.032;
+    return clamp((c-.36)*1.045+.36,0.,1.);
+ }`
  const frag=`#version 300 es
  precision highp float;
  in vec3 P,N,K,L;flat in float M;
@@ -119,6 +136,7 @@ const Graphics=(()=>{
  uniform highp int pass,theme;
  out vec4 outColor;
  ${noise}
+ ${inkGrade}
  void main(){
    vec3 n=normalize(N),v=normalize(eye-P);
    if(dot(n,v)<0.)n=-n;
@@ -167,6 +185,8 @@ const Graphics=(()=>{
    vec3 glow=vec3(0);
    if(pass==0){
      vec3 lamp=theme==1?vec3(.12,.64,1.):theme==2?vec3(.13,1.,.66):vec3(1.,.34,.07);
+     if(theme==4){light*=vec3(.86,.98,1.13);lamp=vec3(.19,.72,1.);}
+     if(theme==5){light*=vec3(.98,.79,1.15);lamp=vec3(1.,.09,.47);}
      if(theme==1)light*=vec3(.81,.93,1.16);
      if(theme==2)light*=vec3(1.07,1.04,.87);
      if(theme==3)light*=vec3(1.,.84,.86);
@@ -201,7 +221,10 @@ const Graphics=(()=>{
    if(M==10.)color=K*(.93+.54*sin(time*8.-abs(P.x)*17.));
    float dist=distance(eye,P);
    vec3 fog=theme==1?vec3(.29,.45,.61):theme==2?vec3(.46,.66,.59):theme==3?vec3(.56,.24,.19):vec3(.43,.44,.53);
+   if(theme==4)fog=vec3(.55,.74,.94);
+   if(theme==5)fog=vec3(.36,.15,.47);
    color=mix(color,fog,pass==2?0.:min(.85,1.-exp(-(extent>18.?.00013:.00022)*dist*dist)));
+   color=grade(color);
    // A short two-tone exposure on major confirmed hits. Keep the reticle
    // and HUD in their own pass, untouched by the contrast change.
    if(contact>0.){
@@ -220,6 +243,7 @@ const Graphics=(()=>{
  uniform highp int theme;
  in vec2 xy;out vec4 outColor;
  ${noise}
+ ${inkGrade}
  void main(){
     vec3 r=normalize(dir+rightV*xy.x/scale.x+upV*xy.y/scale.y);
     vec2 uv=r.xz/(.15+max(.0,r.y))*.95+vec2(time*.008,0);
@@ -241,7 +265,17 @@ const Graphics=(()=>{
       col=mix(col,vec3(1.,.94,.72),.65*smoothstep(.33,.79,cloud));
       col+=vec3(1.,.81,.39)*(.08/(f+.065)+1.-smoothstep(.066,.067,f));
     }
-    outColor=vec4(col,1.);
+    if(theme==4){
+      col=mix(vec3(.92,.76,.76),vec3(.04,.25,.54),smoothstep(.01,.61,r.y));
+      col+=vec3(.26,.69,.8)*smoothstep(.52,.76,cloud)*.62;
+      col+=vec3(.89,.95,1.)*(1.-smoothstep(.094,.097,f));
+    }
+    if(theme==5){
+      col=mix(vec3(.89,.17,.45),vec3(.056,.017,.16),smoothstep(.08,.49,r.y));
+      col+=vec3(.19,.086,.25)*smoothstep(.38,.71,cloud);
+      col+=vec3(1.,.81,.57)*(1.-smoothstep(.148,.15,f))*(.48+.52*smoothstep(.11,.23,fract(r.y*42.)));
+    }
+    outColor=vec4(grade(col),1.);
  }`
  // Enclose the entire near rectangle inside 18 cm even at ultrawide FOV.
  // The hand pass can then move close to the eye without taxing world depth.

@@ -4,9 +4,11 @@ const Models=(()=>{
  // maps world-space floorboard seams across moving objects.
  const iron='#394350',ebony='#171d29',gold='#dc943b',silver='#98abb2',leather='#773723',ivory='#fff0ba',hot='#ff5b15',blue='#58eaff'
  const tones={pistol:'#ffd570',shotgun:'#ff8b40',gravity:blue,rocket:'#ff3c29',sword:'#99ffbb',fists:ivory,
-   bomb:'#ff7327',tome:'#d693ff',axe:'#ff384d',knife:'#74ffbb',smg:'#eeff57',rifle:'#36cfff',sniper:'#ff669a'}
+   bomb:'#ff7327',tome:'#d693ff',axe:'#ff384d',knife:'#74ffbb',smg:'#eeff57',rifle:'#36cfff',sniper:'#ff669a',
+   orbit:'#6efaff',disc:'#beff42',flask:'#ff7634'}
  const names={pistol:'Magnum',shotgun:'Double Barrel',gravity:'Gravity Well',rocket:'Hellfire',sword:'Bellblade',fists:'Empty hands',
-   bomb:'Cluster Bomb',tome:'Rift Tome',axe:'War Axe',knife:'Throwing Knives',smg:'Viper SMG',rifle:'Raptor AR',sniper:'Longshot'}
+   bomb:'Cluster Bomb',tome:'Rift Tome',axe:'War Axe',knife:'Throwing Knives',smg:'Viper SMG',rifle:'Raptor AR',sniper:'Longshot',
+   orbit:'Drift Coil',disc:'Ripsaw',flask:'Firewater'}
  const teams=['#36e1fa','#ff4234','#b189ff','#fbbb28']
  const barrel=(g,x,y,z,r,l,c,m=2)=>g.cyl(x,y,z,r,r,l,10,c,m,Math.PI/2)
  // Runes are machined into the same attachment points on carried and dropped weapons.
@@ -222,9 +224,64 @@ const Models=(()=>{
      b(0,.143,z-.015,.016,.022,.012,c,4)
    }
  }
+ // A saw cartridge sits between two rails. Its serrated rim visibly winds
+ // up while the next blade slides into place.
+ function discBlade(g){
+   g.cyl(0,0,0,.18,.18,.027,16,silver,2)
+   g.cyl(0,0,0,.122,.122,.035,12,ebony,2)
+   g.cyl(0,0,0,.065,.065,.041,8,gold,2)
+   for(let i=0;i<12;i++){
+     g.group([0,0,0],i*Math.PI/6,0,0,1,()=>{
+       g.box(.027,0,.183,.067,.021,.082,i%3===0?tones.disc:ivory,i%3===0?4:2,.52)
+       if(i%2)g.box(0,.02,.092,.022,.007,.043,tones.disc,4)
+     })
+   }
+ }
+ function firewater(g){
+   g.cyl(0,-.117,0,.096,.124,.067,9,'#7c1c23')
+   g.cyl(0,-.033,0,.124,.124,.106,9,tones.flask,4)
+   g.cyl(0,.061,0,.124,.043,.084,9,'#e74724')
+   g.cyl(0,.14,0,.042,.04,.079,9,'#723e24')
+   g.cyl(0,.174,0,.059,.06,.023,9,gold,2)
+   for(const y of [-.091,.021])g.cyl(0,y,0,.132,.132,.024,9,iron,2)
+   for(let i=0;i<6;i++)g.group([0,0,0],i*Math.PI/3,0,0,1,()=>{
+     g.box(0,-.037,.123,.021,.118,.021,iron,2)
+   })
+   g.bar([0,.167,0],[.057,.245,.018],.024,.025,ivory)
+   g.cyl(.061,.263,.02,.038,.001,.101,5,'#fff480',4,.17,-.28)
+ }
+ function tool(g,type,loaded=true){
+   const coil=type==='orbit',c=tones[type]
+   g.box(0,-.132,.02,.116,.27,.128,ebony,2,0,0,-.21)
+   g.box(0,-.12,.405,.116,.207,.101,iron,2)
+   if(coil){
+     barrel(g,0,0,.032,.147,.308,iron)
+     for(let i=0;i<4;i++)barrel(g,0,0,-.105+i*.08,.153,.023,i===0?gold:c,i===0?2:4)
+     barrel(g,0,0,-.132,.103,.026,ebony)
+     barrel(g,0,0,-.15,.085,.015,c,4)
+     for(let i=0;i<3;i++)g.group([0,0,0],0,0,i*2*Math.PI/3,1,()=>{
+       g.bar([0,-.099,.149],[0,-.19,.35],.065,.052,gold,2)
+       g.bar([0,-.189,.35],[0,-.152,.634],.056,.072,iron,2)
+       g.box(0,-.145,.644,.059,.061,.073,c,4)
+     })
+     g.box(0,0,.421,.123,.123,.123,c,4,.785,.73)
+   }else{
+     g.box(0,-.054,.205,.263,.078,.679,'#bd522c',2)
+     g.box(0,.012,.055,.31,.115,.296,iron,2)
+     g.box(0,.081,.05,.268,.036,.245,'#cf5622',2)
+     for(const sign of [-1,1]){
+       g.box(.187*sign,-.024,.27,.069,.116,.627,ebony,2)
+       g.box(.191*sign,.038,.262,.049,.016,.586,tones.disc,4)
+       for(let j=0;j<3;j++)g.box(.1*sign,.106,-.014+.062*j,.052,.025,.023,ebony,2)
+     }
+     if(loaded)g.group([0,.065,.353],0,0,0,.81,()=>discBlade(g))
+   }
+ }
  function makeWeapon(g,type){
    const b=g.box.bind(g),tube=(...args)=>barrel(g,...args)
    if(type==='fists') return
+   if(type==='flask')return firewater(g)
+   if(type==='orbit'||type==='disc')return tool(g,type)
    if(type==='tome')return grimoire(g)
    if(type==='bomb')return cluster(g)
    if(type==='axe'||type==='knife')return edgeWeapon(g,type)
@@ -592,20 +649,23 @@ const Models=(()=>{
    }
  }
  function throwing(g,p,t,x,y,tilt,age,alt){
-   const bomb=p.weapon==='bomb',period=bomb?.83:alt?.58:.28
+   const bomb=p.weapon==='bomb',flask=p.weapon==='flask',period=flask?.98:bomb?.83:alt?.58:.28
    const reach=ease(age/.073)*(1-ease((age-.084)/(period*.58)))
    const reset=ease((age-.096)/(period*.45))*(1-ease((age-period*.61)/(period*.39)))
    const pos=[x+.247-.158*reach,y-.227+.142*reach-.26*reset,.537+.327*reach]
    const holding=age>=period*.54&&p.ammo!==0
    if(!holding)hand(g,[pos[0],pos[1]-.089,pos[2]],1,0,reach,.3,tilt)
-   else if(bomb){
+   else if(flask){
+     wrist(g,[pos[0],pos[1]-.108,pos[2]],[.46,-.51,.17],tilt-.31)
+     g.group(pos,t*.63,-.07,tilt-.18,.81,()=>weapon(g,'flask'))
+   }else if(bomb){
      wrist(g,[pos[0],pos[1]-.103,pos[2]],[.46,-.51,.17],tilt-.33)
      g.group(pos,t*.65,-.16,tilt,.795,()=>{weapon(g,'bomb');fuse(g,t)})
    }else{
      wrist(g,pos,[.46,-.51,.17],tilt-.33)
      g.group(pos,-.26,-.91,-.45+tilt,1,()=>weapon(g,'knife'))
    }
-   if(!bomb&&p.ammo>1){
+   if(!flask&&!bomb&&p.ammo>1){
      const spare=[x-.258+.126*reset,y-.257+.06*reset,.572]
      wrist(g,spare,[-.435,-.53,.17],.43,-1)
      for(let i=0;i<Math.min(2,p.ammo-1);i++)
@@ -637,7 +697,7 @@ const Models=(()=>{
      }
    }else if(w==='tome'){
      cast(g,motion.clock||0,dx,dy,tilt,age,heavy)
-   }else if(w==='knife'||w==='bomb'){
+   }else if(w==='knife'||w==='bomb'||w==='flask'){
      throwing(g,p,motion.clock||0,dx,dy,tilt,age,heavy)
    }else if(w==='sword'||w==='axe'){
      const axe=w==='axe'
@@ -660,7 +720,7 @@ const Models=(()=>{
      }
      trail(g,swing,p.mod,axe,[dx,dy-jolt*.027,-jolt*.055],tilt,jolt)
    }else{
-     const big=w==='rocket'||w==='gravity'
+     const big=w==='rocket'||w==='gravity'||w==='orbit'||w==='disc'
      const mag=w==='pistol', shot=w==='shotgun',pump=shot?Math.sin(Math.PI*ease((age-.19)/.41)):0
      const sniper=w==='sniper',smg=w==='smg',rifle=w==='rifle',modern=smg||rifle||sniper
      if(sniper&&ads>=.86)return g
@@ -688,7 +748,18 @@ const Models=(()=>{
          g.group([0,0,-.093*Math.sin(Math.PI*ease(age/.114))],0,0,0,1,()=>weapon(g,w,p.mod))
          g.box(0,-.052,.09,.101,.046,.173,iron,2)
        }else{
-         weapon(g,w,p.mod)
+         if(w==='disc'){
+           g.instance('ripsaw-frame',m=>tool(m,w,false))
+           const load=ease(age/.39)
+           if(p.ammo!==0&&load>.01)g.group([0,.065,.194+.159*load],(motion.clock||0)*9+5*(1-load),0,0,.81*load,()=>g.instance('flying-saw',discBlade))
+         }else weapon(g,w,p.mod)
+         if(w==='orbit'){
+           const turn=(motion.clock||0)*2+2*(1-ease(age/.56))
+           for(const sign of [-1,1])g.group([0,0,.421],0,.42*sign,turn*sign,1,()=>{
+             const v=i=>[.129*Math.sin(i*Math.PI/6),.129*Math.cos(i*Math.PI/6),0]
+             for(let i=0;i<12;i++)if(i%3)g.bar(v(i),v(i+1),.009,.009,tones.orbit,4)
+           })
+         }
          if(modern){
            const slide=sniper?bolt:Math.sin(Math.PI*ease(age/.064))
            g.box(.075,.014,.106-.196*slide,.029,.051,.109,ebony,2)
@@ -786,7 +857,7 @@ const Models=(()=>{
        m.cyl(0,.028,0,.53,.48,.05,12,color,4)
        m.cyl(0,.057,0,.433,.433,.023,12,iron,2)
      }))
-     g.group([q.x,q.y+.72+.08*Math.sin(t*2.5+q.z),q.z],a,['sword','axe','knife','tome'].includes(q.type)?-.64:-.17,.16,['pistol','bomb','knife','tome'].includes(q.type)?1.65:1.1,()=>{
+     g.group([q.x,q.y+.72+.08*Math.sin(t*2.5+q.z),q.z],a,['sword','axe','knife','tome'].includes(q.type)?-.64:-.17,.16,['pistol','bomb','knife','tome','flask'].includes(q.type)?1.65:1.1,()=>{
        g.group([0,0,q.type==='tome'||q.type==='bomb'?0:-.2],0,0,0,1,()=>weapon(g,q.type,q.mod))
        if(q.type==='bomb')fuse(g,t)
        if(q.type==='tome')g.group([0,.17,0],0,0,0,.65,()=>wisp(g,t,color))
@@ -798,6 +869,15 @@ const Models=(()=>{
    }
    for(const p of s.rockets){
      const yaw=Math.atan2(p.vx,p.vz),pitch=-Math.atan2(p.vy,Math.hypot(p.vx,p.vz))
+     if(p.weapon==='flask'||p.weapon==='disc'){
+       const disc=p.weapon==='disc'
+       g.group([p.x,p.y,p.z],yaw,pitch,0,1,()=>{
+         if(disc)g.group([0,0,0],t*26,0,0,1,()=>g.instance('flying-saw',discBlade))
+         else g.group([0,0,0],0,t*8,.39,1,()=>weapon(g,'flask'))
+         g.cyl(0,0,-.38,.004,.043,.57,6,tones[p.weapon],4,Math.PI/2)
+       })
+       continue
+     }
      if(p.weapon==='knife'||p.weapon==='bomb'||p.weapon==='tome'){
        const bomb=p.weapon==='bomb',knife=p.weapon==='knife'
        g.group([p.x,p.y,p.z],yaw,pitch,t*11,p.child?.56:1,()=>{

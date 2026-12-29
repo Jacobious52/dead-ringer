@@ -68,10 +68,10 @@ const Ragdoll=(()=>{
      // Break the joint on a finishing blow. Keep the distal bones connected
      // to one another but release their braces to the torso and other limbs.
      const {weapon,zone,heavy}=player.death
-     const side=(player.id+player.death.killer)&1
+     const side=player.death.side<0?0:1
      const blast=weapon==='rocket'||weapon==='bomb'
      const cut=weapon==='axe'||weapon==='sword'&&heavy
-     if(zone==='head'||blast||cut||weapon==='sniper'&&(zone==='arm'||zone==='leg')){
+     if(zone==='head'||blast||cut||zone==='arm'||zone==='leg'){
        function release(parts,out){
          const free=new Set(parts)
          body.links=body.links.filter(l=>free.has(l.a)===free.has(l.b))
@@ -90,9 +90,9 @@ const Ragdoll=(()=>{
            release([arm.elbow,arm.hand],side?1:-1)
          }
          if(zone==='leg'||blast){
-           const leg=legs[1-side]
+           const leg=legs[blast?1-side:side]
            leg.detached=true
-           release([leg.knee,leg.foot],side?-1:1)
+           release([leg.knee,leg.foot],leg===legs[0]?-1:1)
          }
        }
      }
@@ -146,7 +146,7 @@ const Ragdoll=(()=>{
      else {p.nz=z<0?-1:1;p.z+=pz*p.nz}
    }
    bellContact(p)
-   if(p.y>10-r){p.ny=-1;p.y=10-r}
+   if(p.y>Arena.ceiling-r){p.ny=-1;p.y=Arena.ceiling-r}
  }
  function response(d,v,n,drag){
    if(!n)return d*drag

@@ -1,0 +1,150 @@
+'use strict'
+const assert=require('node:assert/strict')
+const test=require('node:test')
+const fs=require('node:fs'),path=require('node:path')
+const src=['arena','sim','bots'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
+const {Sim,Arena}=new Function(src+';return {Sim,Arena}')()
+const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)
+function run(s,n,inputs=[]){
+  const events=[]
+  while(n--)events.push(...Sim.step(s,inputs))
+  return events
+}
+function fixed(weapon='pistol',range=5){
+  const s=Sim.create(3,{grunts:true}),p=s.players[0],g=s.grunts[0]
+  s.pickups=[]
+  s.grunts.length=1
+  Object.assign(p,{x:0,z:-10,yaw:0,pitch:0,weapon,hp:55,ammo:Sim.stats[weapon].ammo})
+  Object.assign(g,{x:0,z:p.z+range,yaw:Math.PI})
+  return {s,p,g}
+}
+test('each map alternates between safe healing sites and weak hostiles, with no change to weapon rolls',()=>{
+  for(let map=0;map<Arena.maps.length;map++){
+    for(const grunts of [true,false]){
+      const opts={map,wild:true,seed:975,rotate:true}
+      const s=Sim.create(4,{...opts,grunts})
+      assert.equal(s.gruntsEnabled,grunts)
+      assert.deepEqual(s.pickups,Sim.create(4,opts).pickups)
+      assert.equal((grunts?s.packs:s.grunts).length,0)
+      const sites=grunts?s.grunts:s.packs
+      assert.ok(sites.length>=3)
+      for(const q of sites){
+        assert.ok(Arena.maps[map].spawns.every(p=>dist(p,q)>=6))
+        assert.ok([...s.pickups,...s.gear].every(a=>dist(a,q)>=2))
+        assert.ok(Arena.maps[map].hazards.every(a=>dist(a,q)>a.r+1))
+      }
+      s.round++;Sim.reset(s)
+      assert.ok((grunts?s.grunts:s.packs).length>=3)
+    }
+  }
+})
+test('health packs only heal wounded fighters, have cooldowns and cannot exceed full health',()=>{
+  const s=Sim.create(2,{grunts:false}),p=s.players[0],pack=s.packs[0]
+  Object.assign(p,{x:pack.x,y:pack.y,z:pack.z})
+  run(s,1)
+  assert.equal(pack.respawn,0)
+  p.hp=55
+  const first=run(s,1).find(e=>e.type==='heal')
+  assert.equal(first.amount,25)
+  assert.equal(first.source,'pack')
+  assert.equal(p.hp,80)
+  run(s,60)
+  assert.equal(p.hp,80)
+  pack.respawn=.01
+  const second=run(s,1).find(e=>e.type==='heal')
+  assert.equal(second.amount,20)
+  assert.equal(p.hp,100)
+})
+test('hitscan, thrown, melee, area and spell kills grant exactly one heal without affecting PvP counts',()=>{
+  for(const weapon of ['pistol','fists','sword','axe','knife','rocket','tome','gravity','disc']){
+    const {s,p,g}=fixed(weapon,['sword','axe','fists'].includes(weapon)?1.6:6)
+    const events=run(s,1,[{fire:true}]).concat(run(s,45))
+    assert.equal(g.hp,0,weapon)
+    assert.ok(events.some(e=>e.type==='gruntHit'&&e.target===4&&e.id===0),weapon)
+    assert.ok(events.some(e=>e.type==='gruntDeath'&&e.target===4&&e.id===0),weapon)
+    const heals=events.filter(e=>e.type==='heal')
+    assert.equal(heals.length,1)
+    assert.equal(heals[0].source,'grunt')
+    assert.equal(p.hp,75)
+    assert.equal(p.kills,0)
+    assert.equal(p.score,0)
+    assert.equal(s.phase,'live')
+    assert.ok(!events.some(e=>e.type==='death'))
+  }
+})
+test('swipes are telegraphed, can be dodged, never kill and cannot spend a shield',()=>{
+  const {s,p,g}=fixed('pistol',1.5)
+  g.cd=.01
+  run(s,1);assert.ok(g.wind>0)
+  run(s,36,[{strafe:1}])
+  assert.equal(p.hp,55)
+  Object.assign(p,{x:g.x,z:g.z-1.5,vx:0,vz:0,hp:3,bubble:true})
+  g.cd=0
+  run(s,90)
+  assert.equal(p.hp,3)
+  assert.ok(p.bubble)
+  p.bubble=false
+  run(s,240)
+  assert.equal(p.hp,1)
+  assert.equal(p.deaths,0)
+  s.players[1].hp=s.players[2].hp=0
+  run(s,1)
+  assert.equal(s.phase,'end')
+  assert.equal(s.winner,0)
+})
+test('a possessed grunt is steerable, never becomes a seat, and releases on second press, death and respawn',()=>{
+  const {s,p,g}=fixed('pistol',5)
+  const q=s.players[1]
+  q.hp=0
+  run(s,5,[{possess:true},{possess:true,forward:1,yaw:Math.PI}])
+  assert.equal(g.owner,1)
+  assert.equal(p.possessing,undefined)
+  assert.equal(q.possessing,4)
+  assert.ok(g.vz<-2)
+  run(s,1);run(s,1,[{},{possess:true}])
+  assert.equal(g.owner,undefined)
+  assert.equal(q.possessing,undefined)
+  run(s,1);run(s,1,[{},{possess:true}])
+  assert.equal(q.possessing,4)
+  run(s,1,[{fire:true}])
+  assert.equal(g.hp,0)
+  assert.equal(q.possessing,undefined)
+  assert.equal(s.players.length,3)
+  assert.equal(s.phase,'live')
+  assert.ok(g.respawn>9)
+  run(s,603)
+  assert.equal(s.grunts[0].hp,25)
+  assert.equal(s.grunts[0].owner,undefined)
+})
+test('grunts navigate around cover, sharing no player inputs or seats',()=>{
+  const map=Arena.maps.findIndex(m=>m.name==='Last Train')
+  const s=Sim.create(4,{grunts:true,map})
+  const blocked=s.grunts.filter(g=>!s.players.some(p=>Sim.visible({...g,y:g.eye},{...p,y:p.eye})))
+  assert.ok(blocked.length>0)
+  const events=run(s,900)
+  for(const g of blocked)assert.ok(events.some(e=>e.type==='gruntSwipe'&&e.grunt===g.id))
+  assert.ok(s.players.every(p=>p.hp>0&&p.score===0&&p.kills===0))
+  assert.ok(s.grunts.every(g=>g.weapon==='fists'&&g.hp===25))
+})
+test('grunt windup, possession, medkits and cooldown pads render finite geometry',()=>{
+  const renderer=['render','wild'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
+  function mesh(s,view){
+    const g=new Function('state','view',`
+      const {abs,PI,sin,cos}=Math,clock=1
+      ${renderer}
+      const g=new Graphics.Mesh()
+      Wild.encounters(g,view,[])
+      return g.packed()
+    `)(s,view)
+    assert.ok(g.length%30===0&&g.every(Number.isFinite))
+    return g.length
+  }
+  const s=Sim.create(3,{grunts:true})
+  s.grunts[0].owner=0;s.grunts[1].wind=.13;s.grunts[2].cd=2.1
+  const all=mesh(s,s.players[0])
+  assert.ok(all>mesh(s,s.grunts[0]))
+  const off=Sim.create(3,{grunts:false})
+  const packs=mesh(off,off.players[0])
+  off.packs[1].respawn=10
+  assert.ok(packs>mesh(off,off.players[0]))
+})

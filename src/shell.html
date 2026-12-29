@@ -82,6 +82,7 @@ input{accent-color:var(--gold)}
 .panel #back{padding:0 32px;min-width:42%;font-size:24px}
 .panel #quit{background:transparent;color:#efac97}
 @media(max-width:720px){.columns{grid-template-columns:1fr}.panel header span{font-size:10px}}
+@media(max-height:820px){#home #logo{width:65%}#home #rule{margin:1.1vh .8% 1.4vh}#setup .row{height:clamp(29px,5.35vh,43px)}#setup .action{margin-top:1.25vh}#switchMode,#range{margin-top:5px}}
 </style>
 </head>
 <body>
@@ -117,7 +118,8 @@ input{accent-color:var(--gold)}
 <div class="row"><span>Opponents</span><div class="choices" id="count"><button>1</button><button class="active">2</button><button>3</button></div></div>
 <div class="row"><span>Bots</span><div class="choices" id="level"><button>Easy</button><button class="active">Normal</button><button>Hard</button><button>Off</button></div></div>
 <label class="row"><span>Rules</span><select id="rules"><option value="ffa">Free for all</option><option value="teams">2 vs 2</option></select></label>
-<label class="row"><span>Arena</span><select id="arena"><option value="rotate">Rotate all four</option><option value="1">Last Train</option><option value="2">Crownfall</option><option value="3">Afterburn</option><option value="0">Bell Foundry · Close quarters</option></select></label>
+<label class="row"><span>Arena</span><select id="arena"><option value="rotate">Rotate all six</option><option value="1">Last Train</option><option value="2">Crownfall</option><option value="3">Afterburn</option><option value="4">Frostline</option><option value="5">Night Market</option><option value="0">Bell Foundry · Close quarters</option></select></label>
+<label class="row"><span>Grunts</span><select id="grunts"><option value="on">On · Kill to heal</option><option value="off">Off · Health packs</option></select></label>
 <label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Wild</option><option value="classic">Classic</option></select></label>
 <div id="rooms" hidden>
 <label class="row"><span>Callsign</span><input id="callsign" autocomplete="off" maxlength="10" placeholder="PLAYER"></label>
@@ -148,7 +150,7 @@ input{accent-color:var(--gold)}
 <div class="row">Fire both barrels<kbd>V &nbsp; / &nbsp; MIDDLE CLICK</kbd></div>
 <div class="row">Pick up / switch weapon<kbd>E &nbsp; / &nbsp; Q OR WHEEL</kbd></div>
 <div class="row">Scores / menu<kbd>TAB &nbsp; / &nbsp; P OR ESC</kbd></div>
-<small>Carry two weapons. Walk over the first to equip it.</small>
+<small>After death, G takes over or releases a grunt.</small>
 </div><div>
 <h3 class="micro">Quick options</h3>
 <div class="row">Mouse sensitivity<input id="sense" type="range" aria-label="Mouse sensitivity" min="2" max="30" value="10"></div>
@@ -156,11 +158,11 @@ input{accent-color:var(--gold)}
 <div class="row">Camera effects<input id="motion" type="range" aria-label="Camera effects" min="0" max="100" value="70"></div>
 <div class="row">Master volume<input id="volume" type="range" aria-label="Volume" min="0" max="100" value="60"></div>
 <div class="row">Arena music<input id="music" type="range" aria-label="Arena music" min="0" max="100" value="28"></div>
-<label class="row">Gameplay hints<input id="hints" type="checkbox" checked></label>
+<label class="row">Gameplay hints<input id="hints" type="checkbox"></label>
 <label class="row">Dismemberment<input id="breakup" type="checkbox" checked></label>
 <small>Instrumentals created with Suno</small>
 </div></div>
-<p class="brief"><strong>First to five round wins.</strong> Be the last player or team standing. At the buzzer, most health wins. Ties score nothing.<br><strong>Recall</strong> returns you to the pickup with 25 HP on a lethal hit. <strong>Bubble</strong> absorbs one incoming hit.</p>
+<p class="brief"><strong>First to five round wins.</strong> Be the last player or team standing. At the buzzer, most health wins. Ties score nothing.<br><strong>Recall</strong> returns you to the pickup with 25 HP on a lethal hit. <strong>Bubble</strong> absorbs one hit.<br>Walk over your first weapon. Hold Space for jet thrust. Shoot to propel yourself in zero gravity.</p>
 <footer><button id="back" class="action">Back</button><button id="quit" class="small" hidden>Leave match</button></footer></div>
 </section>
 <div id="error" hidden></div>

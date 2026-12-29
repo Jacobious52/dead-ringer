@@ -13,10 +13,10 @@ function session(botInput,host){
  }
  const doc={getElementById:id=>elements[id]??=element(),addEventListener:on,exitPointerLock(){this.pointerLockElement=null;listeners.pointerlockchange()}}
  for(const id of ['level','count'])doc.getElementById(id).children=Array.from({length:id==='level'?4:3},element)
- const code=['arena','sim','bots','render','models','ragdoll','wild'].map(src).join('\n;\n')+`
+ const code='const Path2D=class {};\n'+['arena','sim','bots','render','models','ragdoll','wild'].map(src).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
- const Path2D=class {},history=host?.history,Online=host?.online,document=doc,localStorage={getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>0}
+ const history=host?.history,Online=host?.online,document=doc,localStorage={getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>0}
  const SFX={init(){},volume(){},music(map,level){this.track={map,level}},play(...a){recordings.push(a)}}
  Graphics.init=()=> (cam,g,gun,t,players,flash,fov)=>{
    for(const mesh of [g,gun])if(mesh){
@@ -176,7 +176,7 @@ test('hosted menu normalises the invite, joins the named room and shows connecte
 })
 test('movement drill starts beside a wall and renders sided audio, kick and dash feedback',()=>{
  const {api,run,tap,press,elements,labels,tones,draws}=session()
- elements.motion.value='70';elements.range.onclick()
+ elements.hints.checked=true;elements.motion.value='70';elements.range.onclick()
  for(let i=0;i<3;i++)tap('KeyT')
  assert.equal(api.s.players[0].weapon,'fists')
  press('KeyW');run(10);tap('Space');run(17)
@@ -197,7 +197,7 @@ test('movement drill starts beside a wall and renders sided audio, kick and dash
 })
 test('rocket drill returns a missile, shows credit, then allows a dodge with a panned pass and nearby blast',()=>{
  const {api,run,tones,elements,tap,click,press,labels}=session()
- elements.range.onclick();tap('KeyG');run(84)
+ elements.hints.checked=true;elements.range.onclick();tap('KeyG');run(84)
  assert.ok(labels.includes('RETURN NOW   /   RMB'))
  click(2);run(2);click(2,false);run(17)
  assert.match(api.label,/REFLECT 100/)
@@ -222,7 +222,7 @@ test('HTTPS room invites carry host settings through lobby, countdown and live p
  const {elements,api,run,tap,labels}=session(null,host)
  elements.callsign.value='Ace'
  elements.play.onclick()
- assert.deepEqual(host.options,{name:'Ace',mode:'teams',map:'3',loot:'wild',skill:2,lobby:1})
+ assert.deepEqual(host.options,{name:'Ace',mode:'teams',map:'3',loot:'wild',grunts:'off',skill:2,lobby:1})
  assert.equal(host.code,'CLASH')
  assert.ok(!host.link.includes('Ace'))
  const state=host.create(4,{teams:true,wild:true,map:3})
@@ -411,8 +411,36 @@ test('both carried weapons are visible and switch places with Q',()=>{
  const p=api.s.players[0]
  Object.assign(p,{weapon:'rifle',ammo:20,backup:'knife',backupAmmo:5})
  run(2)
- for(const s of ['RAPTOR AR','THROWING KNIVES','Q / WHEEL   •   2 OF 2'])assert.ok(labels.includes(s))
+ for(const s of ['RAPTOR AR','THROWING KNIVES','2 OF 2'])assert.ok(labels.includes(s))
  tap('KeyQ');run(3);assert.equal(p.weapon,'knife');assert.equal(p.backup,'rifle')
  api.s.time=.01;p.hp=99;run(3)
  assert.ok(labels.includes('TIME UP  /  MOST HEALTH'))
+})
+test('hints default to off, firing range equips all new tools, jetpack coasts on empty',()=>{
+ const {api,run,click,press,tap,labels,elements}=session()
+ elements.range.onclick()
+ assert.equal(elements.hints.checked,false)
+ for(const [key,type] of [['BracketRight','disc'],['Semicolon','flask'],['BracketLeft','orbit']]){
+   tap('KeyR');tap(key);run(15);click(0);run(2);click(0,false);run(18)
+   assert.equal(api.s.players[0].weapon,type)
+ }
+ assert.ok(api.s.fields.some(b=>b.weapon==='orbit'))
+ assert.ok(api.s.players[1].y>.1)
+ tap('KeyR');tap('KeyJ');press('Space');run(45)
+ assert.ok(api.s.players[0].thrust)
+ run(66)
+ assert.equal(api.s.players[0].fuel,0);assert.ok(api.s.players[0].glide)
+ run(21);assert.ok(api.s.players[0].vy>=-5.21)
+ assert.ok(!labels.some(s=>/WALL RUN|RMB|SCROLL/.test(s)))
+})
+test('the local camera can possess and release a living grunt during a fight',()=>{
+ const {api,run,tap,press,elements}=session(()=>({}))
+ elements.grunts.value='on';elements.count.children[2].onclick();elements.play.onclick();run(78)
+ api.s.players[0].hp=0;tap('KeyG');run(4)
+ const p=api.s.players[0],g=api.s.grunts.find(g=>g.id===p.possessing)
+ assert.equal(g.owner,0);assert.match(api.label,/Possessing grunt/)
+ const x=g.x,z=g.z
+ press('KeyW');run(15)
+ assert.ok(Math.hypot(g.x-x,g.z-z)>.4)
+ tap('KeyG');run(3);assert.equal(p.possessing,undefined)
 })

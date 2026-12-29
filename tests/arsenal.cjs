@@ -17,18 +17,23 @@ function run(s,n,input={}){
   while(n--)events.push(...Sim.step(s,[input]))
   return events
 }
-test('Wild deals seven new weapon types on every map, with four different opening weapons',()=>{
+test('Wild uses distinct level-specific loot and four different offensive starting weapons',()=>{
+  const unique=new Set()
   for(let map=0;map<Arena.maps.length;map++){
     const classic=Sim.create(4,{map})
     assert.ok(classic.pickups.every(q=>!Sim.hints[q.type]))
     for(const seed of [0,8,0x7fffffff]){
       const s=Sim.create(4,{map,wild:true,seed})
-      for(const type in Sim.hints)assert.ok(s.pickups.some(q=>q.type===type),type)
+      const guns=[...new Set(s.pickups.map(q=>q.type).filter(type=>Sim.hints[type]))].sort()
+      assert.deepEqual(guns,Sim.arsenal[map].slice().sort())
+      assert.ok(guns.length<Object.keys(Sim.hints).length)
+      unique.add(guns.join())
       for(let i=0;i<36;i++)Sim.step(s,s.players.map(()=>({forward:1})))
       assert.equal(new Set(s.players.map(p=>p.weapon)).size,4)
-      for(const p of s.players)assert.ok(Sim.hints[p.weapon],Arena.maps[map].name+' '+p.weapon)
+      for(const p of s.players)assert.ok(Sim.hints[p.weapon]&&Sim.stats[p.weapon].damage>0,Arena.maps[map].name+' '+p.weapon)
     }
   }
+  assert.equal(unique.size,Arena.maps.length)
 })
 test('the cluster bomb bounces, bursts into six active children and expires without recursion',()=>{
   const s=duel('bomb')
@@ -158,4 +163,93 @@ test('frost, cluster blasts and axe slams leave teammates unharmed',()=>{
     assert.equal(q.frost,undefined)
     assert.equal(q.z,-7)
   }
+})
+test('Drift Coil suspends a target without damaging it, enables immediate swapping and expires',()=>{
+  const s=duel('orbit'),[p,q]=s.players
+  Object.assign(p,{backup:'pistol',backupAmmo:18})
+  const cast=run(s,1,{fire:true})
+  assert.equal(s.fields.length,1)
+  assert.ok(cast.some(e=>e.type==='deploy'&&e.weapon==='orbit'))
+  assert.ok(!cast.some(e=>e.type==='hit'))
+  run(s,1,{swap:true});assert.equal(p.weapon,'pistol')
+  assert.ok(q.zeroG&&!p.zeroG)
+  run(s,6);assert.equal(p.cd,0)
+  const lift=q.vy
+  run(s,95)
+  assert.ok(q.y>1&&q.vy===lift)
+  assert.equal(q.hp,100)
+  run(s,245)
+  assert.deepEqual(s.fields,[])
+  assert.ok(!q.zeroG&&q.ground&&q.hp===100)
+})
+test('gun thrust inside a zero-g bubble matches predicted motion, with no repeated loss of momentum',()=>{
+  for(const type of ['pistol','smg','rifle','shotgun','sniper','knife','disc','gravity']){
+    const s=duel('orbit'),[p,q]=s.players
+    Object.assign(q,{weapon:type,ammo:Sim.stats[type].ammo})
+    run(s,1,{fire:true})
+    const copy=structuredClone(q)
+    for(let i=0;i<16;i++){
+      const keys={fire:i===0,yaw:Math.PI/2,pitch:0}
+      Sim.predict(copy,keys,1/60,undefined,s.fields)
+      Sim.step(s,[{},keys])
+      for(const key of ['vx','vy','vz','x','y','z','zeroG'])assert.equal(copy[key],q[key],type+' '+key)
+    }
+    assert.ok(q.vx<-1,type)
+  }
+})
+test('a held trigger on the last round predicts just one impulse before the next snapshot',()=>{
+  const s=duel('orbit'),q=s.players[1]
+  Object.assign(q,{weapon:'rifle',ammo:1})
+  run(s,1,{fire:true})
+  const copy=structuredClone(q)
+  for(let i=0;i<15;i++){
+    const keys={fire:true,yaw:Math.PI/2,pitch:0}
+    Sim.predict(copy,keys,1/60,undefined,s.fields)
+    Sim.step(s,[{},keys])
+    assert.equal(copy.vx,q.vx)
+  }
+  assert.equal(q.ammo,0)
+  assert.equal(copy.ammo,1)
+})
+test('one double barrel discharge launches an occupant clear of the field',()=>{
+  const s=duel('orbit'),[p,q]=s.players
+  p.z=-7
+  q.x=9
+  run(s,1,{alt:true})
+  assert.equal(s.fields[0].z,p.z)
+  Object.assign(p,{weapon:'shotgun',ammo:10,cd:0})
+  run(s,1,{alt:true,yaw:0,pitch:-.11})
+  assert.ok(p.zeroG&&p.vz<-15)
+  run(s,22)
+  assert.ok(!p.zeroG&&p.z<-12)
+})
+test('Ripsaw ricochets off hard cover and increases damage after a bank shot',()=>{
+  const s=duel('disc',8),[p,q]=s.players
+  run(s,1,{fire:true,yaw:Math.PI})
+  assert.ok(s.rockets[0].uid)
+  const impact=run(s,50)
+  assert.ok(impact.some(e=>e.type==='impact'&&e.bounces===1))
+  assert.ok(impact.some(e=>e.type==='hit'&&e.bounces===1&&e.damage===57))
+  assert.equal(q.hp,43)
+  run(s,1,{alt:true})
+  assert.equal(new Set(s.rockets.map(r=>r.uid)).size,3)
+  assert.equal(p.ammo,8)
+})
+test('Firewater burns an area over time, allows jumping over flames and expires',()=>{
+  const s=duel('flask'),[p,q]=s.players
+  run(s,1,{fire:true,pitch:.08})
+  const events=run(s,25)
+  assert.ok(events.some(e=>e.type==='deploy'&&e.weapon==='flask'))
+  assert.equal(q.hp,90)
+  for(let i=0;i<20;i++)Sim.step(s,[{},{jump:true}])
+  assert.ok(q.y>1.5)
+  assert.equal(q.hp,90)
+  run(s,40)
+  assert.ok(q.hp<90)
+  q.x=7
+  const hp=q.hp
+  run(s,185)
+  assert.equal(q.hp,hp)
+  assert.equal(p.hp,100)
+  assert.equal(s.fields.length,0)
 })

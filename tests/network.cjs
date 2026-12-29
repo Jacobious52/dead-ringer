@@ -267,7 +267,7 @@ test('live online clients can host, wait and start from an invite',async t=>{
  await play(32,c=>({forward:1,yaw:c.state.players[c.id].yaw}))
  assert.equal(b.state.map,1)
  assert.equal(a.state.map,1)
- assert.ok(['bomb','tome','axe','knife','smg','rifle','sniper'].includes(b.state.players[1].weapon))
+ assert.ok(['knife','smg','rifle','sniper','disc'].includes(b.state.players[1].weapon))
  assert.equal(a.state.players[1].weapon,b.state.players[1].weapon)
 })
 test('clients send an interpolated server tick without sending target positions',async t=>{

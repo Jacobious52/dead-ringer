@@ -4,7 +4,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const code=['arena','sim','render','models'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
 const {Graphics,Models,Sim}=new Function(code+';return {Graphics,Models,Sim}')()
-const arsenal=['bomb','tome','axe','knife','smg','rifle','sniper']
+const arsenal=['bomb','tome','axe','knife','smg','rifle','sniper','disc','orbit','flask']
 function check(m){
   const data=m.packed()
   assert.ok(data.length&&data.length%30===0&&data.every(Number.isFinite))
@@ -29,7 +29,7 @@ test('new armory has distinct pickup silhouettes and valid weapon poses from rel
 })
 test('new projectiles, bomblets and fully armed racks render with finite coordinates',()=>{
   const pickups=arsenal.map((type,x)=>({type,x,y:0,z:1}))
-  const rockets=['bomb','bomb','knife','tome'].map((weapon,x)=>({weapon,child:x===1,x,y:2,z:1,vx:4,vy:7,vz:11,life:.6}))
+  const rockets=['bomb','bomb','knife','tome','flask','disc'].map((weapon,x)=>({weapon,child:x===1,x,y:2,z:1,vx:4,vy:7,vz:11,life:.6}))
   const g=new Graphics.Mesh()
   Models.items(g,{pickups,rockets},.41)
   check(g)
