@@ -17,22 +17,22 @@ svg{display:block}
 #home{position:absolute;left:7%;top:49%;transform:translateY(-50%);width:min(44vw,67vh,650px)}
 #logo{width:100%;filter:drop-shadow(0 7px 1px #07090d90)}
 .micro{font:700 clamp(10px,1.53vh,15px) var(--mono);letter-spacing:.16em;text-transform:uppercase;display:flex;align-items:center;gap:12px}
-#rule{margin:2.8vh 0 3.3vh .8%;color:#f6e6cbcc}
-#rule:before{content:'';width:2.6em;height:3px;background:var(--gold)}
-#setup{width:86%;max-width:450px;margin-left:.9%}
+#setup{width:86%;max-width:450px;margin:1.6vh 0 0 .9%}
 .row{display:flex;align-items:center;justify-content:space-between;height:clamp(36px,6.9vh,65px);border-top:1px solid var(--line);font-size:clamp(12px,1.7vh,18px)}
 .row>span{letter-spacing:.02em}
 .choices{display:flex;height:66%;width:66%;gap:3px}
 .choices button{background:#abbac41d;color:#e1e1df;flex:1;font:700 clamp(10px,1.5vh,15px) var(--mono);padding:0 2px}
 .choices button.active{background:#fff1d9;color:#15181d}
+.row:has(.choices[aria-disabled="true"]){opacity:.48}
+.choices button:disabled{cursor:default;pointer-events:none}
 .action{display:flex;justify-content:space-between;align-items:center;padding:0 6%;width:100%;margin-top:2vh;background:var(--gold);height:clamp(46px,8.5vh,86px);color:#12161a;clip-path:polygon(0 0,100% 0,100% 78%,96% 100%,0 100%);font:italic 900 clamp(21px,3.4vh,39px) var(--impact);letter-spacing:.05em}
 .action:hover,.action:focus-visible{background:var(--cream);color:#050a12}
 #tools{display:flex;gap:10px;position:absolute;top:4.4vh;right:3.3vw}
 .icon,.small{font:700 12px var(--mono);padding:12px;background:#090d16ad;display:flex;align-items:center;gap:9px;letter-spacing:.06em}
 .icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#map{position:absolute;bottom:6%;right:4.5%;text-align:right;text-transform:uppercase}
-#map div{color:var(--gold);justify-content:end;margin-bottom:6px}
-#map strong{font:italic 900 clamp(22px,4vh,52px) var(--impact);letter-spacing:.04em;text-shadow:0 1px 8px #101420}
+#menu footer{position:absolute;bottom:2vh;left:7.4%;right:4.5%;display:flex;align-items:end;justify-content:space-between;gap:12px;text-shadow:0 1px 5px #000;pointer-events:none}
+#buildInfo{color:#858e9a;font:clamp(9px,1vh,11px)/1.4 var(--mono)}
+#mapName{text-align:right}
 #lobbyActions{position:fixed;left:50%;display:flex;width:540px;gap:10px;transform-origin:center}
 #lobbyActions button{background:#233347;font:800 16px var(--mono);height:57px;flex:1}
 #lobbyActions button:first-child{background:var(--gold);color:#101826;flex:1.6}
@@ -46,15 +46,27 @@ svg{display:block}
 kbd{font:700 13px var(--mono);color:var(--gold)}
 input{accent-color:var(--gold)}
 .panel p{color:#c7ccd4;font:14px/1.45 Arial,sans-serif;margin:1.6vh 0}
-#switchMode,#range{width:100%;height:clamp(32px,5vh,52px);margin-top:9px;background:#101923be;border:1px solid var(--line);justify-content:center;letter-spacing:.13em}#switchMode:hover,#range:hover{background:#202a35}.panel .row{gap:10px}.panel .row input{max-width:37%}#quit{width:100%;justify-content:center;margin-top:10px}
+#modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(7px,1vw,14px);margin:4vh 0 0 1%;width:95%}
+#modes button{display:flex;align-items:center;gap:10px;padding:0 8%;height:clamp(58px,9vh,90px);background:linear-gradient(115deg,#253345fa,#111a27ef);border:1px solid #ffffff45;font:italic 900 clamp(16px,min(2.05vw,3.1vh),30px) var(--impact);letter-spacing:.025em;box-shadow:0 5px 12px #0004}
+#modes svg{width:1.25em;height:1.25em;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;fill:none;flex:none}
+#modes .online{height:clamp(115px,20vh,210px);flex-direction:column;align-items:start;justify-content:space-between;padding:clamp(12px,2.1vh,24px) 10%;font-size:clamp(34px,min(5.5vw,8vh),76px);line-height:1;background:linear-gradient(115deg,#ffca59,#ffac32);color:#161b23;border:0;clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
+#modes .online svg{width:.75em;height:.75em}
+#modes #hostGame{background:linear-gradient(115deg,#fff4da,#e3d4bb)}
+#modes button:enabled:is(:hover,:focus-visible){background:white;color:#131b25;transform:translateY(-3px)}
+#modes .online:disabled,#modes #hostGame:disabled{background:#293443;color:#adb6c0;cursor:default}
+#setup header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;color:var(--gold)}
+#setup header button{padding:9px 12px;color:var(--cream)}
+#roomError{color:var(--gold)}
+@media(max-aspect-ratio:6/5){#modes{width:100%}#modes button{font-size:clamp(14px,4vw,28px);padding:0 5%;gap:6px}#modes .online{font-size:clamp(34px,10vw,68px)}}
+.panel .row{gap:10px}.panel .row input{max-width:37%}#quit{width:100%;justify-content:center;margin-top:10px}
 #callsign,#code{width:56%;text-align:right;font:700 18px var(--mono);color:var(--gold);background:#090e18b5;padding:8px;border:1px solid var(--line);letter-spacing:.1em}
 #rooms .small{justify-content:center;border:1px solid var(--line);flex:1}
 #rooms p{font:14px/1.42 Arial,sans-serif;color:#eee5d3;margin:.7em 0}
 #rooms .roomButtons{display:flex;gap:6px;flex-wrap:wrap} #rooms #latency{display:block;color:var(--gold);font-family:var(--mono)}
 #error{padding:8vw;background:#151823;white-space:pre-wrap;overflow:auto;user-select:text;font:16px var(--mono);z-index:9}
-@media(max-aspect-ratio:6/5){#home{width:min(81vw,64vh)}#menu{background:#07101aaa}#map{bottom:2%}#setup{width:100%}}
+@media(max-aspect-ratio:6/5){#home{width:min(81vw,64vh)}#menu{background:#07101aaa}#setup{width:100%}}
 
-#home{max-height:96vh;overflow-y:auto;scrollbar-width:thin}
+#home{max-height:calc(94vh - 32px);overflow-y:auto;scrollbar-width:thin}
 #logo{width:80%}
 #setup .row{height:clamp(31px,5.65vh,54px)}
 #setup select,#callsign,#code{width:61%;border:1px solid var(--line);border-radius:0;color:var(--cream);background:#121c26ed;font:700 clamp(12px,1.55vh,15px) var(--mono);height:82%;padding:0 10px;text-transform:uppercase}
@@ -64,7 +76,7 @@ input{accent-color:var(--gold)}
 #rooms .small{margin-top:5px;padding:8px}
 #rooms p{font-size:12px;margin:5px 0}
 #setup .row>span{font-size:clamp(12px,1.7vh,17px)}
-#rule{margin:1.6vh .8% 2vh}
+#gruntHint{margin:0 0 8px;color:#eee5d3;font:clamp(11px,1.5vh,14px)/1.35 Arial,sans-serif}
 #tools{z-index:1}
 @media(max-height:700px){#logo{width:60%}#home{top:50%}#rooms p{display:none}}
 
@@ -95,7 +107,7 @@ input{accent-color:var(--gold)}
 .panel #quit{background:transparent;color:#efac97}
 @media(max-width:1120px){.instructions{display:grid;grid-template-columns:1fr}}
 @media(max-width:720px){.columns{grid-template-columns:1fr}.panel footer{flex-wrap:wrap}.panel header span{font-size:10px}}
-@media(max-height:820px){#home #logo{width:65%}#home #rule{margin:1.1vh .8% 1.4vh}#setup .row{height:clamp(29px,5.35vh,43px)}#setup .action{margin-top:1.25vh}#switchMode,#range{margin-top:5px}}
+@media(max-height:820px){#home #logo{width:65%}#setup{margin-top:1.1vh}#setup .row{height:clamp(29px,5.35vh,43px)}#setup .action{margin-top:1.25vh}}
 #home:has(#rooms:not([hidden])) #setup .row{height:clamp(26px,4.85vh,49px)}
 #home:has(#rooms:not([hidden])) #logo{width:61%}
 @media(max-height:630px){#menu{overflow-y:auto}#home{top:1em;transform:none;padding-bottom:1em}}
@@ -129,31 +141,39 @@ input{accent-color:var(--gold)}
 <g transform="translate(17 108) skewX(-9) scale(1.225 1)" fill="#fa592c">
 <use href="#R"/><use href="#I" x="79"/><use href="#N" x="113"/><use href="#G" x="192"/><use href="#E" x="270"/><use href="#R" x="340"/>
 </g></g></svg>
-<div class="micro" id="rule">Free for all &nbsp; / &nbsp; First to 5</div>
-<div id="setup">
-<div class="row"><span>Opponents</span><div class="choices" id="count"><button>1</button><button class="active">2</button><button>3</button></div></div>
-<div class="row"><span>Bots</span><div class="choices" id="level"><button>Easy</button><button class="active">Normal</button><button>Hard</button><button>Off</button></div></div>
-<label class="row"><span>Rules</span><select id="rules"><option value="ffa">Free for all</option><option value="teams">2 vs 2</option></select></label>
+<div id="modes">
+<button class="online" id="joinGame"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 3h7v18h-7M2 12h13m-5-5 5 5-5 5"/></svg>Join</button>
+<button class="online" id="hostGame"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Host</button>
+<button id="range"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg>Firing range</button>
+<button id="practice"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M12 7V3h3M8 12v2m8-2v2m-6 3h4M1 12v4m22-4v4"/></svg>Practice</button>
+</div>
+<div id="setup" hidden>
+<header><button class="small" id="modeBack">← Back</button><span class="micro" id="setupTitle"></span></header>
+<div id="matchSettings">
+<div class="row"><span>Bots</span><div class="choices" id="level" role="group" aria-label="Bots"><button value="off">Off</button><button value="0">Easy</button><button value="1">Normal</button><button value="2">Hard</button></div></div>
+<div class="row"><span>Game mode</span><div class="choices" id="rules" role="group" aria-label="Game mode"><button value="ffa">Free for all</button><button value="teams">Teams · 2v2</button></div></div>
+<div class="row"><span>Lobby size</span><div class="choices" id="count" role="group" aria-label="Lobby size"><button value="2">2</button><button value="3">3</button><button value="4">4</button></div></div>
 <label class="row"><span>Arena</span><select id="arena"><option value="shuffle">Shuffle all 19</option><option value="rotate">All 19 in order</option><option value="1">Last Train</option><option value="2">Crownfall</option><option value="3">Afterburn</option><option value="4">Frostline</option><option value="5">Night Market</option><option value="6">Sunken Choir</option><option value="7">Switchback</option><option value="8">Parallax</option><option value="9">Sky Temple</option><option value="10">Tomb of the Sun</option><option value="11">Hollow House</option><option value="12">Starliner</option><option value="13">Open Wide</option><option value="14">Cold Storage</option><option value="15">Inferno</option><option value="16">The Pit</option><option value="17">Hexspire</option><option value="18">Mirewood</option><option value="0">Bell Foundry · Close quarters</option></select></label>
-<label class="row"><span>Grunts</span><select id="grunts"><option value="on">On · Kill to heal</option><option value="off">Off · Health packs</option></select></label>
-<label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Wild · Themed weapons</option><option value="all">All weapons · Random</option><option value="classic">Classic</option><option value="melee">Melee only</option><option value="guns">Guns only</option><option value="magic">Magic only</option></select></label>
+<div class="row"><span>Grunts</span><div class="choices" id="grunts" role="group" aria-label="Grunts" aria-describedby="gruntHint"><button value="on">On</button><button value="off">Off</button></div></div>
+<p id="gruntHint">Grunts are melee enemies. Kill them to heal. Turn them off for health packs.</p>
+<label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Map weapons</option><option value="all">All weapons · Random</option><option value="classic">Classic</option><option value="melee">Melee only</option><option value="guns">Guns only</option><option value="magic">Magic only</option></select></label>
 <label class="row"><span>Twist</span><select id="extras"><option value="standard">Standard</option><option value="mutations">Round mutations</option><option value="draft">Roguelike draft</option><option value="chaos">Draft + mutations</option></select></label>
+</div>
 <div id="rooms" hidden>
 <label class="row"><span>Callsign</span><input id="callsign" autocomplete="off" maxlength="10" placeholder="PLAYER"></label>
 <label class="row">Room code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="OPEN"></label>
 <div class="roomButtons"><button class="small" id="newRoom">New code</button><button class="small" id="copyRoom">Copy link</button><button class="small" id="benchmark">Test ping</button></div><p id="latency" role="status" hidden></p>
 <p id="botHint">First in sets the rules. Bots fill empty seats.</p>
 </div>
-<button class="action" id="play"><span>Enter arena</span><svg width="39" height="26" viewBox="0 0 42 26"><path fill="currentColor" d="M0 0H12L22 13L12 26H0L10 13ZM18 0H30L40 13L30 26H18L28 13Z"/></svg></button>
-<button id="range" class="small"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.3"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/></svg>Firing range</button>
-<button class="small" hidden id="switchMode">Multiplayer</button>
+<p id="roomError" role="alert" hidden></p>
+<button class="action" id="play"><span id="playLabel">Enter arena</span><svg width="39" height="26" viewBox="0 0 42 26"><path fill="currentColor" d="M0 0H12L22 13L12 26H0L10 13ZM18 0H30L40 13L30 26H18L28 13Z"/></svg></button>
 </div></div>
 <div id="tools">
 <button class="icon" id="controls"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M5 9h1m5 0h1m5 0h1M5 12h1m5 0h1m5 0h1m-10 4h8"/></svg>Controls</button>
 <button class="icon" aria-label="Toggle sound" title="Toggle sound" id="sound"><svg viewBox="0 0 24 24"><path d="M3 9V15H7L13 20V4L7 9Z"/><path id="wave" d="M16 9Q19 12 16 15M19 5Q25 12 19 19"/></svg></button>
 <button class="icon" aria-label="Fullscreen" title="Fullscreen" id="full"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
 </div>
-<div id="map"><div class="micro" id="mapNum">Arena &nbsp; 01</div><strong id="mapName">Bell Foundry</strong></div>
+<footer><span id="buildInfo"><!-- BUILD_INFO --></span><span class="micro" id="mapName">Last Train</span></footer>
 </section>
 <div id="lobbyActions" hidden><button id="beginMatch">Start match <kbd>↵</kbd></button><button id="inviteMatch">Copy link <kbd>I</kbd></button><button id="menuMatch">Menu <kbd>P</kbd></button><input readonly hidden aria-label="Invite link" id="inviteFallback"></div>
 <section id="help" hidden>
@@ -200,6 +220,8 @@ window.addEventListener('error',e=>{const el=document.querySelector('#error');el
 <script>
 'use strict';
 (()=>{
+const buildTime=document.querySelector('#buildInfo time')
+buildTime.textContent=new Date(buildTime.dateTime).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})
 // GAME_CODE
 })()
 </script>
