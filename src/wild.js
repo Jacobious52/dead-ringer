@@ -541,6 +541,12 @@ const Wild=(()=>{
      }
      y-=28
    }
+   if(!p.grunt&&p.stamina<1){
+     const color=p.winded?'#ff8862':p.sprinting?'#59f1ff':'#99f4c8'
+     const meterY=y+7
+     status(p.winded?'WINDED':p.sprinting?'SPRINT':'STAMINA',p.stamina,color,'SPRINT')
+     if(p.winded)rect(151+78*Sim.sprint.resume,meterY,2,10,'#fff2d9')
+   }
    if(p.shield)status(p.shieldUp?'BLOCKING':'R / BLOCK',p.shield/90,equipment.shield.color,'SHIELD')
    if(p.spikes)status('R / SPIKES   ×'+p.spikes,null,equipment.spikes.color,'SPIKES')
    if(p.leash)status('LEASH / NEXT HIT PULLS',null,equipment.leash.color)

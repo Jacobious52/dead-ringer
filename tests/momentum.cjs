@@ -18,21 +18,55 @@ test('sprint accelerates forward only, respects aim and yields to evasions in pr
    const cmd={sprint:true,...keys}
    for(let i=0;i<ticks;i++){
      Sim.step(s,[cmd]);Sim.predict(copy,cmd)
-     for(const k of ['x','z','vx','vz','sprinting','slide','dash','aim'])assert.equal(p[k],copy[k],k)
+     for(const k of ['x','z','vx','vz','sprinting','stamina','winded','sprintDelay','slide','dash','aim'])assert.equal(p[k],copy[k],k)
    }
  }
  advance(6,{forward:1})
- assert.ok(p.sprinting&&Math.abs(speed()-10.2)<.001&&!p.skid)
+ assert.ok(p.sprinting&&Math.abs(speed()-12.75)<.001&&!p.skid)
  advance(12,{forward:1,aim:true})
  assert.ok(!p.sprinting&&speed()<7)
  advance(12,{strafe:1})
  assert.ok(!p.sprinting&&speed()===8.5)
  advance(12,{strafe:1,forward:1})
- assert.ok(p.sprinting&&Math.abs(speed()-10.2)<.001)
+ assert.ok(p.sprinting&&Math.abs(speed()-12.75)<.001)
  advance(1,{forward:1,slide:true})
  assert.ok(!p.sprinting&&p.slide&&p.vz>15)
  advance(1,{forward:1,jump:true})
  assert.ok(!p.sprinting&&!p.ground&&p.vz>14)
+})
+test('a sustained sprint runs out, recovers without stutter and auto-resumes on held Shift',()=>{
+ const {s,p}=runner(),copy=structuredClone(p)
+ const run=(n,sprint=true)=>{
+   for(let i=0;i<n;i++){
+     // Keep both runners on a clear section of floor even beyond the map length.
+     p.z=copy.z=-11
+     const cmd={forward:1,sprint}
+     Sim.step(s,[cmd]);Sim.predict(copy,cmd)
+     for(const k of ['vz','stamina','winded','sprinting','sprintDelay'])assert.equal(p[k],copy[k],k)
+     assert.ok(p.stamina>=0&&p.stamina<=1)
+   }
+ }
+ run(149);assert.ok(p.sprinting&&p.stamina>0)
+ run(1);assert.equal(p.stamina,0);assert.ok(p.winded)
+ run(30);assert.equal(p.vz,8.5);assert.equal(p.stamina,0)
+ run(50);assert.ok(p.stamina>.25&&p.winded&&!p.sprinting)
+ run(15);assert.ok(!p.winded&&p.sprinting&&p.vz===12.75)
+ run(200,false);assert.equal(p.stamina,1)
+ run(12);Sim.reset(s);assert.equal(s.players[0].stamina,1)
+})
+test('guarding costs no stamina and exhaustion never disables evasions',()=>{
+ for(const weapon of ['sword','hammer','fish','flail']){
+   const {s,p}=runner()
+   p.weapon=weapon
+   Sim.step(s,[{forward:1,alt:true,sprint:true}])
+   assert.ok(p.guard&&!p.sprinting);assert.equal(p.stamina,1)
+ }
+ for(const direction of [{forward:1},{strafe:-1},{forward:-1}]){
+   const {s,p}=runner()
+   Object.assign(p,{stamina:0,winded:true,sprintDelay:.3})
+   Sim.step(s,[{...direction,sprint:true,slide:true}])
+   assert.ok(p.dash||p.slide);assert.ok(!p.sprinting)
+ }
 })
 test('an early slide is buffered through landing and a slide jump keeps momentum',()=>{
  const {s,p}=runner()

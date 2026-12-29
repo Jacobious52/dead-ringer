@@ -37,6 +37,14 @@ test('bots respect reaction time and stop firing immediately when a target moves
   q.z=-16
   assert.equal(Bots.think(b,s,0).fire,false)
 })
+test('bots use sprint for a long approach and stop before exhausting their reserve',()=>{
+  const {b,s,p}=duel()
+  Bots.think(b,s,0)
+  Object.assign(b,{goal:{x:0,z:-3},scan:1,target:-1,focus:null})
+  assert.equal(Bots.think(b,s,0).sprint,true)
+  p.sprinting=true;p.stamina=.16
+  assert.equal(Bots.think(b,s,0).sprint,false)
+})
 test('bots put the launcher away at point blank and use the blade',()=>{
   const {b,s,p,q}=duel()
   Object.assign(p,{weapon:'rocket',ammo:3,backup:'sword',backupAmmo:-1})

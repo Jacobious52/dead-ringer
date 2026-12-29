@@ -75,6 +75,8 @@ test('two real socket clients share snapshots, input, ping and occupancy with no
   a.socket.send=body=>{sent.push(JSON.parse(body));send(body);};
   await play(6,(c,i)=>c===a?{forward:1,sprint:i>=1,yaw:a.state.players[0].yaw}:{});
   assert.equal(b.state.players[0].sprinting,true);
+  assert.ok(b.state.players[0].stamina<1 && b.state.players[0].stamina>0);
+  assert.equal(b.state.players[1].stamina,1);
   await play(18,(c,i)=>c===a?{forward:1,sprint:true,jump:i===2,yaw:a.state.players[0].yaw}:{});
   assert.ok(sent.some(m=>m.input.sprint));
   assert.ok(sent.every(m=>Number.isInteger(m.viewTick)));

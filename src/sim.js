@@ -2,6 +2,7 @@
 // The only external dependency is Arena. State and commands are plain JSON values.
 const Sim = (() => {
   const R=.36, H=1.8, STEP=.47, SPEED=8.5, EPS=.00001, TICK=1/60;
+  const sprint={base:SPEED,boost:1.5,duration:2.5,delay:.55,refill:2.5,resume:.35};
   const stats = {
     flail:   { blade:true, ammo:-1, cd:.55, range:4.7, damage:51 },
     fish:    { blade:true, ammo:-1, cd:.31, range:2.95, damage:38 },
@@ -191,7 +192,8 @@ const Sim = (() => {
       const b=Arena.spawns[index];
       s.players[i]={id:i,team:s.teams?i%2:null,...point(b),yaw:b.yaw,pitch:0,hp:100,score:s.players[i].score,kills:s.players[i].kills||0,deaths:s.players[i].deaths||0,
         vx:0,vy:0,vz:0,weapon:'fists',backup:'fists',ammo:-1,backupAmmo:-1,
-        wall:0,ground:true,slide:false,sprinting:false,eye:1.55,guard:false,cd:0,stun:0,
+        wall:0,ground:true,slide:false,sprinting:false,stamina:1,sprintDelay:0,winded:false,
+        eye:1.55,guard:false,cd:0,stun:0,
         jumpHeld:false,slideHeld:false,swapHeld:false,useConsumed:false,airTime:0,wallTime:0,wallDelay:0,wallGrace:0,wallX:0,wallZ:0,
         slideQueue:0,slideF:0,slideR:0,slideTime:0,dash:0,evade:"",wallBeat:0,death:null,
         guardTime:0,pickDelay:0,jumpQueue:0,impulse:0,skid:0,swing:null,
@@ -515,6 +517,21 @@ const Sim = (() => {
   function inOrbit(fields,at){
     return !!fields?.some(b=>b.weapon==='orbit'&&b.life>0&&distance(at,b)<b.radius&&visible(at,b));
   }
+  // Called after collision so running into a wall doesn't burn the reserve.
+  // Use a separate restart threshold to avoid toggling every tick at zero.
+  function endurance(p,dt){
+    if(p.sprinting){
+      p.stamina=max(0,p.stamina-dt/sprint.duration);
+      p.sprintDelay=sprint.delay;
+      if(p.stamina<EPS){p.stamina=0;p.winded=true;p.sprinting=false;}
+    }else if(p.stamina<1){
+      const rest=max(0,dt-p.sprintDelay);
+      p.sprintDelay=max(0,p.sprintDelay-dt);
+      p.stamina=min(1,p.stamina+rest/sprint.refill);
+      if(p.stamina>1-EPS)p.stamina=1;
+      if(p.stamina>=sprint.resume-EPS)p.winded=false;
+    }
+  }
   function move(p,input,dt=TICK,events,fields){
     if(p.bind)return;
     if(p.hp<=0) return;
@@ -608,9 +625,10 @@ const Sim = (() => {
     let target=(p.slide?4.6:SPEED)*(p.guard?.78:1)*(p.stun>0?.3:1)*(1-.2*p.aim);
     // Boost only forward ground movement. Jumping keeps the takeoff velocity
     // without adding another multiplier to wall runs, dashes or knockback.
+    const blocking=input.alt&&stats[p.weapon].blade&&p.weapon!=='axe';
     p.sprinting=!!input.sprint&&f>0&&p.ground&&!p.slide&&!p.dash&&!p.impulse&&
-      !p.stun&&!p.aim&&!p.guard&&!(p.weapon==='sword'&&input.alt);
-    if(p.sprinting)target*=1.2;
+      !p.stun&&!p.aim&&!p.guard&&!blocking&&!p.shieldUp&&!p.winded&&!p.grunt;
+    if(p.sprinting)target*=sprint.boost;
     if(p.shieldUp)target*=.55;
     if(p.shrink)target*=1.24;
     if(p.grow)target*=.87;
@@ -739,7 +757,11 @@ const Sim = (() => {
       p.vy=0;
     }else if(p.y+height>=(Arena.ceiling||10)){p.y=(Arena.ceiling||10)-height; p.vy=min(p.vy,0);}
     else if(p.y<=y+EPS&&p.vy>0) p.vy=0;
-    p.stride+=dt*(p.grunt?clamp(hypot(p.vx,p.vz)*3.85,5,21):13);
+    if(!p.grunt){
+      if(p.sprinting&&p.vx*dx+p.vz*dz<.5)p.sprinting=false;
+      endurance(p,dt);
+    }
+    p.stride+=dt*(p.grunt?clamp(hypot(p.vx,p.vz)*3.85,5,21):p.sprinting?16:13);
     p.walk=sin(p.stride)*min(1,hypot(p.vx,p.vz)/7);
   }
 
@@ -1191,7 +1213,7 @@ const Sim = (() => {
         if(clash&&p.ground&&q.ground&&distance(p,q)<3.2&&!p.bindDelay&&!q.bindDelay){
           for(const [u,v] of [[p,q],[q,p]]){
             u.bind={other:v.id,taps:0,left:1.4,held:true,delay:0};
-            u.swing=null;u.guard=false;u.vx=u.vz=u.vy=u.buffer=u.counter=0;
+            u.swing=null;u.guard=u.sprinting=false;u.vx=u.vz=u.vy=u.buffer=u.counter=0;
           }
           return;
         }
@@ -2222,5 +2244,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal};
+  return {sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal};
 })();

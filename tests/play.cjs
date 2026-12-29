@@ -440,7 +440,11 @@ test('sprint is separate from slide, hints can be hidden and P toggles options',
  elements.range.onclick();press('KeyW');press('ShiftLeft');run(20)
  const p=api.s.players[0]
  assert.ok(p.sprinting&&!p.slide)
+ assert.ok(p.stamina<1&&labels.includes('SPRINT'))
+ assert.match(api.label,/Sprinting/)
+ const before=p.stamina
  tap('KeyP');assert.ok(api.paused)
+ run(10);assert.equal(p.stamina,before)
  elements.hints.checked=false;elements.hints.onchange()
  tap('KeyP');assert.ok(!api.paused)
  labels.length=0
@@ -448,6 +452,15 @@ test('sprint is separate from slide, hints can be hidden and P toggles options',
  assert.ok(p.slide)
  assert.ok(!labels.includes('SLIDE')&&!labels.some(x=>/RMB|SCROLL/.test(x)))
  tap('KeyP');tap('Escape');assert.ok(!api.paused)
+})
+test('stamina is visible while winded and clears on a full refill, even with hints off',()=>{
+ const {api,run,labels,elements}=session()
+ elements.range.onclick()
+ Object.assign(api.s.players[0],{winded:true,stamina:0,sprintDelay:.55})
+ run(3);assert.ok(labels.includes('WINDED'));assert.match(api.label,/Winded/)
+ labels.length=0;run(95);assert.ok(labels.includes('STAMINA'))
+ run(93);labels.length=0;run(2)
+ assert.ok(!labels.includes('STAMINA'));assert.doesNotMatch(api.label,/Stamina/)
 })
 test('both carried weapons are visible and switch places with Q',()=>{
  const {api,run,tap,elements,labels}=session(()=>({}))

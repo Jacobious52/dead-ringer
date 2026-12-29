@@ -270,10 +270,14 @@ test('live online clients can host, wait and start from an invite',async t=>{
  assert.equal(a.state.rotate,true)
  assert.equal(a.state.wild,true)
  assert.deepEqual(a.state.names,b.state.names)
+ const spawn=b.state.players[1]
+ const gap=w=>Math.hypot(w.x-spawn.x,w.y-spawn.y,w.z-spawn.z)
+ const opening=b.state.pickups.slice().sort((x,y)=>gap(x)-gap(y))[0]
+ assert.ok(gap(opening)<4)
  await play(32,c=>({forward:1,yaw:c.state.players[c.id].yaw}))
  assert.equal(b.state.map,1)
  assert.equal(a.state.map,1)
- assert.ok(['knife','smg','rifle','sniper','disc'].includes(b.state.players[1].weapon))
+ assert.equal(b.state.players[1].weapon,opening.type)
  assert.equal(a.state.players[1].weapon,b.state.players[1].weapon)
 })
 test('clients send an interpolated server tick without sending target positions',async t=>{

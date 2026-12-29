@@ -1193,7 +1193,10 @@ function display(p,vp){
  const pilot=vp.grunt?vp:p
  const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+pilot.hp+' health. '+(pilot.grunt?'Claws':Wild.name(pilot.weapon,pilot.mod))+(pilot.ammo>=0?', '+pilot.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+state.players[1].hp:'')+(watching?fall[p.id].portrait?' Death camera. Killer focus.':' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
  const extra=(pilot.counter&&pilot.weapon!=='axe'?' Counter ready.':'')+(pilot.guard?' Guarding.':'')+(p.bind?' Blade lock. Tap attack.':'')+(vp.grunt?' Possessing grunt.':'')+(vp.zeroG?' Zero gravity.':'')+(vp.thrust?' Jet thrust.':vp.glide?' Gliding.':'')+(state.gruntsEnabled?' Grunts active.':'')
- if(label+pingLabel+extra!==lastLabel){lastLabel=label+pingLabel+extra;hud.setAttribute('aria-label',lastLabel)}
+ const stamina=pilot.hp&&state.phase==='live'&&pilot.stamina<1?
+   (pilot.winded?' Winded.':pilot.sprinting?' Sprinting.':'')+' Stamina '+Math.round(pilot.stamina*10)*10+'%.':''
+ const description=label+pingLabel+extra+stamina
+ if(description!==lastLabel){lastLabel=description;hud.setAttribute('aria-label',lastLabel)}
  ctx.clearRect(0,0,w,h)
  drawContact()
  const scale=clamp(min(w/1190,h/760),.65,1.75),W=w/scale,H=h/scale,X=W/2,Y=H/2
@@ -1561,7 +1564,8 @@ function frame(dt){
  const cameraPose=pose(vp)
  const speed=live?hypot(vp.vx,vp.vz):0,walk=vp.hp&&vp.ground&&!vp.slide&&!vp.dash?min(1,speed/8):0
  const prev=stepPhase
- stepPhase+=dt*walk*13
+ const sprint=live&&vp.sprinting?clamp((speed/Sim.sprint.base-1)/(Sim.sprint.boost-1),0,1):0
+ stepPhase+=dt*walk*(13+3*sprint)
  if(Math.floor(prev/PI)!==Math.floor(stepPhase/PI))SFX.play('step',null,.38)
  const force=+$('motion').value/100
  const aimed=smooth(vp.aim||0)
@@ -1577,7 +1581,7 @@ function frame(dt){
  wallPulse*=Math.exp(-dt*20)
  wallLean+=((live?vp.wall:0)-wallLean)*(1-Math.exp(-dt*16))
  glide+=(skid-glide)*(1-Math.exp(-dt*23))
- burstFov+=((rush*(side?6:back?5:3.5)+glide*3+abs(wallLean)*4)-burstFov)*(1-Math.exp(-dt*20))
+ burstFov+=((rush*(side?6:back?5:3.5)+glide*3+abs(wallLean)*4+sprint*2)-burstFov)*(1-Math.exp(-dt*20))
  lean+=((wallLean*(.252+wallPulse*.032)+glide*.088+side*rush*.127+sideways*.002)*(1-aimed*.75)-lean)*(1-Math.exp(-dt*24))
  motion.clock=clock;motion.wall=wallLean
  motion.shift=(-side*rush*.078-wallLean*.033-glide*.032)*force

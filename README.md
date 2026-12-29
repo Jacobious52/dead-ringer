@@ -106,7 +106,7 @@ Aim with your feet planted to brace a heavy shot. Firing in midair pushes you ba
 | --- | --- |
 | Move and look | WASD and mouse |
 | Jump, wall kick | Space. Jump alongside a wall while moving forward to wall-run, then jump again to kick off. |
-| Sprint | Hold Shift while moving forward for 20% extra ground speed. |
+| Sprint | Hold Shift while moving forward for 50% extra ground speed (12.75 m/s) for up to 2.5 seconds. Stamina begins refilling after 0.55 seconds of rest and takes 2.5 seconds to refill from empty. If you run out, keep holding Shift to resume at the white mark (35%). Slides, dashes and wall runs use no stamina. |
 | Slide | W + C, double-tap W or double-tap ↑. Steer with movement keys and jump to carry speed. |
 | Side dash / backstep | A, D or S + C, or double-tap A, D, S or the matching arrow. Release and tap again after the bar above health refills. |
 | Attack | Left mouse or F |
