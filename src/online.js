@@ -13,8 +13,9 @@ const Online = (() => {
     let evadeInput=null
     let source,controller,watchdog,retry,deadline,phase='joining',rtt=null;
     let reconnects=0,lastDrop='',lastSuccess=0
+    let delays=0,delayed=false,startPending=false,nextStart=0
     function status(){
-      return {phase,rtt,reconnects,lastDrop,humans:frame?.humans.length||0,slots:4};
+      return {phase,rtt,reconnects,lastDrop,delays,delayed,humans:frame?.humans.length||0,slots:4};
     }
     function dispose(){
       clearTimeout(watchdog);clearTimeout(retry);
@@ -50,7 +51,7 @@ const Online = (() => {
         if(signal.aborted)return;
         const packet=JSON.parse(e.data);
         if(packet.error){
-          if(phase==='reconnecting'&&packet.error==='Room full')return reconnect('seat pending')
+          if(phase==='reconnecting'&&['Room full','Seat pending'].includes(packet.error))return reconnect('seat pending')
           return fail(packet.error)
         }
         clearTimeout(deadline);deadline=null;
@@ -82,7 +83,8 @@ const Online = (() => {
       const continuous=!resetView&&state.phase==='live'&&frame.state.phase==='live';
       previous=continuous?visual:null;
       const next={...state.players[id]};
-      if(phase!=='live'){inflight=0;lastSuccess=seq}
+      if(phase!=='live'){inflight=0;lastSuccess=seq;delayed=false}
+      if(state.phase!=='lobby'||state.host!==id)startPending=false
       phase='live';
       if(!continuous||!next.hp){presses={};lastInput={};posted=null;evadeInput=null;}
       pending=continuous&&next.hp>0?pending.filter(cmd=>cmd.seq>ack):[];
@@ -106,23 +108,31 @@ const Online = (() => {
       const request=new AbortController()
       const cancel=()=>request.abort()
       signal.addEventListener('abort',cancel,{once:true})
-      const timeout=setTimeout(cancel,2500)
+      const timeout=setTimeout(cancel,cmd.ping?4000:1800)
       fetch('/input'+query,{method:'POST',headers:{'Content-Type':'application/json'},body,signal:request.signal})
         .then(r=>{
-          if(signal.aborted)return
+          if(signal.aborted||cmd.seq<lastSuccess)return
           if(!r.ok){
-            if(r.status===403)return reconnect('seat expired')
+            if(r.status===403){
+              if(cmd.begin){startPending=false;return}
+              return reconnect('seat expired')
+            }
             if(r.status>=500||r.status===429)throw Error('temporary input failure')
             return fail('Input rejected. Check the server build.')
           }
           const sample=performance.now()-started
+          delayed=false
           lastSuccess=Math.max(lastSuccess,cmd.seq)
           rtt=Math.round(rtt===null?sample:lerp(rtt,sample,.15))
         })
         .catch(()=>{
           if(signal.aborted||cmd.seq<lastSuccess)return
-          if(cmd.begin||request.signal.aborted||cmd.seq-lastSuccess>90)
-            reconnect(request.signal.aborted?'input timeout':'input failed')
+          // A lost POST cannot invalidate an independent, healthy SSE seat.
+          // Live commands refresh at 30 Hz. Lobby starts retry until observed.
+          if(!delayed)delays++
+          delayed=true
+          rtt=null
+          if(cmd.begin)nextStart=performance.now()+350
         })
         .finally(()=>{
           signal.removeEventListener('abort',cancel)
@@ -133,7 +143,11 @@ const Online = (() => {
     let nextPing=0
     function tick(input){
       if(closed||phase!=='live'||!frame)return;
-      if(options?.lobby&&(frame.state.phase!=='live'||!predicted.hp)&&!inflight&&performance.now()>=nextPing){
+      if(startPending&&performance.now()>=nextStart&&inflight<2){
+        nextStart=performance.now()+2200
+        post({seq:++seq,input:{},begin:true})
+      }
+      if(!startPending&&options?.lobby&&(frame.state.phase!=='live'||!predicted.hp)&&!inflight&&performance.now()>=nextPing){
         // Keep pings fresh for the lobby and spectators without sending movement.
         nextPing=performance.now()+1000
         post({seq:++seq,input:{},ping:true})
@@ -161,7 +175,9 @@ const Online = (() => {
     }
     open();
     function begin(){
-      if(closed||!frame||frame.state.phase!=='lobby'||frame.state.host!==frame.id)return;
+      if(closed||phase!=='live'||!frame||frame.state.phase!=='lobby'||frame.state.host!==frame.id||startPending)return;
+      startPending=true
+      nextStart=performance.now()+2200
       post({seq:++seq,input:{},begin:true});
     }
     return {tick,close,status,begin};

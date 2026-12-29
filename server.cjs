@@ -69,6 +69,10 @@ function createRoom(onEmpty=()=>{},settings={}){
     if(!clients.size&&!idleTicks)restart();
     idleTicks=0;
     const available=state.players.filter(p=>!clients.has(p.id));
+    // The proxy may leave the old stream open briefly. Retry the original
+    // seat instead of silently switching player, team, inventory and score.
+    if(preferred!==undefined&&clients.has(preferred))
+      return res.end('data: {"error":"Seat pending"}\n\n');
     const slot=available.find(p=>p.id===preferred)||available.find(p=>p.hp>0)||available[0];
     if(!slot) return res.end('data: {"error":"Room full"}\n\n');
     if(preferred!==undefined){

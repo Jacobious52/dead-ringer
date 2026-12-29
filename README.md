@@ -10,7 +10,7 @@ Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/
 4. The host presses **Enter** to start a three-second countdown. Bots fill gaps. A late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
 5. Press **P** for controls or to leave. Online matches keep running. After match point, everyone returns to the lobby for a rematch. An empty active invite room pauses for up to 25 seconds to survive simultaneous connection loss.
 
-Hold **Tab** for wins, kills, deaths, player ping and your reconnect count. Each player reports their recent input round-trip time. Lobby and spectator pings refresh once a second. A lost stream retries for up to 22 seconds. A bot can take over the disconnected seat while others play.
+Hold **Tab** for wins, kills, deaths, player ping, your reconnect count and input delays. Each player reports their recent input round-trip time. Lobby and spectator pings refresh once a second. A lost stream retries for up to 22 seconds. A bot can take over the disconnected seat while others play.
 
 Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game server after one warm-up. The in-match latency readout measures actual input requests. Room codes are invitations. Anyone with the link can join an available seat. For a different mode, start another room.
 
@@ -58,6 +58,7 @@ Aim with your feet planted to brace a heavy shot. Firing in midair pushes you ba
 | Pause and adjust mouse speed, aim sensitivity, camera effects or volume | Esc or P |
 | Fast forward after elimination | Hold Space in a local bot match |
 | Rematch | Enter on the final scoreboard |
+| Scoreboard and ping | Hold Tab |
 | FPS and movement speed | Backtick |
 
 If the browser denies mouse capture, click inside the arena again or use the arrow keys to look around.

@@ -862,7 +862,10 @@ function scoreboard(W,H){
    txt(latency,636,y+24,15,human?cream:'#93a6b3','right')
  })
  txt(Arena.maps[state.map].name.toUpperCase()+'   /   ROUND '+state.round,24,height-24,13,cream,'left')
- if(status)txt('RECONNECTS  '+(status.reconnects||0)+(status.lastDrop?'  /  '+status.lastDrop.toUpperCase():''),636,height-24,12,gold,'right')
+ if(status){
+   const reason=status.lastDrop?'  /  '+status.lastDrop.toUpperCase():''
+   txt('RECONNECTS  '+(status.reconnects||0)+reason+'     DELAYS  '+(status.delays||0),636,height-24,12,gold,'right')
+ }
  ctx.restore()
 }
 function display(p,vp){
@@ -872,7 +875,7 @@ function display(p,vp){
  const finishing=lastHit?.kill&&clock-confirmation.at<.52
  const watching=watchDeath(p)
  const status=net?.status()
- const pingLabel=(status?.rtt!=null?' '+status.rtt+' ms RTT.':'')+(status?.reconnects?' '+status.reconnects+' reconnects.':'')
+ const pingLabel=(status?.rtt!=null?' '+status.rtt+' ms RTT.':'')+(status?.reconnects?' '+status.reconnects+' reconnects.':'')+(status?.delays?' '+status.delays+' delays.':'')
  const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+state.players.map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+p.hp+' health. '+Wild.name(p.weapon,p.mod)+(p.ammo>=0?', '+p.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+state.players[1].hp:'')+(watching?' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
  if(label+pingLabel!==lastLabel){lastLabel=label+pingLabel;hud.setAttribute('aria-label',lastLabel)}
  ctx.clearRect(0,0,w,h)
@@ -997,6 +1000,7 @@ function display(p,vp){
    const ping=status.rtt==null?'':('   '+Math.round(status.rtt)+' MS')
    txt('ROOM '+code+'   '+status.humans+'/4 PLAYERS'+ping,24,showStats?54:31,13,cream,'left')
    if(status.phase==='reconnecting')txt('RECONNECTING…',X,Y-80,19,gold)
+   else if(status.delayed)txt('INPUT DELAY',X,Y-80,16,gold)
  }
  if(state.teams)txt(faction(me)+'   /   2V2',24,showStats?78:56,15,teams[me],'left')
  if(watching){
@@ -1067,8 +1071,9 @@ function lobbyScreen(){
    txt(state.names[i]||humanName(i),X-154,y,17,cream,'left')
    txt((i===me?'YOU   ':'')+(state.host===i?'HOST':human?'ONLINE':'BOT'),X+247,y,14,human?gold:'#93a6b3','right')
  })
+ const link=net.status()
  const waiting=state.phase==='lobby'
- txt(waiting?host?'ENTER   /   START MATCH':'WAITING FOR HOST':'STARTING IN  '+Math.ceil(state.time),X,Y+155,27,gold,'center','impact')
+ txt(link.phase==='reconnecting'?'RECONNECTING…':link.delayed?'NETWORK DELAY':waiting?host?'ENTER   /   START MATCH':'WAITING FOR HOST':'STARTING IN  '+Math.ceil(state.time),X,Y+155,27,gold,'center','impact')
  txt(noticeTime>0?notice.toUpperCase():'I   INVITE      TAB   SCORE      P   MENU',X,Y+205,14,cream)
  scoreboard(X*2,Y*2)
  ctx.restore()

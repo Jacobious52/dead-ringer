@@ -331,7 +331,7 @@ test('Tab shows human pings, scores and reconnects only while held',()=>{
  s.players[1].kills=9
  host.receive(s,[],0,[0,1],true)
  press('Tab');run(2)
- for(const value of ['SCOREBOARD','ACE  (YOU)','RIVAL','27 ms','43 ms','BOT','WINS','KILLS',9,'DEATHS','RECONNECTS  1  /  STREAM CLOSED'])
+ for(const value of ['SCOREBOARD','ACE  (YOU)','RIVAL','27 ms','43 ms','BOT','WINS','KILLS',9,'DEATHS','RECONNECTS  1  /  STREAM CLOSED     DELAYS  0'])
    assert.ok(labels.includes(value),value)
  labels.length=0;press('Tab','keyup');run(2)
  assert.ok(!labels.includes('SCOREBOARD'))

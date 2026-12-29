@@ -328,3 +328,47 @@ test('one stale failed input does not tear down a healthy server stream',async t
  assert.equal(client.status().phase,'live')
  assert.equal(client.status().reconnects,0)
 })
+test('timed-out lobby ping and start keep the stream and retry the start on the same seat',async t=>{
+ let stream,now=100,opens=0,closed=0
+ const timeouts=new Map(),sent=[]
+ class Source{constructor(){stream=this;opens++}close(){closed++}}
+ const post=(_,opts)=>{
+   sent.push(JSON.parse(opts.body))
+   if(sent.length>2)return Promise.resolve({ok:true})
+   return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(Error('timeout'))))
+ }
+ const {Online,Sim}=new Function('EventSource','fetch','performance','setTimeout','clearTimeout',src+'\nreturn {Online,Sim}')(
+   Source,post,{now:()=>now},(fn,ms)=>{timeouts.set(ms,fn);return ms},ms=>timeouts.delete(ms))
+ const client=Online.connect(()=>{},assert.fail,'TIME',{lobby:1})
+ t.after(()=>client.close())
+ const state=Object.assign(Sim.create(4),{phase:'lobby',host:0})
+ const deliver=()=>stream.onmessage({data:JSON.stringify({state,id:0,events:[],humans:[0],ack:-1,epoch:1,tick:3})})
+ const flush=()=>new Promise(resolve=>setImmediate(resolve))
+ deliver();client.tick({});assert.ok(sent[0].ping)
+ now+=4000;deliver();timeouts.get(4000)();await flush()
+ assert.equal(client.status().reconnects,0)
+ client.begin();assert.ok(sent[1].begin)
+ now+=1800;deliver();timeouts.get(1800)();await flush()
+ assert.ok(client.status().delayed)
+ now+=400;client.tick({});await flush()
+ assert.ok(sent[2].begin)
+ assert.equal(client.status().delayed,false)
+ state.phase='countdown';deliver();now+=3000;client.tick({})
+ assert.equal(sent.filter(c=>c.begin).length,2)
+ assert.equal(closed,0)
+ assert.equal(opens,1)
+ assert.equal(client.status().phase,'live')
+})
+test('a stale open stream never shifts a reconnecting player to a different team',t=>{
+ const {send}=harness(t)
+ const old=send('/events?room=SEATS&mode=teams')
+ const peer=send('/events?room=SEATS')
+ const retry=()=>send('/events?room=SEATS&seat=0')
+ assert.equal(retry().packet.error,'Seat pending')
+ old.close()
+ const next=retry()
+ assert.equal(next.packet.id,0)
+ assert.deepEqual(next.packet.humans,[1,0])
+ assert.notEqual(old.packet.token,next.packet.token)
+ peer.close();next.close()
+})
