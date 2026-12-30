@@ -18,7 +18,7 @@ test('map snapshots identify the first active collider under the crosshair',()=>
 })
 
 test('each arena has four unobstructed openings, accessible pads and a complete finite mesh',()=>{
-  assert.equal(Arena.maps.length,26)
+  assert.equal(Arena.maps.length,32)
   const layouts=new Set()
   for(const [map,world] of Arena.maps.entries()){
     const s=Sim.create(4,{map})
@@ -42,7 +42,7 @@ test('each arena has four unobstructed openings, accessible pads and a complete 
       assert.ok(Math.hypot(spawn.x-p.x,spawn.z-p.z)>7.8)
     }
   }
-  assert.equal(layouts.size,26)
+  assert.equal(layouts.size,32)
 })
 
 test('Afterburn launch pads carry fighters onto upper decks',()=>{
@@ -201,7 +201,7 @@ test('each new arena has a working local mechanic and a safe first weapon',()=>{
     assert.equal(w.pickups.filter(p=>p.type==='pistol').length,4)
     for(const h of w.hazards){
       assert.ok(w.spawns.every(s=>Math.hypot(h.x-s.x,h.z-s.z)>h.r+7))
-      const s=Sim.create(2,{map}),p=s.players[0]
+      const s=Sim.create(2,{map,props:true}),p=s.players[0]
       Object.assign(p,{x:h.x,y:h.y,z:h.z})
       if(h.type==='ice')p.vx=8
       const actions=Sim.step(s,[{}])
@@ -216,6 +216,8 @@ test('each new arena has a working local mechanic and a safe first weapon',()=>{
       }
       case 'jump':case 'stream':assert.ok(!p.ground&&p.vy>2);break
       case 'boost':assert.ok(actions.some(e=>e.travel==='boost')&&p.vz*h.dz>20);break
+      case 'petals':assert.ok(p.stealth>3);break
+      case 'toast':assert.ok(!p.ground&&p.vy>17);break
       case 'ice':assert.ok(p.vx>7.8);break
       case 'lava':assert.ok(p.hp<100);break
       default:assert.fail(w.name)

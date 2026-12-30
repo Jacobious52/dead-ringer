@@ -234,7 +234,7 @@ test('HTTPS lobbies isolate rules, transfer host and start together with mixed t
  assert.equal(b.packet.state.gear.length,2) // Last Train's themed gear
  assert.equal(c.packet.state.map,18)
  assert.equal(c.packet.state.loot,'melee')
- assert.equal(c.packet.state.pickups.length,9)
+ assert.equal(c.packet.state.pickups.length,13)
  assert.equal(b.packet.state.loot,'wild')
  assert.equal(c.packet.state.teams,false)
  assert.deepEqual(a.packet.state.players.map(p=>p.team),[0,1,0,1])
@@ -251,7 +251,7 @@ test('HTTPS lobbies isolate rules, transfer host and start together with mixed t
  assert.equal(b.packet.state.map,1)
  assert.equal(c.packet.state.map,18)
  assert.equal(c.packet.state.loot,'melee')
- assert.equal(c.packet.state.pickups.length+c.packet.state.restock.length,9)
+ assert.equal(c.packet.state.pickups.length+c.packet.state.restock.length,13)
  assert.equal(b.packet.state.loot,'wild')
  for(const p of b.packet.state.players)assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.z))
 })
@@ -276,6 +276,26 @@ test('a host and guest share a bottomless tour, its gear and the result of walki
    assert.equal(c.state.players[host.id].deaths,1)
    assert.equal(c.events.filter(e=>e.type==='death'&&e.weapon==='void').length,1)
  }
+})
+test('the new tour and dealt pads reach both peers but the unrevealed weapon queue stays on the host',async t=>{
+ const {add,play}=harness(t)
+ const host=await add('AFTER',{lobby:1,skill:'off',map:'rotate.26.27.28.29.30.31',loot:'all',grunts:'on',name:'HOST'})
+ const guest=await add('AFTER',{lobby:1,name:'GUEST'})
+ await play(6,()=>({}))
+ host.net.begin()
+ await play(165,()=>({}))
+ for(const c of [host,guest]){
+   assert.deepEqual(c.state.route,[26,27,28,29,30,31])
+   assert.equal(c.state.map,26)
+   assert.equal(c.state.phase,'live')
+   assert.equal(c.state.loot,'all')
+   assert.equal(Object.hasOwn(c.state,'armory'),false)
+   assert.ok(c.state.grunts.length>0)
+   assert.ok(c.state.pickups.length>=9)
+   assert.equal(new Set(c.state.pickups.map(p=>p.type)).size,c.state.pickups.length)
+ }
+ assert.deepEqual(guest.state.pickups,host.state.pickups)
+ assert.deepEqual(guest.state.integrity,host.state.integrity)
 })
 test('the lobby host edits the room rules in place and guests keep their seats',t=>{
  const {send,lobby}=harness(t)
@@ -555,7 +575,7 @@ test('an online shuffle is owned by the host, independent of the arsenal and sha
  assert.ok(a.state.shuffle&&b.state.rotate)
  assert.equal(a.state.loot,'classic')
  assert.deepEqual(a.state.route,b.state.route)
- assert.equal(new Set(a.state.route).size,26)
+ assert.equal(new Set(a.state.route).size,32)
  assert.equal(b.state.map,a.state.route[0])
 })
 

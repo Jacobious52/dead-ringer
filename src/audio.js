@@ -247,6 +247,66 @@ const SFX=(()=>{
         air(0,.37,.46,1400,7800,.044)
         ring(.02,.54,.69,68,1050,.12,.079);ring(.16,.39,.74,1042,57,.088)
         break
+      case 'coin':
+        level=.59;pressure(0,.85,.74);bolt(.066,.41,1.37);metal(.17,.27,2040,.24)
+        break
+      case 'flip':
+        level=.52;metal(0,1,2091,.59);metal(.06,.42,3156,.41);air(0,.23,.2,871,5840,.023)
+        break
+      case 'balloon':
+        level=.53;thud(0,.45);ring(.008,.26,.7,205,1010,.054);air(0,.31,.41,1340,7000,.06)
+        break
+      case 'pop':
+        level=.63;air(0,.083,.89,132,9400);ring(0,.096,.97,1507,82,.012);thud(.013,.54)
+        break
+      case 'trident':
+        level=.51;metal(0,.54,1107,.41);air(.01,.33,.59,490,4030,.087)
+        for(let j=0;j<5;j++)ring(.11+j*.016,.12,.29,random(331,620),random(861,1593),.043)
+        break
+      case 'pearl':
+        level=.53;wet=.51;air(0,.36,.37,662,4100,.042)
+        ring(0,.51,.67,409,115,.14);ring(.047,.39,.36,533,1627,.078,.07)
+        break
+      case 'fan':
+        level=.51;air(0,.21,.63,430,4360,.032)
+        for(let j=0;j<7;j++)bolt(j*.012,.26,1.63+.12*j)
+        break
+      case 'star':
+        level=.48;metal(0,.59,1930,.32)
+        for(let i=0;i<5;i++)air(.049*i,.081,.56-.055*i,570,5210,.023)
+        break
+      case 'catch':
+        level=.37;thud(0,.44);metal(.014,.52,1693,.18)
+        break
+      case 'pan':
+        level=.57;air(0,.202,.35,217,1800,.045);metal(.105,.97,587,.55);metal(.108,.32,763,.37)
+        break
+      case 'hive':
+        level=.42;bolt(0,.32,1.6);air(.019,.39,.24,170,1900,.067)
+        for(const h of [173,185,368,549,738])ring(.009,.47,.24,h*1.34,h,.068,.044)
+        break
+      case 'drill':
+        level=.43;air(0,.2,.39,147,2200);ring(0,.23,.53,191,681,.048)
+        for(let i=0;i<7;i++)metal(i*.019,.41,random(563,729),.06)
+        break
+      case 'duo':
+        level=.53;pressure(0,.77,.65);bolt(.042,.63,1.76)
+        break
+      case 'volley':
+        level=.61
+        for(let j=0;j<6;j++){pressure(.024*j,.41,.61);bolt(.024*j,.28,1.4+.12*(j%2))}
+        break
+      case 'rod':
+        level=.49;wet=.5;air(0,.5,.47,201,3500,.17);ring(.007,.47,.46,169,1190,.153,.12)
+        break
+      case 'thunder':
+        level=.76;wet=.52
+        air(0,.092,.8,672,9000);pressure(.009,.74,1.47);air(.08,1.03,.58,49,319,.18)
+        break
+      case 'prism':
+        level=.49;metal(0,.27,2189,.27)
+        for(let j=-1;j<=1;j++)ring(.003,.27,.33,2187+j*181,220+j*24,.035)
+        break
       case 'bass':
         level=.86;wet=.31
         air(0,.12,.38,110,2590);ring(0,.72,1.24,220,43,.053)
@@ -813,6 +873,7 @@ const SFX=(()=>{
     else if(kind==='jump'&&opts.playerKick!=null)key='kick'
     else if(kind==='deploy')key=({orbit:'portal',chrono:'crystal',spring:'draw',tar:'land'})[w]||'fissure'
     else if(kind==='jump'&&opts.travel)key=({portal:'portal',boost:'dash',stream:'jet'})[opts.travel]||'jump'
+    else if(kind==='flare')key=({balloon:'pop',coin:'flip',rod:'thunder',star:'metal',fan:'dash',trident:'stepWater',pearl:'crystal'})[w]||'spark'
     else if(kind==='impact'&&w==='disc')key='metal'
     else if(kind==='magic'&&w==='tome'&&opts.mod==='frost')key='crystal'
     else if(kind==='magic')key=({storm:'spark',arc:'spark',blink:'portal',warp:'portal',void:'portal',
@@ -825,11 +886,14 @@ const SFX=(()=>{
     else if(kind==='confirm')key=opts.kill?opts.headshot?'finishHead':'finish':opts.headshot?'critical':'tag'
     else if(kind==='shoot'){
       if(w==='sword')key=opts.heavy?'windHeavy':'windup'
+      else if(w==='coin'&&opts.alt)key='flip'
+      else if(w==='duo'&&opts.alt)key='volley'
       else if(w==='fists')key='punch'
       else if(w==='tome'&&opts.alt)key='nova'
       else if(w==='gravity'&&opts.alt)key='pull'
       else key=w
-    }else if(kind==='slash'&&w==='axe')key='chop'
+    }else if(kind==='guard'&&w==='pan')key='pan'
+    else if(kind==='slash'&&w==='axe')key='chop'
     else if(kind==='slash'&&opts.heavy)key='cleave'
     else if(kind==='guard'&&opts.clash)key='clash'
     else if(kind==='hit'||kind==='hurt'){

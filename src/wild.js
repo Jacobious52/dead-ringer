@@ -37,6 +37,18 @@ const Wild=(()=>{
  }
  function event(e,pan=0,distance=0){
    const local=e.id===me,point=[e.x,e.y,e.z],tint=color(e.weapon,e.mod)
+   if(e.type==='catch'){
+     burst(point,5,tint,2)
+     return
+   }
+   if(e.type==='flare'){
+     const strike=e.weapon==='rod',pop=e.weapon==='balloon'
+     if(strike&&distance<7)shake=.036
+     if(particles.length<140)burst(point,strike||pop?21:10,tint,strike?11:6)
+     if(pop)for(const c of ['#ffcb42','#6affec'])burst(point,6,c,7)
+     spells.push({point,end:point,area:true,tint,mod:'flare',radius:e.radius,at:clock,life:strike?.42:.27})
+     return
+   }
    if(e.type==='wave'){
      if(local){shock=e.radial?7:4;shake=.028}
      spells.push({point,end:[e.tx,e.ty,e.tz],area:e.radial,tint,mod:'wave',radius:e.reach,at:clock,life:.36})
@@ -562,11 +574,52 @@ const Wild=(()=>{
      }
    }
  }
+ // Hide, armour, eyes and horn tips borrow the arena's accent colours.
+ // Keep a dark outline around the face on both light and dark backdrops.
+ // Only the client needs these. Selecting a preview must never recolour a match.
+ const gruntSkins=[
+   ['#d45424','#512639','#ffac2e','#ffe3a1'], // Bell Foundry
+   ['#3685ae','#0f2947','#ffcb38','#caf5ff'], // Last Train
+   ['#47a77b','#263445','#ffce42','#ffebac'], // Crownfall
+   ['#e33f35','#33334d','#ffcc39','#ffd6af'], // Afterburn
+   ['#63cbeb','#223673','#ff9d41','#e0fbff'], // Frostline
+   ['#e83b91','#422069','#53faff','#fcc2ed'], // Night Market
+   ['#0f9a99','#222653','#d9ff6b','#91ffff'], // Sunken Choir
+   ['#d55039','#4f2546','#62eeff','#ffe6aa'], // Switchback
+   ['#8251df','#211647','#59fff5','#ff9fd7'], // Parallax
+   ['#e9b246','#663447','#61ffff','#fff6d1'], // Sky Temple
+   ['#ca822a','#113c48','#56ffe0','#fff4b1'], // Tomb of the Sun
+   ['#5ec897','#301c4a','#cbff6d','#e1f6d7'], // Hollow House
+   ['#a9c6e9','#11284e','#33eafa','#ff8659'], // Starliner
+   ['#f57682','#671e50','#68ffcb','#fff0d3'], // Open Wide
+   ['#27a990','#203556','#bdff4f','#d4f6ff'], // Cold Storage
+   ['#bd2724','#231c36','#ffcd25','#ff9642'], // Inferno
+   ['#b77843','#51212d','#ffcb51','#ffefca'], // The Pit
+   ['#a044d7','#271354','#ff6dbc','#ffe188'], // Hexspire
+   ['#8aa433','#20363b','#faff63','#ffe9a3'], // Mirewood
+   ['#438987','#23283a','#ff8645','#aafff6'], // The Press
+   ['#efe4c8','#282341','#ffae2c','#6ceaff'], // Etcher's Staircase
+   ['#ea6570','#6c2745','#48fff1','#ffe099'], // Sugar Badlands
+   ['#77bbdf','#782238','#ffcb3e','#f4feff'], // Powder Keg
+   ['#9cc934','#5d302d','#fff15b','#fff8d8'], // Bird's Nest
+   ['#ee6942','#313756','#8aefff','#ecf3ff'], // Knife Edge
+   ['#50dad8','#571979','#ff55ae','#ffe4fe'], // Spin Cycle
+   ['#fc3b76','#31125e','#ffef44','#5afff1'], // Tilt City
+   ['#368be3','#13274b','#49ffcc','#fb955f'], // Pressure Dome
+   ['#ee7098','#51183e','#ffd049','#fff2da'], // Petal Shrine
+   ['#ffb629','#8b3726','#87ffce','#fff8d2'], // Sunny Side Up
+   ['#bc6a38','#26323f','#ffcf32','#ffe39e'], // Gold Rush
+   ['#7164ed','#191c46','#71fbff','#ffc753']  // Thunderhead
+ ].map(([hide,shell,hot,bone])=>{
+   const dim=c=>c.replace(/[0-9a-f]{2}/g,x=>Math.round(parseInt(x,16)*.65).toString(16).padStart(2,'0'))
+   return {hide,shell,hot,bone,shade:dim(hide),fallen:{hide:dim(hide),shell:dim(shell),hot:dim(shell),bone:dim(bone)}}
+ })
+ const gruntSkin=map=>gruntSkins[map]||gruntSkins[0]
  // The same articulated mesh covers the live stance and the ragdoll.
  // Its rigid pieces have independent pivots, so severed joints fly freely.
  function impMesh(g,pose,skin,orient){
-   const {hot,hide,shell,owned,wind}=skin,bone='#ffd498',joint='#27192d'
-   const key=hot+hide+owned
+   const {hot,hide,shell,owned,wind,bone}=skin,joint='#1a1429'
+   const key=hot+hide+shell+bone+Number(!!owned)+Number(!!wind)
    const {head,chest,pelvis,limbs}=pose
    const right=sub(limbs[1].shoulder,limbs[0].shoulder),up=sub(chest,pelvis)
    function piece(name,origin,axis,make){
@@ -624,14 +677,15 @@ const Wild=(()=>{
        shoulder:pos(arm.shoulder),elbow:pos(arm.elbow),hand:pos(arm.hand)}
    })
    impMesh(g,{limbs,head:pos(body.head),chest:pos(body.chest),pelvis:pos(body.pelvis),
-     helmetOff:body.helmetOff},{hide:'#8e3822',shell:'#3e2335',hot:'#59302e'},orient)
+     helmetOff:body.helmetOff},gruntSkin(body.map??state.map).fallen,orient)
  }
  function grunt(g,q,flash){
+   Models.marks(g,q,clock)
    const wind=q.wind>0,owned=q.owner!=null
-   const hide=flash?'#fff5d5':'#cf4921',shell=flash?'#fffdf2':'#492237'
-   const hot=wind?'#fff692':owned?'#67ffd5':'#ff9627',pose=Sim.gruntPose(q)
+   const skin=gruntSkin(state.map),hide=flash?'#fff5d5':skin.hide,shell=flash?'#fffdf2':skin.shell
+   const hot=wind?'#fff692':owned?'#67ffd5':skin.hot,pose=Sim.gruntPose(q)
    g.group([q.x,q.y,q.z],q.yaw,0,0,Sim.gruntScale,()=>{
-     impMesh(g,pose,{wind,owned,hide,shell,hot})
+     impMesh(g,pose,{wind,owned,hide,shell,hot,bone:skin.bone})
      if(owned){
        const ring=i=>[.248*sin(i*PI/5),pose.head[1]+.533+.026*sin(clock*5),.248*cos(i*PI/5)+pose.head[2]]
        for(let i=0;i<10;i++)g.bar(ring(i),ring(i+1),.031,.034,'#67ffd5',4)
@@ -646,6 +700,7 @@ const Wild=(()=>{
      }else if(q.death&&fall){
        if(fall[q.id]?.deathAt!==q.death.at){
          const body=Ragdoll.create(q,q.death.impulse,breakup)
+         body.map=state.map
          Ragdoll.step(body,Math.min(2,Math.max(0,state.elapsed-q.death.at)))
          fall[q.id]={body,at:clock,deathAt:q.death.at}
        }
@@ -791,6 +846,12 @@ const Wild=(()=>{
    if(typeof Arena!=='undefined'&&Arena.inFlood?.(state,p))status('WET  /  CONDUCTIVE',null,'#75fff4','TAR')
    const attached=state.fields?.find(b=>b.weapon==='crossbow'&&b.target===p.id)
    if(attached)status('BOLT ATTACHED',attached.life/.75,'#ff815a','FUSE')
+   const strike=state.strikes?.find(b=>b.id!==p.id&&hypot(p.x-b.x,p.y-b.y,p.z-b.z)<b.r&&
+     !(state.teams&&state.players[b.id]?.team===p.team))
+   if(strike)status('LIGHTNING',strike.life/(strike.burst?.31:.72),'#e7afff','DYNAMO')
+   if(p.inflated)status('LIFT   ×'+p.balloons,p.inflated/2.7,Models.tones.balloon,'ORBIT')
+   if(p.honey)status('HONEY MARK',p.honey/3.6,Models.tones.hive,'TAR')
+   if(p.fanned&&!p.ground&&p.weapon==='fan')status('GLIDE',null,Models.tones.fan,'ORBIT')
    if(p.stun>0)status('STUNNED',p.stun/.68,'#ffe58b','STUN')
    if(p.cookUntil>state.elapsed)status('HEAT   ×'+p.cooked,(p.cookUntil-state.elapsed)/1.6,'#cbff38','HEAT')
    if(p.zeroG)status(hints?'SHOOT TO MOVE':'ZERO GRAVITY',null,'#79ecff','ORBIT')
@@ -802,5 +863,5 @@ const Wild=(()=>{
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
    if(p.burn>0)status('BURNING',p.burn/2,'#ff7b47')
  }
- return {shieldView,event,encounters,fallenGrunt,draw,indicators,hud,gear,ability,guide,glass,rangeMod,reset,name,color}
+ return {shieldView,event,encounters,fallenGrunt,gruntSkin,draw,indicators,hud,gear,ability,guide,glass,rangeMod,reset,name,color}
 })()

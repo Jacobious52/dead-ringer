@@ -128,7 +128,7 @@ test('grunts navigate around cover, sharing no player inputs or seats',()=>{
   assert.ok(s.grunts.every(g=>g.weapon==='fists'&&g.hp===25))
 })
 test('grunt windup, possession, medkits and cooldown pads render finite geometry',()=>{
-  const renderer=['render','wild'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
+  const renderer=['render','models','wild'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
   function mesh(s,view){
     const g=new Function('Sim','state','view',`
       const {abs,PI,sin,cos}=Math,clock=1
@@ -142,6 +142,7 @@ test('grunt windup, possession, medkits and cooldown pads render finite geometry
   }
   const s=Sim.create(3,{grunts:true})
   s.grunts[0].owner=0;s.grunts[1].wind=.13;s.grunts[2].cd=2.1
+  Object.assign(s.grunts[1],{honey:1,inflated:.8,balloons:2})
   const all=mesh(s,s.players[0])
   assert.ok(all>mesh(s,s.grunts[0]))
   const off=Sim.create(3,{grunts:false})
@@ -163,7 +164,7 @@ test('smaller grunts dodge high shots and the rendered head, chest and limbs rec
   }
 })
 test('a grunt falls from its animated pose, releases struck limbs, and clears the body on respawn',()=>{
-  const renderer=['render','ragdoll','wild'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
+  const renderer=['render','models','ragdoll','wild'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
   const draw=new Function('Sim','Arena','state','fall','dt','breakup',`
     const {abs,PI,sin,cos}=Math,clock=1
     ${renderer}
@@ -209,4 +210,42 @@ test('possessed claws respond immediately, alternate, and recover while running'
  run(s,7,[{},{...cmd,strafe:1}])
  assert.ok(Math.abs(g.x-x)>.1)
  assert.equal(Sim.gruntPose(g).limbs[0].hand[2]>Sim.gruntPose(g).limbs[1].hand[2],true)
+})
+
+test('each map colours live and fallen grunts, with consistent attack, possession and hit cues',()=>{
+  const renderer=['render','models','ragdoll','wild'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;')
+  const render=new Function('Sim','Arena',`
+    const {abs,PI,sin,cos}=Math,clock=1
+    let state
+    ${renderer}
+    return (s,flash=false)=>{
+      state=s
+      const mesh=new Graphics.Mesh(),blink=[]
+      if(flash)blink[s.grunts[0].id]=2
+      Wild.encounters(mesh,s.players[0],blink,[])
+      return [Wild.gruntSkin(s.map),mesh.packed()]
+    }
+  `)(Sim,Arena)
+  const names=new Set()
+  for(const [map,m] of Arena.maps.entries()){
+    const s=Sim.create(2,{map,grunts:true}),q=s.grunts[0]
+    s.grunts=[q]
+    function palette(flash=false){
+      const [skin,data]=render(s,flash),colours=new Set()
+      for(let i=6;i<data.length;i+=10)
+        colours.add('#'+[0,1,2].map(k=>Math.round(255*data[i+k]).toString(16).padStart(2,'0')).join(''))
+      return {skin,has:(...cs)=>cs.forEach(c=>assert.ok(colours.has(c),m.name+' '+c))}
+    }
+    const {skin,has}=palette()
+    names.add(skin.hide+skin.shell)
+    has(skin.hide,skin.shell,skin.bone,skin.hot)
+    q.owner=0
+    palette().has(skin.hide,skin.shell,'#67ffd5')
+    q.wind=.1
+    palette().has('#fff692','#67ffd5',skin.bone)
+    palette(true).has('#fff5d5','#fffdf2',skin.bone)
+    q.hp=0;q.death={zone:'body',impulse:{x:0,y:2,z:4},at:0}
+    palette().has(skin.fallen.hide,skin.fallen.shell,skin.fallen.bone)
+  }
+  assert.equal(names.size,Arena.maps.length)
 })

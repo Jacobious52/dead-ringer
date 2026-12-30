@@ -295,10 +295,17 @@ const Bots = (() => {
     b.clear=!!foe && nav.clear(p,foe.x-p.x,foe.z-p.z);
   }
 
-  const spacing = {bass:8,whip:6.1,rapier:3,guitar:2.5,rings:1.8,camera:12,flail:3.6,hammer:3.1,fish:1.7,elephant:15,crossbow:13,blower:6,microwave:10,minigun:11,scroll:9,bloom:16,wand:10,staff:14,fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
+  const spacing = {coin:12,balloon:8,trident:3.9,pearl:13,fan:2.6,star:11,pan:2.2,hive:12,drill:2,duo:7,rod:9,prism:11,
+    bass:8,whip:6.1,rapier:3,guitar:2.5,rings:1.8,camera:12,flail:3.6,hammer:3.1,fish:1.7,elephant:15,crossbow:13,blower:6,microwave:10,minigun:11,scroll:9,bloom:16,wand:10,staff:14,fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
   function suitability(weapon,range,foe,favorite) {
     const preferred=weapon===favorite;
     switch(weapon){
+      case 'trident': return range<5?10:range<16?6:2;
+      case 'drill': case 'pan': case 'fan': return range<Sim.stats[weapon].range?10:range<7?6:2;
+      case 'prism': case 'coin': return range>5?8:6;
+      case 'hive': case 'balloon': return range<22?8:3;
+      case 'duo': return range<12?9:range<22?6:4;
+      case 'star': case 'pearl': case 'rod': return range<18?8:range<27?6:2;
       case 'whip': case 'rapier': case 'guitar': case 'rings': case 'bass': case 'camera':
       case 'fish': case 'flail': case 'hammer': return range<Sim.stats[weapon].range?10:2;
       case 'elephant': case 'crossbow': return range>9?9:6;
@@ -327,18 +334,19 @@ const Bots = (() => {
       default: return 0;
     }
   }
-  function duel(b,p,q,d,out,turn) {
+  function duel(b,p,q,d,out,turn,s) {
     const w=p.weapon, skill=b.skill;
     const close = Sim.stats[w].blade || w==='fists';
     const ready = b.attackTime<=0 && (close || (!b.cover && b.peek<=0 && !p.slide));
     // Track a little behind a moving target, compensate for rocket flight time.
-    const lead = Sim.stats[w].speed?Math.min(d/Sim.stats[w].speed,.8)*skill.lead : close ? 0 : -skill.lag;
-    const dx=q.x-p.x+q.vx*lead,dz=q.z-p.z+q.vz*lead;
+    const coin=w==='coin'&&s.coins?.find(r=>r.id===p.id&&Sim.visible(eye(p),r));
+    const lead = w==='rod'?.49*skill.lead:w==='hive'?0:Sim.stats[w].speed?Math.min(d/Sim.stats[w].speed,.8)*skill.lead : close ? 0 : -skill.lag;
+    const dx=coin?coin.x-p.x:q.x-p.x+q.vx*lead,dz=coin?coin.z-p.z:q.z-p.z+q.vz*lead;
     // Skilled rivals occasionally line up a helmet shot. They still miss due
     // to turn limits, tracking lag and aim error, just as for a body shot.
     const helmet=['pistol','knife','rifle','sniper'].includes(w)&&skill.lead>.8&&d<11&&b.sign>0;
     const height=helmet?(q.slide?1.3:1.62)*(q.scale||1):q.eye*(w==='rocket'&&d>5?.19:.72);
-    const dy=q.y+height-p.y-p.eye-clamp(q.vy*skill.lag,.6);
+    const dy=coin?coin.y-p.y-p.eye:q.y+height-p.y-p.eye-clamp(q.vy*skill.lag,.6);
     const precision=w==='sniper'?.32:w==='rifle'?.67:1;
     const yaw = Math.atan2(dx,dz)+b.yawError*precision;
     const pitch = Math.atan2(dy,hypot(dx,dz))+b.pitchError*precision+
@@ -354,6 +362,24 @@ const Bots = (() => {
     if (w==='sword' && d>3.3 && d<12 && b.sign>0 && q.weapon!=='fists') out.alt=true;
     out.aim=skill.lead>.5&&d>6&&lined&&!b.cover&&Sim.stats[w].ads===true && w!=='rocket';
     if(w==='minigun')out.alt=true;
+    // Commit to the second half of a combo while its target is still live.
+    if(w==='balloon'&&q.inflator===p.id&&q.inflated&&p.cd<=0&&
+        (q.balloons>1||q.inflated<1.55||q.hp<36||!p.ammo)){
+      out.swap=false;out.alt=true;return;
+    }
+    if(w==='star'||w==='pearl'){
+      const r=s.rockets.find(r=>r.weapon===w&&r.id===p.id&&!r.inbound);
+      if(r&&p.cd<=Sim.stats[w].cd-.12){
+        const recall=w==='star'&&(r.cuts&(1<<q.id));
+        const blink=w==='pearl'&&d>12&&distance(r,q)<6&&b.sign>0&&
+          r.y>0&&Arena.maps[s.map].voidY==null&&skill.lead>.5;
+        if(recall||blink){out.swap=false;out.alt=true;return;}
+      }
+    }
+    if(w==='pan'&&lined&&b.sign>0&&!p.counter&&!q.swing&&d>3.1&&d<15&&q.cd<.19&&
+       Sim.stats[q.weapon]?.zones&&Math.abs(wrap(q.yaw-yaw-Math.PI))<.38){
+      out.alt=true;return;
+    }
     if(Sim.stats[w].blade&&!Sim.stats[w].special&&lined&&d<3.6&&skill.lead>.5&&b.sign>0&&!p.counter&&
        q.swing&&!q.swing.blocked&&q.swing.t>=skill.lag&&q.swing.t<q.swing.windup+q.swing.active){
       out.alt=true;
@@ -361,16 +387,23 @@ const Bots = (() => {
     }
     if (!ready || !lined || p.cd>0 || out.swap) return;
     if ((w==='rocket'||w==='mortar'||w==='bomb'||w==='flask') && d<4.8) return;
-    const range = w==='whip'?8:w==='hammer'?7.6:w==='flail'?4.7:w==='flask'||w==='orbit'?17:w==='bomb'?20:w==='axe'?4.2:w==='sniper'?75:close ? (w==='fists'?2:3.28) : (w==='gravity'?14.9:w==='shotgun'?14:50);
+    const power=(w==='trident'&&d>4.65&&d<17)||
+      ((w==='fan'&&d>3&&d<4.8&&p.ground||w==='drill'&&d>2.55&&d<8.5)&&
+       Arena.maps[s.map].voidY==null&&b.clear);
+    if(power){out.alt=true;b.attackTime=.37;return;}
+    const range = w==='trident'?4.65:w==='pan'||w==='drill'?Sim.stats[w].range:w==='whip'?8:w==='hammer'?7.6:w==='flail'?4.7:w==='flask'||w==='orbit'?17:w==='bomb'?20:w==='axe'?4.2:w==='sniper'?75:close ? (w==='fists'?2:3.28) : (w==='gravity'?14.9:w==='shotgun'?14:50);
     if (d>Math.min(range,w==='hammer'?8:Sim.stats[w].range+1)) return;
     b.burst++;
-    if ((w==='bass'&&d<4)||(w==='guitar'&&p.amp)||(w==='camera'&&p.photo?.id===q.id)||
+    if ((w==='coin'&&!coin&&d>6&&d<21&&p.ammo>1&&b.burst%3===1)||
+        (w==='hive'&&p.ammo>=3&&q.keeper===p.id&&q.honey)||(w==='duo'&&d<6&&p.ammo>=3)||
+        (w==='rod'&&d<4.7)||(w==='prism'&&d<4.9)||
+        (w==='bass'&&d<4)||(w==='guitar'&&p.amp)||(w==='camera'&&p.photo?.id===q.id)||
         (w==='whip'&&d>6&&b.sign>0)||(w==='rings'&&b.burst%4===0)||(w==='staff'&&q.frost>0)||(w==='microwave'&&q.cooked>4)||(w==='storm'&&d<5)||(w==='mortar'&&d>10&&d<13)||(w==='tome' && d<4.7)||(w==='axe' && (d>3 || b.burst%3===0))||
         ((w==='knife'||w==='disc') && d<6 && p.ammo>=3)||
         (w==='gravity' && d>9 && b.sign>0)) out.alt=true;
     else {out.alt=false; out.fire=true;}
     const rest=skill.rest*(.7+Math.random());
-    b.attackTime=['microwave','minigun','blower'].includes(w)?0:!Sim.stats[w].damage&&canSwap?.21:w==='smg'&&b.burst%6!==0?0:Sim.stats[w].cd+(w==='sword' ? Math.min(.38,rest) : rest);
+    b.attackTime=w==='coin'&&out.alt?.2+skill.lag:['microwave','minigun','blower','drill'].includes(w)?0:!Sim.stats[w].damage&&canSwap?.21:w==='smg'&&b.burst%6!==0?0:Sim.stats[w].cd+(w==='sword' ? Math.min(.38,rest) : rest);
   }
 
   function think(b,s,id,dt=1/60) {
@@ -404,7 +437,7 @@ const Bots = (() => {
     }
     if (!p.bloom && (p.ammo===0 || p.weapon==='fists') && p.backupAmmo!==0 && p.backup!=='fists') out.swap=true;
     if (q && q.hp>0 && !q.stealth && Sim.visible(eye(p),eye(q))) {
-      duel(b,p,q,d,out,turn);
+      duel(b,p,q,d,out,turn,s);
       // Circle strafe in lanes, route around walls or up stairs when needed.
       if (!b.gun && !b.cover && !b.flank && (b.clear || (d<14 && ['pistol','rocket','shotgun'].includes(p.weapon)))) {
         const reach=spacing[p.weapon] || 4;
@@ -452,6 +485,20 @@ const Bots = (() => {
       dx=dx/n*.88;
       dz=clamp(dz/n*.24+(lane-p.z)*.55-p.vz*.034-cross/Sim.sprint.base);
       out.jump=false;b.slideTime=0;
+    }
+    if(p.ground&&s.map===31&&s.cycleTime&&p.y<.3){
+      const wave=Arena.pulse(s.cycleTime+.21),gap=hypot(p.x,p.z)-wave;
+      if(wave&&Math.abs(gap)<1.33){out.jump=true;b.slideTime=0;}
+    }
+    // Run out of a telegraphed strike, unless the exit is a pit or wall.
+    if(s.strikes?.length&&b.skill.lead>.5){
+      const storm=s.strikes.find(r=>r.id!==p.id&&(!s.teams||s.players[r.id].team!==p.team)&&
+        Math.abs(p.y-r.y)<r.r&&distance(r,p)<r.r+.52);
+      if(storm){
+        const n=Math.max(.1,distance(storm,p)),x=(p.x-storm.x)/n,z=(p.z-storm.z)/n;
+        if(n>.19&&nav.clear(p,x*3,z*3)){dx=x;dz=z;}
+        else out.jump=true;
+      }
     }
     const len=Math.max(.5,hypot(dx,dz));
     const cos=Math.cos(out.yaw),sin=Math.sin(out.yaw);

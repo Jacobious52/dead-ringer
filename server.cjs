@@ -59,7 +59,7 @@ const ownerOnly=new Set(['jumpHeld','slideHeld','swapHeld','useConsumed','posses
 const round=(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1e4)/1e4:v;
 const visual=(k,v)=>ownerOnly.has(k)?undefined:round(k,v);
 function encodeState(state){
-  const {players,grunts,...rest}=state;
+  const {players,grunts,armory,...rest}=state;
   return {
     // The owner replays inputs from this exact state, so it stays bit-exact.
     full:players.map(p=>JSON.stringify(p)),

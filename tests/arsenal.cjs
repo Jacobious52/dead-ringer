@@ -25,9 +25,11 @@ test('Wild uses distinct level-specific loot and four different offensive starti
     for(const seed of [0,8,0x7fffffff]){
       const s=Sim.create(4,{map,wild:true,seed})
       const guns=[...new Set(s.pickups.map(q=>q.type).filter(type=>Sim.hints[type]))].sort()
-      assert.deepEqual(guns,Sim.arsenal[map].slice().sort())
+      const local=Sim.arsenal[map]
+      assert.ok(local.every(w=>guns.includes(w)),Arena.maps[map].name)
+      assert.ok(guns.length>local.length&&guns.length<=local.length+2,'one or two guests per arena')
       assert.ok(guns.length<Object.keys(Sim.hints).length)
-      unique.add(guns.join())
+      unique.add(local.slice().sort().join())
       for(let i=0;i<36;i++)Sim.step(s,s.players.map(()=>({forward:1})))
       assert.equal(new Set(s.players.map(p=>p.weapon)).size,4)
       for(const p of s.players)assert.ok(Sim.hints[p.weapon]&&Sim.stats[p.weapon].damage>0,Arena.maps[map].name+' '+p.weapon)

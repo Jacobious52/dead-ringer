@@ -1,0 +1,289 @@
+'use strict'
+const {readFileSync}=require('node:fs'),path=require('node:path')
+const test=require('node:test'),assert=require('node:assert/strict')
+const code=['arena','sim','bots','render','looks','models','kit'].map(n=>readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;')
+const {Arena,Sim,Bots,Models,Kit,Graphics}=new Function(code+';return {Arena,Sim,Bots,Models,Kit,Graphics}')()
+const tour=Arena.maps.flatMap((m,i)=>m.features?[i]:[])
+const weapons=tour.flatMap(i=>Arena.maps[i].features)
+const run=(s,n,input={},other={})=>{
+  const e=[]
+  for(let i=0;i<n;i++)e.push(...Sim.step(s,[input,other]))
+  return e
+}
+function duel(w,dist=8,opts={}){
+  const s=Sim.create(2,{wild:true,...opts}),[p,q]=s.players
+  s.pickups=[];s.gear=[]
+  Object.assign(p,{x:0,y:0,z:-11,yaw:0,pitch:0,weapon:w,ammo:Sim.stats[w].ammo})
+  Object.assign(q,{x:0,y:0,z:-11+dist,yaw:Math.PI})
+  return {p,q,s}
+}
+test('the six newest maps deal their twelve features, with every pad and spawn accessible on foot',()=>{
+  assert.equal(tour.length,6);assert.equal(new Set(weapons).size,12)
+  for(const map of tour){
+    const m=Arena.select(map),nav=Bots.navigation()
+    nav.flood(m.spawns[0])
+    for(const q of [...m.pickups,...m.spawns]){
+      assert.ok(Number.isFinite(nav.range(q))&&Math.abs(q.y-nav.height(q))<.31,m.name+' '+JSON.stringify(q))
+    }
+    for(let seed=1;seed<=12;seed++){
+      const s=Sim.create(1,{map,solo:true,loot:'wild',props:true,grunts:seed%2===0,seed})
+      assert.ok(m.features.includes(s.pickups[0].type))
+      for(const type of m.features)assert.ok(s.pickups.some(p=>p.type===type))
+      for(const p of [...s.gear,...s.grunts,...s.packs,...m.props.filter(b=>!b.floor)]){
+        assert.ok(m.boxes.some(b=>b.y<0&&Math.abs(b.x-p.x)<b.w/2&&Math.abs(b.z-p.z)<b.d/2),m.name)
+      }
+    }
+  }
+})
+test('All weapons cycles through the full ordinary deck, including single-map rematches, without adjacent repeats',()=>{
+  const expected=Object.keys(Sim.stats).filter(w=>w!=='fists'&&w!=='bloom')
+  for(const pool of [[0],[13],[26],tour,null]){
+    const opts={loot:'all',rotate:pool?.length!==1,map:pool?.[0]||0,pool,shuffle:pool?.length!==1,seed:431}
+    let s=Sim.create(4,opts),seen=new Set(),prev=[]
+    for(let i=0;i<60;i++){
+      const roll=s.pickups.map(q=>q.type).filter(w=>w!=='bloom')
+      assert.equal(new Set(roll).size,roll.length)
+      assert.ok(!roll.some(w=>prev.includes(w)),s.map+' '+roll+' vs '+prev)
+      assert.ok(roll.slice(0,4).every(w=>Sim.stats[w].damage>0))
+      if(seen.size+roll.length<=expected.length)assert.ok(roll.every(w=>!seen.has(w)))
+      for(const w of roll)seen.add(w)
+      if(i===5)assert.deepEqual([...seen].sort(),expected.slice().sort())
+      prev=roll
+      if(i%7===5){
+        const prior=s.armory,copy=JSON.stringify(prior)
+        s=Sim.create(4,{...opts,resume:s})
+        assert.equal(JSON.stringify(prior),copy)
+      }else{s.round++;Sim.reset(s)}
+    }
+  }
+})
+test('themed weapons keep their home pads and rotate guests and personal openings across matches',()=>{
+  for(const count of [1,2,3,4]){
+    let s=Sim.create(count,{loot:'wild',map:29,seed:105})
+    const guests=new Set(),prev=[]
+    for(let n=0;n<26;n++){
+      const home=Sim.arsenal[s.map]
+      assert.ok(home.every(w=>s.pickups.some(q=>q.type===w)))
+      for(const pad of s.pickups)if(!home.includes(pad.type)&&!Sim.mods[pad.type])guests.add(pad.type)
+      for(const p of s.players){
+        const q=s.pickups.find(i=>Math.hypot(i.x-p.x,i.z-p.z)<4)
+        assert.notEqual(q.type,prev[p.id])
+        prev[p.id]=q.type
+      }
+      if(n%5===4)s=Sim.create(count,{loot:'wild',map:29,resume:s,seed:185})
+      else{s.round++;Sim.reset(s)}
+    }
+    assert.ok(guests.size>=26)
+  }
+})
+test('an arcade bumper launches a fighter once and the exact move is predicted',()=>{
+  const s=Sim.create(2,{map:26,props:true}),p=s.players[0]
+  Object.assign(p,{x:0,z:-2.67,vz:6})
+  const predicted={...p}
+  Sim.predict(predicted,{},1/60,[],s.fields,[],1/60)
+  const e=run(s,1)
+  assert.equal(e.filter(a=>a.kind==='bumper').length,1)
+  assert.ok(p.vz< -20&&p.vy>6)
+  for(const key of ['x','y','z','vz','vy'])assert.equal(p[key],predicted[key])
+  assert.ok(!run(s,10).some(a=>a.kind==='bumper'))
+})
+test('the moon pool quenches fire, conducts and slows falls only within its rim',()=>{
+  const s=Sim.create(2,{map:27,props:true}),[p,q]=s.players
+  s.pickups=[]
+  Object.assign(p,{x:-3,z:1,y:0,burn:1,weapon:'storm',ammo:18,yaw:Math.PI/2})
+  Object.assign(q,{x:4,z:1,y:0})
+  run(s,1,{alt:true})
+  assert.ok(!p.burn&&q.hp<100)
+  assert.ok(Arena.inFlood(s,p)&&!Arena.inFlood(s,{...p,z:11}))
+  Object.assign(p,{x:3,z:2,y:2,vy:0,ground:false})
+  Object.assign(q,{x:21,z:23,y:2,vy:0,ground:false})
+  run(s,5);assert.ok(Math.abs(p.vy)<Math.abs(q.vy)*.5)
+})
+test('shrine petals cloak once per entry and attacking breaks the veil',()=>{
+  const s=Sim.create(2,{map:28,props:true}),p=s.players[0]
+  Object.assign(p,{x:10.5,z:-13})
+  run(s,1)
+  assert.ok(p.stealth>3)
+  run(s,2,{fire:true});assert.ok(!p.stealth)
+  run(s,10);assert.ok(!p.stealth)
+})
+test('toast throws across to a board while golden crates award capped armour',()=>{
+  const s=Sim.create(2,{map:29,props:true}),p=s.players[0]
+  Object.assign(p,{x:6,z:0})
+  const e=run(s,37);assert.ok(e.some(a=>a.kind==='toast'))
+  assert.ok(p.x>8&&p.y>3.6)
+  const m=Sim.create(2,{map:30,props:true}),q=m.players[0],b=Arena.maps[30].props.find(a=>a.kind==='crate')
+  Object.assign(q,{x:b.x,z:b.z-2,y:0,yaw:0,pitch:-.34,weapon:'elephant',ammo:5,armor:31})
+  const ev=run(m,1,{fire:true})
+  assert.ok(ev.some(a=>a.kind==='nugget'))
+  assert.equal(q.armor,40);assert.equal(m.integrity[b.slot],0)
+})
+test('jumping the Thunderhead pulse clears it and one ring damages a grounded target once',()=>{
+  const s=Sim.create(2,{map:31,props:true}),[p,q]=s.players
+  s.cycleTime=7.36;s.pickups=[]
+  Object.assign(p,{x:9,z:0});Object.assign(q,{x:-9,z:0})
+  const e=run(s,32,{}, {jump:true})
+  assert.equal(e.filter(a=>a.kind==='surge').length,1)
+  assert.equal(q.hp,100);assert.equal(p.hp,75)
+})
+test('shoot a flipped coin and bank a shot to a rival, skipping teammates and solid cover',()=>{
+  for(const blocked of [true,false]){
+    const {s,p,q}=duel('coin',8,{teams:true})
+    Object.assign(q,{x:2,z:-6.63})
+    Object.assign(s.players[2],{x:-1,z:-6.63})
+    Object.assign(s.players[3],{x:-15,z:12})
+    if(blocked)Arena.boxes.push({x:1.5,z:-6.63,w:.2,d:3,h:4,y:2})
+    try{
+      run(s,1,{alt:true});run(s,13);assert.equal(s.coins.length,1)
+      run(s,1,{fire:true});assert.equal(s.coins.length,0)
+      assert.equal(q.hp,blocked?100:32)
+      assert.equal(s.players[2].hp,100);assert.equal(p.ammo,18)
+    }finally{if(blocked)Arena.boxes.pop()}
+  }
+})
+test('balloons lift, pop harder at height and respect bubble shields',()=>{
+  const {s,p,q}=duel('balloon')
+  run(s,1,{fire:true});run(s,41)
+  assert.ok(q.inflated&&q.y>1)
+  run(s,1,{alt:true})
+  assert.ok(!q.inflated&&q.vy<0&&q.hp<61);assert.equal(p.ammo,15)
+  const b=duel('balloon');b.q.bubble=true
+  run(b.s,1,{fire:true});assert.ok(!b.q.inflated&&b.q.hp===100)
+})
+test('the last balloon and pearl keep their free command until it is used or expires',()=>{
+  const {s,p,q}=duel('balloon')
+  p.ammo=1
+  run(s,1,{fire:true});run(s,28)
+  assert.equal(p.weapon,'balloon');assert.equal(p.ammo,0)
+  run(s,1,{alt:true});assert.ok(!q.inflated&&q.vy<0)
+  run(s,38);assert.equal(p.weapon,'fists')
+  const b=duel('pearl',15);b.p.ammo=1
+  run(b.s,1,{fire:true});run(b.s,10);run(b.s,1,{alt:true})
+  assert.ok(b.p.z>-8);assert.equal(b.s.rockets.length,0)
+  run(b.s,42);assert.equal(b.p.weapon,'fists')
+})
+test('the trident tip hooks harder, and a geyser launches and extinguishes',()=>{
+  const near=duel('trident',2),far=duel('trident',4.5)
+  for(const a of [near,far])run(a.s,12,{fire:true})
+  assert.ok(far.q.hp<near.q.hp&&far.q.vz<0)
+  const {s,q}=duel('trident')
+  q.burn=1
+  run(s,1,{alt:true});assert.ok(q.vy>14&&!q.burn)
+})
+test('a pearl can damage or carry its caster while still in flight',()=>{
+  const {s,q}=duel('pearl')
+  run(s,26,{fire:true});assert.equal(q.hp,44)
+  const b=duel('pearl',12)
+  run(b.s,1,{fire:true});run(b.s,10);const z=b.s.rockets[0].z
+  run(b.s,1,{alt:true});assert.equal(b.p.z,z);assert.equal(b.p.ammo,9);assert.equal(b.s.rockets.length,0)
+})
+test('Petal Fan can launch once in the air, glide, then launch again after landing',()=>{
+  const {s,p,q}=duel('fan',3)
+  const events=run(s,66,{alt:true})
+  assert.ok(events.filter(e=>e.type==='shoot').length===1&&p.vy>=-2.36&&p.fanned)
+  assert.ok(q.hp<100)
+  run(s,50);assert.ok(p.ground)
+  run(s,1,{alt:true});assert.ok(p.vy>10)
+})
+test('a returning star cuts each way once and credits only one catch per Four Arms volley',()=>{
+  const {s,p,q}=duel('star')
+  const e=run(s,115,{fire:false})
+  assert.equal(e.filter(a=>a.type==='shoot').length,0)
+  run(s,1,{fire:true});const hit=run(s,105)
+  assert.equal(q.hp,14);assert.equal(hit.filter(a=>a.type==='hit').length,2)
+  assert.equal(p.ammo,12)
+  const b=duel('star',12);b.p.arms=9
+  run(b.s,1,{fire:true});run(b.s,8);run(b.s,1,{alt:true})
+  assert.equal(b.s.rockets.filter(r=>r.inbound).length,4)
+  run(b.s,20);assert.equal(b.p.ammo,12)
+})
+test('a pan sends a stronger bullet back on a fresh guard than on a held block',()=>{
+  function block(t){
+    const {p,q,s}=duel('pistol')
+    Object.assign(q,{weapon:'pan',ammo:-1})
+    run(s,t,{},{alt:true})
+    const e=run(s,1,{fire:true},{alt:true})
+    assert.equal(q.hp,100)
+    assert.ok(e.some(a=>a.weapon==='pan'&&a.reflected))
+    return 100-p.hp
+  }
+  assert.ok(block(1)>block(22)*2)
+})
+test('honey guides the swarm, slows the victim and wears off',()=>{
+  const {s,p,q}=duel('hive')
+  run(s,1,{fire:true})
+  assert.ok(q.honey>3&&q.keeper===p.id)
+  run(s,22)
+  run(s,1,{alt:true,yaw:.33})
+  assert.equal(s.rockets.length,5);assert.equal(p.ammo,20)
+  run(s,80)
+  assert.ok(q.hp<50)
+  run(s,140)
+  assert.ok(!q.honey)
+})
+test('the drill bores through a stack and its rush agrees with input prediction',()=>{
+  const {s,p}=duel('drill',9,{props:true})
+  const b=Arena.maps[0].props.find(a=>a.kind==='crate')
+  Object.assign(p,{x:b.x,z:b.z-2,yaw:0,pitch:-.28})
+  run(s,12,{fire:true})
+  assert.equal(s.integrity[b.slot],0)
+  const a=duel('drill',6),predicted={...a.p}
+  Sim.predict(predicted,{alt:true})
+  run(a.s,1,{alt:true})
+  assert.equal(a.p.vz,predicted.vz)
+  run(a.s,25)
+  assert.ok(a.q.hp<=33)
+})
+test('twin pistols alternate, fan six and never spend ammunition below zero',()=>{
+  const {s,p}=duel('duo')
+  run(s,1,{fire:true});assert.equal(p.leftGun,true)
+  run(s,12);run(s,1,{fire:true});assert.equal(p.leftGun,false)
+  run(s,12);const e=run(s,1,{alt:true,yaw:Math.PI})
+  assert.equal(p.ammo,16)
+  assert.equal(e.filter(a=>a.type==='trace').length,6)
+  run(s,60);p.ammo=2
+  assert.equal(run(s,1,{alt:true,yaw:Math.PI}).filter(a=>a.type==='trace').length,2)
+  assert.equal(p.ammo,0)
+})
+test('lightning warns before striking, can be dodged and respects a solid wall',()=>{
+  for(const mode of ['keep','dodge','wall']){
+    const {s,q}=duel('rod')
+    run(s,1,{fire:true})
+    assert.equal(s.strikes.length,1);assert.equal(q.hp,100)
+    if(mode==='dodge')q.z+=5
+    if(mode==='wall'){
+      q.z+=2;Arena.boxes.push({x:0,y:1.5,z:q.z-1,w:2,h:3,d:.18})
+    }
+    try{
+      run(s,50)
+      assert.equal(q.hp,mode==='keep'?26:100)
+      assert.equal(s.strikes.length,0)
+    }finally{if(mode==='wall')Arena.boxes.pop()}
+  }
+})
+test('prism banks once for higher damage and splits into five rays',()=>{
+  const {p,q,s}=duel('prism')
+  Object.assign(p,{x:-3,z:-11,yaw:Math.PI/4})
+  Object.assign(q,{x:2.98,z:-11})
+  Arena.boxes.push({x:0,z:-7.92,w:4,h:4,y:2,d:.16})
+  try{
+    const e=run(s,1,{fire:true,yaw:p.yaw})
+    assert.ok(e.some(a=>a.type==='hit'&&a.bounce&&a.damage>60))
+    run(s,31)
+    const fan=run(s,1,{alt:true})
+    assert.equal(fan.filter(a=>a.type==='trace'&&!a.bounce).length,5)
+  }finally{Arena.boxes.pop()}
+})
+test('primary and alternate volleys with Four Arms replay from a snapshot, including a moving target and grunts',()=>{
+  for(const w of weapons)for(const alt of [true,false]){
+    const {p,s}=duel(w,Sim.stats[w].blade?2.2:7,{grunts:true,props:true})
+    p.arms=9
+    run(s,1,{fire:!alt,alt})
+    const copy=JSON.parse(JSON.stringify(s))
+    for(const a of [s,copy])run(a,48,{fire:alt,alt:!alt},{strafe:.76})
+    assert.deepEqual(s,copy,w)
+    for(const obj of [...s.players,...s.grunts,...s.rockets,...s.coins||[],...s.strikes||[]]){
+      assert.ok(Number.isFinite(obj.x+obj.y+obj.z),w)
+    }
+  }
+})

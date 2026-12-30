@@ -4,6 +4,8 @@ const Models=(()=>{
  // maps world-space floorboard seams across moving objects.
  const iron='#394350',ebony='#171d29',gold='#dc943b',silver='#98abb2',leather='#773723',ivory='#fff0ba',hot='#ff5b15',blue='#58eaff'
  const tones={
+   coin:'#ffdf57',balloon:'#ff509d',trident:'#39ecff',pearl:'#60ffce',fan:'#ff71a4',star:'#74ff94',
+   pan:'#ffbf2b',hive:'#ffab28',drill:'#ff672e',duo:'#62dfff',rod:'#ce8dff',prism:'#a9faff',
    bass:'#ef5aff',whip:'#ffb543',rapier:'#98f6ff',guitar:'#ff4779',rings:'#50ffd2',camera:'#7cffff',
    fish:'#ff8592',flail:'#ffa844',hammer:'#55ddff',elephant:'#ffc25d',crossbow:'#ff6753',minigun:'#f8ba46',
    bloom:'#39ff78',staff:'#8afaff',wand:'#ff78ec',scroll:'#66f1bc',microwave:'#a1ff4e',blower:'#51e8ff',pistol:'#ffd570',shotgun:'#ff8b40',gravity:blue,rocket:'#ff3c29',sword:'#99ffbb',fists:ivory,
@@ -11,6 +13,8 @@ const Models=(()=>{
    chrono:'#cc8dff',storm:'#ffea4e',mortar:'#ff7526',spring:'#ff63c9',tow:'#38ffca',tar:'#cdd155',
    orbit:'#6efaff',disc:'#beff42',flask:'#ff7634'}
  const names={
+   coin:'Dead Mint',balloon:'Party Animal',trident:'Riptide Trident',pearl:'Slip Pearl',fan:'Petal Fan',star:'Return Star',
+   pan:'Cast Iron',hive:'Hive Mind',drill:'Rock Drill',duo:'High Noon',rod:'Storm Rod',prism:'Prism',
    bass:'Drop the Bass',whip:'Cracklash Whip',rapier:'Rapier',guitar:'Shredder Axe',rings:'Riot Rings',camera:'Snapshot',
    fish:'Holy Mackerel',flail:'Iron Comet',hammer:'Rail Hammer',elephant:'Elephant Gun',crossbow:'Fusebow',minigun:'Minigun',
    bloom:'Abracadabra',staff:'Winter Staff',wand:'Chaos Wand',scroll:'Swap Scroll',microwave:'Microwave',blower:'Leaf Blower',pistol:'Magnum',shotgun:'Double Barrel',gravity:'Gravity Well',rocket:'Hellfire',sword:'Bellblade',fists:'Empty hands',
@@ -708,7 +712,181 @@ const Models=(()=>{
      })
    }
  }
+ // After Hours weapons. The origin is the trigger hand. All four-arm
+ // copies, the pickup and the opponent use the same rigid parts.
+ function bauble(g,x,y,z,r,c,mat=2){
+   const {sin,cos,PI}=Math
+   for(let j=-3;j<3;j++){
+     const a=j*PI/6,b=a+PI/6
+     g.cyl(x,y+r*(sin(a)+sin(b))/2,z,r*cos(a),r*cos(b),r*(sin(b)-sin(a)),10,c,mat)
+   }
+ }
+ function doubloon(g,r){
+   g.cyl(0,0,0,r,r,r*.23,14,gold,2)
+   for(const s of [-1,1]){
+     g.cyl(0,r*s*.126,0,r*.83,r*.85,r*.035,14,'#9b4720',2)
+     g.box(0,r*s*.15,0,r*1.01,r*.056,r*1.01,tones.coin,4,.785)
+     g.box(0,r*s*.19,0,r*.35,r*.048,r*.35,leather,2,.785)
+   }
+ }
+ function auger(g){
+   const {PI,sin,cos}=Math
+   g.cyl(0,0,.65,.155,.009,.58,10,silver,2,PI/2)
+   for(const s of [-1,1]){
+     const at=i=>{const a=i*PI/6,r=.145-i*.0056;return [s*r*cos(a),s*r*sin(a),.375+.0229*i]}
+     for(let j=0;j<24;j++)g.bar(at(j),at(j+1),.044,.032,j%6?iron:tones.drill,j%6?2:4)
+   }
+ }
+ function festivalWeapon(g,w,bodyOnly=false){
+   const c=tones[w],B=g.box.bind(g),C=g.cyl.bind(g),L=g.bar.bind(g)
+   const {sin,cos,PI}=Math
+   const tube=(z,r,h,col=iron,m=2)=>barrel(g,0,0,z,r,h,col,m)
+   const grip=(col=leather)=>{
+     B(0,-.089,.005,.089,.23,.104,col,0,0,0,.23)
+     B(0,-.181,-.021,.099,.037,.128,ebony,2,0,0,.23)
+     B(0,-.093,.108,.03,.026,.12,iron,2)
+     B(0,-.039,.163,.031,.111,.029,iron,2)
+   }
+   if(w==='coin'||w==='duo'){
+     const pair=w==='duo',finish=pair?ivory:'#ffb52e',metal=pair?'#12637d':'#732e54'
+     grip(metal)
+     B(0,.006,.167,.123,.122,.47,metal,2)
+     B(0,.071,.17,.098,.052,.478,finish,2)
+     B(0,.103,.35,.022,.024,.039,c,4)
+     B(0,.015,-.083,.084,.08,.052,ebony,2)
+     B(0,.021,-.113,.032,.032,.014,c,4,0,.785)
+     tube(.131,.091,.165,ebony)
+     for(let j=0;j<6;j++)barrel(g,sin(j*1.047)*.079,cos(j*1.047)*.079,.136,.026,.133,finish)
+     for(const s of [-1,1]){
+       B(.043*s,.103,-.043,.024,.033,.051,ebony,2)
+       B(.071*s,0,.302,.019,.032,.165,c,4)
+       if(!pair)g.group([.092*s,.006,.065],0,0,PI/2,1,()=>doubloon(g,.083))
+       else B(.068*s,.005,.245,.016,.066,.029,gold,2)
+     }
+     tube(.426,.064,.11,finish);tube(.489,.044,.02,ebony)
+   }else if(w==='trident'){
+     tube(.29,.035,1.02,'#176088')
+     for(let j=0;j<6;j++)tube(j*.063-.164,.041,.016,gold)
+     tube(.45,.039,.32,ebony);tube(.645,.056,.057,c,4)
+     tube(.746,.069,.159,gold)
+     for(let j=-1;j<=1;j++){
+       L([0,0,.72],[j*.216,0,.842],.068,.053,gold,2)
+       L([j*.216,0,.842],[j*.192,0,1.04],.047,.051,'#13a7b1',2)
+       C(j*.19,0,1.155,.068,0,j?.34:.55,5,c,4,PI/2)
+       if(j)L([j*.19,0,1.08],[j*.115,0,.98],.042,.043,ivory,2)
+     }
+     B(0,0,.818,.149,.11,.14,c,4,.785)
+   }else if(w==='fan'){
+     tube(0,.034,.29,leather)
+     // Pleated paper with an outer steel edge. Each panel folds out of plane.
+     const at=(j,r)=>[r*sin(j*.148),j%2?.026:-.026,.076+r*cos(j*.148)]
+     for(let j=-7;j<7;j++){
+       for(const [a,b,k] of [[.19,.362,'#ae1548'],[.362,.524,j%2?ivory:'#ffe0e2'],[.524,.58,c]]){
+         g.tri(at(j,a),at(j,b),at(j+1,b),k,b>.55?4:0)
+         g.tri(at(j+1,b),at(j+1,a),at(j,a),k,b>.55?4:0)
+       }
+       L([0,0,.058],at(j,.588),.018,.019,j%2?gold:ebony,2)
+       if(j%2)B(...at(j,.44),.044,.048,.044,'#e61258',2,.785+j*.148)
+     }
+     L([0,0,.058],at(7,.588),.021,.027,ebony,2)
+     C(0,0,.08,.06,.06,.092,12,gold,2)
+   }else if(w==='pan'){
+     B(0,0,.18,.084,.06,.8,ebony,2)
+     for(let j=0;j<5;j++)tube(j*.049-.065,.046,.026,'#d8442f')
+     C(0,0,.68,.289,.346,.11,18,iron,2)
+     C(0,.036,.68,.319,.35,.044,18,silver,2)
+     C(0,.064,.68,.305,.321,.019,18,ebony,2)
+     C(0,-.064,.68,.248,.269,.038,16,ebony,2)
+     for(const s of [-1,1]){
+       for(let j=0;j<5;j++)C(.081*sin(j*1.257),s*.082,.67+.081*cos(j*1.257),.091,.101,.019,9,ivory)
+       C(0,s*.1,.68,.077,.074,.041,10,c,4)
+     }
+   }else if(w==='drill'){
+     grip();tube(.157,.132,.429,'#d1451b')
+     for(let j=0;j<4;j++)tube(-.066+j*.035,.141,.013,ebony)
+     tube(.108,.141,.035,c,4);tube(.293,.149,.098,iron)
+     tube(.349,.144,.035,gold)
+     for(const s of [-1,1])B(.134*s,.035,.216,.044,.109,.216,'#ffc336',2)
+     if(!bodyOnly)auger(g)
+   }else if(w==='star'){
+     for(let j=0;j<5;j++)g.group([0,0,0],j*PI*.4,0,0,1,()=>{
+       L([.017,0,.068],[.089,0,.209],.074,.026,iron,2)
+       for(const s of [-1,1]){
+         g.tri([-.047,0,.073],[.086,s*.019,.175],[-.004,0,.327],silver,2)
+         g.tri([.086,s*.019,.175],[.137,0,.109],[-.004,0,.327],c,4)
+       }
+     })
+     C(0,0,0,.104,.104,.058,10,gold,2)
+     C(0,0,0,.071,.071,.076,10,ebony,2)
+     C(0,0,0,.03,.03,.079,6,c,4)
+   }else if(w==='balloon'){
+     grip('#238eaf')
+     tube(.202,.105,.54,'#374cbb')
+     for(let j=0;j<6;j++)tube(.112+.055*j,.115,.032,j%2?gold:c,j%2?2:4)
+     C(0,0,.541,.083,.176,.12,12,'#e22469',2,PI/2)
+     tube(.615,.183,.052,gold)
+     tube(.644,.148,.019,ebony)
+     for(const j of [-1,0,1]){
+       const a=[j*.111,.239-.062*Math.abs(j),.107]
+       L([0,.079,.14],a,.018,.027,ivory)
+       bauble(g,...a,.082,j?j<0?blue:gold:c,2)
+     }
+   }else if(w==='hive'){
+     grip();tube(.285,.117,.68,ebony)
+     for(let i=0;i<6;i++)tube(.129+i*.086,.157-.007*i,.057,i%2?'#ce7412':gold)
+     for(const s of [-1,1]){
+       B(s*.128,.129,.202,.106,.026,.247,'#d1feff',2,.26*s,0,-.31)
+       B(s*.076,.197,.105,.013,.02,.283,iron,2,s*.09,0,.53)
+       B(s*.093,.273,-.021,.04,.041,.038,c,4)
+     }
+     for(let j=0;j<6;j++){
+       const x=.085*sin(j*PI/3),y=.085*cos(j*PI/3)
+       C(x,y,-.087,.047,.047,.037,6,iron,2,PI/2)
+       C(x,y,-.11,.034,.034,.018,6,c,4,PI/2)
+     }
+     tube(.639,.103,.048,c,4);C(0,0,.71,.09,.026,.19,7,iron,2,PI/2)
+   }else if(w==='pearl'){
+     tube(.044,.038,.462,'#154174')
+     for(const j of [-1,0,1])tube(.045+j*.149,.049,.038,gold)
+     for(let j=-4;j<=4;j++){
+       const a=j*.321
+       L([0,0,.155],[.226*sin(a),.063,.304+.107*cos(a)],.068,.045,j%2?'#d8f4e9':'#859ce8')
+     }
+     bauble(g,0,.166,.294,.142,'#69d5d7')
+     bauble(g,.036,.196,.273,.115,c,4)
+     B(-.021,.212,.159,.041,.043,.019,ivory,4,.71)
+     for(let j=0;j<10;j++){
+       const a=j*.6283
+       B(.165*sin(a),.164,.29+.165*cos(a),.083,.016,.019,gold,2,a)
+     }
+   }else if(w==='rod'){
+     tube(.18,.043,.873,iron)
+     for(let j=0;j<5;j++)tube(.033+j*.052,.049,.021,'#56347f')
+     for(const s of [-1,1]){
+       L([0,0,.29],[s*.162,0,.47],.057,.065,gold,2)
+       L([s*.162,0,.47],[s*.095,0,.694],.043,.035,'#7234bc',2)
+       C(s*.096,0,.75,.045,.003,.14,6,c,4,PI/2)
+     }
+     for(let j=0;j<6;j++)tube(.33+j*.047,.071,.016,j%2?c:gold,j%2?4:2)
+     C(0,0,.63,.013,.079,.18,6,c,4,PI/2)
+     C(0,0,.79,.079,.001,.16,6,c,4,PI/2)
+   }else if(w==='prism'){
+     grip()
+     C(0,0,.281,.187,.138,.748,3,'#453775',2,PI/2)
+     const rainbow=['#f73c74','#ffb037','#b1ff4d','#22ffcd','#1aaafa','#e555ff']
+     for(let i=0;i<6;i++){
+       const a=i*PI/3
+       B(.145*sin(a),.145*cos(a),.24,.046,.039,.62,rainbow[i],4,0,-a)
+       B(.143*sin(a),.143*cos(a),-.051,.084,.062,.17,iron,2,0,-a)
+     }
+     C(0,0,-.109,.094,.094,.038,3,c,4,PI/2)
+     C(0,0,-.131,.051,.051,.022,3,ebony,2,PI/2)
+     C(0,0,.687,.161,.161,.081,6,iron,2,PI/2)
+     C(0,0,.79,.138,.019,.184,6,c,4,PI/2)
+   }
+ }
  function makeWeapon(g,type){
+   if(['coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism'].includes(type))return festivalWeapon(g,type)
    if(['bass','whip','rapier','guitar','rings','camera'].includes(type))return encoreWeapon(g,type)
    if(type==='bloom')return gravebloom(g)
    if(workshop.includes(type))return workshopGun(g,type)
@@ -903,6 +1081,10 @@ const Models=(()=>{
  // Grip low and to the outside when travelling. Each guard has a
  // different pivot, leading hand and silhouette in both perspectives.
  const stances={
+   trident:{low:[.33,-.292,.589,.087,-.51,.57],hold:-.14},
+   fan:{low:[.395,-.298,.602,.35,-1.09,.23],hold:-.12},
+   pan:{low:[.37,-.31,.59,.2,-.45,.84],high:[.14,-.25,.4,-.2,-1.25,.1],lift:.032,hold:-.136},
+   drill:{low:[.41,-.29,.63,-.151,-.249,-.19],hold:-.15},
    whip:{low:[.36,-.258,.58,-.15,-.55,-.23],hold:-.13},
    rapier:{low:[.31,-.263,.56,-.147,-.34,-.46],high:[.246,-.155,.52,-.86,-.83,-.37],lift:.05,hold:-.144},
    guitar:{low:[.35,-.322,.626,.21,-.475,-.03],hold:-.144},
@@ -922,7 +1104,7 @@ const Models=(()=>{
     if(!s||s.t>=s.total)return rest
     const {t,windup,active,total,heavy,counter}=s
     const side=s.side||1
-    if(w==='rapier'||w==='rings'){
+    if(w==='rapier'||w==='rings'||w==='trident'||w==='drill'){
       const u=ease(t/windup)*(1-ease((t-windup-active*.53)/(total-windup-active*.53)))
       const extend=u*(s.blocked?.42:1)
       return blend(rest,[.093,-.102,counter?1.184:.963,-.046,-.05,.32*side],extend)
@@ -1027,10 +1209,10 @@ const Models=(()=>{
  }
  function flashCone(g,w,life,mod){
     if(life<=0)return
-    let hotColor=Sim.modInfo[mod]?.color||(w==='gravity'?'#9bfaff':'#fff3ae'),z={minigun:1.03,elephant:1.23,mortar:.69,pistol:.404,shotgun:.876,rocket:.639,gravity:.644,smg:.523,rifle:.826,sniper:1.23}[w]
+    let hotColor=Sim.modInfo[mod]?.color||(w==='gravity'?'#9bfaff':'#fff3ae'),z={coin:.502,duo:.502,minigun:1.03,elephant:1.23,mortar:.69,pistol:.404,shotgun:.876,rocket:.639,gravity:.644,smg:.523,rifle:.826,sniper:1.23}[w]
     if(!z)return
     const x=w==='shotgun'?.069:0
-    const r=(w==='smg'?.062:w==='rifle'||w==='pistol'?.099:.185)*Math.sqrt(life)
+    const r=(w==='smg'?.062:w==='rifle'||w==='pistol'||w==='coin'||w==='duo'?.099:.185)*Math.sqrt(life)
     for(let j=0;j<8;j++){
       const a=j*.7854+.28*life
       const tip=[x+Math.cos(a)*r*(j%2?.85:1.53),Math.sin(a)*r*(j%2?.85:1.53),z+r*(j%3+.66)]
@@ -1167,11 +1349,11 @@ const Models=(()=>{
    magic:  {cant:.08,drop:.052,tuck:.028,roll:-.13,snap:.26}
  }
  function handling(w){
-   if(w==='pistol'||w==='smg')return carry.short
+   if(w==='pistol'||w==='smg'||w==='duo'||w==='coin')return carry.short
    if(w==='rifle'||w==='sniper'||w==='shotgun'||w==='crossbow'||w==='elephant')return carry.long
    if(Sim.stats[w].blade||w==='fists')return carry.blade
-   if(w==='bomb'||w==='flask'||w==='knife')return carry.thrown
-   if(w==='bloom'||w==='tome'||w==='wand'||w==='staff'||w==='scroll')return carry.magic
+   if(w==='bomb'||w==='flask'||w==='knife'||w==='star')return carry.thrown
+   if(w==='bloom'||w==='tome'||w==='wand'||w==='staff'||w==='scroll'||w==='rod'||w==='pearl')return carry.magic
    return carry.heavy
  }
  function carryPose(w,phase,switching,motion,swing){
@@ -1220,6 +1402,22 @@ const Models=(()=>{
      g.group([dx,dy,carry.z],carry.yaw,carry.pitch,tilt,1,()=>fourArms(g,p,motion.clock||0,age,true))
      return g
    }
+   if(w==='duo'){
+     for(const side of [-1,1]){
+       const firing=heavy||side===(p.leftGun?-1:1)
+       const rise=firing?(1-ease(age/(heavy?.32:.16))):0
+       const grip=[side*(.271+.04*rise)+dx,-.227+.068*rise+dy+.033*side*Math.sin(t)*walk,.635-.088*rise+carry.z]
+       wrist(g,[grip[0],grip[1]-.094,grip[2]],[side*.41,-.505,.23],side*.12+tilt,side)
+       g.group(grip,-side*.134+carry.yaw,-.085-.39*rise+carry.pitch,tilt+side*(.14+.39*rise),.9,()=>{
+         weapon(g,w)
+         if(firing){
+           flashCone(g,w,1-age/.053)
+           g.emitter=g.transform([0,0,.502])
+         }
+       })
+     }
+     return g
+   }
    if(w==='rings'&&!p.bind){
      const guardBurst=heavy?Math.sin(Math.PI*ease(age/.35)):0
      for(const side of [-1,1]){
@@ -1247,6 +1445,13 @@ const Models=(()=>{
        const z=.537-.062*pull+.328*attack+(.043+.084*carry.run)*s*Math.cos(t)*walk+.037*brace
        hand(g,[x,y,z],s,curl+.27*carry.run,attack,brace+open,tilt+.034*Math.cos(phase*2.7+s))
      }
+   }else if(w==='star'){
+     const fling=ease(age/.089)*(1-ease((age-.089)/.38)),draw=ease((age-.24)/.31)
+     const grip=[dx+.32-.19*fling,dy-.264+.091*fling,.562+carry.z+.28*fling]
+     hand(g,grip,1,.64*draw,fling,1-draw,tilt+.26)
+     if(draw&&p.ammo!==0)g.group([grip[0]+.023,grip[1]+.18,grip[2]+.14],.38,-1.18+carry.pitch,tilt,.767*draw,()=>{
+       g.group([0,0,0],(motion.clock||0)*1.6+7*draw,0,0,1,()=>weapon(g,w))
+     })
    }else if(w==='tome'){
      cast(g,motion.clock||0,dx,dy,tilt,age,heavy)
    }else if(w==='knife'||w==='bomb'||w==='flask'){
@@ -1263,20 +1468,21 @@ const Models=(()=>{
      })
      wrist(g,grip,[.43,-.5,.175],tilt-.3)
      hand(g,[dx-.25+.13*load,dy-.31+.19*load+.12*fire,.52+.12*fire],-1,.4,load,.52,tilt+.32)
-   }else if(['wand','staff','scroll'].includes(w)){
+   }else if(['wand','staff','scroll','rod','pearl'].includes(w)){
      const clock=motion.clock||0,scroll=w==='scroll',wand=w==='wand'
      const cast=ease(age/.067)*(1-ease((age-.067)/(scroll?.63:wand?.26:.39)))
      const sweep=Math.sin(Math.PI*ease(age/(scroll?.58:wand?.24:.37)))*(heavy?-1:1)
      const grip=[dx+.29-.14*cast+(scroll?-.19:wand?.091:-.047)*sweep,
        dy-.22+.071*cast+(wand?.065:-.035)*sweep,.59+(heavy?-.06:.185)*cast+carry.z]
-     const yaw=-.149-.136*cast+carry.yaw+(wand?.33:scroll?.42:.13)*sweep+(wand?.075:0)*(1-cast)
+     const yaw=(w==='rod'||w==='pearl'?.11:-.149)-.136*cast+carry.yaw+(wand?.33:scroll?.42:.13)*sweep+(wand?.075:0)*(1-cast)
      const pitch=-(scroll?.56:wand?.47:.67)+cast*(scroll?.16:heavy?-.247:.49)+carry.pitch
-     g.group(grip,yaw,pitch,tilt-.11+.24*cast+(scroll?.86:wand?-.52:.39)*sweep,scroll?.84:1,()=>{
+     g.group(grip,yaw,pitch,tilt-.11+.24*cast+(scroll?.86:wand?-.52:.39)*sweep,scroll?.84:w==='pearl'?.8:1,()=>{
        weapon(g,w)
-       g.emitter=g.transform([0,0,scroll?0:w==='wand'?.674:.936])
+       const tip=w==='pearl'?[0,.166,.294]:[0,0,scroll?-.1:wand?.674:.936]
+       g.emitter=g.transform(tip)
        for(let j=0;j<7;j++){
          const a=clock*3+j*.899,r=.091+cast*.16
-         g.box(Math.sin(a)*r,Math.cos(a)*r,scroll?-.1:w==='wand'?.674:.936,.029,.026,.029,tones[w],4,a)
+         g.box(Math.sin(a)*r,tip[1]+Math.cos(a)*r,tip[2],.029,.026,.029,tones[w],4,a)
        }
      })
      wrist(g,[grip[0],grip[1]-(scroll?.125:0),grip[2]],[.42,-.499,.164],tilt-.29)
@@ -1304,6 +1510,11 @@ const Models=(()=>{
           g.emitter=g.transform([0,0,.23])
           return lash(g,u,swing?.side||1,now)
         }
+        if(w==='drill'){
+          g.instance('drill-shell',m=>festivalWeapon(m,w,true))
+          g.group([0,0,0],0,0,now*(swing?47:4),1,()=>g.instance('auger',auger))
+          return
+        }
         if(w==='fish')return fish(g,now)
         weapon(g,w,p.mod)
         if(w!=='sword')return
@@ -1325,7 +1536,7 @@ const Models=(()=>{
      }
      if(bind<.05&&w!=='rings'&&w!=='whip')trail(g,swing,p.mod,axe,[dx,dy-jolt*.027,-jolt*.055],tilt,jolt)
    }else{
-     const big=w==='bass'||workshop.includes(w)||fieldTools.includes(w)||w==='rocket'||w==='gravity'||w==='orbit'||w==='disc'
+     const big=['bass','balloon','hive','prism'].includes(w)||workshop.includes(w)||fieldTools.includes(w)||w==='rocket'||w==='gravity'||w==='orbit'||w==='disc'
      const mag=w==='pistol', shot=w==='shotgun',pump=shot?Math.sin(Math.PI*ease((age-.19)/.41)):0
      const sniper=w==='sniper',smg=w==='smg',rifle=w==='rifle',modern=smg||rifle||sniper
      if(sniper&&ads>=.86)return g
@@ -1382,7 +1593,7 @@ const Models=(()=>{
      }
      const pt=a=>Graphics.add(pos,Graphics.rotate(Graphics.mul(a,f),ry,rx,rz))
      let knob
-     const emitter={camera:[0,0,.45],bass:[0,0,.72],storm:[0,.036,.702],microwave:[0,0,.935],blower:[0,0,.967],tow:[0,0,.63],gravity:[0,0,.64]}[w]
+     const emitter={balloon:[0,0,.65],prism:[0,0,.87],coin:[0,0,.5],hive:[0,0,.8],camera:[0,0,.45],bass:[0,0,.72],storm:[0,.036,.702],microwave:[0,0,.935],blower:[0,0,.967],tow:[0,0,.63],gravity:[0,0,.64]}[w]
      if(emitter)g.emitter=pt(emitter)
      g.group(pos,ry,rx,rz,f,()=>{
        // Fixed barrel, reciprocating slide, and aligned front/rear sights.
@@ -1450,7 +1661,10 @@ const Models=(()=>{
        hand[0]+=.086*Math.sin(Math.PI*bolt.grasp)
        wrist(g,pt(hand),[.392,-.531,.12],rz-.63*bolt.grasp)
      }else wrist(g,pt(grip),[.392,-.531,.12],rz)
-     if(!mag){
+     if(w==='coin'){
+       const flick=heavy?Math.sin(Math.PI*ease(age/.34)):0
+       hand(g,[dx-.26+.154*flick,dy-.35+.223*flick,.59+.129*flick],-1,.47,flick,.25+.66*flick,tilt+.34)
+     }else if(!mag){
        const support=[-.05,big?-.176:-.115,rocket?.347-.145*cycle:smg?.256:.422-pump*.123]
        const pullBack=bow?ease((age-.139)/.324):0
        const hand=bow?blend(support,[-.052,.114,.482-.538*pullBack],cock):support
@@ -1499,6 +1713,7 @@ const Models=(()=>{
    const head=reaction.zone==='head', body=reaction.zone==='body'
    const ranged=p.weapon!=='fists'&&!Sim.stats[p.weapon]?.blade?remoteCarry(p,reaction,walk):null
    const climbing=!!p.climbing&&!dead
+   if(!dead)marks(g,p,t)
    const look=Looks.of(p),{sleeve,forearm,thigh,glove}=Looks.limbs(look,c)
    g.group([p.x,p.y+.23*fall,p.z],p.yaw,-Math.PI*.49*fall,0,p.scale||1,()=>{
      let h=p.slide?.58:1
@@ -1533,7 +1748,17 @@ const Models=(()=>{
            continue
          }
          g.bar([.33*s,1.28,.06],[.29*s,1.01,.21],.165,.154,sleeve,2)
-         if(p.weapon==='fists'||p.weapon==='rings'){
+         if(p.weapon==='duo'){
+           const firing=reaction.heavy||s===(p.leftGun?-1:1),age=reaction.shotAge??2
+           const k=firing?1-ease(age/.18):0
+           const grip=[s*.296,1.265+.095*k,.557-.072*k]
+           g.bar([.29*s,1.01,.21],grip,.151,.151,forearm,2)
+           b(...grip,.17,.18,.17,glove,glove===leather?0:2)
+           g.group([grip[0],grip[1]+.102,grip[2]],-.12*s,-p.pitch-.29*k,s*.16,1,()=>{
+             weapon(g,p.weapon)
+             if(firing)flashCone(g,p.weapon,1-age/.057)
+           })
+         }else if(p.weapon==='fists'||p.weapon==='rings'){
            const braces=p.weapon==='rings'
            const hit=p.swing&&(s===(braces?p.swing.side:1)||p.swing.shove)?Math.sin(Math.PI*ease(p.swing.t/(braces?.19:.27))):0
            const pace=p.sprinting&&!p.swing?s*walk:0
@@ -1594,7 +1819,7 @@ const Models=(()=>{
            else if(p.weapon==='fish')fish(g,t)
            else weapon(g,p.weapon,p.mod)
          })
-       }else if(ranged){
+       }else if(ranged&&p.weapon!=='duo'){
          const {hold,yaw,rx,rz,age}=ranged
          const k=Math.max(0,1-age*7)
          g.group(hold,yaw,rx,rz,1,()=>{
@@ -1616,14 +1841,53 @@ const Models=(()=>{
      })
    })
  }
+ // Status effects share world coordinates for players and smaller imps.
+ function marks(g,p,t){
+   if(!p.inflated&&!p.honey)return
+   const h=p.eye||1.55
+   if(p.inflated)for(let i=0;i<p.balloons;i++){
+     const a=i*2.095+.5*Math.sin(t*3),r=p.balloons>1?.32:.11
+     const at=[p.x+Math.sin(a)*r,p.y+h+1+.11*Math.sin(t*4+i),p.z+Math.cos(a)*r]
+     g.bar([p.x,p.y+h*.74,p.z],at,.016,.016,ivory,2)
+     g.group(at,0,0,0,1,()=>g.instance('helium'+i,m=>{
+       const c=[tones.balloon,blue,gold][i]
+       bauble(m,0,0,0,.229,c)
+       m.cyl(0,-.227,0,.054,.019,.065,6,c,2)
+       m.box(.08,.123,.168,.047,.059,.049,ivory,4)
+     }))
+   }
+   if(p.honey)for(let i=0;i<6;i++){
+     const a=i*1.047+t*1.3,u=(t*.91+i*.39)%1
+     g.cyl(p.x+.47*Math.cos(a),p.y+h*(1-.62*u),p.z+.47*Math.sin(a),.031,.074,.121,6,tones.hive,4)
+   }
+ }
  function items(g,s,t){
+   for(const c of s.coins||[]){
+     g.group([c.x,c.y,c.z],t*1.8,t*8.2,.22,1,()=>g.instance('trick-coin',m=>doubloon(m,.218)))
+     for(let i=0;i<5;i++){
+       const a=i*1.257+t*2
+       g.box(c.x+.329*Math.cos(a),c.y+.329*Math.sin(a),c.z,.04,.062,.04,tones.coin,4,a)
+     }
+   }
+   for(const b of s.strikes||[]){
+     const u=b.life/(b.burst?.31:.72),color=u<.28?'#ff6042':tones.rod
+     const at=(i,r)=>[b.x+Math.cos(i*Math.PI/16)*r,b.y+.085,b.z+Math.sin(i*Math.PI/16)*r]
+     for(let i=0;i<32;i++){
+       g.bar(at(i,b.r),at(i+1,b.r),.062,.069,color,4)
+       if(i%2)g.bar(at(i,b.r*u),at(i+1,b.r*u),.041,.048,ivory,4)
+       if(i%4===0){
+         const [x,y,z]=at(i,b.r)
+         g.box(x,y+.25,z,.078,.29+.64*(1-u),.078,color,4,t)
+       }
+     }
+   }
    for(const q of s.pickups){
      let color=Sim.modInfo[q.mod]?.color||tones[q.type],a=t*1.6+q.x
      g.group([q.x,q.y,q.z],0,0,0,1,()=>g.instance('pad'+q.type+color,m=>{
        m.cyl(0,.028,0,.53,.48,.05,12,color,4)
        m.cyl(0,.057,0,.433,.433,.023,12,iron,2)
      }))
-     g.group([q.x,q.y+.72+.08*Math.sin(t*2.5+q.z),q.z],a,['sword','axe','knife','tome','staff','wand','bloom','fish','flail','hammer','guitar','whip','rapier'].includes(q.type)?-.64:-.17,.16,['pistol','bomb','knife','tome','flask'].includes(q.type)?1.65:1.1,()=>{
+     g.group([q.x,q.y+.72+.08*Math.sin(t*2.5+q.z),q.z],a,['sword','axe','knife','tome','staff','wand','bloom','fish','flail','hammer','guitar','whip','rapier','trident','fan','pan','rod','pearl','star'].includes(q.type)?-.64:-.17,.16,['pistol','bomb','knife','tome','flask'].includes(q.type)?1.65:1.1,()=>{
        g.group([0,0,q.type==='tome'||q.type==='bomb'?0:-.2],0,0,0,1,()=>weapon(g,q.type,q.mod))
        if(q.type==='bomb')fuse(g,t)
        if(q.type==='tome')g.group([0,.17,0],0,0,0,.65,()=>wisp(g,t,color))
@@ -1643,6 +1907,21 @@ const Models=(()=>{
        g.box(p.x+.239*Math.cos(a),p.y+.239*Math.sin(a),p.z,.042,.042,.092,tones.chrono,4,a)
      }
      const yaw=Math.atan2(p.vx,p.vz),pitch=-Math.atan2(p.vy,Math.hypot(p.vx,p.vz))
+     if(p.weapon==='star'||p.weapon==='pearl'||p.weapon==='hive'){
+       g.group([p.x,p.y,p.z],yaw,pitch,0,1,()=>{
+         if(p.weapon==='star')g.group([0,0,0],t*28,0,.28,1,()=>weapon(g,'star'))
+         else if(p.weapon==='pearl')g.instance('flying-pearl',m=>bauble(m,0,0,0,.179,tones.pearl,4))
+         else{
+           barrel(g,0,0,0,.091,.239,iron)
+           for(const s of [-1,1]){
+             barrel(g,0,0,s*.059,.097,.047,tones.hive,4)
+             g.bar([0,.037,0],[s*.21,.067+.131*Math.sin(t*59),-.068],.039,.126,ivory,4)
+           }
+         }
+         g.cyl(0,0,-.314,.003,.039,.46,6,tones[p.weapon],4,Math.PI/2)
+       })
+       continue
+     }
      if(p.weapon==='crossbow'){
        g.group([p.x,p.y,p.z],yaw,pitch,0,1,()=>g.group([0,-.114,-.54],0,0,0,1,()=>g.instance('bolt',boltMesh)))
        continue
@@ -1702,5 +1981,5 @@ const Models=(()=>{
      })
    }
  }
- return {view,items,enemy,tones,names,teams,weapon}
+ return {view,items,enemy,marks,tones,names,teams,weapon}
 })()

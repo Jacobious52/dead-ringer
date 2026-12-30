@@ -95,7 +95,7 @@ test('Phase Dagger stabs faster and lighter than the Bellblade with less reach, 
  assert.equal(Sim.modInfo.blink.name,'Phase Dagger')
 })
 test('all new weapons can be used by a bot against a rival and changes remain JSON-safe',()=>{
- for(const key of ['fish','hammer','flail','crossbow','elephant','minigun','microwave','blower','staff','wand','scroll','bloom']){
+ for(const key of ['coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','fish','hammer','flail','crossbow','elephant','minigun','microwave','blower','staff','wand','scroll','bloom']){
    const s=duel(key,Sim.stats[key].blade?2:7),brain=Bots.create(),p=s.players[0]
    p.backup='pistol';p.backupAmmo=8
    for(let i=0;i<24;i++)Sim.step(s,[Bots.think(brain,s,0)])

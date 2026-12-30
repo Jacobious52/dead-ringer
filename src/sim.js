@@ -8,6 +8,18 @@ const Sim = (() => {
   const sprint={base:SPEED,boost:1.5,duration:6,delay:.55,refill:3,resume:.3,
     drain:[0,6,3.4,1.6],cost:{slide:.2,dash:.24},wall:[2.8,3.3]};
   const stats = {
+    coin:    { ammo:20, cd:.32, range:64, damage:33, alt:true, zones:{head:1.8,body:1,arm:.88,leg:.8} },
+    balloon: { ammo:16, cd:.35, range:34, damage:21, alt:true },
+    trident: { blade:true, special:true, ammo:-1, cd:.54, range:4.9, damage:49, alt:true },
+    pearl:   { ammo:10, cd:.64, range:56, damage:56, speed:23, alt:true },
+    fan:     { blade:true, special:true, ammo:-1, cd:.31, range:3.35, damage:35, alt:true },
+    star:    { ammo:12, cd:.67, range:32, damage:37, speed:33, alt:true },
+    pan:     { blade:true, ammo:-1, cd:.46, range:2.96, damage:52 },
+    hive:    { ammo:24, cd:.36, range:33, damage:23, speed:23, alt:true },
+    drill:   { blade:true, special:true, ammo:-1, cd:.175, range:2.72, damage:19, alt:true },
+    duo:     { ammo:24, cd:.18, range:55, damage:23, alt:true, zones:{head:1.68,body:1,arm:.9,leg:.8} },
+    rod:     { ammo:12, cd:.73, range:41, damage:74, alt:true },
+    prism:   { ammo:18, cd:.46, range:62, damage:35, alt:true, zones:{head:1.47,body:1,arm:.88,leg:.8} },
     bass:    { ammo:12, cd:.78, range:16, damage:47 },
     whip:    { blade:true, special:true, ammo:-1, cd:.51, range:8.2, damage:36 },
     rapier:  { blade:true, ammo:-1, cd:.32, range:3.95, damage:39 },
@@ -52,6 +64,18 @@ const Sim = (() => {
     flask:   { ammo:4, cd:1.04, range:22, damage:10, speed:19 }
   };
   const hints={
+    coin:'Shoot a coin for a trick shot   [RMB] flip coin',
+    balloon:'Lift enemies   [RMB] pop your balloons',
+    trident:'Skewer at reach   [RMB] erupt a geyser',
+    pearl:'Launch a pearl   [RMB] blink to it',
+    fan:'Wide sweeps   [RMB] gust and glide',
+    star:'Cut out and back   [RMB] recall early',
+    pan:'Clobber   [RMB] parry gunfire back',
+    hive:'Mark with honey   [RMB] send a swarm',
+    drill:'Bore through cover   [RMB] rush',
+    duo:'Alternate pistols   [RMB] six-shot fan',
+    rod:'Call lightning   [RMB] strike around you',
+    prism:'Bank a beam   [RMB] split into a fan',
     bass:'Sonic blast   [RMB] bass jump + shockwave',
     whip:'Crack at full reach   [RMB] hook rival or wall',
     rapier:'Thrust   [RMB] parry for a lethal lunge',
@@ -115,15 +139,21 @@ const Sim = (() => {
     'staff bass camera crossbow rapier fish sniper rings',
     'whip rings guitar bass tow blower flail spring',
     'rapier camera whip bass sniper hammer crossbow tow',
-    'guitar rings camera bass disc microwave wand blower'
+    'guitar rings camera bass disc microwave wand blower',
+    'coin balloon prism bass spring rings disc minigun',
+    'trident pearl storm staff whip orbit crossbow balloon',
+    'fan star rapier scroll knife guitar wand chrono',
+    'pan hive fish microwave balloon flask hammer tar',
+    'drill duo coin mortar elephant bomb tow axe',
+    'rod prism storm pearl disc blower star sniper'
   ].map(line=>line.split(' '));
   // Only these arenas have a summit or gallery reserved for Abracadabra.
   for(const index of [3,6,9,15,17])arsenal[index].push('bloom');
   const decks={
     all:Object.keys(stats).filter(w=>w!=='fists'&&w!=='bloom'),
     melee:Object.keys(stats).filter(w=>stats[w].blade),
-    guns:'pistol shotgun rocket rifle smg sniper elephant minigun microwave mortar bass camera'.split(' '),
-    magic:'wand scroll staff tome storm gravity orbit chrono'.split(' ')
+    guns:'pistol shotgun rocket rifle smg sniper elephant minigun microwave mortar bass camera coin balloon duo prism crossbow'.split(' '),
+    magic:'wand scroll staff tome storm gravity orbit chrono pearl hive rod star'.split(' ')
   };
   // Server rolls a modifier per pickup. Names, cues and range selections share one catalogue.
   const mods={
@@ -310,7 +340,7 @@ const Sim = (() => {
       s.cycleTime=0;
     }
     Arena.select(s.map,s.integrity);
-    delete s.sundaeUntil;
+    delete s.sundaeUntil;delete s.coins;delete s.strikes;
     const puck=Arena.maps[s.map].puck;
     if(puck&&s.destructible)s.puck={...puck};
     else delete s.puck;
@@ -388,6 +418,11 @@ const Sim = (() => {
       tour(s,prior?.rotate&&!!prior.shuffle===!!s.shuffle&&String(prior.pool)===String(s.pool)?prior:null);
     }
     s.wild=s.loot!=='classic';
+    // A rematch keeps the current deck, even in a single-arena room.
+    if(s.wild&&opts.resume?.loot===s.loot&&opts.resume.armory){
+      const prior=opts.resume.armory;
+      s.armory={...prior,queue:prior.queue.slice(),history:prior.history.map(row=>row.slice())};
+    }
     if(opts.solo&&s.players.length===1)s.solo=true;
     if(typeof opts.grunts==='boolean')s.gruntsEnabled=opts.grunts;
     s.bots=crew(opts.botSeed??s.seed);
@@ -415,6 +450,71 @@ const Sim = (() => {
     }
     s.pickups=chosen;
   }
+  // Deal without replacement across rounds. The queue belongs to the host.
+  // We use a separate RNG so neither firing nor choosing a perk can change
+  // the order. Only the resulting pads need to go to online clients.
+  function dealWeapons(s,local,count){
+    const a=s.armory??={seed:s.seed^0x53485546,queue:[],history:[],turn:0};
+    function shuffle(list){
+      for(let i=list.length-1;i>0;i--){
+        a.seed=(Math.imul(a.seed,1664525)+1013904223)>>>0;
+        const j=Math.floor((i+1)*a.seed/4294967296);
+        [list[i],list[j]]=[list[j],list[i]];
+      }
+      return list;
+    }
+    const themed=s.loot==='wild',pool=themed?Object.keys(hints).filter(w=>w!=='bloom'&&stats[w].damage):decks[s.loot];
+    const guests=[],selected=themed?local.slice():[];
+    // Keep at least one modified core weapon alongside the local specials.
+    const slots=themed?min(2,max(0,count-local.length-1)):count;
+    for(let i=0;i<slots;i++){
+      const available=w=>!selected.includes(w);
+      let j=a.queue.findIndex(available);
+      if(j<0){
+        // A partially spent queue can end on weapons already in this arena.
+        // Keep those at the front for the next map without duplicating a pad.
+        const rest=shuffle(pool.filter(w=>!a.queue.includes(w)));
+        // At the boundary of two decks, leave this round's cards until
+        // last and favour anything that wasn't dealt in the previous round.
+        const rank=w=>selected.includes(w)?2:a.last?.includes(w)?1:0;
+        rest.sort((x,y)=>rank(x)-rank(y));
+        a.queue.push(...rest);
+        j=a.queue.findIndex(available);
+      }
+      if(j<0)break;
+      const w=a.queue.splice(j,1)[0];
+      selected.push(w);
+      if(themed)guests.push(w);
+    }
+    // Sort each player's options by how recently they started with that
+    // weapon. Spawn slots change every round, so match pads by position.
+    const opening=s.pickups.slice(0,4),order=shuffle(selected.slice());
+    const seats=opening.map((pad,i)=>{
+      const player=s.players.find(p=>distance(p,pad)<5);
+      return {i,seat:player?.id};
+    });
+    seats.sort((a,b)=>(a.seat??4)-(b.seat??4));
+    a.last=themed?guests:selected;
+    const first=guests.length?(a.turn+1)%s.players.length:0;
+    seats.push(...seats.splice(0,first));
+    const history=[],result=[];
+    for(const {i,seat} of seats){
+      const options=order.filter(w=>stats[w].damage>0);
+      const recent=w=>a.history.findIndex(row=>row[seat]===w);
+      const score=w=>{
+        const ago=seat==null?-1:recent(w);
+        const fresh=ago<0?8:ago;
+        const home=themed&&Arena.maps[s.map].features?.includes(w);
+        return fresh*4+(home&&seat===0&&!a.turn?3:!history.length&&guests.includes(w)?2:home?1:0);
+      };
+      const pick=options.sort((a,b)=>score(b)-score(a))[0];
+      result[i]=pick;
+      if(seat!=null)history[seat]=pick;
+      order.splice(order.indexOf(pick),1);
+    }
+    a.history.unshift(history);a.history.length=min(5,a.history.length);a.turn++;
+    return result.concat(order,themed?shuffle(Object.keys(mods)):[]).slice(0,count);
+  }
   function setupWild(s){
     s.gear=[];s.traps=[];
     const index=s.map||0,bags={},map=Arena.maps[index];
@@ -431,16 +531,10 @@ const Sim = (() => {
     const draw=arr=>arr.splice(Math.floor((noise(s)+.5)*arr.length),1)[0];
     const families=Object.keys(mods);
     const cap=index===0?9:index<9?12:14;
-    // Each signature weapon appears once. Even the smallest room gets
-    // four different offensive openings. Wild adds rolled core families.
     spacePads(s,min(cap-(relic?1:0),deck.length+(s.loot==='wild'?families.length:0)));
+    const roll=dealWeapons(s,deck,s.pickups.length);
     for(const [i,pad] of s.pickups.entries()){
-      let type;
-      if(i<4){
-        type=draw(deck.filter(w=>stats[w].damage>0));
-        deck.splice(deck.indexOf(type),1);
-      }else type=draw(deck.length?deck:families);
-      pad.type=type;pad.ammo=stats[type].ammo;
+      pad.type=roll[i];pad.ammo=stats[pad.type].ammo;
     }
     if(relic)s.pickups.push({...relic,type:'bloom',ammo:1});
     const free=[],limit=(map.extent||18)-6;
@@ -500,7 +594,13 @@ const Sim = (() => {
     ['socks','air'],          // Powder Keg
     ['plug','jet'],           // Bird's Nest
     ['plug','arms'],          // Knife Edge
-    ['socks','plug']          // Spin Cycle
+    ['socks','plug'],         // Spin Cycle
+    ['arms','boots'],         // Tilt City
+    ['dynamo','air'],         // Pressure Dome
+    ['plug','mirror'],        // Petal Shrine
+    ['socks','grow'],         // Sunny Side Up
+    ['plug','arms'],          // Gold Rush
+    ['bubble','jet']          // Thunderhead
   ];
   // Pickups that expire, in seconds. Leash, mirror and cinder boots last until
   // used or timed out; double jump works for its whole duration. Draft perks
@@ -899,6 +999,9 @@ const Sim = (() => {
     if(p.bind)return;
     if(p.hp<=0) return;
     // Prediction starts with a shallow copy of the last network snapshot.
+    if(p.inflated&&(p.inflated-=dt)<=0){delete p.inflated;delete p.balloons;delete p.inflator;}
+    if(p.honey&&(p.honey-=dt)<=0){delete p.honey;delete p.keeper;}
+    if(p.ground&&p.fanned)delete p.fanned;
     if(p.photo){
       if(p.photo.life<=dt)delete p.photo;
       else p.photo={...p.photo,life:p.photo.life-dt};
@@ -1032,6 +1135,7 @@ const Sim = (() => {
     if(p.shrink)target*=1.24;
     if(p.grow)target*=.87;
     if(p.boots)target*=1.32;
+    if(p.honey)target*=.76;
     if(p.hotStride>0)target*=1.53;
     if(p.frost>0){
       target*=.53;
@@ -1149,8 +1253,16 @@ const Sim = (() => {
     }
     if(!p.zeroG&&!p.thrust&&!p.climbing){
       if(p.glide)p.vy+=clamp(-5.2-p.vy,-15*dt,28*dt);
-      else p.vy=clamp(p.vy-(p.wall?9.5:p.vy>0?42:57)*dt*(p.mutation==='moon'?.5:1),p.wall?-2.4:-39,21);
+      else{
+        const bubbles=Arena.index===27&&p.x*p.x+p.z*p.z<56.25&&p.y<6.2;
+        p.vy=clamp(p.vy-(p.wall?9.5:p.vy>0?42:57)*dt*(p.mutation==='moon'?.5:1)*(bubbles?.34:1),p.wall?-2.4:-39,21);
+      }
     }
+    if(p.inflated&&!p.zeroG&&!p.climbing){
+      p.vy=max(p.vy,1.15+p.balloons);
+      p.ground=false;
+    }
+    if(p.fanned&&p.weapon==='fan'&&input.alt&&!p.stun&&p.vy< -2.35)p.vy=-2.35;
     const wasGround=p.ground;
     p.ground=false;
     const y=p.y;
@@ -1406,6 +1518,10 @@ const Sim = (() => {
     }
     Arena.select(s.map,s.integrity);
     fx(events,'breakProp',p,b,{slot:b.slot,material:b.material});
+    if(s.map===30&&b.kind==='crate'&&p?.hp&&!p.grunt){
+      p.armor=min(40,(p.armor||0)+15);
+      fx(events,'environment',p,b,{kind:'nugget'});
+    }
     if(b.floor&&Arena.maps[s.map].voidY!=null){
       for(const q of actors(s)){
         if(!q.hp||q===p||sameTeam(p,q)||!q.ground||abs(q.y-b.y-b.h/2)>.01||!footprint(q,b))continue;
@@ -1443,13 +1559,13 @@ const Sim = (() => {
       }
     }
   }
-  function trace(s,o,d,id,range,radius=0,poses){
+  function trace(s,o,d,id,range,radius=0,poses,skip=0){
     let t=walls(o,d,range),victim=null,zone='body';
     const bellAt=bellRay(o,d,radius);
     let bell=bellAt<t;
     if(bell)t=bellAt;
     for(const q of actors(s)){
-      if(q.hp<=0||q.id===id||sameTeam(q,s.players[id]))continue;
+      if(q.hp<=0||q.id===id||sameTeam(q,s.players[id])||(skip&(1<<q.id)))continue;
       const pose=poses?.[q.id];
       const hit=fighterRay(pose?.hp>0&&pose.recalled===q.recalled?pose:q,o,d,radius);
       if(hit.t<t){victim=q;t=hit.t;zone=hit.zone;bell=false;}
@@ -1545,6 +1661,7 @@ const Sim = (() => {
     const impact={target:q.id,damage,weapon,zone,direct:false,heavy:false,...extra};
     fx(events,q.grunt?'gruntHit':'hit',p,at,impact);
     if(!q.hp){
+      delete q.inflated;delete q.balloons;delete q.inflator;delete q.honey;delete q.keeper;
       if(q.grunt){
         q.respawn=10;
         if(!p.grunt)supply(p,20,'grunt',events);
@@ -1659,6 +1776,7 @@ const Sim = (() => {
   }
   function fireRay(s,p,d,damage,events,poses,start=eye(p),bounce=false){
     const w=p.weapon,mod=p.mod,ray=trace(s,start,d,p.id,stats[w].range,0,poses),q=ray.victim;
+    if(trickShot(s,p,start,d,ray,events))return;
     sceneryHit(s,p,start,d,ray,events);
     fx(events,'trace',p,start,{tx:ray.at.x,ty:ray.at.y,tz:ray.at.z,bounce});
     if(ray.bell)ring(s,p,events);
@@ -1666,12 +1784,12 @@ const Sim = (() => {
     if(ray.wall){
       chip(s,p,propAt(s,ray.at),damage,events);
       fx(events,'impact',p,ray.at);
-      if(!bounce&&(mod==='bank'||p.mutation==='pinball')){
+      if(!bounce&&(mod==='bank'||p.mutation==='pinball'||w==='prism')){
         // The intersected face is flush with one axis of the struck box.
         const axis=struckAxis(ray.at);
         if(axis){
           const out={...d,[axis]:-d[axis]};
-          fireRay(s,p,out,damage*(mod==='bank'?1.8:1),events,poses,add(ray.at,d,-.006),true);
+          fireRay(s,p,out,damage*(w==='prism'?1.9:mod==='bank'?1.8:1),events,poses,add(ray.at,d,-.006),true);
         }
       }
     }
@@ -1679,10 +1797,12 @@ const Sim = (() => {
     if(q.guard&&defends(q,d)){
       const perfect=q.guardTime<=.2;
       guard(p,q,perfect,ray.at,events);
-      if(perfect){
+      const pan=q.weapon==='pan';
+      if(perfect||pan){
         fx(events,'trace',q,ray.at,{tx:start.x,ty:start.y,tz:start.z});
-        kick(p,d,-.7);
-        hurt(q,p,'sword',damage*.72,events,start,'head',{reflected:true});
+        kick(p,d,pan?-3:-.7);
+        const power=pan?(perfect?1.5:.4):.72;
+        hurt(q,p,pan?'pan':'sword',damage*power,events,start,'head',{reflected:true});
         return;
       }
       damage*=.32;
@@ -1803,8 +1923,8 @@ const Sim = (() => {
     const samples=Math.ceil((to-from)*48),origins=muzzles(p,a.quad);
     for(let j=1;j<=samples;j++){
       const t=from+(to-from)*j/samples;
-      const thrust=a.weapon==='rapier'||a.weapon==='rings';
-      const yaw=(.5-t)*a.side*(thrust?.26:a.weapon==='whip'?1.38:axe?a.heavy?.4:2.55:a.heavy?.8:blade?1.98:.84);
+      const thrust=['rapier','rings','drill','trident'].includes(a.weapon);
+      const yaw=(.5-t)*a.side*(thrust?.26:a.weapon==='fan'?2.92:a.weapon==='whip'?1.38:axe?a.heavy?.4:2.55:a.heavy?.8:blade?1.98:.84);
       const rise=axe&&a.side<0;
       const pitch=(.5-t)*(thrust?.21:a.heavy?.84:rise?-.4:axe?.2:blade?.52:.15)-(a.leap?.29:.083);
       const d=dir(p.yaw+yaw,p.pitch+pitch);
@@ -1817,7 +1937,10 @@ const Sim = (() => {
         // not solid steel. Only a close obstruction ahead catches the swing.
         if(ray.wall)sundae(s,p,ray.at,events);
         const cover=ray.wall&&propAt(s,ray.at);
-        if(cover&&abs(yaw)<=.45)chip(s,p,cover,axe||a.weapon==='hammer'?100:a.damage,events);
+        if(cover&&a.weapon==='drill'){
+          chip(s,p,cover,165,events);
+          if(!s.integrity[cover.slot])continue;
+        }else if(cover&&abs(yaw)<=.45)chip(s,p,cover,axe||a.weapon==='hammer'?100:a.damage,events);
         else if(ray.wall&&(abs(yaw)>.29||ray.t>(axe?1.34:blade?1.28:.87)))continue;
         if(ray.bell||ray.wall){
           if(ray.bell)ring(s,p,events);
@@ -1861,6 +1984,8 @@ const Sim = (() => {
           q.frost=.63;
           magic(p,events,ray.at,ray.at,'frost','fish');
         }
+        if(a.weapon==='pan')kick(q,d,5,7);
+        if(a.weapon==='trident'&&ray.t>3.18)kick(q,d,-11,2);
         if(a.weapon==='hammer')kick(q,d,19,8);
         const force=a.shove?13:a.heavy?12:a.counter?8:blade?4:3;
         kick(q,d,force,a.shove?4:a.heavy?4.8:1.2);
@@ -1868,7 +1993,7 @@ const Sim = (() => {
         if(a.weapon==='whip')magic(p,events,o,ray.at,'web','whip',1);
         if(tip)kick(q,d,9,6);
         const bleed=p.mod==='blood'?Math.round((100-p.hp)*.33):0;
-        hurt(p,q,a.weapon,a.shove?15:a.damage+bleed+(tip?38:0),events,ray.at,ray.zone,{heavy:a.heavy||tip,counter:a.counter});
+        hurt(p,q,a.weapon,a.shove?15:a.damage+bleed+(tip?38:a.weapon==='trident'&&ray.t>3.18?27:0),events,ray.at,ray.zone,{heavy:a.heavy||tip,counter:a.counter});
         if(p.mod==='blood'&&prev>q.hp){
           magic(p,events,ray.at,point(p,1));
           heal(p,Math.ceil((prev-q.hp)*.58),events);
@@ -1990,6 +2115,9 @@ const Sim = (() => {
       if(p.ammo>0)p.replaySpent=(p.replaySpent||0)+(secondary?3:1);
       p.cd=secondary?.58:stats.knife.cd;
       return;
+    }
+    if(input.alt&&!p.cd&&!p.stun&&!input.swap&&(p.weapon==='drill'||p.weapon==='fan'&&!p.fanned)){
+      bladeMove(p,p.weapon);return;
     }
     if(!p.zeroG&&p.weapon!=='bass'||p.cd>EPS||p.stun||input.swap)return;
     // Only count unconfirmed shots since the last snapshot. Replaying a
@@ -2380,6 +2508,149 @@ const Sim = (() => {
     hurt(p,q,'camera',stats.camera.damage,events,ray.at,ray.zone);
     if(q.hp&&q.hp<hp&&q.y>=0&&!q.grunt)p.photo={...point(q),id:q.id,life:4,...(q.recalled?{recalled:true}:{})};
   }
+  // A flip leaves a short-lived, shared target. Anyone can cash it in, but
+  // there must be a clear shot to the coin and another to the victim.
+  function trickShot(s,p,o,d,ray,events){
+    if(!s.coins?.length)return false;
+    let chosen,near=ray.t;
+    for(const coin of s.coins){
+      const along=dot(d,{x:coin.x-o.x,y:coin.y-o.y,z:coin.z-o.z});
+      if(along<=0||along>=near||distance(add(o,d,along),coin)>.66||!visible(o,coin))continue;
+      chosen=coin;near=along;
+    }
+    if(!chosen)return false;
+    s.coins.splice(s.coins.indexOf(chosen),1);
+    const q=actors(s).filter(a=>a.hp&&a!==p&&!a.stealth&&!sameTeam(p,a)&&
+      distance(chosen,a)<24&&visible(chosen,point(a,a.eye*.76)))
+      .sort((a,b)=>Number(!!a.grunt)-Number(!!b.grunt)||distance(a,chosen)-distance(b,chosen))[0];
+    fx(events,'trace',p,o,{tx:chosen.x,ty:chosen.y,tz:chosen.z});
+    flare(p,chosen,'coin',1.5,events);
+    if(q){
+      const at=point(q,q.eye*.76),aim=unit(chosen,at);
+      fx(events,'trace',p,chosen,{weapon:'coin',tx:at.x,ty:at.y,tz:at.z,bounce:true});
+      if(q.guard&&defends(q,aim))guard(p,q,false,at,events);
+      else hurt(p,q,'coin',68,events,at,'body',{bounce:true,mod:''});
+    }
+    return true;
+  }
+  function flare(p,at,weapon,radius,events){
+    fx(events,'flare',p,at,{weapon,radius,mod:''});
+  }
+  function tagRay(s,p,o,d,events,poses){
+    const w=p.weapon,info=stats[w],ray=trace(s,o,d,p.id,info.range,.105,poses),q=ray.victim;
+    sceneryHit(s,p,o,d,ray,events);
+    fx(events,'trace',p,o,{tx:ray.at.x,ty:ray.at.y,tz:ray.at.z});
+    if(ray.bell)ring(s,p,events);
+    if(ray.wall)chip(s,p,propAt(s,ray.at),info.damage,events);
+    if(!q)return;
+    if(q.guard&&defends(q,d)){guard(p,q,false,ray.at,events);return;}
+    const hp=q.hp;
+    hurt(p,q,w,info.damage,events,ray.at,ray.zone);
+    if(!q.hp||q.hp===hp)return;
+    if(w==='balloon'){
+      q.balloons=q.inflated&&q.inflator===p.id?min(q.balloons+1,3):1;
+      q.inflated=2.7;q.inflator=p.id;
+      q.ground=false;q.airTime=.17;q.vy=max(q.vy,5+q.balloons);
+    }else{
+      q.honey=3.6;q.keeper=p.id;
+    }
+  }
+  const hasBalloons=(s,p)=>actors(s).some(q=>q.hp&&q.inflated&&q.inflator===p.id);
+  function popBalloons(s,p,events){
+    for(const q of actors(s))if(q.hp&&q.inflated&&q.inflator===p.id){
+      const n=q.balloons;
+      delete q.inflated;delete q.inflator;delete q.balloons;
+      const at=point(q,q.eye);
+      flare(p,at,'balloon',2.7,events);
+      q.vy=-15;
+      hurt(p,q,'balloon',n*18+min(27,abs(p.y-q.y)*4),events,at,'body',{heavy:true});
+      for(const a of actors(s))if(a.hp&&a!==p&&a!==q&&!sameTeam(p,a)&&distance(at,eye(a))<2.7&&visible(at,eye(a)))
+        hurt(p,a,'balloon',n*9,events);
+    }
+  }
+  function launch(s,p,o,d,w,life,extra){
+    const speed=stats[w].speed;
+    s.rockets.push({...o,id:p.id,weapon:w,life,vx:d.x*speed,vy:d.y*speed,vz:d.z*speed,...extra});
+  }
+  function turnStar(r){
+    r.inbound=true;r.cuts=0;r.life=1.44;
+  }
+  function ridePearl(s,p,r,events){
+    const at=point(r,-p.eye);
+    at.y=max(0,at.y);
+    if(r.y<0||abs(at.x)>Arena.extent||abs(at.z)>Arena.extent||!canTravel(p,at)||
+        actors(s).some(q=>p!==q&&q.hp&&distance(at,q)<.82))return false;
+    const start=eye(p);
+    Object.assign(p,at,{vx:0,vy:2.7,vz:0,wall:0,ground:false,airTime:.15,drawTime:0,impulse:0,slamTime:0});
+    endClimb(p);
+    s.rockets=s.rockets.filter(a=>a.id!==p.id||a.weapon!=='pearl');
+    magic(p,events,start,eye(p),'warp','pearl');
+    flare(p,eye(p),'pearl',1.5,events);
+    return true;
+  }
+  function stormCall(s,p,o,d,secondary,events){
+    const ray=trace(s,o,d,p.id,stats.rod.range,.18),q=ray.victim;
+    const center=secondary?point(p,.1):q?point(q,.12):floorAt(add(ray.at,d,-.11));
+    if(!center)return;
+    s.strikes??=[];
+    if(s.strikes.length===24)s.strikes.shift();
+    s.strikes.push({...center,id:p.id,life:secondary?.31:.72,r:secondary?5.8:3.65,burst:secondary});
+    magic(p,events,o,center,'arc','rod',1);
+  }
+  function stormStep(s,dt,events){
+    if(s.coins?.length)s.coins=s.coins.filter(c=>(c.life-=dt)>0);
+    if(!s.strikes?.length)return;
+    for(let i=s.strikes.length-1;i>=0;i--){
+      const b=s.strikes[i],p=s.players[b.id];
+      if((b.life-=dt)>0)continue;
+      s.strikes.splice(i,1);
+      const at=point(b,.53);
+      flare(p,at,'rod',b.r,events);
+      const up={x:0,y:1,z:0};
+      magic(p,events,add(at,up,min(12,walls(at,up,12))),at,'arc','rod');
+      for(const q of actors(s)){
+        if(!q.hp||q===p||sameTeam(q,p)||distance(q,b)>=b.r||!visible(at,point(q,q.eye*.67)))continue;
+        const wet=Arena.inFlood(s,q);
+        kick(q,unit(b,q),b.burst?18:5,5);
+        hurt(p,q,'rod',(b.burst?34:stats.rod.damage)+(wet?20:0),events,eye(q),'body',{mod:'',heavy:!b.burst});
+      }
+      if(s.integrity)for(const prop of Arena.maps[s.map].props){
+        if(!s.integrity[prop.slot]||distance(at,prop)>b.r)continue;
+        const axis=unit(at,prop);
+        if(propAt(s,add(at,axis,walls(at,axis,b.r)))===prop)chip(s,p,prop,80,events);
+      }
+    }
+  }
+  function bladeMove(p,w){
+    if(w==='fan'){
+      kick(p,dir(p.yaw,0),10,13);
+      p.fanned=true;p.cd=.95;
+    }else if(w==='drill'){
+      kick(p,dir(p.yaw,0),23,2.6);
+      p.cd=1.04;
+    }
+  }
+  function bladePower(s,p,o,d,w,events){
+    if(w==='trident'){
+      const ray=trace(s,o,d,p.id,18,.25),q=ray.victim;
+      const at=q?point(q,.12):floorAt(add(ray.at,d,-.08));
+      if(!at)return;
+      flare(p,at,w,2.55,events);
+      const jet=point(at,.39);
+      magic(p,events,jet,point(jet,min(6,walls(jet,{x:0,y:1,z:0},6))),'web',w);
+      if(s.puck&&distance(s.puck,at)<2.6)slap(s,p,d,26,events);
+      for(const a of actors(s))if(a.hp&&!sameTeam(p,a)&&distance(a,at)<2.55&&visible(jet,eye(a))){
+        a.burn=0;kick(a,dir(p.yaw,0),2.5,16.7);
+        if(p!==a)hurt(p,a,w,32,events);
+      }
+    }else if(w==='fan'){
+      flare(p,o,w,4.9,events);
+      for(const a of actors(s))if(a!==p&&a.hp&&!sameTeam(p,a)&&distance(p,a)<4.9&&visible(o,eye(a))){
+        kick(a,unit(p,a),16,3);
+        hurt(p,a,w,19,events);
+      }
+    }
+  }
   function fire(s,p,input,events,dt){
     if(p.bloom){castBloom(s,p,events,dt);return;}
     if(p.shieldUp){p.buffer=p.burst=0;return;}
@@ -2389,13 +2660,13 @@ const Sim = (() => {
       p.spin=clamp((p.spin||0)+dt*(input.alt||input.fire?3.25:-1.4),0,1);
       if(p.spin<1||!input.fire)return;
     }else if(p.spin)p.spin=0;
-    const alt=!!input.alt&&['bass','whip','guitar','rings','camera','staff','wand','scroll','blower','microwave','chrono','tar','spring','storm','mortar','tow','gravity','fists','axe','bomb','knife','tome','orbit','flask','disc'].includes(w);
+    const alt=!!input.alt&&(info.alt||['bass','whip','guitar','rings','camera','staff','wand','scroll','blower','microwave','chrono','tar','spring','storm','mortar','tow','gravity','fists','axe','bomb','knife','tome','orbit','flask','disc'].includes(w));
     const trigger=!!(input.fire||alt||w==='rifle'&&p.burst);
     if(p.heat)p.heat=max(0,p.heat-dt*1.2);
     p.buffer=max(0,p.buffer-dt);
     if(trigger&&!p.fireHeld){p.buffer=p.guard?.16:.115;p.bufferAlt=alt;}
     p.fireHeld=trigger;
-    const triple=w==='knife'||w==='tome'||w==='disc';
+    const triple=w==='knife'||w==='tome'||w==='disc'||w==='hive';
     let secondary;
     if(p.windup){
       // A wound throw is committed. It releases along the current aim
@@ -2407,7 +2678,12 @@ const Sim = (() => {
       delete p.windup;
       secondary=wound.alt&&p.ammo>=3;
     }else{
-      if(p.hp<=0||p.cd>EPS||p.stun>0||p.ammo===0||(!trigger&&!p.buffer))return;
+      // Recall and blink can interrupt recovery. The last lift can still
+      // be popped even though there is no ammunition left to fire.
+      const command=alt&&((w==='pearl'||w==='star')&&p.cd<=info.cd-.1&&
+        s.rockets.some(r=>r.id===p.id&&r.weapon===w&&(w!=='star'||!r.inbound))||
+        w==='balloon'&&p.cd<=EPS&&hasBalloons(s,p));
+      if(p.hp<=0||p.stun>0||(!command&&(p.cd>EPS||p.ammo===0))||(!trigger&&!p.buffer))return;
       const counter=info.blade&&p.counter>0;
       if(p.guard&&!counter)return;
       if(p.stealth)p.stealth=0;
@@ -2422,19 +2698,37 @@ const Sim = (() => {
     const counter=info.blade&&p.counter>0;
     const d=dir(p.yaw,p.pitch),o=eye(p);
     if(secondary&&w==='camera'&&!p.photo)return;
-    const shots=secondary&&triple?3:1;
+    if(secondary&&w==='fan'&&p.fanned)return;
+    if(secondary&&w==='balloon'&&!hasBalloons(s,p))return;
+    if(secondary&&w==='star'&&!s.rockets.some(r=>r.id===p.id&&r.weapon===w&&!r.inbound))return;
+    if(secondary&&w==='pearl'){
+      const r=s.rockets.findLast(r=>r.weapon==='pearl'&&r.id===p.id);
+      if(!r||!ridePearl(s,p,r,events))return;
+    }
+    if(secondary&&w==='coin'&&p.ammo===1)secondary=false;
+    const shots=!secondary?1:triple?3:w==='duo'?min(6,p.ammo):w==='prism'?min(2,p.ammo):
+      ['star','pearl','balloon'].includes(w)?0:1;
     if(p.ammo>0)p.ammo-=shots;
     p.cd=info.cd;
+    if(secondary&&w==='drill'){
+      bladeMove(p,w);
+      p.swing={index:3,heavy:true,side:1,damage:67,windup:.041,active:.36,total:1.04,
+        weapon:w,t:0,...(p.arms?{quad:true}:{}),hit:[],blocked:false,stop:1};
+      p.combo=0;fx(events,'shoot',p,o,{alt:true,heavy:true,index:3});return;
+    }
     if(secondary&&info.special&&w!=='axe'){
       const charge=p.amp||0;
       fx(events,'shoot',p,o,{alt:true,heavy:true,index:3});
       const origins=muzzles(p,p.arms);
       for(const [i,start] of origins.entries()){
-        if(w==='whip')hook(s,p,start,d,events,!i);
+        if(w==='trident'||w==='fan')bladePower(s,p,start,d,w,events);
+        else if(w==='whip')hook(s,p,start,d,events,!i);
         else resonance(s,p,start,d,events,w==='rings',charge);
       }
       if(w==='guitar')p.amp=0;
-      p.cd=w==='rings'?.69:.86;p.combo=0;p.swing=null;
+      if(w==='fan')bladeMove(p,w);
+      else p.cd=w==='rings'?.69:w==='trident'?1.12:.86;
+      p.combo=0;p.swing=null;
       return;
     }
     if(info.blade||w==='fists'){
@@ -2445,7 +2739,12 @@ const Sim = (() => {
           active:w==='fish'?.123:.207,total:counter?.41:info.cd+(heavy?.154:0),
           damage:info.damage+(heavy||counter?24:0)};
       }
-      if(w==='rapier'){
+      if(w==='drill'||w==='fan'||w==='pan'||w==='trident'){
+        const heavy=p.combo===2&&!counter&&w!=='drill';
+        const [windup,active]={drill:[.029,.086],fan:[.072,.158],trident:[.118,.16],pan:[.135,.13]}[w];
+        cut={...cut,heavy,windup:counter?.061:windup,active,total:info.cd+(heavy?.14:0),
+          damage:counter?83:info.damage+(heavy?17:0)};
+      }else if(w==='rapier'){
         cut={...cut,heavy:false,windup:counter?.043:.075,active:.11,total:info.cd,
           damage:counter?105:info.damage};
       }else if(w==='whip'||w==='guitar'||w==='rings'){
@@ -2474,6 +2773,7 @@ const Sim = (() => {
       fx(events,'gather',p,o);
       return;
     }
+    if(w==='duo')p.leftGun=!p.leftGun;
     const shotFx=fx(events,'shoot',p,o,{alt:secondary});
     if(p.zeroG)thrustShot(p,d,shotFx,secondary);
     const rounds=p.burst||3;
@@ -2486,6 +2786,46 @@ const Sim = (() => {
   function dischargeHand(s,p,input,events,d,o,secondary,shots,shotFx,arm,rounds){
     const w=p.weapon,info=stats[w];
     switch(w){
+      case 'coin':
+        if(secondary){
+          const length=walls(o,d,4.6);
+          if(!arm)s.coins=(s.coins||[]).filter(a=>a.id!==p.id);
+          if(length>.6)s.coins.push({...add(o,d,length-.23),id:p.id,life:2.18});
+          p.cd=.19;
+        }else fireRay(s,p,d,info.damage,events,input.hitPoses,o);
+        break;
+      case 'balloon':
+        if(secondary){if(!arm)popBalloons(s,p,events);p.cd=.55;}
+        else tagRay(s,p,o,d,events,input.hitPoses);
+        break;
+      case 'pearl':
+        if(!secondary)launch(s,p,o,d,w,2.22);
+        break;
+      case 'star':
+        if(secondary){
+          if(!arm)for(const r of s.rockets)if(r.weapon==='star'&&r.id===p.id&&!r.inbound)turnStar(r);
+          p.cd=.28;
+        }else launch(s,p,o,d,w,.85,{refund:!arm});
+        break;
+      case 'hive':
+        if(secondary){
+          for(let i=-2;i<=2;i++)launch(s,p,o,dir(p.yaw+i*.086,p.pitch+sin(i*2)*.062),w,1.57);
+          p.cd=1.07;
+        }else tagRay(s,p,o,d,events,input.hitPoses);
+        break;
+      case 'rod':
+        stormCall(s,p,o,d,secondary,events);
+        if(secondary)p.cd=1.12;
+        break;
+      case 'duo':case 'prism':{
+        const prism=w==='prism',n=secondary?(prism?5:shots):1;
+        for(let j=0;j<n;j++){
+          const ray=n===1?d:dir(p.yaw+(j-(n-1)*.5)*(prism?.109:.051),p.pitch+(prism?0:noise(s)*.049));
+          fireRay(s,p,ray,secondary?prism?16:21:info.damage,events,input.hitPoses,o);
+        }
+        if(secondary)p.cd=prism?.81:.93;
+        break;
+      }
       case 'bass':
         resonance(s,p,o,d,events,secondary);
         if(!arm){
@@ -2675,6 +3015,17 @@ const Sim = (() => {
         continue;
       }
       if(r.suspended)delete r.suspended;
+      if(w==='star'&&r.inbound&&p.hp){
+        const dest=eye(p),v=43;
+        if(distance(r,dest)<v*dt+.31&&visible(r,dest)){
+          if(r.refund&&p.weapon===w)p.ammo++;
+          else if(r.refund&&p.backup===w)p.backupAmmo++;
+          s.rockets.splice(i,1);
+          fx(events,'catch',p,r,{weapon:w});continue;
+        }
+        const a=unit(r,dest);
+        r.vx=a.x*v;r.vy=a.y*v;r.vz=a.z*v;
+      }
       // A low shot can bank upward from a deployed pad. Keep attribution
       // and the original fuse so a chain of pads cannot extend its lifetime.
       if(r.vy<=0&&s.fields.some(b=>b.weapon==='spring'&&b.life>0&&r.y>=b.y-.06&&r.y<=b.y+.74&&
@@ -2685,22 +3036,23 @@ const Sim = (() => {
       if((w==='bomb'||w==='knife'||w==='flask'||w==='mortar')&&!inOrbit(s.fields,r))r.vy-=dt*(w==='knife'?8:24);
       const v=max(.00001,hypot(r.vx,r.vy,r.vz));
       const d={x:r.vx/v,y:r.vy/v,z:r.vz/v};
-      if(r.mod==='seeker'||w==='tome'){
+      if(r.mod==='seeker'||w==='tome'||w==='hive'){
         // Sidestepping or dashing across a wisp's path breaks its lock.
-        let prey=null,best=w==='tome'?.75:.7;
+        let prey=null,best=w==='hive'?-.25:w==='tome'?.75:.7;
         for(const q of actors(s)){
           if(!q.hp||p===q||sameTeam(p,q))continue;
+          if(w==='hive'&&(!q.honey||q.keeper!==p.id))continue;
           const at=point(q,q.eye*.72),aim=unit(r,at),angle=dot(d,aim);
           if(angle>best&&visible(r,at)){prey=aim;best=angle;}
         }
         if(prey){
-          const next=unit({x:0,y:0,z:0},add(d,prey,dt*(w==='tome'?10:6)));
+          const next=unit({x:0,y:0,z:0},add(d,prey,dt*(w==='hive'?18:w==='tome'?10:6)));
           Object.assign(d,next);r.vx=d.x*v;r.vy=d.y*v;r.vz=d.z*v;
         }
       }
-      const ray=trace(s,r,d,r.id,v*dt,w==='knife'?.036:.115);
+      const ray=trace(s,r,d,r.id,v*dt,w==='knife'?.036:.115,null,r.cuts);
       sceneryHit(s,p,r,d,ray,events,26);
-      if(ray.wall&&['knife','tome','disc','crossbow','flask'].includes(w))
+      if(ray.wall&&['knife','tome','disc','crossbow','flask','pearl','star','hive'].includes(w))
         chip(s,p,propAt(s,ray.at),stats[w].damage||15,events);
       // One audible pass per listener, even when a projectile spans many ticks.
       if(w==='rocket'||w==='knife')for(const t of s.players){
@@ -2716,6 +3068,9 @@ const Sim = (() => {
       Object.assign(r,ray.at);
       if(ray.t>=v*dt&&!ray.victim&&!ray.bell&&r.life>0) continue;
       const q=ray.victim;
+      if(q&&(q.mirror||q.guard&&q.guardTime<=.22&&defends(q,d))&&w==='star'){
+        delete r.inbound;delete r.cuts;r.refund=false;
+      }
       if(q&&q.mirror){
         q.mirror=false;
         const aim=p.hp?unit(r,point(p,p.eye*.76)):{x:-d.x,y:-d.y,z:-d.z};
@@ -2733,6 +3088,30 @@ const Sim = (() => {
         continue;
       }
       if(ray.bell) ring(s,p,events);
+      if(w==='star'){
+        if(q){
+          if(q.guard&&defends(q,d)){
+            guard(p,q,false,r,events);s.rockets.splice(i,1);continue;
+          }
+          r.cuts=(r.cuts||0)|(1<<q.id);
+          hurt(p,q,w,r.inbound?49:stats.star.damage,events,r,ray.zone,{direct:true,mod:'',reflected:!!r.returned,heavy:!!r.inbound});
+          // One contact per victim in each direction.
+          if(r.life>0)continue;
+        }
+        if(!r.inbound&&p.hp){
+          if(ray.wall||ray.bell)Object.assign(r,add(r,d,-.035));
+          turnStar(r);flare(p,r,w,.85,events);continue;
+        }
+        s.rockets.splice(i,1);continue;
+      }
+      if(w==='pearl'||w==='hive'){
+        s.rockets.splice(i,1);
+        if(q&&q.guard&&defends(q,d)){guard(p,q,false,r,events);continue;}
+        if(q)hurt(p,q,w,w==='hive'?14:stats[w].damage,events,r,ray.zone,{direct:true,mod:'',reflected:!!r.returned});
+        if(w==='pearl')flare(p,r,w,1.4,events);
+        else fx(events,'impact',p,r,{weapon:w});
+        continue;
+      }
       if(w==='disc'&&ray.wall&&r.life>0&&r.bounces<4&&bounceBomb(r,ray.at,d)){
         r.bounces++;
         fx(events,'impact',p,r,{weapon:w,bounces:r.bounces});
@@ -2899,7 +3278,9 @@ const Sim = (() => {
         fx(events,'pickup',p);
       }
     }
-    if(!p.bloom&&p.ammo===0&&!p.cd)stowEmpty(p,events);
+    if(!p.bloom&&p.ammo===0&&!p.cd&&!(p.weapon==='balloon'&&hasBalloons(s,p))&&
+        !((p.weapon==='star'||p.weapon==='pearl')&&s.rockets.some(r=>r.weapon===p.weapon&&r.id===p.id)))
+      stowEmpty(p,events);
     if(previous!==p.weapon){
       p.aim=p.buffer=p.counter=p.combo=p.comboTime=0;
       p.burst=p.heat=0;
@@ -3117,6 +3498,16 @@ const Sim = (() => {
       move(p,input,dt,events,s.fields,contactsAtStart,s.cycleTime);
       useGear(s,p,input,events,dt);
       if(outOfBounds(s,p,events))continue;
+      if(s.map===31&&s.cycleTime){
+        const r=Arena.pulse(s.cycleTime),pass=Math.floor(s.cycleTime/10);
+        if(r&&p.shockedAt!==pass&&p.y<.72&&abs(hypot(p.x,p.z)-r)<.57){
+          p.shockedAt=pass;
+          kick(p,unit({x:0,y:0,z:0},p),7,4.4);
+          fx(events,'environment',p,p,{kind:'surge'});
+          hurt(p,p,'surge',25,events);
+          if(!p.hp)continue;
+        }
+      }
       if(p.slamAxe&&p.ground){
         p.slamAxe=false;
         nova(s,p,events,false);
@@ -3145,6 +3536,7 @@ const Sim = (() => {
     }
     for(const p of s.players) sweep(s,p,dt,events);
     missiles(s,dt,events);
+    stormStep(s,dt,events);
     if(s.puck)skate(s,events,dt);
     for(const r of s.rockets)r.uid??=++s.nextProjectile;
     fieldsStep(s,dt,events);

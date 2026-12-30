@@ -6,6 +6,7 @@ names.lava='Molten vent'
 names.void='Ring out'
 names.plug='Magic Plug'
 names.puck='Slapshot'
+names.surge='Current surge'
 const colors=teams.slice()
 function setWorld(s){
  Arena.select(s.map,s.integrity)
@@ -61,8 +62,8 @@ function showcase(time,model=null){
  if(preview)Object.assign(cam,preview,{y:preview.y+.09*sin(time*.45),yaw:preview.yaw+.036*sin(time*.19)})
  const scene=meshes.menu.reset()
  map.animate?.(scene,time)
- if(map.floors)Arena.scenery(scene)
- if(map.encore)Arena.weather(scene,{map:Arena.index,destructible:true,cycleTime:time,puck:map.puck})
+ if(map.floors||map.features)Arena.scenery(scene,map.features?map.props.map(b=>b.hp):undefined)
+ if(map.encore||map.features)Arena.weather(scene,{map:Arena.index,destructible:true,cycleTime:time,puck:map.puck})
  cam.bloom=$('bloom').checked
  render(cam,scene,model,time,[],[0,0,0,0],paused?baseFov:55,figureFov,undefined,figureCam)
 }
@@ -254,7 +255,13 @@ const mapTips={
  22:'Shoot the puck to bank a hit. Jump a fast red puck or slide into it to steal it.',
  23:'Stay on the branches. Use the updrafts to clear the nest or hook rivals off the walks.',
  24:'Shoot out the high bridge. Crouch to brace against the crosswind on the lower crossings.',
- 25:'Use the matching portals. Jump when the drum flashes amber or wear socks to grip it.'
+ 25:'Use the matching portals. Jump when the drum flashes amber or wear socks to grip it.',
+ 26:'Bounce off the pinball bumpers to launch across a lane. The lit rings show where they kick.',
+ 27:'Ride a bubble jet out of the pool. Water puts out fire and makes lightning hit harder.',
+ 28:'Cross a petal swirl for a short cloak. Watch your footing on the glass above the void.',
+ 29:'Ride the pop-up toasters onto the stacks. Socks keep you steady on jam.',
+ 30:'Smash a gold crate for armour. Ride the conveyor belts or wear socks to stand your ground.',
+ 31:'When the tower charges up, jump over the electric ring or climb to higher ground.'
 }
 function mapPool(){
  const value=$('arena').value
@@ -277,7 +284,7 @@ function renderMaps(){
  const tip=mapTips[mapHover??(n===1?pool[0]:null)]
  $('mapsHint').textContent=!n?'Turn on at least one map to play.':tip||
    (n===1?'One map plays every round. Turn on more to rotate.':
-   pool.every(i=>Arena.maps[i].encore)&&pool.some(i=>Arena.maps[i].voidY!=null)?n+' maps in rotation. On maps marked ↓ VOID, a fall can cost you the round.':
+   pool.every(i=>Arena.maps[i].encore||Arena.maps[i].features)&&pool.some(i=>Arena.maps[i].voidY!=null)?n+' maps in rotation. On maps marked ↓ VOID, a fall can cost you the round.':
    'Moves to the next map each round and carries on through rematches.')
  renderChoices($('mapOrder'),n<2,n<2?null:mapOrderPref)
  $('mapsAll').disabled=n===Arena.maps.length
@@ -296,7 +303,7 @@ function buildMaps(){
  for(const i of Sim.mapOrder()){
    const card=document.createElement('button'),thumb=document.createElement('canvas')
    const name=document.createElement('span'),mark=document.createElement('span')
-   card.type='button';card.className=Arena.maps[i].encore?'mapCard newMap':'mapCard';card.value=i
+   card.type='button';card.className=Arena.maps[i].features?'mapCard newMap':Arena.maps[i].encore?'mapCard encoreMap':'mapCard';card.value=i
    thumb.width=320;thumb.height=180;mapThumbs[i]=thumb
    name.className='mapLabel';name.textContent=Arena.maps[i].name
    mark.className='mapMark';mark.setAttribute('aria-hidden','true')
@@ -329,13 +336,15 @@ function showMaps(open){
 }
 $('mapPick').onclick=()=>showMaps($('maps').hidden)
 $('mapsDone').onclick=()=>{showMaps(false);renderMenu()}
-$('mapsNew').onclick=()=>{
- const pool=Sim.mapOrder().filter(i=>Arena.maps[i].encore)
+function tour(includeEarlier){
+ const pool=Sim.mapOrder().filter(i=>Arena.maps[i].features||includeEarlier&&Arena.maps[i].encore)
  mapHover=null
  setPool(pool)
  mapThumbs[pool[0]]?.parentElement.scrollIntoView?.({block:'start'})
  SFX.play('click',null,.3)
 }
+$('mapsNew').onclick=()=>tour(false)
+$('mapsRecent').onclick=()=>tour(true)
 $('mapsAll').onclick=()=>{setPool(Sim.mapOrder());SFX.play('click',null,.3)}
 $('mapsNone').onclick=()=>{setPool([]);SFX.play('click',null,.3)}
 for(const button of $('mapOrder').children)button.onclick=()=>{setPool(mapPool(),button.value);SFX.play('click',null,.3)}
@@ -587,7 +596,7 @@ function home(){
 }
 let dislodged=false,range=false,mode=0,respawn=0,rangeKills=0,chosen='pistol',confirmation=null,flashes=[]
 let targetSpawn,targetBorn=0
-const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand','bloom','bass','whip','rapier','guitar','rings','camera']
+const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand','bloom','bass','whip','rapier','guitar','rings','camera','coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism']
 $('rangeGun').innerHTML=loadout.map(key=>'<option value="'+key+'">'+Wild.name(key)+'</option>').join('')
 $('rangeGun').onchange=()=>{if(range)equipRange($('rangeGun').value)}
 $('rangeKit').onchange=()=>{
@@ -703,7 +712,7 @@ function practice(input){
  const q=state.players[1],age=state.elapsed-targetBorn
  const u={yaw:Math.atan2(p.x-q.x,p.z-q.z),pitch:0}
  if(mode===5){
-    q.weapon=['sword','fish','flail','hammer','rapier'].includes(p.weapon)?p.weapon:'sword'
+    q.weapon=['sword','fish','flail','hammer','rapier','pan'].includes(p.weapon)?p.weapon:'sword'
     u.alt=age%2.5<1.76
  }
  if(mode===1)u.strafe=.4*Math.sin(age*1.9)
@@ -720,7 +729,7 @@ function practice(input){
  state.time=90
  if(!p.bloom&&p.ammo===0)p.ammo=Sim.stats[p.weapon].ammo
  const ev=Sim.step(state,[input,u])
- if(p.tether||ev.some(e=>e.type==='magic'&&e.mod==='warp'||e.type==='deploy'&&['orbit','spring','tar'].includes(e.weapon)||e.target===1&&(e.type==='pressure'||e.type==='field'||e.type==='hit'&&(e.mod||['shotgun','tow','mortar','fish','hammer','blower','scroll','elephant','whip','bass','guitar','rings','plug'].includes(e.weapon)))))dislodged=true
+ if(p.tether||ev.some(e=>e.type==='magic'&&e.mod==='warp'||e.type==='deploy'&&['orbit','spring','tar'].includes(e.weapon)||e.target===1&&(e.type==='pressure'||e.type==='field'||e.type==='hit'&&(e.mod||['shotgun','tow','mortar','fish','hammer','blower','scroll','elephant','whip','bass','guitar','rings','plug','trident','balloon','fan','rod','drill','pan'].includes(e.weapon)))))dislodged=true
  events(ev)
  if(ev.some(e=>e.type==='death'&&e.target===1))rangeKills++
  if(!p.hp)respawn=1.13
@@ -1138,7 +1147,12 @@ function events(list){
    const head=e.zone==='head'
    let r=hypot(x-ear.x,z-ear.z),pan=((x-ear.x)*cos(heading)-(z-ear.z)*sin(heading))/(r+.1)
    if(type==='environment'){
-     if(e.kind==='puck'){
+     const impact={bumper:['#fff256','bell'],toast:['#ffbe36','spring'],petals:['#ffa5da','portal'],nugget:['#ffcf34','pickup'],surge:['#5efffa','spark']}[e.kind]
+     if(impact){
+       burst([x,y+.65,z],16,impact[0],6)
+       SFX.play(impact[1],null,.72,pan,{distance:r})
+       if(local&&(e.kind==='surge'||e.kind==='bumper'))shake=.026
+     }else if(e.kind==='puck'){
        burst([x,y,z],12,'#8aefff',5)
        SFX.play('impact',null,.76,pan,{material:'metal',distance:r})
        if(target===me){shake=.028;chill=.65}
@@ -1280,7 +1294,13 @@ function events(list){
      if(!local&&u<.97&&!sounds.has('whiz')&&hypot(x+u*dx-p.x,y+u*dy-p.y-p.eye,z+u*dz-p.z)<1.16){
         SFX.play('whiz',weapon,.88,pan);sounds.add('whiz')
      }
-     beams.push({a:[x,y,z],b:[e.tx,e.ty,e.tz],id:e.bounce?-1:id,life:weapon==='sniper'?.15:weapon==='shotgun'?.039:.061,color:Sim.modInfo[e.mod]?.color||(weapon==='shotgun'?'#ffb465':'#fff2be'),size:weapon==='sniper'?.03:weapon==='shotgun'?.009:.015})
+     const prism=weapon==='prism',gold=weapon==='coin'&&e.bounce
+     const color=prism?(e.bounce?'#ff67e4':'#86feff'):gold?'#ffdf45':
+       Sim.modInfo[e.mod]?.color||(['hive','balloon','duo'].includes(weapon)?Models.tones[weapon]:weapon==='shotgun'?'#ffb465':'#fff2be')
+     beams.push({a:[x,y,z],b:[e.tx,e.ty,e.tz],id:e.bounce?-1:id,
+       life:prism||gold?.154:weapon==='sniper'?.15:weapon==='shotgun'?.039:.061,color,
+       size:prism||gold?.033:weapon==='sniper'?.03:weapon==='shotgun'?.009:.015,
+       left:weapon==='duo'&&state.players[id]?.leftGun})
    }
    if(type==='impact'){
      const origin=[x,y,z]
@@ -1508,7 +1528,7 @@ function effects(g,cam,dt){
  }
  for(const a of beams){
    if(a.id===me){
-     const v=Graphics.rotate([.15*(1-motion.ads),-.124+.091*motion.ads,.66],cam.yaw,-cam.pitch,0)
+     const v=Graphics.rotate([(a.left?-.15:.15)*(1-motion.ads),-.124+.091*motion.ads,.66],cam.yaw,-cam.pitch,0)
      a.a=[cam.x+v[0],cam.y+v[1],cam.z+v[2]]
    }
    g.bar(a.a,a.b,a.size,a.size,a.color,4);a.life-=dt
@@ -1696,6 +1716,8 @@ function feedTone(killer,victim){
 // victim's name goes mid-line; without one the victim follows the verb.
 // Self-inflicted lines follow the victim's name.
 const gore={
+ surge:{by:['FRIED','ELECTROCUTED','OVERLOADED','SHORTED','POWERED DOWN'],
+   self:['GOT FRIED','BLEW A FUSE','GROUNDED OUT','TOOK THE FULL VOLTAGE','SHORTED OUT']},
  void:{by:['SENT ~ INTO ORBIT','DROPPED ~ INTO THE VOID','EJECTED','GAVE ~ FLYING LESSONS','PUNTED ~ OFF THE MAP'],
    self:['MISSED THE BRIDGE','WALKED OFF THE MAP','FOUND THE VOID','FORGOT TO LAND','FELL OUT OF THE WORLD']},
  head:['SKULLFUCKED',"POPPED ~'S MELON",'LOBOTOMISED',"EVICTED ~'S BRAIN","DELETED ~'S FACE",
@@ -1714,6 +1736,7 @@ const gore={
    self:['GOT MOUNTED','TOOK IT DEEP','BECAME A KEBAB','GOT SHAFTED','SPLIT VERTICALLY','FOUND A SEAT','GOT SPIT-ROASTED','BOTTOMED OUT']}
 }
 const goreKind={
+ coin:'shot',balloon:'blast',trident:'blade',pearl:'blast',fan:'blade',star:'blade',pan:'blunt',hive:'spray',drill:'spray',duo:'shot',rod:'burn',prism:'burn',
  rapier:'blade',guitar:'blade',whip:'blunt',rings:'blunt',bass:'blast',plug:'blast',puck:'blunt',
  sword:'blade',axe:'blade',knife:'blade',scroll:'blade',disc:'blade',
  fists:'blunt',hammer:'blunt',flail:'blunt',fish:'blunt',elephant:'blunt',staff:'blunt',spring:'blunt',tow:'blunt',
@@ -2620,6 +2643,7 @@ function startClaw(id,elapsed=0){
 }
 function gruntHands(vp,walk){
  const {wind,cool,recovery}=Sim.claws
+ const skin=Wild.gruntSkin(state.map)
  const id=vp.swipeId||0
  const age=vp.wind?wind-vp.wind:wind+cool-vp.cd
  if(id>(motion.claw?.id||0)&&age<wind+recovery)startClaw(id,age)
@@ -2636,18 +2660,18 @@ function gruntHands(vp,walk){
    const y=-.27+.014*walk*sin(stepPhase)*side+.146*lift+.095*Math.sin(strike*PI)*(active?1:0)-.035*rake+.006*sin(clock*4+side)
    const fire=pull+rake>.18?'#ffdf6b':'#64ffce'
    g.group([x,y,.53-.052*lift+.23*swing],-side*(.38+swing*.72),-.26+lift*.19,side*(.25+lift*.64-.77*swing),1,()=>{
-     g.bar([.034*side,-.21,-.32],[0,0,0],.121,.112,'#a33d28')
-     g.box(0,-.048,-.079,.151,.129,.093,'#482336',2,0,0,-.41)
+     g.bar([.034*side,-.21,-.32],[0,0,0],.121,.112,skin.shade)
+     g.box(0,-.048,-.079,.151,.129,.093,skin.shell,2,0,0,-.41)
      g.box(0,-.029,-.042,.153,.132,.018,fire,4,0,0,-.41)
-     g.box(0,0,.022,.143,.11,.115,'#d55025',0)
+     g.box(0,0,.022,.143,.11,.115,skin.hide,0)
      for(const i of [-1,0,1]){
        const a=[i*.052,.013,.044],b=[i*.071,.1-.017*abs(i),.134],d=[i*.06,.097,.214],tip=[i*.043,.028,.25]
-       g.bar(a,b,.048,.051,'#ec622c');g.bar(b,d,.039,.042,'#5d2740',2)
+       g.bar(a,b,.048,.051,skin.hide);g.bar(b,d,.039,.042,skin.shell,2)
        const left=[d[0]-.021,d[1],d[2]],right=[d[0]+.021,d[1],d[2]],top=[d[0],d[1]+.021,d[2]+.016]
-       g.tri(left,top,tip,'#ffde91');g.tri(top,right,tip,'#fff2bc');g.tri(right,left,tip,'#e6a363')
+       g.tri(left,top,tip,skin.bone);g.tri(top,right,tip,'#fff5df');g.tri(right,left,tip,skin.fallen.bone)
      }
-     g.bar([-side*.05,0,.01],[-side*.128,.02,.09],.056,.046,'#b64728')
-     g.bar([-side*.128,.02,.09],[-side*.098,.052,.159],.025,.026,'#ffe398')
+     g.bar([-side*.05,0,.01],[-side*.128,.02,.09],.056,.046,skin.shade)
+     g.bar([-side*.128,.02,.09],[-side*.098,.052,.159],.025,.026,skin.bone)
    })
  }
  return g
