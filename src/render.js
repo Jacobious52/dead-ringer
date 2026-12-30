@@ -213,7 +213,7 @@ const Graphics=(()=>{
  // Soft highlight rolloff and printed stipple in the shadows.
  // Keep the HUD and crosshair out of the grading pass.
  const inkGrade=`
- vec3 grade(vec3 c){
+ vec3 grade(vec3 c,vec2 uv){
     c=max(vec3(0.),c);
     vec3 peak=max(vec3(0.),c-.72);
     c=min(c,vec3(.72))+.28*(1.-exp(-peak*3.57));
@@ -222,8 +222,11 @@ const Graphics=(()=>{
     vec3 split=c*vec3(.94,1.,1.09)+vec3(.014,.007,.022);
     c=mix(c,split,shade*.69);
     c=mix(vec3(lum),c,1.09);
-    vec2 grid=mat2(.8,.6,-.6,.8)*gl_FragCoord.xy/4.2;
-    float dotSize=smoothstep(.15,.39,length(fract(grid)-.5));
+    // Stipple anchored to the surface, not the screen. Fade to its mean
+    // once a dot cell shrinks toward a pixel, before it aliases.
+    vec2 grid=mat2(.8,.6,-.6,.8)*uv*9.;
+    float cells=max(fwidth(grid.x),fwidth(grid.y));
+    float dotSize=mix(smoothstep(.15,.39,length(fract(grid)-.5)),.75,smoothstep(.3,.6,cells));
     c+=(dotSize-.75)*shade*.032;
     return clamp((c-.36)*1.045+.36,0.,1.);
  }`
@@ -245,7 +248,11 @@ const Graphics=(()=>{
    vec3 n=normalize(N),v=normalize(eye-P);
    if(dot(n,v)<0.)n=-n;
    vec3 an=abs(n);
-   vec2 uv=an.y>max(an.x,an.z)?P.xz:an.x>an.z?P.zy:P.xy;
+   // Texture coordinates in the face's own plane, in metres, so ramps and
+   // rotated props are not stretched. Floors match P.xz, walls run along
+   // the wall with v pointing up the face.
+   vec3 tu=an.y>max(an.x,an.z)?normalize(cross(n,vec3(0,0,1))):normalize(vec3(-n.z,0.,n.x));
+   vec2 uv=vec2(dot(P,tu),dot(P,cross(tu,n)));
    // Fade subpixel texture detail as the projected footprint widens.
    vec2 footprint=fwidth(uv);
    // Screen-door transmission lets the scene show through thin safety glass.
@@ -363,7 +370,7 @@ const Graphics=(()=>{
    if(theme==18)fog=vec3(0.314,0.545,0.404);
    if(theme==18)color=mix(color,fog,.21*smoothstep(6.,27.,dist)*(1.-smoothstep(.2,3.7,P.y)));
    color=mix(color,fog,pass==2?0.:min(.85,1.-exp(-(extent>18.?.00013:.00022)*dist*dist)));
-   color=grade(color);
+   color=grade(color,uv);
    // A short two-tone exposure on major confirmed hits. Keep the reticle
    // and HUD in their own pass, untouched by the contrast change.
    if(contact>0.){
@@ -464,7 +471,8 @@ const Graphics=(()=>{
         if(theme==10||theme==15)col*=smoothstep(.078,.083,f);
       }
     }
-    outColor=vec4(grade(col),1.);
+    // Pin the sky's stipple to view direction so it turns with the sky.
+    outColor=vec4(grade(col,r.xz/(1.+r.y)*16.7),1.);
  }`
  // Enclose the entire near rectangle inside 18 cm even at ultrawide FOV.
  // The hand pass can then move close to the eye without taxing world depth.
