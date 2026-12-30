@@ -347,7 +347,7 @@ const Bots = (() => {
     const helmet=['pistol','knife','rifle','sniper'].includes(w)&&skill.lead>.8&&d<11&&b.sign>0;
     const height=helmet?(q.slide?1.3:1.62)*(q.scale||1):q.eye*(w==='rocket'&&d>5?.19:.72);
     const dy=coin?coin.y-p.y-p.eye:q.y+height-p.y-p.eye-clamp(q.vy*skill.lag,.6);
-    const precision=w==='sniper'?.32:w==='rifle'?.67:1;
+    const precision=coin?.44:w==='sniper'?.32:w==='rifle'?.67:1;
     const yaw = Math.atan2(dx,dz)+b.yawError*precision;
     const pitch = Math.atan2(dy,hypot(dx,dz))+b.pitchError*precision+
       (w==='mortar'?Math.min(.6,d*.018-.234):w==='bomb'?Math.min(.37,d*.015):w==='flask'?Math.min(.55,d*.036-.185):0);
@@ -386,6 +386,7 @@ const Bots = (() => {
       return;
     }
     if (!ready || !lined || p.cd>0 || out.swap) return;
+    if(coin?.flight&&distance(coin,q)>2.4)return;
     if ((w==='rocket'||w==='mortar'||w==='bomb'||w==='flask') && d<4.8) return;
     const power=(w==='trident'&&d>4.65&&d<17)||
       ((w==='fan'&&d>3&&d<4.8&&p.ground||w==='drill'&&d>2.55&&d<8.5)&&
@@ -404,6 +405,7 @@ const Bots = (() => {
     else {out.alt=false; out.fire=true;}
     const rest=skill.rest*(.7+Math.random());
     b.attackTime=w==='coin'&&out.alt?.2+skill.lag:['microwave','minigun','blower','drill'].includes(w)?0:!Sim.stats[w].damage&&canSwap?.21:w==='smg'&&b.burst%6!==0?0:Sim.stats[w].cd+(w==='sword' ? Math.min(.38,rest) : rest);
+    if(p.arms)b.attackTime*=.25;
   }
 
   function think(b,s,id,dt=1/60) {

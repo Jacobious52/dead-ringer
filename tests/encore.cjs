@@ -225,42 +225,74 @@ test('predicting the marker timer leaves the network snapshot intact and recall 
   assert.equal(q.z,-7)
   assert.equal(q.hp,71)
 })
-test('General Kenobi fires four real projectiles or rays for one trigger, follows swaps and expires',()=>{
-  const {s,p}=duel('rocket',8)
+test('General Kenobi cycles separate magazines, keeps them across swaps and folds the copies on expiry',()=>{
+  const {s,p,q}=duel('rocket',8)
+  q.hp=1000
   Sim.grantGear(p,'arms')
   Object.assign(p,{backup:'pistol',backupAmmo:18})
   run(s,1,{fire:true})
-  assert.equal(s.rockets.length,4)
-  assert.equal(new Set(s.rockets.map(r=>r.x+','+r.y)).size,4)
-  assert.equal(p.ammo,5)
+  assert.equal(s.rockets.length,1)
+  assert.deepEqual(p.hands.ammo,[5,6,6,6])
+  run(s,13,{fire:true})
+  assert.equal(p.ammo,23)
+  run(s,2,{fire:true})
+  assert.deepEqual(p.hands.ammo,[5,5,6,6])
   s.rockets=[];p.cd=0
   run(s,8,{swap:true})
   assert.equal(p.weapon,'pistol')
   const fire=()=>run(s,1,{fire:true,yaw:1.4}).filter(e=>e.type==='trace')
-  assert.equal(fire().length,4);assert.equal(p.ammo,17)
+  assert.equal(fire().length,1);assert.equal(p.ammo,71)
+  assert.deepEqual(p.hands.ammo,[17,18,18,18])
+  run(s,8,{swap:true})
+  assert.deepEqual(p.hands.ammo,[5,5,6,6])
+  assert.equal(p.hands.next,2)
+  run(s,1);run(s,8,{swap:true})
   p.arms=.012;p.cd=0;assert.equal(fire().length,1)
-  assert.equal(p.arms,0)
+  assert.equal(p.arms,0);assert.equal(p.ammo,16);assert.equal(p.backupAmmo,5)
+  assert.ok(!p.hands&&!p.backupHands)
+})
+test('a held trigger fits four individually aimed shots into the normal cooldown, including fractional ticks',()=>{
+  for(const w of ['pistol','smg','rocket','shotgun','elephant','duo','crossbow','staff']){
+    const {s,p,q}=duel(w,7)
+    q.hp=10000;Sim.grantGear(p,'arms')
+    const n=Math.ceil(Sim.stats[w].cd*60)
+    const shots=run(s,n,{fire:true,yaw:.5}).filter(e=>e.type==='shoot')
+    assert.deepEqual(shots.map(e=>e.hand),[0,1,2,3],w)
+    assert.deepEqual(p.hands.ammo,Array(4).fill(Sim.stats[w].ammo-1),w)
+  }
+})
+test('empty magazines are skipped and picking up matching ammo replenishes all four',()=>{
+  const {s,p,q}=duel('duo',10)
+  q.hp=1000
+  p.ammo=3;Sim.grantGear(p,'arms')
+  run(s,1,{alt:true});assert.deepEqual(p.hands.ammo,[0,3,3,3])
+  run(s,14);run(s,8,{fire:true})
+  assert.deepEqual(p.hands.ammo,[0,2,2,2])
+  assert.equal(p.hands.next,1)
+  s.pickups=[{...p,type:'duo',ammo:7}]
+  run(s,1,{use:true});assert.deepEqual(p.hands.ammo,[7,9,9,9])
+  assert.equal(p.ammo,34)
 })
 test('four melee strikes register once per hand and replay identically',()=>{
   const {s,p,q}=duel('rapier',2.5)
   Sim.grantGear(p,'arms');q.hp=500
   const other=JSON.parse(JSON.stringify(s)),cmd={fire:true}
-  const attacks=run(s,15,cmd)
-  assert.deepEqual(attacks,run(other,15,cmd))
+  const attacks=run(s,20,cmd)
+  assert.deepEqual(attacks,run(other,20,cmd))
   assert.equal(attacks.filter(e=>e.type==='hit').length,4)
   assert.equal(q.hp,500-4*39)
 })
-test('each field emitter gets a cast and the next volley replaces all four',()=>{
+test('each field emitter replaces only its own last cast',()=>{
   for(const weapon of ['orbit','chrono']){
     const {s,p}=duel(weapon,8)
     Sim.grantGear(p,'arms')
-    run(s,1,{fire:true})
+    run(s,60,{fire:true})
     assert.equal(s.fields.length,4)
     const before=s.fields.slice()
     p.cd=0
     run(s,1,{alt:true})
     assert.equal(s.fields.length,4)
-    assert.ok(s.fields.every(f=>!before.includes(f)))
+    assert.equal(s.fields.filter(f=>!before.includes(f)).length,1)
   }
 })
 test('all four-arm loadouts produce finite geometry and deterministic primary and alternate attacks',()=>{

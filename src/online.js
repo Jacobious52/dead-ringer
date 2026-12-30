@@ -199,10 +199,10 @@ const Online = (() => {
         state.cycleTime+(at-frame.tick)*dt;
       if(state.grunts?.length)visual.grunts=state.grunts.map((g,i)=>remote(g,i,'grunts'));
       if(state.puck)visual.puck=sample(state.puck,left.state.puck,right.state.puck,t,0,true);
-      if(state.rockets?.length)visual.rockets=state.rockets.map(r=>{
+      for(const group of ['rockets','fireballs','coins'])if(state[group]?.length)visual[group]=state[group].map(r=>{
         if(r.uid==null)return r;
         const match=q=>q.uid===r.uid&&q.id===r.id;
-        const a=left.state.rockets.find(match),b=right.state.rockets.find(match);
+        const a=left.state[group]?.find(match),b=right.state[group]?.find(match);
         return sample(r,a,b,t,extra,true);
       });
       onFrame(visual,events,id,humans,resetView);

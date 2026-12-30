@@ -3,7 +3,7 @@ const Kit=(()=>{
   const equipment={
     plug:{name:'MAGIC PLUG',color:'#db91ff',hint:'MAGIC PLUG  /  FALL RESCUE OR [C] + [SPACE] TO POP'},
     socks:{name:'SOCKS',color:'#7affc4',hint:'SOCKS  /  SILENT STEPS + LONG SLIDES'},
-    arms:{name:'FOUR ARMS',color:'#ffcb45',hint:'GENERAL KENOBI  /  FOUR ARMS FOR 9 SECONDS'},
+    arms:{name:'FOUR ARMS',color:'#ffcb45',hint:'GENERAL KENOBI  /  4× FIRE RATE  ·  9 SECONDS'},
     ember:{name:'CINDER BOOTS',color:'#ff8449',hint:'FIREPROOF  /  SPRINT THROUGH FLAMES'},
     mirror:{name:'MIRROR',color:'#c7a2ff',hint:'MIRROR  /  REFLECT NEXT PROJECTILE'},
     dynamo:{name:'DYNAMO',color:'#ffec64',hint:'DYNAMO  /  FASTER FIRE IN THE AIR'}

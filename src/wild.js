@@ -362,6 +362,7 @@ const Wild=(()=>{
    MINI:'M0 9V-10M-8 1L0 9L8 1',
    SHIELD:'M0-9L8-6V0Q6 7 0 10Q-6 7-8 0V-6ZM0-5V5',
    LEASH:'M-5 1H-8V-7H1V-3M5-1H8V7H-1V3M-4-4L4 4',
+   CUFFS:'M-9-3H-2V5H-9ZM2-3H9V5H2ZM-2 1H2',
    CLOAK:'M-9 0Q0-10 9 0Q0 10-9 0M-8 8L8-8',
    SPIKES:'M-9 6L-6-4L-3 6L0-9L3 6L6-4L9 6Z',
    MIRROR:'M0-10L8 0L0 10L-8 0ZM-3 0L0-4M0 4L3 0',
@@ -620,25 +621,72 @@ const Wild=(()=>{
    return {hide,shell,hot,bone,shade:dim(hide),fallen:{hide:dim(hide),shell:dim(shell),hot:dim(shell),bone:dim(bone)}}
  })
  const gruntSkin=map=>gruntSkins[map]||gruntSkins[0]
+ function creatureSkin(map,kind,fallen=false){
+   const palette=gruntSkin(map),s=fallen?palette.fallen:palette
+   if(kind==='gimp')return {...s,hide:fallen?'#14131d':'#24212e',shade:'#100f19',
+     shell:fallen?'#272533':'#403b51',bone:fallen?'#797589':'#ced4e3'}
+   return s
+ }
+ // The leading edge and fingers fold with the wing. Scallops between
+ // the fingers keep the silhouette readable even against a dark wall.
+ function wings(g,skin,phase,dead){
+   const flap=dead?-.84:sin(phase)*.64
+   for(const s of [-1,1]){
+     const root=[.18*s,0,-.2],joint=[s*.56,.34+flap*.36,-.31]
+     const outer=[s*(1.04-.13*abs(flap)),.47+flap*.78,-.44]
+     const fingers=[[1.52,.16],[1.24,-.22],[.8,-.39],[.39,-.48],[.16,-.24]]
+     const tips=fingers.map(([x,y],i)=>[s*(x-flap*flap*.23),y+flap*x*.67,-.56-.17*sin(i*.8-phase)])
+     g.bar(root,joint,.115,.096,skin.shell)
+     g.bar(joint,outer,.081,.067,skin.bone)
+     g.bar(outer,[outer[0]+.12*s,outer[1]+.14,outer[2]-.03],.061,.043,skin.bone)
+     g.tri(root,joint,outer,skin.hide)
+     g.tri(root,outer,tips[4],skin.shell)
+     for(let i=0;i<tips.length;i++){
+       const a=tips[i],b=tips[i+1]
+       g.bar(outer,a,.032,.031,i?skin.shell:skin.bone)
+       if(!b)continue
+       const fold=[(a[0]+b[0])*.5,(a[1]+b[1])*.5+.135,(a[2]+b[2])*.5-.04]
+       g.tri(outer,a,fold,skin.hide)
+       g.tri(outer,fold,b,skin.shell)
+       g.bar(a,fold,.018,.019,skin.hot,dead?0:4)
+     }
+   }
+ }
  // The same articulated mesh covers the live stance and the ragdoll.
  // Its rigid pieces have independent pivots, so severed joints fly freely.
- function impMesh(g,pose,skin,orient){
+ function gruntMesh(g,pose,skin,orient){
    const {hot,hide,shell,owned,wind,bone}=skin,joint='#1a1429'
-   const key=hot+hide+shell+bone+Number(!!owned)+Number(!!wind)
+   const leather=pose.kind==='gimp',winged=pose.kind==='imp'
+   const key=pose.kind+hot+hide+shell+bone+Number(!!owned)+Number(!!wind)
    const {head,chest,pelvis,limbs}=pose
    const right=sub(limbs[1].shoulder,limbs[0].shoulder),up=sub(chest,pelvis)
    function piece(name,origin,axis,make){
      const draw=()=>g.instance('imp-'+name+key,make)
-     if(orient)orient(g,origin,right,axis,()=>g.group([0,0,0],0,0,0,Sim.gruntScale,draw))
+     if(orient)orient(g,origin,right,axis,()=>g.group([0,0,0],0,0,0,pose.size,draw))
      else g.group(origin,0,0,0,1,draw)
    }
-   const k=orient?Sim.gruntScale:1
+   const k=orient?pose.size:1
+   if(winged){
+     const draw=()=>wings(g,skin,pose.phase||0,!!orient)
+     if(orient)orient(g,chest,right,up,()=>g.group([0,0,0],0,0,0,k,draw))
+     else g.group(chest,0,0,0,1,draw)
+   }
    piece('chest',chest,up,m=>{
      m.cyl(0,-.172,-.023,.192,.327,.521,7,hide)
      m.cyl(0,.066,-.036,.349,.241,.269,7,shell)
      m.box(0,-.077,.237,.19,.19,.066,joint,0,0,PI/4)
      m.box(0,-.077,.279,.118,.118,.028,hot,4,0,PI/4)
      m.cyl(0,-.322,-.023,.22,.239,.082,7,shell)
+     if(leather){
+       for(const s of [-1,1]){
+         m.bar([s*.242,.173,.14],[-s*.162,-.29,.203],.083,.055,'#0c0a12',2)
+         m.box(s*.161,.081,.201,.058,.073,.024,bone,2,0,0,.67*s)
+         m.box(s*.126,-.248,.244,.032,.034,.014,bone,2)
+       }
+       m.cyl(0,.182,0,.235,.235,.092,9,'#0a0810',2)
+       m.box(0,-.32,.219,.152,.103,.034,bone,2)
+       m.box(0,-.32,.24,.103,.061,.017,'#100e1a')
+     }
      for(const s of [-1,1]){
        m.box(.307*s,.064,-.02,.237,.191,.337,shell,0,0,-s*.2)
        m.bar([.068*s,-.111,-.259],[.196*s,.08,-.291],.046,.042,hot,4)
@@ -651,10 +699,20 @@ const Wild=(()=>{
      m.box(0,.002,.263,.292,.137,.029,hot,4)
      m.box(0,.002,.281,.041,.128,.017,joint)
      m.box(0,-.149,.174,.266,.079,.125,shell)
+     if(leather){
+       m.cyl(0,-.126,0,.233,.244,.079,9,'#0a0810',2)
+       m.box(0,-.128,.248,.448,.067,.063,'#0a0810',2)
+       for(const s of [-1,1])m.box(.165*s,-.126,.284,.049,.043,.021,bone,2)
+       const red=orient?'#852234':'#eb2346'
+       m.cyl(0,-.124,.295,.085,.101,.084,10,red,2)
+       m.cyl(0,-.056,.295,.102,.048,.053,10,red,2)
+       m.cyl(0,-.188,.295,.048,.086,.051,10,red,2)
+       m.box(-.027,-.077,.388,.037,.02,.014,'#ffbaba',2)
+     }
      for(const s of [-1,1]){
        m.bar([.17*s,.1,-.05],[.304*s,.211,-.105],.101,.112,bone)
        m.cyl(.322*s,.277,-.1,.074,0,.204,5,owned?'#67ffd5':bone,owned?4:0,0,-.23*s)
-       m.cyl(.101*s,-.144,.246,0,.049,.135,5,bone)
+       if(!leather)m.cyl(.101*s,-.144,.246,0,.049,.135,5,bone)
        m.bar([.005*s,.076,.252],[.22*s,.154,.198],.062,.071,shell)
        m.bar([.18*s,-.018,-.039],[.371*s,.034,-.169],.103,.079,hide)
      }
@@ -670,6 +728,10 @@ const Wild=(()=>{
      g.bar(elbow,hand,.176*k,.188*k,hide)
      piece('hand',hand,sub(elbow,hand),m=>{
        m.box(0,0,0,.217,.192,.189,wind?hot:shell,wind?4:0)
+       if(leather){
+         m.cyl(0,.068,0,.158,.158,.07,10,bone,2)
+         m.cyl(0,.07,0,.163,.163,.033,10,joint,2)
+       }
        for(const s of [-1,0,1])m.cyl(s*.067,-.086,.105,0,.041,.186,5,bone,0,-.71)
      })
    }
@@ -681,23 +743,39 @@ const Wild=(()=>{
        hip:pos(leg.hip),knee:pos(leg.knee),foot:pos(leg.foot),
        shoulder:pos(arm.shoulder),elbow:pos(arm.elbow),hand:pos(arm.hand)}
    })
-   impMesh(g,{limbs,head:pos(body.head),chest:pos(body.chest),pelvis:pos(body.pelvis),
-     helmetOff:body.helmetOff},gruntSkin(body.map??state.map).fallen,orient)
+   gruntMesh(g,{limbs,head:pos(body.head),chest:pos(body.chest),pelvis:pos(body.pelvis),
+     helmetOff:body.helmetOff,kind:body.kind,size:body.size},creatureSkin(body.map??state.map,body.kind,true),orient)
  }
  function grunt(g,q,flash){
    Models.marks(g,q,clock)
    const wind=q.wind>0,owned=q.owner!=null
-   const skin=gruntSkin(state.map),hide=flash?'#fff5d5':skin.hide,shell=flash?'#fffdf2':skin.shell
+   const skin=creatureSkin(state.map,q.kind),hide=flash?'#fff5d5':skin.hide,shell=flash?'#fffdf2':skin.shell
    const hot=wind?'#fff692':owned?'#67ffd5':skin.hot,pose=Sim.gruntPose(q)
-   g.group([q.x,q.y,q.z],q.yaw,0,0,Sim.gruntScale,()=>{
-     impMesh(g,pose,{wind,owned,hide,shell,hot,bone:skin.bone})
+   pose.kind=q.kind;pose.phase=clock*16+q.id
+   g.group([q.x,q.y,q.z],q.yaw,0,0,Sim.gruntScale*(q.scale||1),()=>{
+     gruntMesh(g,pose,{wind,owned,hide,shell,hot,bone:skin.bone})
+     if(wind&&q.kind==='imp')ember(g,pose.head[0],pose.head[1]-.101,pose.head[2]+.42,.08+.18*pose.load)
      if(owned){
        const ring=i=>[.248*sin(i*PI/5),pose.head[1]+.533+.026*sin(clock*5),.248*cos(i*PI/5)+pose.head[2]]
        for(let i=0;i<10;i++)g.bar(ring(i),ring(i+1),.031,.034,'#67ffd5',4)
      }
    })
  }
+ function ember(g,x,y,z,r){
+   g.group([x,y,z],clock*11,clock*7,.46,r,()=>{
+     g.box(0,0,0,1.46,1.46,1.46,'#ff6119',4)
+     g.box(0,0,0,1.32,1.44,1.32,'#ffea74',4,.7,.7)
+     for(let i=0;i<3;i++)g.box(0,0,0,.22,.23,2.53,'#ffae2b',4,i*1.06,i*.4)
+   })
+ }
  function encounters(g,vp,glint,fall,dt=0,breakup=false){
+   for(const b of state.fireballs||[]){
+     ember(g,b.x,b.y,b.z,.155)
+     for(let j=1;j<7;j++){
+       const u=j*.012,r=.122-.015*j
+       g.box(b.x-u*b.vx,b.y-u*b.vy+u*1.12,b.z-u*b.vz,r,r,r,j<3?'#ffa521':'#ed4220',4,clock*7+j,clock*4)
+     }
+   }
    for(const q of state.grunts||[]){
      if(q.hp){
        if(fall&&fall[q.id])fall[q.id]=null
@@ -806,7 +884,7 @@ const Wild=(()=>{
  }
  // Brief descriptions for the field guide, in the order shown there.
  const guide=[
-   ['arms','Four Arms · General Kenobi','Four copies of your active weapon fire together for 9 s. One ammo cost.'],
+   ['arms','Four Arms · General Kenobi','Hold fire to cycle four hands at 4× speed for 9 s. Each has its own ammo.'],
    ['plug','Magic Plug','Rescues one fall. Or crouch and jump with [C] + [Space] to blast off.'],
    ['socks','Socks','Silent steps, longer slides and grip on ice, oil, jam, conveyors and the spin drum for 35 s.'],
    ['jet','Jetpack','Hold [Space] in the air for 5 seconds of thrust. Empty, it glides you down, then it is gone.'],
@@ -857,6 +935,7 @@ const Wild=(()=>{
    if(p.inflated)status('LIFT   ×'+p.balloons,p.inflated/2.7,Models.tones.balloon,'ORBIT')
    if(p.honey)status('HONEY MARK',p.honey/3.6,Models.tones.hive,'TAR')
    if(p.fanned&&!p.ground&&p.weapon==='fan')status('GLIDE',null,Models.tones.fan,'ORBIT')
+   if(p.cuffed)status('CUFFED   '+p.cuffed.toFixed(1)+'s',p.cuffed/5,'#ff7994','CUFFS')
    if(p.stun>0)status('STUNNED',p.stun/.68,'#ffe58b','STUN')
    if(p.cookUntil>state.elapsed)status('HEAT   ×'+p.cooked,(p.cookUntil-state.elapsed)/1.6,'#cbff38','HEAT')
    if(p.zeroG)status(hints?'SHOOT TO MOVE':'ZERO GRAVITY',null,'#79ecff','ORBIT')
@@ -868,5 +947,5 @@ const Wild=(()=>{
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
    if(p.burn>0)status('BURNING',p.burn/2,'#ff7b47')
  }
- return {shieldView,event,encounters,fallenGrunt,gruntSkin,draw,indicators,hud,gear,ability,guide,glass,rangeMod,reset,name,color}
+ return {shieldView,event,encounters,fallenGrunt,gruntSkin,creatureSkin,draw,indicators,hud,gear,ability,guide,glass,rangeMod,reset,name,color}
 })()

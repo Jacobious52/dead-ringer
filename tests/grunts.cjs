@@ -251,3 +251,98 @@ test('each map colours live and fallen grunts, with consistent attack, possessio
   }
   assert.equal(names.size,Arena.maps.length)
 })
+
+test('seeded dens are mostly grunts, occasionally Imps and rarely a single Gimp',()=>{
+ const count={imp:0,gimp:0,grunt:0}
+ for(let seed=1;seed<=320;seed++){
+   const opts={grunts:true,map:seed%Arena.maps.length,seed}
+   const {grunts}=Sim.create(2,opts)
+   assert.deepEqual(grunts,Sim.create(2,opts).grunts)
+   assert.ok(grunts.filter(g=>g.kind==='gimp').length<=1)
+   for(const g of grunts)count[g.kind]++
+ }
+ assert.ok(count.grunt>count.imp*2&&count.imp>count.gimp*2&&count.gimp>24)
+})
+test('a flying Imp winds up, then fires a small, dodgeable, nonlethal projectile',()=>{
+ for(const evade of [true,false]){
+   const {s,p,g}=fixed('pistol',8)
+   s.players.length=1;s.training=true;g.kind='imp'
+   p.hp=4
+   run(s,101)
+   assert.ok(g.y>1&&g.wind>0)
+   assert.ok(run(s,10).some(e=>e.type==='spit'))
+   assert.equal(s.fireballs.length,1)
+   const copy=JSON.parse(JSON.stringify(s)),input=[{strafe:evade?1:0}]
+   const ev=run(s,70,input)
+   assert.deepEqual(ev,run(copy,70,input))
+   assert.equal(p.hp,evade?4:1)
+   if(!evade)assert.ok(ev.some(e=>e.type==='gruntSwipe'&&e.fireball&&e.damage===3))
+ }
+})
+test('Imp fireballs collide with cover, and pilots can fly up and back down under a ceiling',()=>{
+ const {s,p,g}=fixed('pistol',6)
+ s.players[1].hp=0;g.kind='imp'
+ run(s,2,[{},{possess:true}])
+ const cmd={jump:true,yaw:Math.PI,pitch:0}
+ Arena.boxes.push({x:0,y:3,z:g.z,w:3,h:.4,d:3},{x:0,y:1.5,z:g.z-2,w:3,h:3,d:.25})
+ try{
+   run(s,60,[{},cmd])
+   assert.ok(g.y>1&&g.y<=1.471)
+   run(s,40,[{},{slide:true,yaw:Math.PI}])
+   assert.ok(g.y<.15)
+   const ev=run(s,36,[{},{fire:true,yaw:Math.PI}])
+   assert.ok(ev.some(e=>e.type==='spit'))
+   assert.ok(ev.some(e=>e.type==='cinder'))
+   assert.equal(p.hp,55)
+ }finally{Arena.boxes.splice(-2)}
+})
+test('cuffs interrupt held attacks, last exactly five seconds and allow escape without a free shot on swap',()=>{
+ const {s,p,g}=fixed('knife',1.5)
+ g.kind='gimp';g.cd=0
+ p.backup='rocket';p.backupAmmo=3
+ Sim.grantGear(p,'arms')
+ run(s,22,[{fire:true}])
+ assert.ok(p.windup?.ready)
+ const e=run(s,9,[{fire:true}])
+ assert.ok(e.some(a=>a.cuffed))
+ assert.equal(p.cuffed,5);assert.ok(!p.windup)
+ const z=p.z
+ const predict=structuredClone(p)
+ Sim.predict(predict,{fire:true})
+ assert.ok(!predict.windup)
+ const locked=run(s,299,[{forward:-.3,fire:true,alt:true,swap:true}])
+ assert.ok(!locked.some(e=>['shoot','windup','uncuff'].includes(e.type)))
+ assert.ok(p.z<z-.5)
+ assert.equal(p.weapon,'rocket')
+ const free=run(s,1,[{fire:true}])
+ assert.ok(free.some(e=>e.type==='uncuff')&&free.some(e=>e.type==='shoot'))
+ assert.ok(!p.cuffed&&g.cd>1)
+})
+test('a blocked swipe cannot cuff, and both ends of the whip grow a Gimp with collision and matching hit zones',()=>{
+ const {s,p,g}=fixed('whip',1.5)
+ Object.assign(g,{kind:'gimp',cd:0})
+ p.bubble=true
+ run(s,32)
+ assert.ok(p.bubble&&!p.cuffed)
+ Object.assign(g,{x:0,z:p.z+4,cd:10})
+ run(s,1,[{alt:true}])
+ assert.equal(g.swell,1.45)
+ assert.equal(g.hp,25)
+ const roof={x:0,z:p.z+2,w:6,d:6,h:.2,y:1.95}
+ Arena.boxes.push(roof)
+ try{
+   run(s,40)
+   assert.ok(g.scale>1&&g.scale*1.33<=1.85+.001)
+ }finally{Arena.boxes.pop()}
+ const hit=run(s,127,[{fire:true}])
+ assert.ok(hit.some(e=>e.type==='swell'))
+ assert.equal(g.hp,25)
+ assert.equal(g.scale,2.35);assert.equal(g.eye,Sim.gruntScale*1.65*2.35)
+ // Back off the enlarged torso so the ray reaches the face first.
+ Object.assign(p,{x:0,z:-11,vx:0,vz:0})
+ Object.assign(g,{x:0,z:-5,vx:0,vz:0,yaw:Math.PI,cd:1})
+ Object.assign(p,{weapon:'sniper',ammo:1,cd:0,aim:1,swing:null,pitch:Math.atan2(g.eye-p.eye,g.z-p.z)})
+ const kill=run(s,1,[{fire:true,aim:true}]).find(e=>e.type==='gruntDeath')
+ assert.equal(kill?.kind,'gimp')
+ assert.equal(kill?.zone,'head')
+})

@@ -7,7 +7,7 @@ const Ragdoll=(()=>{
  const pos=p=>[p.x,p.y,p.z]
  function create(player,impulse={},breakup=false){
    const points=[],links=[],arms=[],legs=[]
-   const rig=player.grunt?Sim.gruntPose(player):null,k=rig?Sim.gruntScale:(player.scale||1)
+   const rig=player.grunt?Sim.gruntPose(player):null,k=(rig?Sim.gruntScale:1)*(player.scale||1)
    const c=cos(player.yaw),s=sin(player.yaw),walk=player.slide?0:player.walk||0
    const crouch=player.slide?.34:0
    function joint(x,y,z,r,weight=1){
@@ -79,6 +79,7 @@ const Ragdoll=(()=>{
      hand.vx+=out*c*4;hand.vz-=out*s*4;hand.vy+=i?2:-1
    }
    const body={id:player.id,look:rig?null:Looks.of(player),size:k,grunt:!!rig,points,links,arms,legs,pelvis,chest,head,acc:0,quiet:0,asleep:false,near:[]}
+   if(rig)body.kind=player.kind
    if(breakup&&player.death){
      // Break the joint on a finishing blow. Keep the distal bones connected
      // to one another but release their braces to the torso and other limbs.

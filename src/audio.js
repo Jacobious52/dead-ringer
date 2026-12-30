@@ -285,6 +285,11 @@ const SFX=(()=>{
       case 'fan':
         level=.51;air(0,.21,.63,430,4360,.032)
         for(let j=0;j<7;j++)bolt(j*.012,.26,1.63+.12*j)
+        metal(.081,.31,2640,.21);air(.286,.124,.29,570,6730,.023);bolt(.39,.42,1.83)
+        break
+      case 'jackpot':
+        level=.68;thud(.005,.84);air(0,.41,.69,121,3900,.011,6,.22)
+        for(let j=0;j<12;j++)metal(.014+j*.027,.32-j*.016,random(920,3360),.24)
         break
       case 'star':
         level=.48;metal(0,.59,1930,.32)
@@ -621,6 +626,27 @@ const SFX=(()=>{
         break
       case 'slash':
       case 'cleave':
+      case 'cuff':
+      case 'uncuff':{
+        level=.65
+        const lock=key==='cuff'
+        for(let j=0;j<5;j++){
+          const t=.042*j
+          bolt(t,.52-j*.063,lock?1.5+.11*j:2.2-.25*j)
+          metal(t+.01,.28,lock?1803+j*139:2460-j*152,.117)
+        }
+        if(lock)thud(.093,.38)
+        break
+      }
+      case 'spit':
+        level=.5;air(0,.31,.81,420,2500,.036,3,.19);ring(.008,.18,.43,333,69,.035)
+        break
+      case 'cinder':
+        level=.54;thud(.013,.68);air(.004,.17,.84,660,6230,.005,4,.19)
+        break
+      case 'swell':
+        level=.58;ring(0,.28,.53,75,235,.06);ring(.09,.46,.46,193,61,.04);thud(.2,.58)
+        break
       case 'punch':{
         const heavy=key==='cleave', blade=key!=='punch'
         level=heavy?.79:blade?.62:.44; wet=.23
@@ -905,6 +931,7 @@ const SFX=(()=>{
     else if(kind==='magic'&&w==='tome'&&opts.mod==='frost')key='crystal'
     else if(kind==='magic')key=({storm:'spark',arc:'spark',blink:'portal',warp:'portal',void:'portal',
       web:'crystal',leech:'siphon',blood:'siphon',mine:'pickup',dragon:'impact'})[opts.mod]||'fissure'
+    else if(kind==='boom'&&w==='coin')key='jackpot'
     else if(kind==='boom'&&(dist>11||opts.occluded))key='rumble'
     else if(kind==='boom'&&w==='bomb'&&opts.child)key='fragment'
     else if(kind==='flyby')gain*=.37+.63*clamp(opts.strength??1,0,1)

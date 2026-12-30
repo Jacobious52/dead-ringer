@@ -581,7 +581,7 @@ $('menuMatch').onclick=panel
 function panel(){
  $('lobbyActions').hidden=true
  $('rangePicker').hidden=!range
- if(range){$('rangeGun').value=chosen;$('rangeKit').value=''}
+ if(range){$('rangeTarget').value=String(mode);$('rangeGun').value=chosen;$('rangeKit').value=''}
  clearInput();paused=true
  $('help').hidden=false;$('quit').hidden=!playing
  panelTitle=playing?(net?'Live match':'Paused'):'Field guide'
@@ -626,11 +626,18 @@ let targetSpawn,targetBorn=0
 const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand','bloom','bass','whip','rapier','guitar','rings','camera','coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism']
 $('rangeGun').innerHTML=loadout.map(key=>'<option value="'+key+'">'+Wild.name(key)+'</option>').join('')
 $('rangeGun').onchange=()=>{if(range)equipRange($('rangeGun').value)}
+const drills=['STILL','STRAFE','PARRY','MOVEMENT','ROCKET RETURN','GUARD','GRUNT','IMP','GIMP']
+const rangeTarget=()=>state.grunts?.[0]||state.players[1]
+$('rangeTarget').onchange=()=>{
+ if(!range)return
+ mode=Number($('rangeTarget').value)
+ resetRange()
+}
 $('rangeKit').onchange=()=>{
  const gear=$('rangeKit').value
  if(range&&gear){state.gear??=[];state.traps??=[];Sim.grantGear(state.players[0],gear);$('back').onclick()}
 }
-const reaction=()=>({age:3,roll:0,raise:0,tilt:0,ads:0,guard:0,clash:0,heavy:false,swing:null})
+const reaction=()=>({age:3,drawAge:0,roll:0,raise:0,tilt:0,ads:0,guard:0,clash:0,heavy:false,swing:null})
 let motion=reaction(),react=[],punch=0,sideKick=0,impulseY=0,impulseX=0,lean=0,vertical=0,shakeRoll=0,stair=0,marks=[],fall=[],timeAimed=0,knifeDrawn=false
 let contact=null,recoilRate=30
 let wallLean=0,wallPulse=0,glide=0,burstFov=0,climbView=0
@@ -705,7 +712,7 @@ function equipRange(type){
  const p=state.players[0]
  const previous=p.weapon!==type?{weapon:p.weapon,mod:p.mod,ammo:p.ammo}:null
  chosen=type
- delete p.bloom
+ delete p.bloom;delete p.hands;delete p.backupHands;delete p.windup
  Object.assign(p,{weapon:type,burst:0,mod:'',backupMod:'',ammo:Sim.stats[type].ammo,backup:'fists',backupAmmo:-1,swing:null,cd:.13,buffer:0,combo:0,aim:0,guard:false,counter:0})
  motion=reaction();motion.previous=previous;motion.swapping=!!previous;kick=0;switching=1;impact=0;contact=null;SFX.play('draw',type,.6)
 }
@@ -718,7 +725,14 @@ function resetRange(){
  Object.assign(q,{x:0,z:mode===2?-7.4:-1.5,yaw:Math.PI,pitch:0,weapon:mode===2?'sword':'fists',ammo:-1})
  if(mode===5)Object.assign(q,{z:-5.65})
  if(mode===4)Object.assign(q,{z:3.5,weapon:'rocket',ammo:6})
- targetSpawn={...q};targetBorn=0
+ if(mode>=6){
+   state.players.pop()
+   state.gruntsEnabled=true
+   state.dens=[{x:0,y:0,z:mode===7?-1.8:-4.6}]
+   state.grunts=[Sim.gruntAt(state.dens[0],4,drills[mode].toLowerCase())]
+   state.grunts[0].yaw=Math.PI
+ }
+ targetSpawn={...rangeTarget()};targetBorn=0
  resetCamera();equipRange(chosen);respawn=0
 }
 function practice(input){
@@ -728,15 +742,16 @@ function practice(input){
     if(respawn<=0)resetRange()
     return
  }
- const last=state.players[1]
+ const last=rangeTarget()
  if(!last.hp&&state.elapsed-last.death.at>=.5-1e-8){
-    state.players[1]={...targetSpawn,kills:last.kills,deaths:last.deaths}
+    if(last.grunt)state.grunts[0]={...targetSpawn}
+    else state.players[1]={...targetSpawn,kills:last.kills,deaths:last.deaths}
     targetBorn=state.elapsed
     dislodged=false
     delete p.photo
-    fall[1]=react[1]=prevPose[1]=null;glint[1]=0
+    fall[last.id]=react[last.id]=prevPose[last.id]=null;glint[last.id]=0
  }
- const q=state.players[1],age=state.elapsed-targetBorn
+ const q=rangeTarget(),age=state.elapsed-targetBorn
  const u={yaw:Math.atan2(p.x-q.x,p.z-q.z),pitch:0}
  if(mode===5){
     q.weapon=['sword','fish','flail','hammer','rapier','pan'].includes(p.weapon)?p.weapon:'sword'
@@ -754,11 +769,11 @@ function practice(input){
     if(!q.ammo)q.ammo=6
  }
  state.time=90
- if(!p.bloom&&p.ammo===0)p.ammo=Sim.stats[p.weapon].ammo
+ if(!p.bloom&&p.ammo===0)Sim.refill(p)
  const ev=Sim.step(state,[input,u])
  if(p.tether||ev.some(e=>e.type==='magic'&&e.mod==='warp'||e.type==='deploy'&&['orbit','spring','tar'].includes(e.weapon)||e.target===1&&(e.type==='pressure'||e.type==='field'||e.type==='hit'&&(e.mod||['shotgun','tow','mortar','fish','hammer','blower','scroll','elephant','whip','bass','guitar','rings','plug','trident','balloon','fan','rod','drill','pan'].includes(e.weapon)))))dislodged=true
  events(ev)
- if(ev.some(e=>e.type==='death'&&e.target===1))rangeKills++
+ if(ev.some(e=>e.type==='death'&&e.target===1||e.type==='gruntDeath'))rangeKills++
  if(!p.hp)respawn=1.13
  else if(q.hp&&mode===0&&!dislodged&&!q.stun){
    q.vx=q.vy=q.vz=0;q.x=0;q.y=0;q.z=-1.5
@@ -1063,6 +1078,7 @@ function gruntWail(e){
  let h=Math.imul((e.target|0)+1,0x9e3779b1)
  for(const v of [e.x,e.y,e.z,e.id])h=Math.imul(h^Math.round((v||0)*1000),0x85ebca6b)^h>>>13
  h=Math.imul(h^h>>>16,0xc2b2ae35);h=(h^h>>>15)>>>0
+ if(e.kind==='gimp')return {scream:false,take:h%3}
  return h%30?null:{scream:h%60!==0,take:Math.floor(h/60)%3}
 }
 // Each local tick or server snapshot contains every pellet of a shot.
@@ -1214,8 +1230,17 @@ function events(list){
      burst([x,y,z],12,'#67ff9a',3);continue
    }
    if(type==='gruntSwipe'){
-     if(local&&e.damage){damage=max(.14,damage);shake=max(.009,shake);markBearing(p,e,e.grunt,e.damage,'claw')}
-     SFX.play('punch',null,local?.7:min(.55,4/(1+r)),pan)
+     if(local&&e.damage){damage=max(.14,damage);shake=max(.009,shake);markBearing(p,e,e.grunt,e.damage,e.fireball?'burn':'claw')}
+     if(e.cuffed){
+       SFX.play('cuff',null,local?1:min(.79,6/(1+r)),pan)
+       if(local){shock=-4;switching=0;motion.ads=0}
+     }else if(!e.fireball)SFX.play('punch',null,local?.7:min(.55,4/(1+r)),pan)
+     continue
+   }
+   if(type==='spit'||type==='cinder'||type==='swell'||type==='uncuff'){
+     burst([x,y,z],type==='cinder'?16:9,type==='swell'?'#ff578a':type==='uncuff'?'#d2f2ff':'#ff8d2b',4)
+     if(type==='uncuff'&&local)switching=.53
+     SFX.play(type,null,local?1:min(.84,7/(1+r)),pan,{distance:r})
      continue
    }
    if(type==='gruntHit'||type==='gruntDeath'){
@@ -1355,7 +1380,8 @@ function events(list){
    if(type==='boom'){
      for(const rag of fall)if(rag)Ragdoll.blast(rag.body,e)
      waves.push({...e,at:clock,life:e.child?.35:.57})
-     burst([x,y,z],e.child?9:39,'#ff7626',e.child?6:10);burst([x,y,z],e.child?4:16,'#fff09e',7)
+     burst([x,y,z],e.child?9:39,weapon==='coin'?'#ffbd21':'#ff7626',e.child?6:10);burst([x,y,z],e.child?4:16,'#fff09e',7)
+     if(weapon==='coin'&&r<12){shake=max(shake,.026);shock=4}
      flash=[x,y,z,5.5]
    }
    if(type==='hit'){
@@ -1482,7 +1508,7 @@ function drawWaves(g,cam){
    }
    if(w.type==='boom'){
      // First the pressure front, then incandescent lobes cooling to cinders.
-     const t=min(1,age/(w.child?.16:.235)),radius=.25+(w.child?3.15:w.weapon==='bomb'?5.35:6.25)*t*(1.6-.6*t)
+     const t=min(1,age/(w.child?.16:.235)),radius=.25+(w.radius||(w.child?3.15:w.weapon==='bomb'?5.35:6.25))*t*(1.6-.6*t)
      if(t<1){
        const point=(i,r)=>[x+cos(i*PI/20)*r,y+.06+.12*sin(i*PI/10)*t,z+sin(i*PI/20)*r]
        for(let i=0;i<40;i++){
@@ -1490,6 +1516,17 @@ function drawWaves(g,cam){
          const thick=(1-t)*.145
          g.bar(point(i,radius),point(i+1,radius),thick,thick*.49,i%3?'#ffb03a':'#ffe789',4)
        }
+     }
+     if(w.weapon==='coin'){
+       for(let i=0;i<26;i++){
+         const a=i*2.4,k=(1-(1-u)**3)*(.36+.35*sin(i*8)),r=w.radius*k
+         const v=1-u
+         g.group([x+cos(a)*r,y+u*(5+2.3*cos(i*7)-6*u),z+sin(a)*r],a+u*9,u*17,i,v,()=>{
+           g.cyl(0,0,0,.158,.158,.05,8,'#ffd242',4)
+           g.cyl(0,0,0,.121,.121,.064,8,'#d57a14',2)
+         })
+       }
+       continue
      }
      for(let i=0;i<(w.child?6:14);i++){
        const angle=i*2.4,k=u*(1+.34*sin(5*i))
@@ -1899,6 +1936,12 @@ function inventory(p,W,H){
    rect(-174,-65,150,8,'#213f34')
    rect(-174,-65,150*min(1,p.windup.t/Sim.stats.knife.windup),8,over<0?c:over<.12?'#ffffff':c)
    if(over>=0)hint('RELEASE',-174,-74,11,over<.12?'#ffffff':cream,'left')
+ }else if(p.hands&&armed){
+   p.hands.ammo.forEach((ammo,i)=>{
+     const x=-175+i*42,ready=i===p.hands.next,fired=p.hands.ages[i]<.085
+     rect(x,-74,36,26,fired?cream:ready?c:'#263344')
+     txt(ammo<0?'∞':ammo,x+18,-60,18,fired||ready?'#101622':ammo?cream:'#768292','center','impact')
+   })
  }else if(armed)txt(p.ammo<0?'∞':p.ammo,-16,-60,32,c,'right','impact')
  if(hintsOn()){
    const classic={pistol:'[RMB] aim',rocket:'[RMB] aim',shotgun:'[RMB] aim',sword:'[RMB] guard',gravity:'[RMB] pull / return',fists:'[LMB] punch   [RMB] shove'}
@@ -2186,7 +2229,32 @@ function combatCues(p,X,Y){
    }
  }
 }
-function display(p,vp,viewAngle){
+function coinSight(cam,fov){
+ if(!cam||!state.coins?.length)return
+ for(const c of state.coins){
+   if(!Sim.visible(cam,c))continue
+   const d=[c.x-cam.x,c.y-cam.y,c.z-cam.z]
+   const project=v=>Graphics.rotate(v,cam.yaw,-cam.pitch,cam.roll).reduce((n,x,i)=>n+x*d[i],0)
+   const z=project([0,0,1])
+   if(z<.52)continue
+   const size=h*.5/Math.tan(fov*PI/360)/z,dx=project([1,0,0]),dy=project([0,1,0])
+   const x=w*.5+size*dx,y=h*.5-size*dy,aligned=hypot(dx,dy)<.73+.014*z
+   if(x<0||x>w||y<0||y>h)continue
+   ctx.save();ctx.translate(x,y)
+   const r=clamp(size*.46,14,55),fraction=c.life/2.75
+   ctx.lineWidth=4;ctx.strokeStyle='#140e19ba'
+   ctx.beginPath();ctx.arc(0,0,r,-PI/2,-PI/2+2*PI*fraction);ctx.stroke()
+   ctx.lineWidth=2;ctx.strokeStyle=aligned?'#fff6be':'#ffc136';ctx.stroke()
+   if(hintsOn()&&c.life<2.58)txt('SHOOT',0,-r-13,13,'#ffdf57','center','impact')
+   ctx.rotate(clock*1.34)
+   for(let i=0;i<4;i++){
+     rect(-2,-r-6,4,9,aligned?'#fff6be':'#ffc136')
+     ctx.rotate(PI/2)
+   }
+   ctx.restore()
+ }
+}
+function display(p,vp,viewAngle,cam){
  const seconds=Math.ceil(state.time)
  if(confirmation&&clock-confirmation.at>confirmation.duration)confirmation=null
  const lastHit=confirmation?.rows[0]
@@ -2196,7 +2264,7 @@ function display(p,vp,viewAngle){
  trackPings()
  const pingLabel=(status?.transport?' '+status.transport.toUpperCase()+'.':'')+(status?.rtt!=null?' '+status.rtt+' ms RTT.':'')+(highPing[me]?' High ping. Hits may not register.':'')+(status?.reconnects?' '+status.reconnects+' reconnects.':'')+(status?.delays?' '+status.delays+' delays.':'')
  const pilot=vp.grunt?vp:p
- const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+pilot.hp+' health. '+(pilot.grunt?'Claws':Wild.name(pilot.weapon,pilot.mod))+(pilot.ammo>=0?', '+pilot.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+state.players[1].hp:'')+(watching?fall[p.id].portrait?' Death camera. Killer focus.':' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
+ const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+pilot.hp+' health. '+(pilot.grunt?'Claws':Wild.name(pilot.weapon,pilot.mod))+(pilot.ammo>=0?', '+pilot.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+rangeTarget().hp:'')+(watching?fall[p.id].portrait?' Death camera. Killer focus.':' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
  const extra=(pilot.counter&&pilot.weapon!=='axe'?' Counter ready.':'')+(pilot.guard?' Guarding.':'')+(p.bind?' Blade lock. Tap attack.':'')+(vp.grunt?' Possessing grunt.':'')+(vp.zeroG?' Zero gravity.':'')+(vp.thrust?' Jet thrust.':vp.glide?' Gliding.':'')+(state.gruntsEnabled?' Grunts active.':'')
  const stamina=pilot.hp&&state.phase==='live'&&pilot.stamina<1?
    (pilot.winded?' Winded.':pilot.sprinting?' Sprinting.':'')+' Stamina '+Math.round(pilot.stamina*10)*10+'%.':''
@@ -2206,6 +2274,7 @@ function display(p,vp,viewAngle){
  if(description!==lastLabel){lastLabel=description;hud.setAttribute('aria-label',lastLabel)}
  ctx.clearRect(0,0,w,h)
  drawContact()
+ if(!watching&&vp.hp&&state.phase==='live')coinSight(cam,viewAngle)
  const scale=clamp(min(w/1190,h/760),.65,1.75),W=w/scale,H=h/scale,X=W/2,Y=H/2
  ctx.save();ctx.scale(scale,scale)
  const fade=ctx.createRadialGradient(X,Y,H*.35,X,Y,hypot(X,Y))
@@ -2261,12 +2330,12 @@ function display(p,vp,viewAngle){
  }
  if(confirmation&&(state.phase==='live'||range||finishing))drawConfirmation(confirmation,X,Y)
  if(range){
-   const q=state.players[1]
+   const q=rangeTarget()
    rect(X-183,20,366,62,dark)
    if(mode===5)hint('[L] EXIT GUARD DRILL   [P] LOADOUT',X,100,13,gold)
    else if(!hintsOn())hint('[P] LOADOUT   [L] GUARD DRILL',X,100,13,gold)
-   txt('RANGE   /   '+['STILL','STRAFE','PARRY','MOVEMENT','ROCKET RETURN','GUARD'][mode]+'   /   '+rangeKills+' KILLS',X,39,15,cream)
-   rect(X-150,56,300,7,'#555961');rect(X-150,56,q.hp*3,7,'#ed5337')
+   txt('RANGE   /   '+drills[mode]+'   /   '+rangeKills+' KILLS',X,39,15,cream)
+   rect(X-150,56,300,7,'#555961');rect(X-150,56,q.hp*(q.grunt?12:3),7,'#ed5337')
    if(hintsOn()&&mode===4&&q.hp){
      const wait=1.25-(state.elapsed-targetBorn)%2.45
      hint(state.rockets.some(r=>r.id===1)?'[RMB] RETURN NOW':wait>0?'INCOMING IN  '+wait.toFixed(1):'[G] EXIT DRILL',X,106,16,gold)
@@ -2307,10 +2376,11 @@ function display(p,vp,viewAngle){
      stack-=26
    }
  }else{
-   const ready=vp.cd<.00001&&!vp.wind
+   const ready=vp.cd<.00001&&!vp.wind,imp=vp.kind==='imp',cuffs=vp.kind==='gimp'
+   const action=imp?'FIREBALL':cuffs?'CUFFS':'CLAWS'
    rect(W-202,top,170,panelHeight,glass)
-   hint(vp.wind?'SWIPING':ready?'[LMB] CLAWS':'CLAWS',W-48,top+32,24,ready?'#7bffcb':cream,'right','impact')
-   rect(W-185,top+55,137,6,'#303142');rect(W-185,top+55,137*clamp(vp.wind?0:1-vp.cd/Sim.claws.cool,0,1),6,'#7bffcb')
+   hint(vp.wind?imp?'SPITTING':'SWIPING':ready?'[LMB] '+action:action,W-48,top+32,imp?19:23,ready?'#7bffcb':cream,'right','impact')
+   rect(W-185,top+55,137,6,'#303142');rect(W-185,top+55,137*clamp(vp.wind?0:1-vp.cd/Sim.gruntCool(vp),0,1),6,'#7bffcb')
  }
  if(clock-healedAt<.9){
    const u=(clock-healedAt)/.9
@@ -2371,7 +2441,7 @@ function display(p,vp,viewAngle){
    if(state.phase==='end')txt((state.builds?'DRAFT IN  ':'NEXT ROUND IN  ')+seconds,X,H-25,15,cream)
    feedRow(feedEntry(d.killer,me,d.weapon,d.mod,d.zone==='head',d.tally),X,Y+H*.29-21,'center',1.75)
  }else if(p.hp<=0&&state.phase==='live'){
-   if(vp.grunt)hint('GRUNT   [G] RELEASE',X,H-83,15,'#81ffac')
+   if(vp.grunt)hint((vp.kind==='imp'?'IMP   [SPACE] RISE   [C] DIVE':vp.kind==='gimp'?'GIMP':'GRUNT')+'   [G] RELEASE',X,H-83,15,'#81ffac')
 
    if(!vp.grunt)txt((p.waiting?'JOINING NEXT ROUND    /    ':'SPECTATING    ')+humanName(vp.id),X,H-83,17,gold)
    if(!net&&!state.solo&&!vp.grunt&&hintsOn())hint('HOLD [SPACE] FAST FORWARD',X,H-57,13)
@@ -2695,8 +2765,8 @@ function startClaw(id,elapsed=0){
  if(elapsed<Sim.claws.wind)SFX.play('slash',null,.42,side*.24)
 }
 function gruntHands(vp,walk){
- const {wind,cool,recovery}=Sim.claws
- const skin=Wild.gruntSkin(state.map)
+ const {wind,recovery}=Sim.claws,cool=Sim.gruntCool(vp)
+ const skin=Wild.creatureSkin(state.map,vp.kind)
  const id=vp.swipeId||0
  const age=vp.wind?wind-vp.wind:wind+cool-vp.cd
  if(id>(motion.claw?.id||0)&&age<wind+recovery)startClaw(id,age)
@@ -2711,12 +2781,14 @@ function gruntHands(vp,walk){
    const swing=active?rake:0,lift=active?pull:.25*pull
    const x=side*(.283+.093*lift-.45*swing+(active?0:.06*rake))
    const y=-.27+.014*walk*sin(stepPhase)*side+.146*lift+.095*Math.sin(strike*PI)*(active?1:0)-.035*rake+.006*sin(clock*4+side)
-   const fire=pull+rake>.18?'#ffdf6b':'#64ffce'
+   const fire=pull+rake>.18?'#ffdf6b':vp.kind==='imp'?'#ff6a29':'#64ffce'
    g.group([x,y,.53-.052*lift+.23*swing],-side*(.38+swing*.72),-.26+lift*.19,side*(.25+lift*.64-.77*swing),1,()=>{
      g.bar([.034*side,-.21,-.32],[0,0,0],.121,.112,skin.shade)
      g.box(0,-.048,-.079,.151,.129,.093,skin.shell,2,0,0,-.41)
      g.box(0,-.029,-.042,.153,.132,.018,fire,4,0,0,-.41)
      g.box(0,0,.022,.143,.11,.115,skin.hide,0)
+     if(vp.kind==='gimp')g.cyl(0,-.054,-.112,.104,.104,.04,10,skin.bone,2,PI*.5)
+     if(vp.kind==='imp'&&active&&pull>.04)g.box(0,.13,.227,.153*pull,.153*pull,.153*pull,fire,4,clock*13,clock*7)
      for(const i of [-1,0,1]){
        const a=[i*.052,.013,.044],b=[i*.071,.1-.017*abs(i),.134],d=[i*.06,.097,.214],tip=[i*.043,.028,.25]
        g.bar(a,b,.048,.051,skin.hide);g.bar(b,d,.039,.042,skin.shell,2)
@@ -2884,10 +2956,10 @@ function frame(dt){
  // Reuse the last local scene so previewing never advances physics or effects.
  if(!net)previewFov=angle=>render(cam,g,gun,t,shadows,flash,angle,64-4*aimed)
  render(cam,g,gun,t,shadows,flash,viewAngle,64-4*aimed)
- display(p,vp,viewAngle)
+ display(p,vp,viewAngle,cam)
  impact=max(0,impact-dt)
  if(!impact)kick*=Math.exp(-dt*(recoilRate<30?14:19))
- motion.age+=dt
+ motion.age+=dt;motion.drawAge+=dt
  shakeRoll*=Math.exp(-dt*16);vertical*=Math.exp(-dt*15);stair*=Math.exp(-dt*22)
  shock*=Math.exp(-dt*12);heat*=Math.exp(-dt*8);chill*=Math.exp(-dt*9)
  flash[3]*=Math.exp(-dt*16);switching=max(0,switching-dt*6);damage=max(0,damage-dt*1.65)

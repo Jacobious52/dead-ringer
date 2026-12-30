@@ -1131,10 +1131,13 @@ test('the range picker grants Four Arms and holds the new kit through a target r
  const p=api.s.players[0]
  assert.ok(!api.paused&&p.arms===9)
  run(13)
- click(0);run(2);click(0,false)
+ click(0);run(2)
+ assert.ok(api.s.players[1].hp>0)
+ assert.deepEqual([...p.hands.ammo],[11,12,12,12])
+ run(25);click(0,false)
  assert.equal(api.s.players[1].hp,0)
  run(35)
- assert.ok(p.arms>8&&p.weapon==='camera'&&!p.photo)
+ assert.ok(p.arms>7&&p.weapon==='camera'&&!p.photo)
  assert.equal(api.s.players[1].hp,100)
 })
 
@@ -1256,4 +1259,23 @@ test('Abracadabra in the range shows its charge, fires once, and reforms after c
  assert.equal(p.kills,1)
  assert.equal(p.bloom,undefined)
  assert.equal(p.ammo,1)
+})
+
+test('the range offers respawning variants, switches back to a normal target, and always voices Gimp deaths',()=>{
+ const {api,elements,run,tap,tones,click}=session()
+ elements.range.onclick();run(10);tap('KeyP')
+ for(const [i,kind] of ['grunt','imp','gimp'].entries()){
+   elements.rangeTarget.value=String(6+i);elements.rangeTarget.onchange()
+   assert.equal(api.s.grunts[0].kind,kind)
+ }
+ elements.rangeGun.value='elephant';elements.rangeGun.onchange()
+ elements.back.onclick();run(20)
+ const g=api.s.grunts[0];g.y=.48
+ click(0);run(2);click(0,false)
+ assert.equal(g.hp,0)
+ assert.ok(tones.some(a=>a[0]==='wail'&&a[4].scream===false))
+ run(35);assert.equal(api.s.grunts[0].kind,'gimp');assert.equal(api.s.grunts[0].hp,25)
+ tap('KeyP');elements.rangeTarget.value='0';elements.rangeTarget.onchange()
+ assert.equal(api.s.players[1].hp,100)
+ assert.ok(!api.s.grunts)
 })

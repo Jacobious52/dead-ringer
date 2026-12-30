@@ -167,7 +167,7 @@ test('jumping the Thunderhead pulse clears it and one ring damages a grounded ta
   assert.equal(e.filter(a=>a.kind==='surge').length,1)
   assert.equal(q.hp,100);assert.equal(p.hp,75)
 })
-test('shoot a flipped coin and bank a shot to a rival, skipping teammates and solid cover',()=>{
+test('shooting a thrown coin detonates it, skipping teammates and solid cover',()=>{
   for(const blocked of [true,false]){
     const {s,p,q}=duel('coin',8,{teams:true})
     Object.assign(q,{x:2,z:-6.63})
@@ -176,11 +176,38 @@ test('shoot a flipped coin and bank a shot to a rival, skipping teammates and so
     if(blocked)Arena.boxes.push({x:1.5,z:-6.63,w:.2,d:3,h:4,y:2})
     try{
       run(s,1,{alt:true});run(s,13);assert.equal(s.coins.length,1)
-      run(s,1,{fire:true});assert.equal(s.coins.length,0)
-      assert.equal(q.hp,blocked?100:32)
+      const blast=run(s,1,{fire:true}).find(e=>e.type==='boom')
+      assert.equal(s.coins.length,0)
+      assert.ok(blast.radius>5&&blast.weapon==='coin')
+      assert.ok(blocked?q.hp===100:q.hp<32)
       assert.equal(s.players[2].hp,100);assert.equal(p.ammo,18)
     }finally{if(blocked)Arena.boxes.pop()}
   }
+})
+test('Dead Mint travels 18 metres, hangs in the sights, then blasts multiple opponents with a stronger radius',()=>{
+  const s=Sim.create(3),[p,a,b]=s.players
+  s.pickups=[]
+  Object.assign(p,{x:-5,z:-15,yaw:0,pitch:0,weapon:'coin',ammo:10})
+  Object.assign(a,{x:-3,z:3,hp:200})
+  Object.assign(b,{x:-7,z:3,hp:200})
+  run(s,1,{alt:true});run(s,28)
+  assert.ok(s.coins[0].z>-7&&s.coins[0].z< -4)
+  const clone=structuredClone(s)
+  run(s,41);run(clone,41);assert.deepEqual(s,clone)
+  const c=s.coins[0]
+  assert.ok(Math.abs(c.z-3)<.01&&Math.abs(c.y-p.eye)<.1)
+  assert.equal(c.vz,0)
+  const e=run(s,1,{fire:true})
+  assert.ok(e.some(e=>e.type==='boom'&&e.radius>7.9))
+  assert.ok(a.hp<100&&b.hp<100&&p.hp===100)
+  assert.ok(a.vx>10&&b.vx< -10)
+})
+test('a tossed coin stops before the target and expires harmlessly if left alone',()=>{
+  const {s,q}=duel('coin',6)
+  run(s,1,{alt:true});run(s,62)
+  assert.ok(s.coins[0].z<q.z-.5&&s.coins[0].z>q.z-2)
+  run(s,112)
+  assert.equal(s.coins.length,0);assert.equal(q.hp,100)
 })
 test('balloons lift, pop harder at height and respect bubble shields',()=>{
   const {s,p,q}=duel('balloon')
@@ -226,7 +253,7 @@ test('Petal Fan can launch once in the air, glide, then launch again after landi
   run(s,50);assert.ok(p.ground)
   run(s,1,{alt:true});assert.ok(p.vy>10)
 })
-test('a returning star cuts each way once and credits only one catch per Four Arms volley',()=>{
+test('a returning star cuts each way once and refunds the hand that threw it',()=>{
   const {s,p,q}=duel('star')
   const e=run(s,115,{fire:false})
   assert.equal(e.filter(a=>a.type==='shoot').length,0)
@@ -234,9 +261,10 @@ test('a returning star cuts each way once and credits only one catch per Four Ar
   assert.equal(q.hp,14);assert.equal(hit.filter(a=>a.type==='hit').length,2)
   assert.equal(p.ammo,12)
   const b=duel('star',12);b.p.arms=9
-  run(b.s,1,{fire:true});run(b.s,8);run(b.s,1,{alt:true})
-  assert.equal(b.s.rockets.filter(r=>r.inbound).length,4)
-  run(b.s,20);assert.equal(b.p.ammo,12)
+  run(b.s,12,{fire:true});run(b.s,3);run(b.s,1,{alt:true})
+  assert.equal(b.s.rockets.filter(r=>r.inbound).length,2)
+  assert.deepEqual(b.p.hands.ammo,[11,11,12,12])
+  run(b.s,20);assert.deepEqual(b.p.hands.ammo,[12,12,12,12])
 })
 test('a pan sends a stronger bullet back on a fresh guard than on a held block',()=>{
   function block(t){

@@ -687,13 +687,44 @@ const Models=(()=>{
      tube(.417,.111,.027,c,4);tube(.435,.093,.024,'#195784')
    }
  }
+ // Both wrists and the sagging chain share the same moving endpoints.
+ function shackles(g,p,time,local,style){
+   const fresh=1-ease((5-p.cuffed)/.27),release=1-ease(p.cuffed/.24)
+   const spread=.153+.064*fresh+.061*release+.009*Math.sin(time*9)
+   const height=(local?-.205:1.1)+.015*Math.sin(time*6)-.051*fresh
+   const depth=local?.484:.439
+   for(const s of [-1,1]){
+     const grip=[s*spread,height+.043,depth+.085],elbow=[s*.326,height-.138,local?.08:.128]
+     if(local)wrist(g,grip,elbow,s*.36,s)
+     else{
+       g.bar([.31*s,1.295,0],elbow,.158,.161,style.sleeve,2)
+       g.bar(elbow,grip,.149,.15,style.forearm,2)
+       g.box(...grip,.173,.172,.175,style.glove,2)
+     }
+     g.group([s*(spread+.036),height,depth],s*-.38,-.41,0,local?1:1.19,()=>{
+       barrel(g,0,0,0,.09,.074,iron)
+       for(const d of [-1,1])barrel(g,0,0,.032*d,.093,.013,silver)
+       g.box(-s*.071,.035,-.017,.067,.068,.067,'#bacadd',2)
+       g.box(-s*.071,.035,-.054,.015,.025,.008,ebony)
+     })
+   }
+   for(let j=0;j<=8;j++){
+     const u=j/4-1,y=height+.025-(1-u*u)*(.075+.015*Math.sin(time*7)-.049*release)
+     const z=depth-.037+.021*Math.cos(time*4)*(1-u*u)
+     g.group([(spread-.034)*u,y,z],0,(j%2?1.18:.28)+time*.27,u*.66,1,()=>{
+       const link=i=>[.027*Math.cos(i*.7854),.015*Math.sin(i*.7854),0]
+       for(let i=0;i<8;i++)g.bar(link(i),link(i+1),.009,.009,j%2?silver:'#d4ebf1',2)
+     })
+   }
+ }
  // Four independent grips in two staggered rows. Keep the reticle open
  // between the upper pair. The same pose drives the remote silhouette.
  function fourArms(g,p,time,age,local,style){
    const w=p.weapon,s=p.swing,blade=Sim.stats[w].blade
    for(const side of [-1,1])for(const high of [0,1]){
-     const u=s?ease((s.t-.015*(high+(side+1)*.5))/(s.windup+s.active)):0
-     const reach=Math.sin(Math.PI*u),kick=1-ease(age/.19)
+     const i=(high?0:2)+(side>0?1:0),elapsed=p.hands?.ages[i]??2
+     const u=s&&s.hand===i?ease(s.t/(s.windup+s.active)):0
+     const reach=Math.sin(Math.PI*u),kick=1-ease(elapsed/.19)
      const dx=side*((high?.45:.23)-.115*reach)
      const y=(high?-.107:-.312)+.052*reach+.009*Math.sin(time*5+side+high)
      const z=.663+.28*reach-.084*kick
@@ -706,9 +737,10 @@ const Models=(()=>{
        g.box(...grip,.14,.15,.15,style.glove,2)
      }
      g.group(grip,side*(blade?.19-.72*reach:-.135),blade?-.46+.33*reach:-.078-.19*kick,side*(.17+.76*reach),local?.64:.9,()=>{
-       if(w==='whip')lash(g,reach,side,time)
+       if(w==='fan')petalFan(g,fanFlick(p,s?.hand===i?s:null,elapsed,time+i*.37).spread)
+       else if(w==='whip')lash(g,reach,side,time)
        else weapon(g,w,p.mod)
-       if(!blade&&kick>.57)flashCone(g,w,kick,p.mod)
+       if(!blade&&elapsed<.052&&p.hands?.ages.indexOf(Math.min(...p.hands.ages))===i)flashCone(g,w,kick,p.mod)
      })
    }
  }
@@ -736,6 +768,58 @@ const Models=(()=>{
      const at=i=>{const a=i*PI/6,r=.145-i*.0056;return [s*r*cos(a),s*r*sin(a),.375+.0229*i]}
      for(let j=0;j<24;j++)g.bar(at(j),at(j+1),.044,.032,j%6?iron:tones.drill,j%6?2:4)
    }
+ }
+ // The ribs turn around one brass rivet. Accordion folds deepen as they
+ // close, with a thickness offset so the steel tips stack in order.
+ function petalFan(g,spread){
+   const {sin,cos,PI}=Math
+   const folded=1-Math.min(1,spread),step=.012+.136*spread
+   const at=(j,r)=>{
+     const angle=j*step,depth=(j%2?.019:-.019)*(1+.28*folded)+j*.004*folded
+     return [r*sin(angle),depth,.076+r*cos(angle)]
+   }
+   barrel(g,0,0,-.023,.032,.29,leather)
+   for(const z of [-.161,-.126,.01])barrel(g,0,0,z,.036,.014,gold)
+   for(let j=-7;j<7;j++){
+     const face=j%2
+     for(const [a,b,k,m] of [[.18,.316,face?'#a5164d':'#d32860',0],[.316,.337,gold,2],
+       [.337,.505,face?ivory:'#ffd5e1',0],[.505,.539,'#b71c52',2],[.539,.584,tones.fan,4]]){
+       g.tri(at(j,a),at(j,b),at(j+1,b),k,m)
+       g.tri(at(j+1,b),at(j+1,a),at(j,a),k,m)
+     }
+     if(face){
+       const [x,y,z]=at(j,.428)
+       g.group([x,y,z],j*step,0,0,1,()=>{
+         for(let i=0;i<5;i++){
+           const a=i*2*PI/5
+           g.box(.026*sin(a),0,.026*cos(a),.019,.014,.037,'#eb275d',2,a)
+         }
+         g.box(0,0,0,.021,.022,.021,gold,2)
+       })
+     }
+   }
+   for(let j=-7;j<=7;j++){
+     const edge=Math.abs(j)===7
+     g.bar([0,0,.076],at(j,.588),edge?.025:.013,edge?.029:.016,edge?ebony:j%2?gold:'#6a2334',2)
+     if(edge)g.bar(at(j,.467),at(j,.601),.028,.033,gold,2)
+   }
+   g.cyl(0,0,.076,.059,.059,.111,12,gold,2)
+   g.cyl(0,0,.076,.032,.032,.124,8,'#871141',2)
+   g.cyl(0,0,.076,.017,.017,.129,8,ivory,4)
+ }
+ function fanFlick(p,s,age,draw){
+   // Snap through the first part of the cut, spring past the stops,
+   // then fold back into the palm. Glide pins the whole fan open.
+   const attack=!!s||age<Math.min(draw,2.18)
+   const t=s?s.t:attack?age:draw%5.4-.103
+   const open=ease((t-.016)/(attack?.066:.119)),close=ease((t-(attack?.273:1.73))/(attack?.162:.31))
+   const spring=Math.sin(Math.PI*ease((t-(attack?.063:.108))/.126))
+   const fold=Math.sin(Math.PI*close)
+   const spread=.045+.955*open*(1-close)+.104*spring
+   const snap=Math.sin(Math.PI*open)
+   return {spread:p.fanned?Math.max(spread,1):spread,
+     twist:(p.fanned?0:.24*(1-spread))-.31*snap+.13*spring+.34*fold,
+     lift:.069*snap+.034*spring-.029*fold}
  }
  function festivalWeapon(g,w,bodyOnly=false){
    const c=tones[w],B=g.box.bind(g),C=g.cyl.bind(g),L=g.bar.bind(g)
@@ -777,19 +861,7 @@ const Models=(()=>{
      }
      B(0,0,.818,.149,.11,.14,c,4,.785)
    }else if(w==='fan'){
-     tube(0,.034,.29,leather)
-     // Pleated paper with an outer steel edge. Each panel folds out of plane.
-     const at=(j,r)=>[r*sin(j*.148),j%2?.026:-.026,.076+r*cos(j*.148)]
-     for(let j=-7;j<7;j++){
-       for(const [a,b,k] of [[.19,.362,'#ae1548'],[.362,.524,j%2?ivory:'#ffe0e2'],[.524,.58,c]]){
-         g.tri(at(j,a),at(j,b),at(j+1,b),k,b>.55?4:0)
-         g.tri(at(j+1,b),at(j+1,a),at(j,a),k,b>.55?4:0)
-       }
-       L([0,0,.058],at(j,.588),.018,.019,j%2?gold:ebony,2)
-       if(j%2)B(...at(j,.44),.044,.048,.044,'#e61258',2,.785+j*.148)
-     }
-     L([0,0,.058],at(7,.588),.021,.027,ebony,2)
-     C(0,0,.08,.06,.06,.092,12,gold,2)
+     petalFan(g,1)
    }else if(w==='pan'){
      B(0,0,.18,.084,.06,.8,ebony,2)
      for(let j=0;j<5;j++)tube(j*.049-.065,.046,.026,'#d8442f')
@@ -1396,6 +1468,7 @@ const Models=(()=>{
  function view(p,t,bob,kick,switching,sway,motion={},into=null){
    bare=Looks.limbs(Looks.of(p),teams[p.id]||teams[0]).skin
    const g=into?into.reset():new Graphics.Mesh(),w=p.weapon
+   if(p.cuffed){shackles(g,p,motion.clock||0,true);return g}
    const {age=2,roll=0,raise=0,ads=0,guard=0,clash=0,heavy=false,swing=p.swing}=motion
    if(!motion.holster){
      if(age<.3||swing||p.guard||p.bind)switching=0
@@ -1505,6 +1578,11 @@ const Models=(()=>{
      const axe=w==='axe'||w==='hammer'||w==='guitar'
      const bind=Math.min(1,motion.bind||0),now=motion.clock||0
      const pose=bladePose(swing,guard,axe,w)
+     const flick=w==='fan'&&fanFlick(p,swing,age,motion.drawAge??now)
+     if(flick){
+       pose[1]+=flick.lift;pose[3]-=.64*flick.twist
+       pose[4]+=.35*flick.twist;pose[5]+=flick.twist
+     }
      if(heavy&&age<.4&&Sim.stats[w].special){
        const k=Math.sin(Math.PI*age/.4)
        pose[0]-=.18*k;pose[1]+=.12*k;pose[2]+=.22*k
@@ -1515,6 +1593,7 @@ const Models=(()=>{
      const brace=ease(guard)
      const grip=[x+dx*(1-.76*brace),y+dy*(1-.74*brace)-jolt*.027,z+carry.z-jolt*(.055+.042*brace)]
      g.group(grip,ry,rx-.13*jolt,rz+tilt,1,()=>{
+        if(flick)return g.group([0,0,0],0,0,0,.85,()=>petalFan(g,flick.spread))
         if(w==='flail'){
           const extend=swing?Math.sin(Math.PI*ease(swing.t/(swing.windup*2+swing.active))):0
           return flail(g,Math.max(guard,bind,extend),swing?.side||1,now)
@@ -1767,7 +1846,8 @@ const Models=(()=>{
        const helmet=()=>g.group([0,1.65,0],0,0,0,1,()=>Looks.head(g,look,c,glow,head&&recoil>0?hot:ivory))
        if(p.mutation==='heads')g.group([0,-1.46*.8,0],0,0,0,1.8,helmet)
        else helmet()
-       if(climbing||!p.arms)for(let s of [-1,1]){
+       if(p.cuffed&&!climbing)shackles(g,p,t,false,{sleeve,forearm,glove})
+       else if(climbing||!p.arms)for(let s of [-1,1]){
          if(climbing){
            // Both hands grip the lip and press down as the body rises past it.
            const grip=[.24*s,Math.min(2.15,Math.max(.95,p.ledgeY-p.y-dy)),.36]
@@ -1825,8 +1905,8 @@ const Models=(()=>{
            }
          }
        }
-       // The weapon is slung while both hands are on a ledge.
-       if(climbing){
+       // The weapon is slung while both hands are occupied.
+       if(climbing||p.cuffed){
        }else if(p.arms){
          fourArms(g,p,t,reaction.shotAge??2,false,{sleeve,forearm,glove})
        }else if(p.weapon!=='rings'&&Sim.stats[p.weapon]?.blade){
@@ -1844,7 +1924,10 @@ const Models=(()=>{
            b(...hand,.153,.153,.159,glove,glove===leather?0:2)
          }
          g.group(loc,ry,rx,rz,1.22,()=>{
-           if(p.weapon==='flail')flail(g,Math.max(set,p.swing?Math.sin(Math.PI*ease(p.swing.t/(p.swing.windup*2+p.swing.active))):0),p.swing?.side||1,t)
+           if(p.weapon==='fan'){
+             const flick=fanFlick(p,p.swing,reaction.shotAge??2,reaction.drawAge??t)
+             g.group([0,0,0],-.64*flick.twist,.35*flick.twist,flick.twist,1,()=>petalFan(g,flick.spread))
+           }else if(p.weapon==='flail')flail(g,Math.max(set,p.swing?Math.sin(Math.PI*ease(p.swing.t/(p.swing.windup*2+p.swing.active))):0),p.swing?.side||1,t)
            else if(p.weapon==='whip')lash(g,p.swing?Math.sin(Math.PI*ease(p.swing.t/.47)):0,p.swing?.side||1,t)
            else if(p.weapon==='fish')fish(g,t)
            else weapon(g,p.weapon,p.mod)
@@ -1893,10 +1976,17 @@ const Models=(()=>{
  }
  function items(g,s,t){
    for(const c of s.coins||[]){
-     g.group([c.x,c.y,c.z],t*1.8,t*8.2,.22,1,()=>g.instance('trick-coin',m=>doubloon(m,.218)))
-     for(let i=0;i<5;i++){
-       const a=i*1.257+t*2
-       g.box(c.x+.329*Math.cos(a),c.y+.329*Math.sin(a),c.z,.04,.062,.04,tones.coin,4,a)
+     const scale=.88+Math.min(1,(c.travel||0)/16)*.47
+     g.group([c.x,c.y,c.z],t*1.8,t*8.2,.22,scale,()=>g.instance('trick-coin',m=>doubloon(m,.218)))
+     g.group([c.x,c.y,c.z],t*2.2,.24,t,scale,()=>{
+       for(let i=0;i<7;i++){
+         const a=i*.8976
+         g.box(.313*Math.cos(a),.313*Math.sin(a),0,.034,.076,.034,tones.coin,4,0,0,a)
+       }
+     })
+     if(c.flight)for(let j=1;j<9;j++){
+       const u=j*.009,r=.056-.005*j
+       if(u*20<c.travel)g.box(c.x-c.vx*u,c.y-c.vy*u+.049*Math.sin(j*2),c.z-c.vz*u,r,r,r,j%2?gold:ivory,4,t+j)
      }
    }
    for(const b of s.strikes||[]){
