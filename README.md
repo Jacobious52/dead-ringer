@@ -29,29 +29,31 @@ The host sets **Twist** before joining a new room. The invite carries the select
 
 Shoot through glass, break crates and doors to open routes, or detonate barrels to hit nearby opponents. Every map carries nine to sixteen pieces of cover: doors and glass panes fitted to real doorways, plus crates, small boxes, tall crate stacks and barrels set against the walls. A door never seals an area, so there is always another way round. Cover resets each round.
 
+Every arena also has buildings with doors, windows you can jump through and half-lowered shutters to crawl under, plus pipes, crawl ducts and low girders. Hold **C** while moving to crouch-walk under them. Grate catwalks and glass floors carry you, but sight, shots and blasts pass straight through, so you can fight across levels. Every roof, catwalk and glass floor has stairs. A vault, ledge climb or wall run is a shortcut, never the only way up.
+
 Select **Maps** at the top of the Practice or Host setup to open the map grid on the right. Each card shows the arena and its name. Click a card to turn that map on or off, or use **Select all** and **Deselect all**. With one map on, every round is played there. With two or more on, the match moves one map per round. **Shuffle** visits each chosen map once in random order before reshuffling. **In order** follows the grid order. Rotations continue through rematches in the same room or local session. A new room starts a new rotation, and the invite link carries the chosen maps.
 
 **Arsenal** chooses weapons independently. **Map weapons** draws from the arena’s signature weapons plus modified classics. **All weapons · Random** draws from the full catalogue on every arena.
 
-- **Last Train** — Watch for the track signal and jump just before the train reaches you. Board through the carriage doors, take the elevated crossing or flank through ticketing, maintenance and service tunnels.
-- **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. The chapel, prison, buttery and armoury connect the two levels.
-- **Afterburn** — Ride a launch vent to the catwalk, mantle from the north gantry up to the inspection perch on the stack, fight around the reactor or slip into the loading bays and side ducts.
-- **Frostline** — Cross the viaduct above the ice, slip through the cloisters to a launch pad, or climb wall, plinth and roof to the weapons on the four shrine roofs.
-- **Night Market** — Jump between canopy roofs, step across the awnings to the water-tank rooftops and ambush opponents from the stalls below.
-- **Sunken Choir** — The tide puts out fires and reverses direction. Use updrafts to reach the dry organ galleries, then take the stairs past the round piers to the triforium under the windows.
-- **Switchback** — Cut along the dry riverbed, use directional speed strips, cross the canyon on the high walk or hop the rock arch onto the long mesa.
-- **Parallax** — Match the coloured gates to move between heights while keeping momentum. Mantle the low blocks to reach the lookout walls. The orrery marks the centre.
-- **Sky Temple** — A three-tier ziggurat. Rise on updrafts or climb the terraces to contest the summit.
-- **Tomb of the Sun** — Low, tight and winding. Doglegged galleries ring a round burial chamber and its lava moat.
-- **Hollow House** — Use the mirrors to flank through the rooms, ballroom balcony and mezzanines of the haunted mansion.
-- **Starliner** — A long hull with a curved bow and three decks. Ride the thrust tubes and boost strips between them. Take cover behind a bulkhead when the extraction vents sound.
-- **Open Wide** — The most open map. Skate around oversized dental equipment on slick floors.
-- **Cold Storage** — Tight rack aisles. Use the acceleration strips to cut between them or run the rack tops.
-- **Inferno** — Cross the curved lava channels, take the causeway ring or hop the basalt columns up the round spire.
-- **The Pit** — Launch from the round fighting floor onto the circuit and three tiers of stands.
-- **Hexspire** — The tallest map. Round towers and a keep joined by a curtain wall-walk, with castle gates to change elevation.
-- **Mirewood** — Follow the winding boardwalk between tree houses or slide across the bogs under a low green mist.
-- **The Press** — Race down the conveyor lanes, climb to the catwalks for rockets, or cut between print lines on the factory floor.
+- **Last Train** — Watch for the track signal and jump just before the train reaches you. Board through the carriage doors, take the elevated crossing out over the grate catwalks into ticketing and maintenance, or duck the turbine pipes through the service tunnels.
+- **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. Take the quartermaster's lodge in the armoury or climb to the choir loft under the rose window. The chapel, prison, buttery and armoury connect the two levels.
+- **Afterburn** — Fight around the reactor, through the control room or across its roof bridge between the gantries. Crawl the north duct or duck the coolant pipes. Ride a launch vent to the catwalk, or climb the bridge stairs to the inspection perch on the stack.
+- **Frostline** — Cross the viaduct and its glass galleries above the frozen baths, then take the catwalks to the weapons on the four shrine roofs. Or slip through the cloisters, warming huts and bathhouses to a launch pad.
+- **Night Market** — Jump between canopy roofs, cross the glass skybridges to the shophouse rooftops and ambush opponents from the stalls, noodle bars and glass-roofed parlours below.
+- **Sunken Choir** — The tide puts out fires and reverses direction. A glass aisle crosses the flooded nave between the galleries. Rood-screen corridors run under the cross galleries, side chapels with balcony roofs fill the bays, and organ lofts overlook each altar. Use updrafts or stairs to stay dry.
+- **Switchback** — Cut along the dry riverbed, use directional speed strips, cross the canyon on the high walk or hop the rock arch onto the long mesa. An assay shack on each bank has a plank catwalk from its roof over the river path, with a mine timber to duck under.
+- **Parallax** — Match the coloured gates to move between heights while keeping momentum. Fight over the glass floor under the orrery, through the instrument labs on each back wall, or mantle the low blocks to reach the lookout walls.
+- **Sky Temple** — A three-tier ziggurat ringed by gatehouses and altar shrines whose roofs join the lowest terrace. Glass and grate sky bridges link every pavilion roof to the second terrace. Rise on updrafts or climb the terraces to contest the summit.
+- **Tomb of the Sun** — Low, tight and winding. Doglegged galleries ring a round burial chamber and its lava moat. Each gallery is closed by a stone gate: walk the doorway or crawl under the half-dropped portcullis.
+- **Hollow House** — Use the mirrors to flank through the rooms, ballroom balcony and mezzanines of the haunted mansion. Cross the glass walks over the ballroom card room, or catch someone crossing a conservatory skylight from below.
+- **Starliner** — A long hull with a curved bow and three decks. Fight over the glass keel walk above the hangar office, hold the bow cabin roofs or crawl the stern ducts. Ride the thrust tubes and boost strips between decks, and take cover behind a bulkhead when the extraction vents sound.
+- **Open Wide** — Still the most open map. Skate around oversized dental equipment on slick floors, crawl the rinse tunnels between the molars, cross the catwalks from the sterilizer roofs to the toothbrush bridge, or walk the glass roofs of the X-ray rooms.
+- **Cold Storage** — Tight rack aisles. Use the acceleration strips to cut between them, climb from the fibre tray to the rack-top high road and its grate bridges, or duck the coolant lines.
+- **Inferno** — A walled undercroft rings the volcanic spire beneath the causeway. Grate walks cross the lava river to the smelter roofs, a glass bridge and a gatehouse guard the fords, and basalt columns still climb the round spire.
+- **The Pit** — A round fighting floor crossed by grate and glass walks at circuit height. Launch onto the circuit, run the tunnels that dogleg under the stands, climb the aisles to the top rows, or hold the portcullised pens in the corners.
+- **Hexspire** — The tallest map. Round towers and a keep joined by a curtain wall-walk, with castle gates to change elevation. Cloister roofs and grate walks cross under the keep bridges, and the glasshouses in the outer gardens can be shot into from their roofs.
+- **Mirewood** — A winding boardwalk through a bog camp of cabins, a sawmill and boat sheds, under a low green mist. Iron gantries cross over the walk from the tree houses to a lookout round the great cypress. Slide across the bogs to keep your speed.
+- **The Press** — Race down the conveyor lanes, climb to the catwalks for rockets, cut between print lines on the factory floor or through the proof offices on the end lanes.
 - **Bell Foundry** — The compact close-quarters arena. Shoot the hanging bell to launch nearby rivals.
 
 Hold left click with the War Axe to chain a sweep, rising backhand and grounded overhead chop. Right click leaps and slams. Use **9** in the firing range to equip the axe.

@@ -7,56 +7,72 @@ const Bots = (() => {
   const distance = (a,b) => hypot(a.x-b.x,a.z-b.z);
   const eye = p => ({x:p.x,y:p.y+p.eye,z:p.z});
 
-  // Overpasses have separate floor and roof nodes. A fighter can run
-  // underneath or across the same tile, but must use an edge or a stair
-  // to switch layers. Original single-level maps use only one plane.
+  // Every walkable surface is a node: the floor, a catwalk over it, a roof
+  // or a bridge above that. Each cell keeps its stack of solids, and a
+  // surface counts only with standing headroom up to the next solid above.
+  // A fighter changes level by an edge, a stair or by dropping off.
   function bake(boxes) {
-    const size = .5, radius = .43, step = .47;
+    const size = .5, radius = .43, step = .47, tall = 1.8;
     const extent = Math.ceil(Math.max(...boxes.map(b => Math.max(Math.abs(b.x)+b.w/2, Math.abs(b.z)+b.d/2))) / size) + 2;
     const width = extent*2+1, plane = width*width;
-    const layers = boxes.some(b=>b.kind==='bridge') ? 2 : 1, n=layers*plane;
-    const ceilings = new Float32Array(plane).fill(Infinity);
-    const heights = new Float32Array(n).fill(-Infinity);
-    const edge = Array.from({length:n}, () => []);
-    const X = i => (i%width-extent)*size;
-    const Z = i => (Math.floor((i%plane)/width)-extent)*size;
+    const spans = Array.from({length:plane}, () => []);
     const index = p => Math.round(p.x/size)+extent+width*(Math.round(p.z/size)+extent);
     for (const b of boxes) {
-      if (b.kind==='canopy') continue;
       const rx = b.w/2+radius, rz = b.d/2+radius;
       for (let z=Math.ceil((b.z-rz)/size); z<=(b.z+rz)/size; ++z)
         for (let x=Math.ceil((b.x-rx)/size); x<=(b.x+rx)/size; ++x) {
           if(b.r && hypot(x*size-b.x,z*size-b.z)>b.r+radius) continue;
-          const i = x+extent + (z+extent)*width;
-          if(b.kind==='bridge')ceilings[i]=b.y-b.h/2;
-          const j=b.y-b.h/2>0?i+plane:i;
-          heights[j] = Math.max(heights[j],b.y+b.h/2);
+          spans[x+extent + (z+extent)*width]?.push([b.y-b.h/2,b.y+b.h/2]);
         }
     }
-    // Resolve a neighbour at the highest reachable floor. A roof cannot
-    // be dropped through, and a low tunnel requires headroom all the way.
-    function landing(j,y) {
-      if(layers>1 && isFinite(heights[j+plane]) && heights[j+plane]<=y+step)return j+plane;
-      return isFinite(heights[j]) && heights[j]<=y+step &&
-        Math.max(y,heights[j])+1.8<=ceilings[j] ? j : -1;
+    // Merge touching solids, then keep each top with room to stand on it.
+    const cells=[], heights=[], heads=[], stacks=Array.from({length:plane}, () => []);
+    for (let c=0; c<plane; ++c) {
+      const list=spans[c].sort((a,b)=>a[0]-b[0]), merged=[];
+      for (const [lo,hi] of list) {
+        const last=merged[merged.length-1];
+        if(last && lo<=last[1]+.001) last[1]=Math.max(last[1],hi);
+        else merged.push([lo,hi]);
+      }
+      for (let k=0; k<merged.length; ++k) {
+        const top=merged[k][1], head=k+1<merged.length?merged[k+1][0]:Infinity;
+        if(head-top<tall) continue;
+        stacks[c].push(cells.length);
+        cells.push(c);heights.push(top);heads.push(head);
+      }
     }
+    const n=cells.length;
+    const X = i => (cells[i]%width-extent)*size;
+    const Z = i => (Math.floor(cells[i]/width)-extent)*size;
+    // The highest surface in a cell a fighter at height y can step or drop
+    // to, with standing room through the move. A roof cannot be dropped through.
+    function landing(c,y,head=Infinity) {
+      const stack=stacks[c];
+      if(!stack) return -1;
+      for (let k=stack.length-1; k>=0; --k) {
+        const j=stack[k];
+        if(heights[j]>y+step) continue;
+        return Math.max(y,heights[j])+tall<=Math.min(head,heads[j]) ? j : -1;
+      }
+      return -1;
+    }
+    const edge = Array.from({length:n}, () => []);
     for (let i=0; i<n; ++i) {
-      const y=heights[i],cell=i%plane;
-      if(!isFinite(y) || (i<plane && y+1.8>ceilings[i]))continue;
+      const y=heights[i],cell=cells[i],head=heads[i];
       for (const dz of [-width,0,width]) for (const dx of [-1,0,1]) {
         if (!dx&&!dz) continue;
-        const j=landing(cell+dx+dz,y);
-        if(j<0 || (dx&&dz&&(landing(cell+dx,y)<0||landing(cell+dz,y)<0)))continue;
+        const j=landing(cell+dx+dz,y,head);
+        if(j<0 || (dx&&dz&&(landing(cell+dx,y,head)<0||landing(cell+dz,y,head)<0)))continue;
         edge[i].push(j);
       }
     }
     function nearest(p) {
-      const base = index(p);
-      let best = base, min = Infinity;
-      for(let level=0;level<layers;level++)for (let z=-2; z<=2; ++z) for (let x=-2; x<=2; ++x) {
-        const j = level*plane+base+z*width+x;
-        if (!edge[j]?.length) continue;
-        const d = (X(j)-p.x)**2+(Z(j)-p.z)**2 + (heights[j]-p.y)**2*2;
+      const base = index(p), y = p.y||0;
+      let best = -1, min = Infinity;
+      for (let z=-2; z<=2; ++z) for (let x=-2; x<=2; ++x) for (const j of stacks[base+z*width+x] ?? []) {
+        if (!edge[j].length) continue;
+        // Prefer the surface underfoot to one overhead at the same spot.
+        const d = (X(j)-p.x)**2+(Z(j)-p.z)**2 + (heights[j]-y)**2*(heights[j]>y+step?8:2);
         if (d<min) { best=j; min=d; }
       }
       return best;
@@ -67,6 +83,7 @@ const Bots = (() => {
     function flood(p) {
       const start=nearest(p);
       cost.fill(-1);
+      if(start<0)return;
       cost[start]=0;
       queue[0]=start;
       let end=1;
@@ -80,23 +97,23 @@ const Bots = (() => {
       }
     }
     function range(p) {
-      const c = cost[nearest(p)];
+      const i = nearest(p), c = i<0 ? -1 : cost[i];
       return c>=0 ? c*size : Infinity;
     }
     function clear(p,dx,dz) {
       const steps = Math.max(1,Math.ceil(hypot(dx,dz)/.19));
-      let y=p.y;
+      let y=p.y, head=Infinity;
       for(let i=1; i<=steps; ++i) {
-        const j=landing(index({x:p.x+dx*i/steps,z:p.z+dz*i/steps}),y);
+        const j=landing(index({x:p.x+dx*i/steps,z:p.z+dz*i/steps}),y,head);
         if(j<0)return false;
-        y=heights[j];
+        y=heights[j];head=heads[j];
       }
       return true;
     }
     function steer(p,dest) {
       const start=nearest(p);
       let i=nearest(dest);
-      if (cost[i]<=0) return dest;
+      if (start<0 || i<0 || cost[i]<=0) return dest;
       while(cost[i]>7) i=parent[i];
       while(cost[i]>1 && !clear({x:X(start),y:heights[start],z:Z(start)},X(i)-X(start),Z(i)-Z(start))) i=parent[i];
       return {x:X(i),z:Z(i)};
@@ -109,8 +126,8 @@ const Bots = (() => {
       for(const side of [-1,1]) for(const end of [-1,1]) for(const front of [true,false]) {
         const x=box.x+side*(box.w/2+(front?-.57:.92));
         const z=box.z+end*(box.d/2+(front?.92:-.57));
-        const i=index({x,z});
-        if(used.has(i)||!edge[i]?.length||heights[i]>=box.y+box.h/2-1.26)continue;
+        const i=landing(index({x,z}),box.y-box.h/2);
+        if(i<0||used.has(i)||!edge[i].length||heights[i]>=box.y+box.h/2-1.26)continue;
         used.add(i);
         corners.push({x:X(i),y:heights[i],z:Z(i),index:i});
       }
@@ -137,7 +154,7 @@ const Bots = (() => {
         const a=yaw+angle*sign;
         const range=Math.max(5,Math.min(distance(p,focus),reach+2));
         const i=nearest({x:focus.x+range*Math.sin(a),y:p.y,z:focus.z+range*Math.cos(a)});
-        const path=cost[i]*size;
+        const path=i<0?-1:cost[i]*size;
         if(path<2||path>10)continue;
         const candidate={x:X(i),z:Z(i),y:heights[i]};
         const score=path+Math.abs(Math.abs(angle)-.65)*5;
@@ -146,7 +163,12 @@ const Bots = (() => {
       }
       return dest;
     }
-    return {flood,range,clear,steer,cover,flank};
+    // The surface a point resolves to, or -Infinity off the grid.
+    function height(p) {
+      const i = nearest(p);
+      return i<0 ? -Infinity : heights[i];
+    }
+    return {flood,range,clear,steer,cover,flank,height};
   }
 
   const levels = [
@@ -438,5 +460,7 @@ const Bots = (() => {
     nav.flood(p);
     return nav.steer(p,target);
   }
-  return {create,think,waypoint};
+  // The route grid a bot uses on the current map, for tests and tools.
+  function navigation(){route();return nav;}
+  return {create,think,waypoint,navigation};
 })();

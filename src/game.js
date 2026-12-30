@@ -943,6 +943,7 @@ function stepMaterial(a){
    return map.name==='Mirewood'?'water':'ice'
  const support=Arena.boxes.find(b=>abs(b.y+b.h/2-a.y)<.15&&abs(a.x-b.x)<b.w/2+.22&&abs(a.z-b.z)<b.d/2+.22)
  const kind=support?.kind
+ if(kind==='kit'&&!['roof','step','wall','sill'].includes(support.part))return 'metal'
  if(kind==='stall'||kind==='timber'||kind==='hut'||kind==='shelf'||kind==='rack'&&map.name==='Crownfall')return 'wood'
  if(map.name==='Hollow House'||map.name==='Night Market'&&a.y>.1)return 'wood'
  if(map.name==='Mirewood'||map.name==='Switchback')return a.y>.1?'wood':map.name==='Switchback'?'earth':'water'

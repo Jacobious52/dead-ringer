@@ -887,7 +887,10 @@ const Sim = (() => {
       fx(events,forward?'slide':'dash',p,p,{direction,side});
     }
     p.slideHeld=!!input.slide;
-    const crouch=input.slide&&!f&&!r&&!p.skid;
+    // Holding the key keeps a fighter low, so a duct or a half-shut door can
+    // be crept through at walking pace once a slide ends or with no stamina.
+    // A sideways dash stays upright until its skid is over.
+    const crouch=input.slide&&(!p.skid||p.slide);
     p.slide=!!(p.slideTime&&p.ground||crouch||p.slide&&!room(p,p.y,H*(p.scale||1)));
     const height=p.grunt?1.33:(p.slide?1.22:H)*(p.scale||1);
     p.eye+=((p.grunt?gruntEye:(p.slide?.98:1.55)*(p.scale||1))-p.eye)*min(1,dt*(p.slide?30:19));
@@ -1130,6 +1133,7 @@ const Sim = (() => {
   function struckAxis(at){
     let axis=null,near=.001;
     for(const b of Arena.boxes){
+      if(b.sieve)continue;
       const dx=abs(at.x-b.x)-b.w/2,dy=abs(at.y-b.y)-b.h/2,dz=abs(at.z-b.z)-b.d/2;
       if(max(dx,dy,dz)>.001)continue;
       if(b.r){
@@ -1145,9 +1149,11 @@ const Sim = (() => {
     }
     return axis;
   }
-  function walls(o,d,t){
+  // Grates and glass floors carry fighters but let sight, shots and blasts
+  // through. Pass all to include them, for things that settle on a floor.
+  function walls(o,d,t,all){
     for(const b of Arena.boxes)
-      t=min(t,b.r?drumRay(o,d,b):boxRay(o,d,b.x,b.y,b.z,b.w/2,b.h/2,b.d/2));
+      if(all||!b.sieve)t=min(t,b.r?drumRay(o,d,b):boxRay(o,d,b.x,b.y,b.z,b.w/2,b.h/2,b.d/2));
     return t;
   }
   function bellRay(o,d,radius){
@@ -1835,7 +1841,7 @@ const Sim = (() => {
     }
   }
   function floorAt(at){
-    const down={x:0,y:-1,z:0},h=min(walls(at,down,at.y),bellRay(at,down,0));
+    const down={x:0,y:-1,z:0},h=min(walls(at,down,at.y,true),bellRay(at,down,0));
     return add(at,down,max(0,h-.075));
   }
   // Clip the beam to the actual hit. A field visible through a doorway
