@@ -88,7 +88,7 @@ Open **P** in the firing range to choose any weapon or new item. Try these combi
 - **[** selects the Drift Coil. Fire to place a five-second, five-metre-radius zero-gravity field, or right-click to cast around yourself. It deals no damage. Switch weapons and shoot against the direction you want to travel.
 - **]** selects the Ripsaw. Bank the disc off a wall or right-click for a triple fan.
 - **Semicolon** selects Firewater. Throw a flask to leave a burning pool or right-click for a short toss.
-- **J** equips a jetpack. Thrust ramps up, the engine sound follows it and you drop as soon as the pack runs out.
+- **J** equips a jetpack. Thrust ramps up, the engine sound follows it and an empty pack glides you down before it disappears on landing.
 
 ### Field weapons
 
@@ -111,7 +111,7 @@ Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear
 
 Set **Grunts** separately from rival bots. They start off. Grunts have 25 HP, telegraph a four-damage swipe and cannot land the killing blow. A grunt kill restores up to 20 HP and never scores a round. While eliminated, press **G** to take over an available grunt or release it. Move with WASD and left-click to swipe. Piloted grunts alternate claws, strike after 150 ms and recover for 550 ms. With grunts off, look for two health packs worth up to 25 HP. Each respawns after 30 seconds.
 
-Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots boost running speed, double jump wings give one extra jump each time you leave the ground for 60 seconds (tap Space again in midair; the HUD tile drains as time runs out and pulses in midair while the extra jump is ready), and jetpacks burn one tank of fuel, about 5 seconds of thrust, while holding Space in midair. The tank never refills. When the tank runs dry, the pack disappears and you drop. Walking over another jetpack refills it. The bubble absorbs one enemy hit including simultaneous pellets. The recall charm returns you to the pickup spot with 25 HP once on lethal damage. Gear resets each round.
+Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots boost running speed, double jump wings give one extra jump each time you leave the ground for 60 seconds (tap Space again in midair; the HUD tile drains as time runs out and pulses in midair while the extra jump is ready), and jetpacks burn one tank of fuel, about 5 seconds of thrust, while holding Space in midair. The tank never refills. When the tank runs dry, the pack glides you gently to the ground and disappears when you land. Walking over another jetpack refills it. The bubble absorbs one enemy hit including simultaneous pellets. The recall charm returns you to the pickup spot with 25 HP once on lethal damage. Gear resets each round.
 
 ## Heavy weapons and melee
 

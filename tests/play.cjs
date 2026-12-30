@@ -630,7 +630,7 @@ test('both carried weapons are visible and switch places with Q',()=>{
  api.s.time=.01;p.hp=99;run(3)
  assert.ok(labels.includes('TIME UP  /  MOST HEALTH'))
 })
-test('hints default to off, firing range equips all new tools, jetpack drops the player when empty',()=>{
+test('hints default to off, firing range equips all new tools, empty jetpack glides then disappears',()=>{
  const {api,run,click,press,tap,labels,elements}=session()
  elements.range.onclick()
  assert.equal(elements.hints.checked,false)
@@ -644,10 +644,12 @@ test('hints default to off, firing range equips all new tools, jetpack drops the
  assert.ok(api.s.players[0].thrust)
  const p=api.s.players[0]
  run(200);assert.ok(p.jet&&p.thrust)
- for(let i=0;i<100&&p.jet;i++)run(1)
- assert.equal(p.fuel,0);assert.equal(p.jet,false);assert.equal(p.thrust,false)
- assert.ok(p.vy<0)
- run(21);assert.ok(p.ground||p.vy<-5.21)
+ for(let i=0;i<100&&p.fuel;i++)run(1)
+ assert.equal(p.fuel,0);assert.ok(p.jet);assert.equal(p.thrust,false)
+ for(let i=0;i<120&&!p.glide;i++)run(1)
+ assert.ok(p.glide);run(21);assert.ok(p.vy>=-5.21)
+ for(let i=0;i<600&&!p.ground;i++)run(1)
+ assert.ok(p.ground);assert.equal(p.jet,false);assert.equal(p.glide,false)
  assert.ok(!labels.some(s=>/WALL RUN|RMB|SCROLL/.test(s)))
 })
 test('the local camera can possess and release a living grunt during a fight',()=>{

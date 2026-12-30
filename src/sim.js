@@ -431,7 +431,7 @@ const Sim = (() => {
   function grantGear(p,type,at=p,perk=false){
     if(gearTimers[type]&&!perk){p[type]=gearTimers[type];return;}
     switch(type){
-      case 'jet':p.jet=true;p.fuel=1;break;
+      case 'jet':p.jet=true;p.fuel=1;p.glide=false;break;
       case 'armor':p.armor=40;break;
       case 'recall':p.recall=point(at);break;
       case 'shield':p.shield=90;p.spikes=0;break;
@@ -740,7 +740,7 @@ const Sim = (() => {
         spend(p,ledge.cost);
         p.climbing=ledge.limit;p.ledgeY=top;p.ledgeX=dx;p.ledgeZ=dz;
         p.vx=p.vz=p.vy=0;
-        if(p.thrust)p.thrust=false;
+        if(p.thrust||p.glide)p.thrust=p.glide=false;
       }else{
         p.vy=max(p.vy,Math.sqrt(84*(rise+.12))+.35);
         p.mantle=.28;
@@ -934,16 +934,15 @@ const Sim = (() => {
         p.wall=0;
         p.fuel=max(0,p.fuel-dt*JET_DRAIN);
       }
-      if(p.fuel===0){
-        p.jet=p.thrust=false;
-        p.vy=min(0,p.vy);
-      }else if(active){
+      if(active&&p.fuel>0){
         if(!p.thrust)fx(events,'jet',p);
         if(p.vy<8.6)p.vy+=min(52,(8.6-p.vy)*7.2)*dt;
         const drive=clamp(12-(dx*p.vx+dz*p.vz),0,16*dt);
         p.vx+=dx*drive;p.vz+=dz*drive;
         p.thrust=true;
       }else p.thrust=false;
+      // An empty pack drifts the player down. Landing removes it (see below).
+      p.glide=!p.fuel&&!p.thrust&&!p.ground&&!p.zeroG&&!p.wall&&!p.stun&&!p.climbing&&p.vy<=0;
     }
     if(p.wall&&!p.impulse){
       // Project intent onto the wall, leaving the run when steering away.
@@ -1038,7 +1037,8 @@ const Sim = (() => {
       }
     }
     if(!p.zeroG&&!p.thrust&&!p.climbing){
-      p.vy=clamp(p.vy-(p.wall?9.5:p.vy>0?42:57)*dt*(p.mutation==='moon'?.5:1),p.wall?-2.4:-39,21);
+      if(p.glide)p.vy+=clamp(-5.2-p.vy,-15*dt,28*dt);
+      else p.vy=clamp(p.vy-(p.wall?9.5:p.vy>0?42:57)*dt*(p.mutation==='moon'?.5:1),p.wall?-2.4:-39,21);
     }
     const wasGround=p.ground;
     p.ground=false;
@@ -1061,7 +1061,10 @@ const Sim = (() => {
     }
     if(p.ground){
       p.wall=0;
-      if(p.jet)p.thrust=false;
+      if(p.jet){
+        p.thrust=p.glide=false;
+        if(!p.fuel)p.jet=false;
+      }
       if(!wasGround&&p.vy<-7) fx(events,'land',p,p,{force:-p.vy});
       p.vy=0;
     }else if(p.y+height>=(Arena.ceiling||10)){p.y=(Arena.ceiling||10)-height; p.vy=min(p.vy,0);}

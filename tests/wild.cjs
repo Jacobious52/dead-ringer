@@ -98,17 +98,23 @@ test('armor absorbs damage, thrust consumes fuel, and predictive jet motion matc
   const left=p.fuel
   for(let i=0;i<240&&!p.ground;i++)run(s,1)
   run(s,60);assert.ok(p.ground);assert.equal(p.fuel,left)
-  Object.assign(p,{fuel:.001,vy:6,y:p.y+3,ground:false,airTime:.5,thrust:true})
-  const before=p.y,emptying={...p}
+  // Once empty, the pack glides the player down and is gone on landing.
+  Object.assign(p,{fuel:.001,vy:6,y:p.y+6,ground:false,airTime:.5,thrust:true})
+  const emptying={...p}
   Sim.predict(emptying,{jump:true})
   run(s,1,{jump:true})
   assert.equal(p.fuel,0)
-  assert.equal(p.jet,false)
+  assert.ok(p.jet)
   assert.equal(p.thrust,false)
-  assert.ok(p.y<before&&p.vy<0)
-  for(const key of ['y','vy','fuel','jet','thrust'])assert.equal(emptying[key],p[key])
-  run(s,40,{jump:true})
-  assert.ok(p.ground&&!p.jet)
+  for(const key of ['y','vy','fuel','jet','thrust','glide'])assert.equal(emptying[key],p[key])
+  for(let i=0;i<60&&!p.glide;i++)run(s,1,{jump:true})
+  assert.ok(p.glide&&p.jet&&!p.thrust)
+  let slowest=0
+  for(let i=0;i<400&&!p.ground;i++){run(s,1,{jump:true});slowest=Math.min(slowest,p.vy)}
+  assert.ok(slowest>=-5.21,'glide caps the fall speed')
+  assert.ok(p.ground&&!p.jet&&!p.glide)
+  run(s,20,{jump:true})
+  assert.ok(!p.jet&&!p.thrust&&!p.glide)
   s.gear=[{x:p.x,y:p.y,z:p.z,type:'jet'}]
   run(s,1)
   assert.ok(p.jet)

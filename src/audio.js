@@ -862,10 +862,11 @@ const SFX=(()=>{
       if(current===cue)console.warn('Music unavailable',error)
     })
   }
-  // One continuous filtered turbine voice. Fades when thrust ends.
+  // One continuous filtered turbine voice: 2 is thrust, 1 is a soft glide
+  // hiss. Fades when both end.
   let engine=null
-  function flight(thrust,vy=0){
-    if(!ctx||!thrust&&!engine)return
+  function flight(mode,vy=0){
+    if(!ctx||!mode&&!engine)return
     if(!engine){
       const loop=ctx.createBuffer(1,rate,rate),samples=loop.getChannelData(0)
       let low=0
@@ -876,15 +877,19 @@ const SFX=(()=>{
       const src=ctx.createBufferSource(),g=ctx.createGain(),filter=ctx.createBiquadFilter()
       src.buffer=loop;src.loop=true;filter.type='lowpass';filter.Q.value=.4
       g.gain.value=0;src.connect(filter);filter.connect(g);g.connect(bus);src.start()
-      g.gain.setTargetAtTime(.33,ctx.currentTime,.06)
-      filter.frequency.setTargetAtTime(2770,ctx.currentTime,.088)
-      engine={src,g}
+      engine={src,g,filter}
     }
-    const {src,g}=engine,now=ctx.currentTime
-    if(!thrust){
+    const {src,g,filter}=engine,now=ctx.currentTime
+    if(!mode){
       g.gain.setTargetAtTime(0,now,.043);src.stop(now+.24);engine=null;return
     }
-    const rateTarget=1.06+clamp(vy*.018,-.3,.31)
+    const boost=mode===2
+    if(engine.mode!==mode){
+      g.gain.setTargetAtTime(boost?.33:.12,now,.06)
+      filter.frequency.setTargetAtTime(boost?2770:980,now,.088)
+      engine.mode=mode
+    }
+    const rateTarget=boost?1.06+clamp(vy*.018,-.3,.31):.66
     if(rateTarget!==engine.speed){src.playbackRate.setTargetAtTime(rateTarget,now,.088);engine.speed=rateTarget}
   }
   return {init,play,volume,music,flight,enclosure}
