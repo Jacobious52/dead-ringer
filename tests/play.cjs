@@ -134,7 +134,8 @@ test('Horde Practice hides versus settings and plays with live traps, swaps, per
  s.time=.01;run(3)
  s.players[0].hp=0;run(3)
  assert.equal(s.outcome,'wipe');assert.ok(labels.includes('SQUAD WIPED'))
- tap('Enter');run(2)
+ run(60);assert.equal(elements.matchActions.hidden,false)
+ elements.rematchMatch.onclick();run(2)
  assert.equal(api.s.horde.wave,1);assert.deepEqual(api.s.builds,[[]])
 })
 // A stand-in for the online client that records the room request and edits.
@@ -142,7 +143,7 @@ function onlineHost(href,extra={}){
  const host={url:new URL(href),sent:[],history:{replaceState(_,__,url){host.link=url.href}},...extra,
    online:{connect(receive,fail,room,opts){
      Object.assign(host,{receive,fail,code:room,opts})
-     return {tick(){},close(){host.closed=true},status:()=>({phase:'live',rtt:15,humans:2}),settings:o=>host.sent.push(o),ready(){},begin(){}}
+     return {tick(){},close(){host.closed=true},status:()=>({phase:'live',rtt:15,humans:2}),settings:o=>host.sent.push(o),after:c=>(host.after??=[]).push(c),ready(){},begin(){}}
    }}}
  return host
 }
@@ -326,16 +327,56 @@ test('the host edits room settings from the lobby and each change applies at onc
  tap('KeyS')
  assert.equal(elements.menu.hidden,true)
 })
+test('after match point the host picks a rematch or the lobby with buttons, and guests can only leave',()=>{
+ for(const seat of [0,1]){
+   const host=onlineHost('https://game.example/?room=AGAIN')
+   const {elements,run,labels}=session(null,host)
+   elements.play.onclick()
+   host.receive(lobbyState(host,{phase:'over',winner:0,host:seat,players:lobbyState(host).players.map((p,i)=>({...p,score:i?2:5}))}),[],0,[0,1],true)
+   labels.length=0;run(80)
+   assert.equal(elements.matchActions.hidden,false)
+   assert.equal(elements.rematchMatch.hidden,seat!==0)
+   assert.equal(elements.lobbyMatch.hidden,seat!==0)
+   assert.equal(elements.lobbyMatch.textContent,'Lobby')
+   assert.ok(!labels.includes('NEXT MATCH SOON'))
+   if(seat){
+     assert.ok(labels.includes('THE HOST PICKS A REMATCH OR THE LOBBY'))
+     elements.exitMatch.onclick()
+     assert.equal(host.closed,true)
+     assert.equal(elements.menu.hidden,false)
+     continue
+   }
+   elements.rematchMatch.onclick()
+   elements.lobbyMatch.onclick()
+   assert.deepEqual(host.after,['rematch','lobby'])
+   // Back in the lobby, the results buttons give way to the lobby bar.
+   host.receive(lobbyState(host),[],0,[0,1],true)
+   run(1)
+   assert.equal(elements.matchActions.hidden,true)
+   assert.equal(elements.lobbyActions.hidden,false)
+ }
+})
 test('practice uses the same settings menu between matches and plays again with the changes',()=>{
- const {elements,api,run,tap}=botMatch()
+ const {elements,api,run,tap,labels}=botMatch()
  elements.play.onclick();run(5)
  // Not mid-match.
- tap('KeyS')
+ assert.equal(elements.matchActions.hidden,true)
+ elements.lobbyMatch.onclick()
  assert.equal(elements.menu.hidden,true)
  const finished=api.s
+ labels.length=0
  finished.phase='over';finished.winner=0;run(60)
- tap('KeyS')
+ // Match point frees the mouse for the buttons without opening the pause menu.
+ assert.equal(api.paused,false)
+ assert.equal(elements.help.hidden,true)
+ assert.equal(elements.matchActions.hidden,false)
+ assert.equal(elements.rematchMatch.hidden,false)
+ assert.equal(elements.lobbyMatch.textContent,'Settings')
+ assert.ok(!labels.some(l=>/ENTER|REMATCH/.test(l)))
+ elements.lobbyMatch.onclick()
  assert.equal(elements.menu.hidden,false)
+ run(1)
+ assert.equal(elements.matchActions.hidden,true)
  assert.equal(elements.setupTitle.textContent,'Match settings')
  assert.equal(elements.playLabel.textContent,'Play again')
  assert.equal(elements.matchSettings.hidden,false)
@@ -344,7 +385,10 @@ test('practice uses the same settings menu between matches and plays again with 
  tap('Escape')
  assert.equal(elements.menu.hidden,true)
  assert.equal(api.s,finished)
- tap('KeyS')
+ assert.equal(api.paused,false)
+ run(1)
+ assert.equal(elements.matchActions.hidden,false)
+ elements.lobbyMatch.onclick()
  elements.count.children[0].onclick()
  elements.grunts.children[1].onclick()
  elements.play.onclick()
@@ -1172,12 +1216,15 @@ test('guard drill shows the opponent blocking, with axe leap and unarmed shove p
  }
 })
 test('local rematches advance the current shuffle instead of starting over',()=>{
- const {api,run,tap,elements}=botMatch(()=>({}))
+ const {api,run,click,elements}=botMatch(()=>({}))
  elements.arena.value='shuffle';elements.play.onclick();run(186)
  const next=api.s.route[1]
  api.s.players[0].score=4;api.s.players[1].hp=0;run(2)
  assert.equal(api.s.phase,'over')
- tap('Enter');run(2)
+ // Clicking the arena never starts a rematch, even after the card settles.
+ run(120);click(0);click(0,false);run(2)
+ assert.equal(api.s.phase,'over')
+ elements.rematchMatch.onclick();run(2)
  assert.equal(api.s.map,next)
  assert.equal(api.s.stop,1)
  assert.equal(api.s.round,1)

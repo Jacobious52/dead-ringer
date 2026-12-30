@@ -42,6 +42,12 @@ svg{display:block}
 #lobbyActions button:hover{background:#ffebbe;color:#101826}
 #lobbyActions button:disabled{background:#253040;color:#a2b0bc;cursor:default}
 #lobbyActions kbd{color:inherit;border-color:currentColor;background:none;box-shadow:none;opacity:.75}
+/* After match point. Pinned under the results card the way the lobby bar is. */
+#matchActions{position:fixed;left:50%;display:flex;width:420px;gap:8px;transform-origin:center}
+#matchActions button{background:#233347;font:800 14px var(--mono);height:54px;flex:1;white-space:nowrap}
+#matchActions button:first-child{background:var(--gold);color:#101826;flex:1.4}
+#matchActions button:hover,#matchActions button:focus-visible{background:#ffebbe;color:#101826}
+#matchActions.guest{width:200px}
 #inviteFallback{position:absolute;width:100%;top:62px;background:#131f31;color:white}
 #help{background:#060a124d;display:grid;place-items:center;overflow:auto;padding:2vh 2vw}
 .panel{display:grid;gap:clamp(10px,1.6vh,20px);width:min(100%,886px);min-width:0;margin:auto}
@@ -387,6 +393,7 @@ input{accent-color:var(--gold)}
 <footer><span id="buildInfo"><!-- BUILD_INFO --></span><span class="micro" id="mapName">Last Train</span></footer>
 </section>
 <div id="lobbyActions" hidden><button id="beginMatch"><span id="beginLabel">Start match</span> <kbd>↵</kbd></button><button id="readyMatch"><span id="readyLabel">Ready</span> <kbd>R</kbd></button><button id="inviteMatch">Invite <kbd>I</kbd></button><button id="roomSettings" hidden>Settings <kbd>S</kbd></button><button id="menuMatch">Menu <kbd>P</kbd></button><input readonly hidden aria-label="Invite link" id="inviteFallback"></div>
+<div id="matchActions" hidden><button id="rematchMatch">Rematch</button><button id="lobbyMatch">Lobby</button><button id="exitMatch">Exit to menu</button></div>
 <section id="help" hidden>
 <div class="panel">
 <header><h2 id="panelTitle">Controls</h2><span id="panelMap"></span></header>

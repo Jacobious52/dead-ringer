@@ -417,8 +417,10 @@ function hordeDisplay(p,vp,cam,fov,W,H,cue){
 
 function hordeResult(W,H,tab=false,side=false){
  const h=state.horde,win=state.outcome==='survived',rows=roster()
- const height=226+rows.length*46
- ctx.save();ctx.translate(side?W*.76:W/2,H/2)
+ // At the end the card grows to hold the Rematch, Lobby and Exit buttons.
+ const over=!tab&&state.phase==='over',host=!net||state.host===me
+ const height=226+rows.length*46+(over?36:0),cx=side?W*.76:W/2
+ ctx.save();ctx.translate(cx,H/2)
  const fit=min(1,((side?W*.48:W)-24)/650,(H-28)/height)
  ctx.scale(fit,fit);ctx.translate(-325,-height/2)
  rect(0,0,650,height,'#08111bf5');rect(0,0,650,4,win?'#78ffbb':gold)
@@ -436,8 +438,9 @@ function hordeResult(W,H,tab=false,side=false){
    const last=tab?(ms!=null?ms+' ms':net?'—':'LOCAL'):a.deaths
    for(const [v,x] of [[a.kills,291],[a.assists,401],[a.score,512],[last,620]])txt(v,x,y,16,x===512?'#89fddd':cream,'right')
  })
- const footer=tab?'FRIENDLY FIRE 35%     [T] MARK     [G] LURE     [R] SPIKES     HOLD [E] REVIVE':
-   net?'RETURNING TO LOBBY':'[ENTER] PLAY AGAIN       [S] SETTINGS'
- hint(footer,325,height-37,14,gold)
+ if(over){
+   if(!host)txt('THE HOST PICKS A REMATCH OR THE LOBBY',325,height-82,14,'#c3cfdc')
+   if(clock-endTime>.9)matchSpot={x:cx*hudScale,y:(H/2+(height/2-45)*fit)*hudScale,s:hudScale*fit,host}
+ }else if(tab)hint('FRIENDLY FIRE 35%     [T] MARK     [G] LURE     [R] SPIKES     HOLD [E] REVIVE',325,height-37,14,gold)
  ctx.restore()
 }

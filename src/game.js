@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id)
-const canvas=$('scene'),hud=$('overlay'),ctx=hud.getContext('2d'),render=Graphics.init(canvas),lobbyBar=$('lobbyActions')
+const canvas=$('scene'),hud=$('overlay'),ctx=hud.getContext('2d'),render=Graphics.init(canvas),lobbyBar=$('lobbyActions'),matchBar=$('matchActions')
 const {sin,cos,abs,max,min,hypot,PI}=Math,clamp=(n,a,b)=>max(a,min(b,n))
 const {teams,names,tones}=Models
 names.lava='Molten vent'
@@ -671,6 +671,7 @@ let damage=0,shake=0,dip=0,ring=-1,kick=0,switching=0,impact=0,stepPhase=0,shiel
 let flash=[0,0,0,0],particles=[],beams=[],glint=[],feed=[],roundKills=[],notice='',noticeTime=0
 let portals=[],recallCue=null,guardCue=null
 let healedAt=-10,healing=0,controlled=null,crossfire=null
+let matchSpot=null,hudScale=1,released=-1
 let endTime=0,visibleSince=0,uiMessage='',warmup=0,spectating=-1,showStats=false,fps=60
 function roster(){return state.noBots?state.players.filter(a=>humans.includes(a.id)):state.players}
 function humanName(id){return state?.noBots&&!humans.includes(id)?'OPEN':range&&id!==me?'TARGET':id===me?'YOU':humans.includes(id)?state?.names?.[id]||'PLAYER '+(id+1):state?.bots?.[id]||['SLAG','CINDER','ANVIL','HEX'][id]}
@@ -772,7 +773,7 @@ function panel(){
  if(document.pointerLockElement){locked=false;document.exitPointerLock()}
 }
 $('controls').onclick=panel
-$('back').onclick=()=>{paused=false;$('help').hidden=true;clearInput();if(playing){if(state?.phase!=='lobby')mouseLock();SFX.init();settings()}}
+$('back').onclick=()=>{paused=false;$('help').hidden=true;clearInput();if(playing){if(state?.phase!=='lobby'&&state?.phase!=='over')mouseLock();SFX.init();settings()}}
 $('quit').onclick=home
 function home(){
  lobbyBar.hidden=$('inviteFallback').hidden=true
@@ -955,11 +956,22 @@ function practice(input){
 document.addEventListener('pointerlockchange',()=>{
   const was=locked
   locked=document.pointerLockElement===canvas
-  if(was&&!locked&&playing&&!paused&&state?.phase!=='lobby')panel()
+  if(was&&!locked&&playing&&!paused&&state?.phase!=='lobby'&&state?.phase!=='over')panel()
 })
 function rematch(){
- if(state?.phase==='over'&&!net){start(false,state)}
+ if(state?.phase!=='over')return
+ if(net){mouseLock();net.after('rematch')}
+ else start(false,state)
 }
+$('rematchMatch').onclick=rematch
+// Online, the whole room returns to the lobby with every seat kept. Offline,
+// the settings screen is the lobby: change the rules, then Play again.
+$('lobbyMatch').onclick=()=>{
+ if(state?.phase!=='over')return
+ if(net)net.after('lobby')
+ else openSettings()
+}
+$('exitMatch').onclick=home
 function logMapSnapshot(){
  const player=state?.players[me]
  if(net||range||state?.phase!=='live'||!player?.hp||!practiceCamera)return
@@ -1040,8 +1052,6 @@ addEventListener('keydown',e=>{
    }
    return
  }
- if(e.code==='Enter'&&state?.phase==='over'&&!net){rematch();return}
- if(e.code==='KeyS'&&state?.phase==='over'&&!net&&!e.repeat&&clock-endTime>.9){openSettings();return}
  if(e.code==='KeyR'&&state?.phase==='end'){if(!e.repeat)toggleReady();return}
  if(e.code==='Tab'){e.preventDefault();keys.Tab=true;return}
  if(net&&state?.phase==='lobby'){
@@ -1111,7 +1121,8 @@ canvas.addEventListener('mousedown',e=>{
    return
  }
  if(state?.phase==='lobby')return
- if(state?.phase==='over'&&!net){if(clock-endTime>.9)rematch();return}
+ // The results card has its own buttons. A stray click must not start anything.
+ if(state?.phase==='over')return
  if(!locked&&!freeAim){mouseLock();return}
  if(freeAim)mouseLock()
  if(e.button===1&&state?.horde){e.preventDefault?.();press.KeyT=true;return}
@@ -2560,6 +2571,7 @@ function display(p,vp,viewAngle,cam){
  drawContact()
  if(!watching&&vp.hp&&state.phase==='live')coinSight(cam,viewAngle)
  const scale=clamp(min(w/1190,h/760),.65,1.75),W=w/scale,H=h/scale,X=W/2,Y=H/2
+ hudScale=scale
  ctx.save();ctx.scale(scale,scale)
  const fade=ctx.createRadialGradient(X,Y,H*.35,X,Y,hypot(X,Y))
  fade.addColorStop(0,'#0b111800')
@@ -2798,11 +2810,13 @@ function results(W,H,X,Y,seconds,side=false){
  }else rect(0,0,W,H,'#040917b0')
  const rows=sides().sort((a,b)=>b.score-a.score||b.kills-a.kills||a.id-b.id)
  const tall=over?150:124,top=Y-60-tall/2,listed=top+tall+74+rows.length*30+18
- const bottom=listed+(roundKills.length?30+roundKills.length*28+10:0)+(over?12:42)
+ const host=!net||state.host===me
+ const bottom=listed+(roundKills.length?30+roundKills.length*28+10:0)+(over?(host?58:88):42)
  // Centre the entire card, including the last keycap, slightly above mid-screen.
  const height=bottom-top,fit=min(1,H*.88/height)
  ctx.save()
- ctx.translate(X,(H-height*fit)*.43);ctx.scale(fit,fit);ctx.translate(-X,-top)
+ const lift=(H-height*fit)*.43
+ ctx.translate(X,lift);ctx.scale(fit,fit);ctx.translate(-X,-top)
  const span=(side?W*.6:W)*pop/fit
  rect(X-span/2,top,span,tall,tone.band)
  rect(X-span/2,top,span,4,tone.edge);rect(X-span/2,top+tall-4,span,4,tone.edge)
@@ -2839,8 +2853,12 @@ function results(W,H,X,Y,seconds,side=false){
    roundKills.forEach((f,i)=>feedRow(f,X,foot+18+i*28,'center'))
    foot+=30+roundKills.length*28+10
  }
- if(over)txt(net?'NEXT MATCH SOON':'ENTER   /   REMATCH      •      S   /   SETTINGS      •      ESC   /   MENU',X,foot,14,'#c3cfdc')
- else{
+ if(over){
+   // Buttons sit under the card, in screen pixels. Guests wait for the host.
+   if(!host)txt('THE HOST PICKS A REMATCH OR THE LOBBY',X,foot,14,'#c3cfdc')
+   const y=foot+(host?18:48),s=hudScale*fit
+   if(age>.9)matchSpot={x:X*hudScale,y:(lift+(y-top)*fit)*hudScale,s,host}
+ }else{
    // Between rounds everyone can ready up to skip the wait. Nobody, host
    // included, can skip it alone while others are still reading.
    const {ready,total,mine}=readiness()
@@ -3125,6 +3143,9 @@ function gruntHands(vp,walk){
  return g
 }
 function frame(dt){
+ // Match point frees the mouse for the results buttons, once, so a rematch
+ // can capture it again before the room moves on.
+ if(state?.phase==='over'&&released!==endTime){released=endTime;if(locked)document.exitPointerLock()}
  if((editing||state?.phase!=='lobby')&&!lobbyBar.hidden)lobbyBar.hidden=true
  // The settings menu shows the map preview, as it does from the main menu.
  if(editing){backdrop();return}
@@ -3348,8 +3369,22 @@ function upcoming(){
  render.prepare?.(map,state.integrity)
 }
 let lastMenu=-100
+// The Rematch, Lobby and Exit buttons under the match results. Guests only
+// get Exit, since the host decides what the room does next.
+function placeMatchBar(){
+ const spot=playing&&!paused&&!editing&&!keys.Tab&&state?.phase==='over'?matchSpot:null
+ if(matchBar.hidden!==!spot)matchBar.hidden=!spot
+ if(!spot)return
+ $('rematchMatch').hidden=$('lobbyMatch').hidden=!spot.host
+ $('lobbyMatch').textContent=net?'Lobby':'Settings'
+ matchBar.classList.toggle('guest',!spot.host)
+ matchBar.style.left=spot.x+'px'
+ matchBar.style.top=spot.y+'px'
+ matchBar.style.transform='translate(-50%,-50%) scale('+spot.s+')'
+}
 function loop(now){
  const dt=min(.1,max(0,(now-last)/1000));last=now
+ matchSpot=null
  if(dt>0)fps+=((1/dt)-fps)*.04
  if(!playing){t+=dt;if(now-lastMenu>32){backdrop(true);lastMenu=now}}
  else if(!paused||net){
@@ -3359,6 +3394,7 @@ function loop(now){
    frame(dt)
  }
  adaptResolution(dt,playing&&!paused)
+ placeMatchBar()
  const pilot=state?.players[me]
  const flying=playing&&!paused&&state?.phase==='live'&&!state.waitingForPlayers&&pilot?.hp
  SFX.flight?.(flying?(pilot.thrust?2:pilot.glide?1:0):0,pilot?.vy)

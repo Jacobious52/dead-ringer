@@ -265,6 +265,19 @@ function createRoom(onEmpty=()=>{},settings={}){
       if(state.waitingForPlayers)return 204;
       Sim.countdown(state);state.kickoff=true;unready();c.seq=seq;return 204;
     }
+    // After match point the host picks what happens next. A rematch starts a
+    // fresh match on the same rules at once. Lobby keeps every seat and gives
+    // the host the chance to change the rules first. Both continue the map
+    // rotation and weapon deck.
+    if(packet.after!==undefined){
+      if(state.phase!=='over'||clients.keys().next().value!==c.id)return 204;
+      if(packet.after!=='rematch'&&packet.after!=='lobby')return 400;
+      c.seq=seq;
+      restart(state);
+      if(packet.after==='rematch'&&state.phase==='lobby'&&!state.waitingForPlayers){Sim.countdown(state);state.kickoff=true;}
+      broadcast();
+      return 204;
+    }
     if(state.phase!=='live'||state.waitingForPlayers)return 204;
     const previous=c.seq;
     c.seq=seq;c.last=tick;
@@ -334,7 +347,9 @@ function createRoom(onEmpty=()=>{},settings={}){
       }
     }
     poses.record(tick,state.players,state.horde?state.grunts:null);
-    if(state.phase==='over'&&--rematch<=0)restart(state);
+    // Lobby rooms wait at match point for the host's choice. Older rooms
+    // without a lobby roll straight into the next match.
+    if(state.phase==='over'&&!settings.lobby&&--rematch<=0)restart(state);
     for(const c of clients.values()){
       if(state.round!==round||tick===0){
         c.viewTick=undefined;c.press={};c.input=empty(state.players[c.id]);

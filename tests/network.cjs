@@ -363,7 +363,7 @@ test('the lobby host edits the room rules in place and guests keep their seats',
  assert.equal(post(a,{settings:{loot:'melee'}}),204);play(6)
  assert.equal(a.packet.state.loot,'classic')
 })
-test('after match point the room returns to the lobby and the host can change the rules',t=>{
+test('after match point the host sends the room back to the lobby to change the rules',t=>{
  const {send,lobby}=harness(t)
  const a=send('/events?room=AGAIN&lobby=1&name=Host&loot=classic&map=1')
  const b=send('/events?room=AGAIN&lobby=1&name=Guest')
@@ -380,7 +380,13 @@ test('after match point the room returns to the lobby and the host can change th
  assert.equal(a.packet.state.phase,'over')
  assert.equal(post(a,{settings:{loot:'melee'}}),204);play(6)
  assert.equal(a.packet.state.loot,'classic')
- play(360)
+ // The room waits for the host. Guests cannot choose.
+ play(600)
+ assert.equal(a.packet.state.phase,'over')
+ assert.equal(post(b,{after:'lobby'}),204);play(6)
+ assert.equal(b.packet.state.phase,'over')
+ assert.equal(post(a,{after:'nonsense'}),400)
+ assert.equal(post(a,{after:'lobby'}),204);play(6)
  assert.equal(a.packet.state.phase,'lobby')
  assert.equal(post(a,{settings:{loot:'melee',mode:'teams',map:'2'}}),204)
  for(const res of [a,b]){
@@ -392,6 +398,33 @@ test('after match point the room returns to the lobby and the host can change th
  }
  assert.equal(post(a,{begin:true}),204);play(6)
  assert.equal(b.packet.state.phase,'countdown')
+})
+test('a rematch starts the next match at once on the same rules with every seat kept',t=>{
+ const {send,lobby}=harness(t)
+ const a=send('/events?room=REDO&lobby=1&name=Host&loot=melee&map=1')
+ const b=send('/events?room=REDO&lobby=1&name=Guest')
+ const play=n=>{while(n-->0)lobby.advance()}
+ let seq=1
+ const post=(res,packet)=>send('/input?room=REDO',{token:res.packet.token,seq:seq++,input:{},...packet}).code
+ // Only at match point.
+ assert.equal(post(a,{after:'rematch'}),204);play(6)
+ assert.equal(a.packet.state.phase,'lobby')
+ post(a,{begin:true});play(200)
+ const step=Sim.step
+ t.after(()=>{Sim.step=step})
+ Sim.step=(s,...rest)=>{Sim.step=step;const events=step(s,...rest);s.players[0].score=5;s.phase='over';return events}
+ play(6)
+ assert.equal(a.packet.state.phase,'over')
+ assert.equal(post(a,{after:'rematch'}),204);play(6)
+ for(const res of [a,b]){
+   assert.equal(res.packet.state.phase,'countdown')
+   assert.equal(res.packet.state.round,1)
+   assert.equal(res.packet.state.loot,'melee')
+   assert.deepEqual(res.packet.state.players.map(p=>p.score),[0,0,0,0])
+   assert.deepEqual(res.packet.state.names.slice(0,2),['HOST','GUEST'])
+ }
+ play(200)
+ assert.equal(b.packet.state.phase,'live')
 })
 test('live online clients can host, wait and start from an invite',async t=>{
  const {add,play}=harness(t)

@@ -487,7 +487,9 @@ test('Horde lobby enforces human seats, host authority, spectating, reconnect, h
   const epoch=back.frame.epoch;
   for(let i=0;i<3000&&back.frame.state.phase!=='over';i++)run(1);
   assert.equal(back.frame.state.outcome,'wipe');
-  run(370);
+  // The room waits at the result until the host picks the lobby.
+  run(370);assert.equal(back.frame.state.phase,'over');
+  assert.equal(send(late,{after:'lobby'}),204);run(6);
   assert.ok(back.frame.epoch>epoch);
   assert.equal(back.frame.state.phase,'lobby');
   assert.equal(back.frame.state.horde.cleared,0);

@@ -379,7 +379,13 @@ const Online = (() => {
       if(closed||phase!=='live'||frame?.state.phase!=='lobby'||frame.state.host!==frame.id)return;
       post({seq:++seq,input:{},settings:opts});
     }
-    return {tick,render,close,status,begin,pick,ready,settings};
+    // After match point the host sends the room to a rematch or the lobby.
+    // A lost request leaves the buttons up, so the host can choose again.
+    function after(choice){
+      if(closed||phase!=='live'||frame?.state.phase!=='over'||frame.state.host!==frame.id)return;
+      post({seq:++seq,input:{},after:choice});
+    }
+    return {tick,render,close,status,begin,pick,ready,settings,after};
   }
   return {connect};
 })();
