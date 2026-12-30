@@ -1,69 +1,70 @@
-// The Codex: a menu journal of every weapon, variant and piece of gear.
-// Entries stay hidden as a black silhouette until this browser has carried
-// one in a match. Weapons are photographed with the game's own renderer.
+// The Codex: a menu journal of every weapon, variant and piece of gear,
+// with a tally of the kills this browser has landed with each weapon.
+// Weapons are photographed with the game's own renderer.
 const Codex=(()=>{
  // Grouped as the Arsenal setting splits the deck. Tools are everything the
- // melee, guns and magic decks leave out.
+ // melee, guns and magic decks leave out. Each weapon lists its attack and,
+ // where it has one, its right click.
  const weapons={
    melee:[
-     ['sword','A three-cut sword combo. Guard as a swing lands to parry, then strike back.'],
-     ['axe','Hold attack to chain a sweep, backhand and overhead chop. Right click leaps into a slam.'],
-     ['rapier','Quick, narrow lunges. Parry on contact, then thrust for a lethal riposte.'],
-     ['flail','A spiked ball on a chain that hits hardest at full reach. Right click guards.'],
-     ['hammer','Slow, crushing swings that throw a shockwave past the head. Right click guards.'],
-     ['fish','Slap rivals off their feet and send them flying. Right click guards.'],
-     ['pan','Clobber anyone close. Guard to bounce gunfire back, or time a parry to return more.'],
-     ['trident','Skewer at full reach to drag a rival in. Right click erupts a geyser.'],
-     ['fan','Flick it open for a wide steel sweep. Right click gusts you upward, then hold to glide down.'],
-     ['drill','Rapid thrusts that bore through cover. Right click rushes forward, auger spinning.'],
-     ['whip','Cracks hardest at the tip of its long reach. Right click hooks a rival or a wall.'],
-     ['guitar','Chop with it to bank charge, then right click to play a ranged power chord.'],
-     ['rings','A punch combo with a rising finisher. Right click repels fighters and returns missiles.']
+     ['sword','A three-cut combo.','Guard. Block as a swing lands to parry, then strike back.'],
+     ['axe','Hold to chain a sweep, backhand and overhead chop.','Leap into a slam.'],
+     ['rapier','Quick, narrow lunges.','Parry on contact, then thrust for a lethal riposte.'],
+     ['flail','A spiked ball on a chain that hits hardest at full reach.','Guard.'],
+     ['hammer','Slow, crushing swings that throw a shockwave past the head.','Guard.'],
+     ['fish','Slap rivals off their feet and send them flying.','Guard.'],
+     ['pan','Clobber anyone close.','Guard to bounce gunfire back. Time a parry to return more.'],
+     ['trident','Skewer at full reach to drag a rival in.','Erupt a geyser.'],
+     ['fan','Flick it open for a wide steel sweep.','Gust upward, then hold to glide down.'],
+     ['drill','Rapid thrusts that bore through cover.','Rush forward, auger spinning.'],
+     ['whip','Cracks hardest at the tip of its long reach.','Hook a rival or a wall.'],
+     ['guitar','Chop to bank charge.','Play a ranged power chord.'],
+     ['rings','A punch combo with a rising finisher.','Repel fighters and return missiles.']
    ],
    guns:[
-     ['pistol','A heavy revolver that rewards headshots. Aim down the sights for precision.'],
-     ['shotgun','A wide spread of pellets. Fire at the floor in midair to blast yourself up.'],
-     ['rocket','Rockets that splash on impact. A direct hit hurts most.'],
-     ['smg','Full auto up close. Tap the trigger to keep it accurate.'],
-     ['rifle','Three-round bursts. Land the whole burst to overload the target.'],
-     ['sniper','A scoped bolt action. Huge hits, slow to cycle.'],
-     ['elephant','One punishing round that pierces a whole line of targets. Right click braces.'],
-     ['minigun','Hold to spin up and shred. Right click spins the barrels early.'],
-     ['microwave','Cooks a target with heat. Right click detonates it.'],
-     ['mortar','Lobs a heavy arcing shell. Right click airbursts it after a short fuse.'],
-     ['crossbow','Bolts stick to whatever they hit, then explode. Right click aims.'],
-     ['bass','A sonic cone that shatters frost, smashes cover and reflects missiles. Right click bass jumps.'],
-     ['camera','Photograph a rival to mark their spot. Right click rewinds them to it.'],
-     ['coin','Right click tosses a coin up to 18 m. Shoot it to explode it. The farther it flies, the bigger the blast.'],
-     ['balloon','Stick balloons on a rival to float them. Right click pops them and slams them down.'],
-     ['duo','Twin pistols that take turns. Right click fans every round at once.'],
-     ['prism','A beam that banks off walls and hits harder on the way back. Right click splits it five ways.']
+     ['pistol','A heavy revolver that rewards headshots.','Aim down the sights.'],
+     ['shotgun','A wide spread of pellets. Fire at the floor in midair to blast yourself up.','Aim to tighten the spread.'],
+     ['rocket','Rockets that splash on impact. A direct hit hurts most.','Aim down the sights.'],
+     ['smg','Full auto up close. Tap the trigger to keep it accurate.','Aim down the sights.'],
+     ['rifle','Three-round bursts. Land the whole burst to overload the target.','Aim down the sights.'],
+     ['sniper','A bolt action. Huge hits, slow to cycle.','Scope in.'],
+     ['elephant','One punishing round that pierces a whole line of targets.','Brace.'],
+     ['minigun','Hold to spin up and shred.','Spin the barrels early.'],
+     ['microwave','Cooks a target with heat.','Detonate the heat.'],
+     ['mortar','Lobs a heavy arcing shell.','Airburst it after a short fuse.'],
+     ['crossbow','Bolts stick to whatever they hit, then explode.','Aim down the sights.'],
+     ['bass','A sonic cone that shatters frost, smashes cover and reflects missiles.','Bass jump.'],
+     ['camera','Photograph a rival to mark their spot.','Rewind them to it.'],
+     ['coin','Shoot a tossed coin to explode it. The farther it flew, the bigger the blast.','Toss a coin up to 18 m.'],
+     ['balloon','Stick balloons on a rival to float them.','Pop them and slam the rival down.'],
+     ['duo','Twin pistols that take turns.','Fan every round at once.'],
+     ['prism','A beam that banks off walls and hits harder on the way back.','Split it five ways.']
    ],
    magic:[
-     ['gravity','Blast rivals away and slam them into walls. Right click pulls them in.'],
-     ['tome','Fires wisps that seek out rivals. Right click casts an ice nova.'],
-     ['wand','Hexes rivals. Right click turns enemy missiles into your own wisps.'],
-     ['scroll','Trade places with whoever you hit. Right click blinks you forward.'],
-     ['staff','Freezes rivals solid. A blade or bullet then shatters the ice.'],
-     ['storm','Lightning that chains through water and fields. Right click pulses around you.'],
-     ['orbit','Casts a zero-gravity field. Shoot against where you want to drift. Right click casts it on you.'],
-     ['chrono','Freezes missiles and fuses in mid air. Right click casts around you.'],
-     ['pearl','Throw a heavy pearl. Right click blinks you to it in flight.'],
-     ['hive','Honey shots mark and slow a target. Right click sends bees after them.'],
-     ['rod','Calls down a delayed lightning strike. Right click strikes around you.'],
-     ['star','A throwing star that cuts on the way out and on the way back. Catch it to keep the throw.'],
+     ['gravity','Blast rivals away and slam them into walls.','Pull them in.'],
+     ['tome','Fires wisps that seek out rivals.','Cast an ice nova.'],
+     ['wand','Hexes rivals.','Turn enemy missiles into your own wisps.'],
+     ['scroll','Trade places with whoever you hit.','Blink forward.'],
+     ['staff','Freezes rivals solid.','Shatter the ice. A blade or bullet does too.'],
+     ['storm','Lightning that chains through water and fields.','Pulse around you.'],
+     ['orbit','Casts a zero-gravity field. Shoot against where you want to drift.','Cast it on yourself.'],
+     ['chrono','Freezes missiles and fuses in mid air.','Cast it around you.'],
+     ['pearl','Throw a heavy pearl.','Blink to it in flight.'],
+     ['hive','Honey shots mark and slow a target.','Send bees after them.'],
+     ['rod','Calls down a delayed lightning strike.','Strike around you.'],
+     ['star','A throwing star that cuts on the way out and back. Catch it to keep the throw.','Recall it early.'],
      ['bloom','One charge. After a wind-up, a strike no guard, armour or shield can stop.']
    ],
    tools:[
-     ['bomb','A bouncing bomb that bursts into bomblets. Right click lobs it short.'],
-     ['shuriken','Hold fire to flick five stars a second. They fly straight and disappear on impact.'],
-     ['knife','Hold to wind up a throw and release to let fly. Right click fans three blades.'],
-     ['disc','A saw blade that banks off walls. Right click throws a triple fan.'],
-     ['flask','Shatters into a burning pool. Right click tosses it short.'],
+     ['bomb','A bouncing bomb that bursts into bomblets.','Lob it short.'],
+     ['shuriken','Hold to flick five stars a second. They fly straight and disappear on impact.'],
+     ['knife','Hold to wind up a throw, release to let fly.','Fan three blades.'],
+     ['disc','A saw blade that banks off walls.','Throw a triple fan.'],
+     ['flask','Shatters into a burning pool.','Toss it short.'],
      ['tar','Lays an oil slick. Shoot the slick to set it ablaze.'],
-     ['spring','Places a spring that tosses players and low missiles. Right click launches you.'],
-     ['tow','Reels a rival in on a cable. Right click grapples you to a surface.'],
-     ['blower','Blows rivals and rockets away. Right click reverses it into a vacuum.']
+     ['spring','Places a spring that tosses players and low missiles.','Launch yourself.'],
+     ['tow','Reels a rival in on a cable.','Grapple to a surface.'],
+     ['blower','Blows rivals and rockets away.','Reverse it into a vacuum.']
    ]
  }
  // Variants are rolled onto the five classics. Names come from Sim.modInfo.
@@ -89,24 +90,25 @@ const Codex=(()=>{
    ['void','gravity','Every push leaves a vacuum that draws enemies in.'],
    ['warp','gravity','Pull to blink forward.']
  ]
- // Gear uses its HUD tile glyph and colour from Wild.
+ // Legendaries and gear list their controls as [key, what it does] rows.
  const relics={
-   godhammer:'Hold [RMB] under open sky to call lightning. Slam with [LMB] for an 11 m shockwave.',
-   eclipse:'Throw with [LMB] to drag in enemies and bend rockets. Detonate early with [RMB].',
-   gorgon:'Use [LMB] to petrify foes who meet your gaze. Hit them within 2.8 seconds to shatter them.'
+   godhammer:[['LMB','Slam for an 11 m shockwave.'],['RMB','Hold under open sky to call lightning.']],
+   eclipse:[['LMB','Throw to drag in enemies and bend rockets.'],['RMB','Detonate early.']],
+   gorgon:[['LMB','Petrify foes who meet your gaze. Hit them within 2.8 seconds to shatter them.']]
  }
+ // Gear uses its HUD tile glyph and colour from Wild.
  const gear=[
    ['arms','ARMS','Four Arms · General Kenobi','Hold fire to cycle through four independent magazines at 4× speed for nine seconds.'],
    ['plug','PLUG','Magic Plug','Saves you from one fall. Or crouch and jump to blast off.'],
    ['socks','SOCKS','Socks','Silent steps, longer slides and grip on ice, oil, jam and belts.'],
-   ['jet','JET','Jetpack','Hold [Space] in the air to fly. Empty, it glides you down.'],
+   ['jet','JET','Jetpack','',[['Space','Hold in the air to fly. Empty, it glides you down.']]],
    ['armor','ARMOUR','Armour','A steel vest that soaks up damage until it breaks.'],
    ['bubble','BUBBLE','Bubble','Blocks the next hit.'],
    ['recall','RECALL','Recall','On a lethal hit, brings you back to the pickup.'],
-   ['shield','SHIELD','Shield','Hold [R] to block attacks from the front.'],
-   ['spikes','SPIKES','Spikes','Tap [R] to drop a spike trap.'],
+   ['shield','SHIELD','Shield','',[['R','Hold to block attacks from the front.']]],
+   ['spikes','SPIKES','Spikes','',[['R','Tap to drop a spike trap.']]],
    ['boots','SPRINT','Sprint boots','Run faster.'],
-   ['air','AIR','Double jump','Tap [Space] again in the air for a second jump.'],
+   ['air','AIR','Double jump','',[['Space','Tap again in the air for a second jump.']]],
    ['grow','GIANT','Giant','Bigger, slower and much harder in melee for a while.'],
    ['shrink','MINI','Mini','Smaller and faster for a while.'],
    ['stealth','CLOAK','Cloak','Turns you invisible. Attacking breaks it.'],
@@ -120,40 +122,34 @@ const Codex=(()=>{
    {key:'tools',title:'Tools & throwables'},{key:'variants',title:'Variants'},{key:'gear',title:'Gear'}
  ]
  const entries=[
-   ...Object.entries(weapons).flatMap(([group,list])=>list.map(([key,desc])=>
-     ({id:'w:'+key,kind:'weapon',group,key,desc,name:Models.names[key],color:Models.tones[key]}))),
-   ...variants.map(([mod,key,desc])=>({id:'v:'+mod,kind:'weapon',group:'variants',key,mod,desc,
+   ...Object.entries(weapons).flatMap(([group,list])=>list.map(([key,attack,special])=>
+     ({id:'w:'+key,kind:'weapon',group,key,desc:'',moves:[['LMB',attack],...special?[['RMB',special]]:[]],
+       name:Models.names[key],color:Models.tones[key]}))),
+   ...variants.map(([mod,key,desc])=>({id:'v:'+mod,kind:'weapon',group:'variants',key,mod,desc,moves:[],
      name:Sim.modInfo[mod].name,base:Models.names[key],color:Sim.modInfo[mod].color})),
-   ...Object.entries(relics).map(([key,desc])=>({id:'r:'+key,kind:'relic',group:'gear',key,desc,...Sim.relics[key]})),
-   ...gear.map(([key,glyph,name,desc])=>({id:'g:'+key,kind:'gear',group:'gear',key,glyph,name,desc,color:Wild.equipment[key]?.color||'#ffffff'}))
+   ...Object.entries(relics).map(([key,moves])=>({id:'r:'+key,kind:'relic',group:'gear',key,desc:'',
+     moves:[...moves,['V','Draw or stow.']],...Sim.relics[key]})),
+   ...gear.map(([key,glyph,name,desc,moves=[]])=>({id:'g:'+key,kind:'gear',group:'gear',key,glyph,name,desc,moves,
+     color:Wild.equipment[key]?.color||'#ffffff'}))
  ]
  const byId=new Map(entries.map(e=>[e.id,e]))
- // Saved as a list of entry ids. `seen` marks what the Codex has shown, so
- // fresh finds carry a NEW tag until the player has looked.
- const read=key=>{try{return new Set(JSON.parse(localStorage.getItem(key))||[])}catch{return new Set()}}
- const write=(key,set)=>{try{localStorage.setItem(key,JSON.stringify([...set]))}catch{}}
- const found=read('dr.codex'),seen=read('dr.codexSeen')
+ // Kills are saved as {entry id: count}. A variant kill also counts for its
+ // base weapon.
+ const kills=(()=>{try{return JSON.parse(localStorage.getItem('dr.kills'))||{}}catch{return {}}})()
+ const tallied=e=>e.kind!=='gear'
  let changed=true
- function unlock(id){
-   if(found.has(id)||!byId.has(id))return
-   found.add(id);write('dr.codex',found);changed=true
+ // Called for each rival the local fighter kills in a match.
+ function kill(weapon,mod){
+   const ids=['w:'+weapon,'r:'+weapon,'v:'+mod].filter(id=>byId.get(id)?.key===weapon)
+   if(!ids.length)return
+   for(const id of ids)kills[id]=(kills[id]||0)+1
+   try{localStorage.setItem('dr.kills',JSON.stringify(kills))}catch{}
+   changed=true
  }
- // Called each frame with the local fighter. Anything carried counts,
- // whether it came from a pad, a dropped weapon or a draft perk.
- function observe(p){
-   if(!p||p.grunt||!p.hp)return
-   if(p.weapon&&p.weapon!=='fists')unlock('w:'+p.weapon)
-   if(p.mod)unlock('v:'+p.mod)
-   if(p.relic)unlock('r:'+p.relic.type)
-   for(const [key] of gear)if(key==='armor'?p.armor>0:p[key])unlock('g:'+key)
-   if(p.tether)unlock('g:leash')
- }
- const count=list=>list.filter(e=>found.has(e.id)).length
- function fresh(){return entries.filter(e=>found.has(e.id)&&!seen.has(e.id)).length}
+ const killsOf=id=>kills[id]||0
 
  // Photography. Each weapon is drawn twice by the viewmodel pass, over black
- // and over white, so the difference gives exact coverage for the matte and
- // the silhouette. One mesh is reused, and shots are kept for the session.
+ // and over white, so the difference gives exact coverage for the matte. One mesh is reused, and shots are kept for the session.
  const W=320,H=240,shots=new Map(),mesh=new Graphics.Mesh()
  let scratch=null
  // Face the sun, as the menu fighter does, with the muzzle to the right.
@@ -217,7 +213,12 @@ const Codex=(()=>{
  const $=id=>document.getElementById(id)
  let built=false,filter='all',cards=new Map()
  const isOpen=()=>built&&!$('codex').hidden
- function keycaps(text){return text.replace(/\[([^\]]+)\]/g,'<kbd>$1</kbd>')}
+ const plural=n=>n+(n===1?' kill':' kills')
+ function text(e){
+   const detail=e.base?e.base+' variant':e.kind==='relic'?'Legendary · '+e.uses+(e.uses===1?' use':' uses'):''
+   const moves=e.moves.map(([key,what])=>'<dt><kbd>'+key+'</kbd></dt><dd>'+what+'</dd>').join('')
+   return '<b>'+e.name+'</b>'+(detail?'<i>'+detail+'</i>':'')+(e.desc?'<p>'+e.desc+'</p>':'')+(moves?'<dl>'+moves+'</dl>':'')
+ }
  function build(){
    if(built)return
    built=true
@@ -225,36 +226,37 @@ const Codex=(()=>{
    for(const g of groups){
      const section=document.createElement('div'),head=document.createElement('h3'),grid=document.createElement('div')
      section.className='codexGroup';section.dataset.group=g.key
-     head.className='micro';head.innerHTML=g.title+' <span></span>'
+     head.className='micro';head.textContent=g.title
      grid.className='codexGrid'
      for(const e of entries.filter(e=>e.group===g.key)){
-       const card=document.createElement('article'),art=document.createElement('canvas'),text=document.createElement('div')
+       const card=document.createElement('article'),art=document.createElement('canvas'),info=document.createElement('div')
        card.className='codexCard'+(e.kind==='gear'?' gearCard':'')
+       card.style.setProperty('--tone',e.color)
        art.width=W;art.height=H
-       text.className='codexText'
-       card.append(art,text)
+       info.className='codexText';info.innerHTML=text(e)
+       card.append(art,info)
+       let tally=null
+       if(tallied(e)){tally=document.createElement('span');tally.className='codexKills';card.append(tally)}
        grid.append(card)
-       cards.set(e.id,{card,art,text,state:null})
+       cards.set(e.id,{card,art,tally,painted:false})
      }
      section.append(head,grid)
      body.append(section)
    }
    for(const b of $('codexFilter').children)b.onclick=()=>{filter=b.value;refresh()}
  }
- // Silhouettes keep only coverage, so a locked entry shows its outline
- // but none of its colour.
  function paint(e,view){
-   const c=view.art.getContext('2d'),known=found.has(e.id)
+   const c=view.art.getContext('2d')
    c.clearRect(0,0,W,H)
    if(e.kind==='gear'){
      const glyph=Wild.statusIcons[e.glyph],size=150,x=(W-size)/2,y=(H-size)/2
      c.save()
-     c.fillStyle=known?e.color+'26':'#0003';c.strokeStyle=known?e.color+'80':'#ffffff1a';c.lineWidth=3
+     c.fillStyle=e.color+'26';c.strokeStyle=e.color+'80';c.lineWidth=3
      c.beginPath();c.roundRect(x,y,size,size,14);c.fill();c.stroke()
      if(glyph){
        c.translate(W/2,H/2);c.scale(5.4,5.4)
-       c.lineCap=c.lineJoin='round';c.lineWidth=known?2:3.2;c.strokeStyle=known?e.color:'#04060a'
-       if(known){c.shadowColor=e.color;c.shadowBlur=8}
+       c.lineCap=c.lineJoin='round';c.lineWidth=2;c.strokeStyle=e.color
+       c.shadowColor=e.color;c.shadowBlur=8
        c.stroke(glyph)
      }
      c.restore()
@@ -262,44 +264,25 @@ const Codex=(()=>{
    }
    const shot=shots.get(e.id)
    if(!shot)return false
-   if(known)c.putImageData(shot,0,0)
-   else{
-     const black=new ImageData(W,H),s=shot.data,o=black.data
-     for(let i=3;i<s.length;i+=4){o[i-3]=4;o[i-2]=6;o[i-1]=10;o[i]=s[i]}
-     const tmp=new OffscreenCanvas(W,H);tmp.getContext('2d').putImageData(black,0,0)
-     c.save();c.shadowColor='#9fc4ff55';c.shadowBlur=10;c.drawImage(tmp,0,0);c.restore()
-   }
+   c.putImageData(shot,0,0)
    return true
  }
  function refresh(){
    if(!built)return
-   const shown=e=>filter==='all'||e.group===filter
    for(const b of $('codexFilter').children)b.classList.toggle('active',b.value===filter)
-   for(const section of $('codexBody').children){
-     const list=entries.filter(e=>e.group===section.dataset.group)
-     section.hidden=!list.some(shown)
-     section.querySelector('h3 span').textContent=count(list)+' / '+list.length
-   }
+   for(const section of $('codexBody').children)section.hidden=filter!=='all'&&section.dataset.group!==filter
+   let total=0
    for(const e of entries){
-     const view=cards.get(e.id),known=found.has(e.id),fresh=known&&!seen.has(e.id)
-     const state=(known?'k':'l')+(fresh?'n':'')+(e.kind==='gear'||shots.has(e.id)?'s':'')
-     if(view.state===state)continue
-     view.card.classList.toggle('locked',!known)
-     view.card.classList.toggle('fresh',fresh)
-     view.card.style.setProperty('--tone',known?e.color:'#5d6878')
-     const detail=e.base?e.base+' variant':e.kind==='relic'?'Legendary · '+e.uses+(e.uses===1?' use':' uses')+'<br>[V]&nbsp;stow':''
-     view.text.innerHTML=known
-       ?'<b>'+e.name+'</b>'+(detail?'<i>'+keycaps(detail)+'</i>':'')+'<p>'+keycaps(e.desc)+'</p>'
-       :'<b>???</b>'+(e.base?'<i>??? variant</i>':'')+'<p>???</p>'
-     if(paint(e,view))view.state=state
+     const view=cards.get(e.id)
+     if(!view.painted)view.painted=paint(e,view)
+     if(view.tally){
+       const n=killsOf(e.id)
+       view.tally.textContent=plural(n);view.tally.classList.toggle('none',!n)
+       if(e.kind!=='weapon'||!e.mod)total+=n
+     }
    }
-   $('codexCount').textContent=count(entries)+' / '+entries.length+' found'
+   $('codexCount').textContent=plural(total)
    changed=false
- }
- function badge(){
-   const n=fresh()
-   const el=$('codexNew')
-   el.textContent=n?n+' new':'';el.hidden=!n
  }
  function open(){
    build();changed=true
@@ -308,12 +291,7 @@ const Codex=(()=>{
    $('codexBody').scrollTop=0
  }
  function close(){
-   if(!built)return
-   $('codex').hidden=true
-   for(const id of found)seen.add(id)
-   write('dr.codexSeen',seen)
-   for(const view of cards.values())view.state=null
-   badge()
+   if(built)$('codex').hidden=true
  }
  // While open, photograph up to two missing weapons per menu frame. The
  // menu repaints its backdrop straight after, before the frame is shown.
@@ -333,5 +311,5 @@ const Codex=(()=>{
    }
    if(taken)refresh()
  }
- return {entries,groups,found,observe,open,close,isOpen,photograph,badge,unlock}
+ return {entries,groups,kills,kill,killsOf,open,close,isOpen,photograph}
 })()

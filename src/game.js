@@ -602,7 +602,7 @@ function home(){
  if(net){applyPrefs();setLink()}
  SFX.music(null)
  previewFov=null
- range=false;playing=paused=false;warmup=0;renderMenu();Codex.badge()
+ range=false;playing=paused=false;warmup=0;renderMenu()
  hud.removeAttribute('aria-label');lastLabel='';net?.close();net=null;state=null;me=0;humans=[0];clearInput()
  $('menu').hidden=false;$('help').hidden=true
  if(document.pointerLockElement)document.exitPointerLock()
@@ -698,7 +698,6 @@ $('range').onclick=()=>start(true)
 function closeCodex(){Codex.close();$('home').hidden=$('tools').hidden=false;$('codexOpen').focus()}
 $('codexOpen').onclick=()=>{SFX.init();SFX.play('click');showMaps(false);$('home').hidden=$('tools').hidden=true;Codex.open();$('codexBack').focus()}
 $('codexBack').onclick=closeCodex
-Codex.badge()
 function equipRange(type){
  const p=state.players[0]
  if(p.relic)Object.assign(p.relic,{drawn:false,charge:0,raise:0,wind:0,flash:0,blocked:false,held:false,queued:false})
@@ -1413,6 +1412,8 @@ function events(list){
        fall[target].attacker={...attacker,swing:attacker.swing&&{...attacker.swing}}
      }
      const entry=feedEntry(id,target,weapon,e.mod,head,e.tally,e.stoneShatter)
+     // The Codex tallies each weapon's kills from real matches only.
+     if(local&&target!==me&&!range)Codex.kill(weapon,e.mod)
      feed.unshift({...entry,time:clock+feedLife});roundKills.push(entry)
      if(local&&target!==me){
        const h=hits.get(target)
@@ -2897,7 +2898,6 @@ function frame(dt){
  if(!state){backdrop();txt(net?.status().phase==='reconnecting'?'RECONNECTING…':uiMessage,w/2,h/2,30);return}
  roundCues()
  const p=state.players[me]
- if(!range)Codex.observe(p)
  let vp=p
  if(p.possessing!=null&&fall[p.id])fall[p.id].done=true
  const watching=watchDeath(p)
