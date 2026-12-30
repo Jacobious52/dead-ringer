@@ -1,5 +1,5 @@
 // Mock the HTTP transport at the request/response boundary. No ports required.
-const {createRoom,handler} = require('../server.cjs');
+const {createRoom,handler,peerView:shared} = require('../server.cjs');
 const assert=require('node:assert/strict');
 const test=require('node:test');
 const {EventEmitter}=require('node:events');
@@ -43,7 +43,8 @@ test('two players see the same arena, valid inputs, bot fill and disconnect hand
   advance(18);
   assert.deepEqual(a.message.humans,[0,1]);
   assert.equal(a.message.ack,1);assert.equal(b.message.ack,2);
-  assert.deepEqual(a.message.state,b.message.state);
+  // Owners alone receive their physics bookkeeping. Everything drawn matches.
+  assert.deepEqual(shared(a.message.state),shared(b.message.state));
   const players=a.message.state.players;
   assert.equal(players[0].weapon,'pistol');
   assert.ok(players[1].x<before.players[1].x);assert.equal(players[1].hp,100);

@@ -3,7 +3,7 @@ const {join}=require('node:path')
 const {EventEmitter}=require('node:events')
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {createRoom}=require('../server.cjs')
+const {createRoom,peerView}=require('../server.cjs')
 const src=['arena','sim'].map(n=>readFileSync(join(__dirname,'..','src',n+'.js'),'utf8')).join('\n')
 const Sim=new Function(src+';return Sim')()
 
@@ -84,7 +84,8 @@ test('server and local play agree on a running shotgun pickup and airborne shot'
   assert.ok(shot.airborne&&shot.recoil>10)
   const predicted=shooter.packet.state.players[2]
   assert.equal(predicted.vz,local.players[2].vz)
-  assert.deepEqual(listeners[0].packet.state.players[2],predicted)
+  // Peers receive the drawn subset, rounded. The owner receives the exact state.
+  assert.deepEqual(listeners[0].packet.state.players[2],peerView(predicted))
   for(let i=0;i<12;i++){
     const input={yaw:0,aim:true}
     Sim.predict(predicted,input)

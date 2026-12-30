@@ -10,8 +10,10 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
 let WebSocket;
 try{WebSocket=require('ws');}catch{}
 const wsTest={timeout:5000,skip:!(duplexPair&&WebSocket)};
-function harness(t){
-  const room=createLobby(),server=createServer(room),sockets=[],clients=[];
+// Deflate makes delivery asynchronous. Most tests step one tick per flush,
+// so they use raw frames. One test below covers the compressed transport.
+function harness(t,deflate=false){
+  const room=createLobby(),server=createServer(room,{deflate}),sockets=[],clients=[];
   t.after(()=>{
     clients.forEach(c=>c.net.close());
     sockets.forEach(s=>s.destroy());
@@ -169,4 +171,15 @@ test('a refused socket upgrade falls back once with cookie-free HTTP input',asyn
   assert.equal(tries,1);
   assert.equal(request.url,'/input?room=X');
   assert.equal(request.opts.credentials,'omit');
+});
+test('compressed sockets negotiate deflate and still deliver ordered snapshots',wsTest,async t=>{
+  const {add,room}=harness(t,true);
+  const a=await add('HOST'),b=await add('GUEST');
+  const settle=async()=>{for(let i=0;i<20&&!(a.state&&b.state);i++)await new Promise(r=>setTimeout(r,5));};
+  await settle();
+  assert.match(a.socket.extensions,/permessage-deflate/);
+  for(let i=0;i<12;i++)room.advance();
+  for(let i=0;i<40&&a.state?.names[1]!=='GUEST';i++)await new Promise(r=>setTimeout(r,5));
+  assert.deepEqual(a.state.names,['HOST','GUEST','','']);
+  assert.equal(b.id,1);
 });

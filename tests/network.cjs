@@ -1,6 +1,6 @@
 // Exercise the real online client, request handler, room and fixed-step server.
 // The only substitution is an in-memory pipe in place of TCP.
-const {createLobby,handler}=require('../server.cjs');
+const {createLobby,handler,peerView:shared}=require('../server.cjs');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {EventEmitter}=require('node:events');
@@ -127,7 +127,9 @@ test('four simultaneous clients agree on aimed fire, death events, scoring and r
     assert.deepEqual(c.events.filter(e=>e.type==='death'),deaths);
     for(const e of deaths){
       assert.ok(e.impulse.y>0);
-      assert.deepEqual(c.state.players[e.target].death.impulse,e.impulse);
+      // Peers draw a rounded copy of another fighter's ragdoll impulse.
+      const impulse=c.state.players[e.target].death.impulse
+      assert.deepEqual(impulse,e.target===c.id?e.impulse:shared(e.impulse));
     }
     assert.equal(c.state.players[0].score,1);
   }
@@ -179,7 +181,7 @@ test('HTTP streams share one arena and deliver actual POST input to both clients
     assert.deepEqual(await Promise.all([move(a),move(b)]),[204,204]);
     for(let i=0;i<3;i++)lobby.advance();
     const [one,two]=await Promise.all(streams.map(read));
-    assert.deepEqual(one.state,two.state);
+    assert.deepEqual(shared(one.state),shared(two.state));
     assert.deepEqual(one.humans,[0,1]);
     assert.ok(one.state.players.slice(0,2).every(p=>p.vy>0));
   });

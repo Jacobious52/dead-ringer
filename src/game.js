@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id)
-const canvas=$('scene'),hud=$('overlay'),ctx=hud.getContext('2d'),render=Graphics.init(canvas)
+const canvas=$('scene'),hud=$('overlay'),ctx=hud.getContext('2d'),render=Graphics.init(canvas),lobbyBar=$('lobbyActions')
 const {sin,cos,abs,max,min,hypot,PI}=Math,clamp=(n,a,b)=>max(a,min(b,n))
 const {teams,names,tones}=Models
 names.lava='Molten vent'
@@ -10,11 +10,41 @@ function setWorld(s){
 }
 const faction=id=>id%2?'EMBER':'FROST'
 const won=id=>id===me||state.teams&&id>=0&&id%2===me%2
+// One mesh per role, reset each frame. Each keeps its storage, so drawing
+// allocates almost nothing. A mesh's packed() view is valid until its next use.
+const meshes={menu:new Graphics.Mesh(),figure:new Graphics.Mesh(),world:new Graphics.Mesh(),view:new Graphics.Mesh()}
 let w,h,dpr
+// The HUD stays sharp. Only the 3D scene drops resolution under GPU load.
+const resolution={scale:1,refresh:0,slow:0,fast:0,settle:0,upDelay:8,raisedAt:-Infinity}
+function sizeScene(){
+ const k=dpr*resolution.scale,width=Math.round(w*k),height=Math.round(h*k)
+ if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+}
 function resize(){
  w=innerWidth;h=innerHeight;dpr=min(devicePixelRatio||1,2,2100/w)
- for(let c of [canvas,hud]){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
+ hud.width=Math.round(w*dpr);hud.height=Math.round(h*dpr)
+ sizeScene()
  ctx.setTransform(dpr,0,0,dpr,0,0)
+}
+// Step render scale down after 1.5 s well below the display's rate and back
+// up after sustained headroom. Each change reallocates the drawing buffer, so
+// steps are coarse, settle for a second, and back off if they oscillate.
+function adaptResolution(dt,active){
+ const r=resolution
+ if(dt<=0)return
+ r.refresh=min(240,max(r.refresh,fps))
+ if(!active||(r.settle-=dt)>0){r.slow=r.fast=0;return}
+ if(fps<r.refresh*.86){r.slow+=dt;r.fast=0}
+ else if(fps>r.refresh*.96){r.fast+=dt;r.slow=0}
+ else r.slow=r.fast=0
+ if(r.slow>1.5&&r.scale>.6){
+   if(clock-r.raisedAt<15)r.upDelay=min(120,r.upDelay*2)
+   r.scale=Math.round(max(.6,r.scale-.1)*10)/10
+ }else if(r.fast>r.upDelay&&r.scale<1){
+   r.scale=Math.round(min(1,r.scale+.1)*10)/10;r.raisedAt=clock
+ }else return
+ r.slow=r.fast=0;r.settle=1
+ sizeScene()
 }
 addEventListener('resize',resize);resize()
 let distress=''
@@ -26,7 +56,7 @@ function showcase(time,model=null){
  const cam={x:-6.2,y:(Arena.index?4.7:3)+.09*sin(time*.45),z:-12.8,yaw:.095+.025*sin(time*.19),pitch:Arena.index?-.085:.145}
  const preview=Arena.maps[Arena.index].preview
  if(preview)Object.assign(cam,preview,{y:preview.y+.09*sin(time*.45),yaw:preview.yaw+.036*sin(time*.19)})
- const scene=new Graphics.Mesh()
+ const scene=meshes.menu.reset()
  Arena.maps[Arena.index].animate?.(scene,time)
  cam.bloom=$('bloom').checked
  render(cam,scene,model,time,[],[0,0,0,0],paused?baseFov:55,figureFov,undefined,figureCam)
@@ -99,7 +129,7 @@ function mannequin(){
  pin(box,x0,y0);box.style.width=Math.round(x1-x0)+'px';box.style.height=Math.round(y1-y0)+'px'
  pin($('shuffleLook'),(x0+x1)/2,y1+h*.045)
  const hop=max(0,1-(t-changedAt)/.22)
- const g=new Graphics.Mesh()
+ const g=meshes.figure.reset()
  g.group([0,0,0],figureCam.yaw,0,0,1,()=>stage(g,{X,Y,Z,k}))
  const p={id:0,look:wearing,x:X,y:Y+.05*sin(PI*hop),z:Z,yaw:PI+.3+spin+.1*sin(t*.6),scale:k,vx:0,vz:0,walk:0,wall:0,weapon:'fists'}
  g.group([0,0,0],figureCam.yaw,0,0,1,()=>Models.enemy(g,p,t,false,false,{}))
@@ -1685,6 +1715,43 @@ function staminaBar(p,x,y,width){
  }
  ctx.restore()
 }
+// Above 250 ms the shooter's view is older than the server keeps hit
+// history, so shots can miss what was on screen. Warn the player and flag
+// the seat on the scoreboard. Hysteresis keeps a borderline ping from flickering.
+const HIGH_PING=250,PING_CLEAR=225
+const highPing=[],pingNotice={since:null,shown:-Infinity}
+function seatPing(id){return id===me?net?.status().rtt:state?.pings?.[id]}
+function trackPings(){
+ if(!net||!state){highPing.length=0;pingNotice.since=null;return}
+ for(let id=0;id<state.players.length;id++){
+   const ms=humans.includes(id)?seatPing(id):null
+   highPing[id]=Number.isFinite(ms)&&(ms>HIGH_PING||highPing[id]&&ms>PING_CLEAR)
+ }
+ // Only warn after two seconds of sustained lag, then hold the banner for five.
+ if(!highPing[me])pingNotice.since=null
+ else if(pingNotice.since==null)pingNotice.since=clock
+ else if(clock-pingNotice.since>2&&pingNotice.shown<pingNotice.since)pingNotice.shown=clock
+}
+function lagIcon(x,y,s=1,color='#ff6a3d'){
+ // One lit bar of three: a weak connection.
+ for(let i=0;i<3;i++)rect(x+i*6*s,y-(4+i*4)*s,4*s,(4+i*4)*s,i?'#ff6a3d40':color)
+}
+function pingWarning(W,X){
+ if(!highPing[me]||pingNotice.shown<pingNotice.since)return
+ const ms=Math.round(net.status().rtt),age=clock-pingNotice.shown
+ if(age<5){
+   const a=clamp(min(age/.2,(5-age)/.4),0,1)
+   ctx.save();ctx.globalAlpha=a
+   rect(X-235,118,470,52,'#1a0b0af0');rect(X-235,166,470,4,'#ff6a3d')
+   lagIcon(X-210,151,1.4)
+   txt('HIGH PING  '+ms+' MS',X+14,135,19,'#ff8a5c','center','impact')
+   txt('HITS MAY NOT REGISTER WHERE YOU SEE THEM',X+14,157,11,cream)
+   ctx.restore()
+ }else{
+   lagIcon(W-140,128,1)
+   txt('HIGH PING  '+ms+' MS',W-29,123,12,'#ff8a5c','right')
+ }
+}
 function scoreboard(W,H){
  if(!keys.Tab||range)return
  const status=net?.status(),rows=roster().slice()
@@ -1704,13 +1771,15 @@ function scoreboard(W,H){
    const id=p.id,self=id===me,human=humans.includes(id),y=98+52*i
    const ping=self?status?.rtt:state.pings?.[id]
    const latency=!human?'BOT':!net?'LOCAL':Number.isFinite(ping)?Math.round(ping)+' ms':'—'
+   const lagging=human&&net&&highPing[id]
    const name=state.names?.[id]||humanName(id)
    rect(12,y,636,48,self?'#29384c':'#15202f');rect(12,y,4,48,teams[id])
    txt(name+(self&&name!=='YOU'?'  (YOU)':''),26,y+17,16,self?gold:cream,'left')
    txt((state.teams?faction(id)+'  /  ':'')+(p.waiting?'NEXT ROUND':p.hp?'ALIVE':'OUT'),26,y+35,11,teams[id],'left')
    txt(p.score,339,y+24,23,gold,'right','impact')
    txt(p.kills,425,y+24,18,cream,'right');txt(p.deaths,524,y+24,18,cream,'right')
-   txt(latency,636,y+24,15,human?cream:'#93a6b3','right')
+   if(lagging)lagIcon(548,y+31,1.1)
+   txt(latency,636,y+24,15,lagging?'#ff8a5c':human?cream:'#93a6b3','right')
  })
  txt(arenaLabel()+'  /  '+(state.loot||'classic').toUpperCase(),24,height-24,14,cream,'left')
  if(!state.solo)txt(state.teams?'LAST TEAM STANDING  /  MOST TOTAL HP AT TIME':'LAST ALIVE  /  MOST HP AT TIME',636,height-24,12,'#bac8d7','right')
@@ -1886,7 +1955,8 @@ function display(p,vp,viewAngle){
  const finishing=lastHit?.kill&&clock-confirmation.at<.52
  const watching=watchDeath(p)
  const status=net?.status()
- const pingLabel=(status?.transport?' '+status.transport.toUpperCase()+'.':'')+(status?.rtt!=null?' '+status.rtt+' ms RTT.':'')+(status?.reconnects?' '+status.reconnects+' reconnects.':'')+(status?.delays?' '+status.delays+' delays.':'')
+ trackPings()
+ const pingLabel=(status?.transport?' '+status.transport.toUpperCase()+'.':'')+(status?.rtt!=null?' '+status.rtt+' ms RTT.':'')+(highPing[me]?' High ping. Hits may not register.':'')+(status?.reconnects?' '+status.reconnects+' reconnects.':'')+(status?.delays?' '+status.delays+' delays.':'')
  const pilot=vp.grunt?vp:p
  const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+pilot.hp+' health. '+(pilot.grunt?'Claws':Wild.name(pilot.weapon,pilot.mod))+(pilot.ammo>=0?', '+pilot.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+state.players[1].hp:'')+(watching?fall[p.id].portrait?' Death camera. Killer focus.':' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
  const extra=(pilot.counter&&pilot.weapon!=='axe'?' Counter ready.':'')+(pilot.guard?' Guarding.':'')+(p.bind?' Blade lock. Tap attack.':'')+(vp.grunt?' Possessing grunt.':'')+(vp.zeroG?' Zero gravity.':'')+(vp.thrust?' Jet thrust.':vp.glide?' Gliding.':'')+(state.gruntsEnabled?' Grunts active.':'')
@@ -2038,6 +2108,7 @@ function display(p,vp,viewAngle){
    if(showStats)txt('ROOM '+code+'   '+status.humans+'/4 PLAYERS'+ping,24,54,13,cream,'left')
    if(status.phase==='reconnecting')txt('RECONNECTING…',X,Y-80,19,gold)
    else if(status.delayed)txt('INPUT DELAY',X,Y-80,16,gold)
+   if(status.phase!=='reconnecting')pingWarning(W,X)
  }
  if(net&&!locked&&!freeAim&&!paused&&state.phase==='live'&&p.hp&&!state.waitingForPlayers){
    rect(X-145,Y-168,290,40,dark);txt('CLICK TO CAPTURE MOUSE',X,Y-148,17,gold)
@@ -2351,11 +2422,12 @@ function lobbyScreen(){
    txt(!human&&state.noBots?'—':state.names[i]||humanName(i),X-154,y,17,cream,'left')
    txt((i===me?'YOU   ':'')+(state.host===i?'HOST':human?'ONLINE':state.noBots?'OPEN':'BOT'),X+247,y,14,human?gold:'#93a6b3','right')
    if(human&&state.ready)txt(state.ready[i]?'READY':'NOT READY',X+60,y,14,state.ready[i]?'#7dffa8':'#93a6b3')
+   if(human&&highPing[i])lagIcon(X+104,y+7)
  })
  const link=net.status()
  const waiting=state.phase==='lobby'
- const bar=$('lobbyActions')
- bar.hidden=!waiting||paused||!!keys.Tab||locked
+ const bar=lobbyBar,hide=!waiting||paused||!!keys.Tab||locked
+ if(bar.hidden!==hide)bar.hidden=hide
  if(!bar.hidden){
     bar.style.top=(h/2+scale*152)+'px'
     bar.style.transform='translate(-50%,-50%) scale('+scale+')'
@@ -2369,6 +2441,7 @@ function lobbyScreen(){
  const status=link.phase==='reconnecting'?'RECONNECTING…':link.delayed?'NETWORK DELAY':state.waitingForPlayers?'WAITING FOR OPPONENT   /   '+count:host?count+'   /   [R] READY   [TAB] SCORE':count+'   /   [R] READY   /   WAITING FOR HOST'
  if(!waiting||locked)txt(waiting?'STARTING…':'STARTING IN  '+Math.ceil(state.time),X,Y+156,27,gold,'center','impact')
  hint(noticeTime>0?notice.toUpperCase():waiting?status:!locked?'CLICK TO CAPTURE MOUSE':'',X,Y+210,14,cream)
+ trackPings()
  scoreboard(X*2,Y*2)
  ctx.restore()
 }
@@ -2389,7 +2462,7 @@ function gruntHands(vp,walk){
  const ready=easeIn(time/.072),strike=easeIn((time-.059)/(wind-.021))
  const settle=easeIn((time-wind-.038)/(recovery-.038))
  const pull=ready*(1-strike),rake=strike*(1-settle)
- const g=new Graphics.Mesh()
+ const g=meshes.view.reset()
  for(const side of [-1,1]){
    const active=motion.claw?.side===side
    const swing=active?rake:0,lift=active?pull:.25*pull
@@ -2414,7 +2487,7 @@ function gruntHands(vp,walk){
  return g
 }
 function frame(dt){
- if(state?.phase!=='lobby')$('lobbyActions').hidden=true
+ if(state?.phase!=='lobby'&&!lobbyBar.hidden)lobbyBar.hidden=true
  if(!state){backdrop();txt(net?.status().phase==='reconnecting'?'RECONNECTING…':uiMessage,w/2,h/2,30);return}
  roundCues()
  const p=state.players[me]
@@ -2488,7 +2561,7 @@ function frame(dt){
    yaw:(vp===p||vp.grunt?yaw+sideKick:vp.yaw),pitch:(vp===p||vp.grunt?pitch+punch:vp.pitch),roll:force*(lean+shakeRoll+shake*sin(clock*155))}
  if(watching)deathCamera(cam,p,replay.body)
  practiceCamera=!net&&!range&&live&&p.hp&&vp===p?cam:null
- const g=new Graphics.Mesh()
+ const g=meshes.world.reset()
  Arena.scenery(g,state.integrity)
  Arena.weather(g,state,!net&&live?acc:0)
  Models.items(g,state,t)
@@ -2543,7 +2616,7 @@ function frame(dt){
  const shielded=!!vp.shieldUp&&!vp.grunt
  if(shieldRaised===vp.id&&!shielded)switching=1
  shieldRaised=shielded?vp.id:null
- const gun=vp.hp?vp.grunt?gruntHands(vp,walk):shielded?new Graphics.Mesh():Models.view(vp,stepPhase,walk,kick,switching,look,motion):null
+ const gun=vp.hp?vp.grunt?gruntHands(vp,walk):shielded?meshes.view.reset():Models.view(vp,stepPhase,walk,kick,switching,look,motion,meshes.view):null
  if(gun&&shielded)Wild.shieldView(gun,vp)
  const fov=baseFov+min(13,max(0,speed-8)*.65+burstFov)*force
  const viewAngle=watching?(cam.zoom||72):shock*force+fov+((adsFov[vp.weapon]||baseFov)-fov)*aimed
@@ -2571,6 +2644,22 @@ function frame(dt){
  shake*=Math.exp(-dt*17);dip*=Math.exp(-dt*14);look*=Math.exp(-dt*10)
  noticeTime=max(0,noticeTime-dt)
 }
+// The arena that plays next. Its music downloads and its static geometry
+// builds while players read results or draft, not when the countdown starts.
+function nextArena(){
+ if(!playing||range||!state)return null
+ // Never during a live round: a download competes with snapshots and a
+ // build can take 80 ms. Lobby, results and the draft are quiet moments.
+ if(state.phase==='lobby')return state.map
+ if((state.phase==='end'||state.phase==='draft')&&state.rotate&&state.route)return state.route[state.stop+1]??null
+ return null
+}
+function upcoming(){
+ const map=nextArena()
+ if(map==null)return
+ SFX.prefetch?.(map)
+ render.prepare?.(map,state.integrity)
+}
 let lastMenu=-100
 function loop(now){
  const dt=min(.1,max(0,(now-last)/1000));last=now
@@ -2582,6 +2671,7 @@ function loop(now){
    net?.render?.(acc*60)
    frame(dt)
  }
+ adaptResolution(dt,playing&&!paused)
  const pilot=state?.players[me]
  const flying=playing&&!paused&&state?.phase==='live'&&!state.waitingForPlayers&&pilot?.hp
  SFX.flight?.(flying?(pilot.thrust?2:pilot.glide?1:0):0,pilot?.vy)
@@ -2589,6 +2679,7 @@ function loop(now){
  const mix=paused ? .15 : state?.phase==='end'||state?.phase==='countdown' ? .32 : 1
  const cue=!playing ? 'menu' : match ? state.map : null
  SFX.music(cue,+$('music').value/100*mix)
+ upcoming()
  requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)

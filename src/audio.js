@@ -55,7 +55,15 @@ const SFX=(()=>{
       roomSend.connect(hall())
       // Avoid constructing every sound on the start-button gesture.
       const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal','smg','rifle','sniper','knife','bomb','tome','axe','chop','pin','fragment','nova']
-      const warm=()=>{ if(queue.length){sample(queue.shift());setTimeout(warm,55)} }
+      // Varied sounds pick one of three takes per play. Bake every take up front
+      // so a first footstep or shot mid-match never synthesizes on the frame.
+      const takes=['step','stepEarth','stepIce','stepMetal','stepWater','stepWood','wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment']
+      queue.push('headshot','cut','jump','land','kick','metal','clash','draw','empty',...takes.flatMap(k=>[k+':1',k+':2']),'knife:1')
+      const warm=()=>{
+        if(!queue.length)return
+        const [key,take]=queue.shift().split(':')
+        sample(key,Number(take)||0);setTimeout(warm,55)
+      }
       setTimeout(warm,60)
     }
     if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume()
@@ -859,6 +867,22 @@ const SFX=(()=>{
   // gets decoded, and late completions can't start a previous arena's cue.
   const tracks=/* embeddedMusic */null
   let current=null
+  async function download(map,signal){
+    const response=await fetch(tracks?tracks[map]:'/music/'+map+'.ogg?v=1',{signal})
+    if(!response.ok)throw Error('Track '+response.status)
+    return response.arrayBuffer()
+  }
+  // Fetch the next arena's track during the lobby, results or draft, so a
+  // 2 MB download never competes with snapshots once the countdown starts.
+  // Hold the compressed bytes only. Decoding waits until the cue plays.
+  const fetched=new Map()
+  function prefetch(map){
+    if(tracks||!Number.isInteger(map)||map<0||map>=20||fetched.has(map)||current?.map===map)return
+    const bytes=download(map)
+    bytes.catch(()=>fetched.get(map)===bytes&&fetched.delete(map))
+    fetched.set(map,bytes)
+    while(fetched.size>2)fetched.delete(fetched.keys().next().value)
+  }
   function music(map,amount=0){
     if(!ctx)return
     if(current && current.map!==map){
@@ -883,10 +907,10 @@ const SFX=(()=>{
     cue.gain.gain.value=0
     cue.gain.connect(master)
     async function load(){
-      const url=tracks?tracks[map]:'/music/'+map+'.ogg?v=1'
-      const response=await fetch(url,{signal:cue.request.signal})
-      if(!response.ok)throw Error('Track '+response.status)
-      const bytes=await response.arrayBuffer()
+      const early=fetched.get(map)
+      fetched.delete(map)
+      const retry=()=>download(map,cue.request.signal)
+      const bytes=await (early?early.catch(retry):retry())
       if(current!==cue)return
       const buffer=await ctx.decodeAudioData(bytes)
       if(current!==cue)return
@@ -933,5 +957,5 @@ const SFX=(()=>{
     const rateTarget=boost?1.06+clamp(vy*.018,-.3,.31):.66
     if(rateTarget!==engine.speed){src.playbackRate.setTargetAtTime(rateTarget,now,.088);engine.speed=rateTarget}
   }
-  return {init,play,volume,music,flight,enclosure}
+  return {init,play,volume,music,prefetch,flight,enclosure}
 })()

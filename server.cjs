@@ -2,9 +2,10 @@
 // Dead Ringer playtest server. Authoritative four-seat FFA rooms with bot fill.
 // Start: node server.cjs  |  open http://127.0.0.1:8080/?online
 const http = require('node:http');
-const {readFileSync} = require('node:fs');
+const {readFileSync,statSync} = require('node:fs');
+const {gzipSync} = require('node:zlib');
 const {join} = require('node:path');
-const {randomBytes} = require('node:crypto');
+const {randomBytes,createHash} = require('node:crypto');
 const {performance} = require('node:perf_hooks');
 const code = ['arena','sim','bots'].map(f=>readFileSync(join(__dirname,'src',f+'.js'),'utf8')).join('\n');
 const {Sim,Bots,Arena} = new Function(code+'\nreturn {Sim,Bots,Arena}')();
@@ -48,6 +49,28 @@ function emitPacket(res,packet){
   if(res.writeHead)res.write('data: '+json+'\n\n');
   else res.send(json);
 }
+// Snapshot encoding. For other actors, round floats to 0.1 mm and drop physics
+// bookkeeping that only the owner's prediction reads. Other actors are drawn, never simulated,
+// on the client. A test fails if client code starts reading a dropped key.
+const ownerOnly=new Set(['jumpHeld','slideHeld','swapHeld','useConsumed','possessHeld','gearHeld','fireHeld','bufferAlt',
+  'airTime','wallTime','wallDelay','wallGrace','wallBeat','wallX','wallZ','chainWall','slideQueue','jumpQueue','slideF','slideR',
+  'slideCarry','pickDelay','comboTime','slamTime','slamAxe','mantled','ledgeX','ledgeZ','boostPad','burnUntil','bindDelay',
+  'pusher','markedBy','tidePass','ventAlarm','scan']);
+const round=(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1e4)/1e4:v;
+const visual=(k,v)=>ownerOnly.has(k)?undefined:round(k,v);
+function encodeState(state){
+  const {players,grunts,...rest}=state;
+  return {
+    // The owner replays inputs from this exact state, so it stays bit-exact.
+    full:players.map(p=>JSON.stringify(p)),
+    remote:players.map(p=>JSON.stringify(p,visual)),
+    rest:JSON.stringify({...rest,grunts:grunts&&grunts.map(g=>JSON.parse(JSON.stringify(g,visual)))},round)
+  };
+}
+function encodeSnapshot(c,shared,head){
+  const players=shared.full.map((p,i)=>i===c.id?p:shared.remote[i]).join(',');
+  return head.slice(0,-1)+',"state":{"players":['+players+'],'+shared.rest.slice(1)+'}';
+}
 function rejectSeat(res,error){
   emitPacket(res,{error});
   if(res.writeHead)res.end();
@@ -83,17 +106,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     unready();tick=0;rematch=360;epoch++;poses.clear();poses.record(tick,state.players);
   }
   function unready(){for(const c of clients.values())c.ready=false;}
-  function send(c){
-    if(c.res.writableEnded||c.res.destroyed||c.res.readyState>1)return;
-    if(c.res.writableNeedDrain||c.res.bufferedAmount>128*1024){
-      // Preserve events through short stalls, but never retain an unbounded queue.
-      if(++c.stalls>15){
-        if(c.res.writeHead)c.res.destroy();
-        else c.res.terminate();
-      }
-      return;
-    }
-    c.stalls=0;
+  function shared(){
     state.host=clients.keys().next().value;
     state.pings=state.players.map(p=>clients.get(p.id)?.rtt??null);
     state.rejoins=returns;
@@ -102,9 +115,33 @@ function createRoom(onEmpty=()=>{},settings={}){
     state.looks=state.players.map(p=>clients.has(p.id)?clients.get(p.id).look||'0-0-0-0':null);
     // Ready flags for connected people. Bot and empty seats send null.
     state.ready=state.players.map(p=>clients.has(p.id)?!!clients.get(p.id).ready:null);
-    const message={id:c.id,token:c.token,humans:[...clients.keys()],state,epoch,tick,events:c.events,ack:c.ack,held:Math.max(0,tick-c.last-1)};
-    emitPacket(c.res,message);
+    return encodeState(state);
+  }
+  // Each snapshot is the whole state, so a congested link skips stale ones
+  // instead of queueing seconds of them. Events wait for the next send.
+  // Keep under ~3 compressed snapshots queued, and give up after 8 s.
+  function send(c,encoded){
+    if(c.res.writableEnded||c.res.destroyed||c.res.readyState>1)return;
+    if(c.res.writableNeedDrain||c.res.bufferedAmount>24*1024){
+      c.stalled??=performance.now();
+      if(c.events.length>512)c.events.splice(0,c.events.length-512);
+      if(performance.now()-c.stalled>8000){
+        if(c.res.writeHead)c.res.destroy();
+        else c.res.terminate();
+      }
+      return;
+    }
+    c.stalled=null;
+    encoded??=shared();
+    const head=JSON.stringify({id:c.id,token:c.token,humans:[...clients.keys()],epoch,tick,events:c.events,ack:c.ack,held:Math.max(0,tick-c.last-1)});
+    const json=encodeSnapshot(c,encoded,head);
+    if(c.res.writeHead)c.res.write('data: '+json+'\n\n');
+    else c.res.send(json);
     c.events=[];
+  }
+  function broadcast(){
+    let encoded;
+    for(const c of clients.values())send(c,encoded??=shared());
   }
   function joinRoom(res,code='',preferred,options={}){
     streamHeader(res);
@@ -224,7 +261,7 @@ function createRoom(onEmpty=()=>{},settings={}){
       if(state.phase==='countdown'&&(state.time-=DT)<=0){
         state.phase='live';state.time=90;delete state.kickoff;epoch++;poses.clear();poses.record(tick,state.players);
       }
-      if(tick%6===0||state.phase==='live'&&!state.waitingForPlayers)for(const c of clients.values())send(c);
+      if(tick%6===0||state.phase==='live'&&!state.waitingForPlayers)broadcast();
       return;
     }
     const inputs=state.players.map(p=>{
@@ -258,8 +295,8 @@ function createRoom(onEmpty=()=>{},settings={}){
         c.events=[];
       }
       c.events.push(...events);
-      if(tick%3===0)send(c);
     }
+    if(tick%3===0)broadcast();
   }
   return {joinRoom,update,advance,get humans(){return clients.size;}};
 }
@@ -327,6 +364,18 @@ function joinPlayer(room,res,code,params,version){
   };
   room.joinRoom(res,code,/^[0-3]$/.test(seat)?Number(seat):undefined,options);
 }
+// Compress the page once per build. Revalidate so a deploy is never stale.
+let page=null;
+function loadPage(){
+  const file=join(__dirname,'outputs','DeadRinger.html');
+  let stat;
+  try{stat=statSync(file);}catch{return null;}
+  if(page?.mtime!==stat.mtimeMs){
+    const raw=readFileSync(file);
+    page={mtime:stat.mtimeMs,raw,gzip:gzipSync(raw,{level:9}),etag:'"'+createHash('sha1').update(raw).digest('base64url')+'"'};
+  }
+  return page;
+}
 function handler(room,{version}={}){
   return (req,res)=>{
     const finish=code=>res.writeHead(code).end();
@@ -347,10 +396,15 @@ function handler(room,{version}={}){
       });
     }
     if(req.method==='GET'&&path==='/'){
-      let page;
-      try{page=readFileSync(join(__dirname,'outputs','DeadRinger.html'));}
-      catch{return res.writeHead(503,{'Content-Type':'text/plain'}).end('Build outputs/DeadRinger.html first.');}
-      return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(page);
+      const page=loadPage();
+      if(!page)return res.writeHead(503,{'Content-Type':'text/plain'}).end('Build outputs/DeadRinger.html first.');
+      const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','ETag':page.etag,'Vary':'Accept-Encoding'};
+      if(req.headers['if-none-match']===page.etag)return res.writeHead(304,headers).end();
+      const gzip=/\bgzip\b/.test(req.headers['accept-encoding']||'');
+      if(gzip)headers['Content-Encoding']='gzip';
+      const body=gzip?page.gzip:page.raw;
+      headers['Content-Length']=body.length;
+      return res.writeHead(200,headers).end(body);
     }
     if(req.method==='GET'&&path==='/events')return joinPlayer(room,res,code,params,version);
     if(req.method==='POST'&&path==='/input'){
@@ -374,6 +428,7 @@ function handler(room,{version}={}){
 }
 
 function createServer(room,options={}){
+  const {deflate=true}=options;
   const server=http.createServer(handler(room,options));
   // Keep dependency-free local runs playable on SSE. The hosted image
   // installs the locked ws package and supports both transports.
@@ -382,7 +437,11 @@ function createServer(room,options={}){
     return server;
   }
   const {WebSocketServer}=require('ws');
-  const wss=new WebSocketServer({noServer:true,perMessageDeflate:false,maxPayload:2048});
+  // Snapshots repeat most keys and values each tick. Level 1 deflate with a
+  // shared window cuts them about 4x for ~20 us each. Receipts stay raw.
+  const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:deflate&&{
+    threshold:256,zlibDeflateOptions:{level:1,memLevel:8},concurrencyLimit:16
+  }});
   server.on('upgrade',(req,socket,head)=>{
     const target=route(req,room);
     if(!sameOrigin(req)||target?.path!=='/play')return socket.destroy();
@@ -429,4 +488,6 @@ if(require.main===module){
     },5);
   });
 }
-module.exports={createRoom,createLobby,handler,poseBuffer,createServer};
+// What a peer sees of any value: the drawn subset, rounded. Used by tests.
+const peerView=value=>JSON.parse(JSON.stringify(value,visual));
+module.exports={createRoom,createLobby,handler,poseBuffer,createServer,ownerOnly,peerView};

@@ -1049,9 +1049,10 @@ const Models=(()=>{
    const roll=side*(.71*lift-.16*settle)+h.roll*run+.081*sway
    return {x,y,z,yaw,pitch,roll,run}
  }
- function view(p,t,bob,kick,switching,sway,motion={}){
+ // Pass a mesh to reuse its storage every frame. It is reset first.
+ function view(p,t,bob,kick,switching,sway,motion={},into=null){
    bare=Looks.limbs(Looks.of(p),teams[p.id]||teams[0]).skin
-   const g=new Graphics.Mesh(),w=p.weapon
+   const g=into?into.reset():new Graphics.Mesh(),w=p.weapon
    const {age=2,roll=0,raise=0,ads=0,guard=0,clash=0,heavy=false,swing=p.swing}=motion
    if(!motion.holster){
      if(age<.3||swing||p.guard||p.bind)switching=0
