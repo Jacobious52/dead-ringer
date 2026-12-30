@@ -147,7 +147,12 @@ const Sim = (() => {
     'fan star rapier scroll knife guitar wand chrono',
     'pan hive fish microwave balloon flask hammer tar',
     'drill duo coin mortar elephant bomb tow axe',
-    'rod prism storm pearl disc blower star sniper'
+    'rod prism storm pearl disc blower star sniper',
+    'knife smg axe flask tow bomb rings scroll',
+    'flail microwave smg hammer tar blower minigun spring',
+    'rifle crossbow mortar tow sniper disc guitar spring',
+    'whip bass blower tow staff disc spring orbit',
+    'whip rings fish blower rapier camera bass knife'
   ].map(line=>line.split(' '));
   // Only these arenas have a summit or gallery reserved for Abracadabra.
   for(const index of [3,6,9,15,17])arsenal[index].push('bloom');
@@ -540,7 +545,9 @@ const Sim = (() => {
     }
     const draw=arr=>arr.splice(Math.floor((noise(s)+.5)*arr.length),1)[0];
     const families=Object.keys(mods);
-    const cap=index===0?9:index<9?12:14;
+    const cap=index===0?9:map.mini?10:index<9?12:14;
+    // Each signature weapon appears once. Even the smallest room gets
+    // four different offensive openings. Wild adds rolled core families.
     spacePads(s,min(cap-(relic?1:0),deck.length+(s.loot==='wild'?families.length:0)));
     const roll=dealWeapons(s,deck,s.pickups.length);
     for(const [i,pad] of s.pickups.entries()){
@@ -610,7 +617,12 @@ const Sim = (() => {
     ['plug','mirror'],        // Petal Shrine
     ['socks','grow'],         // Sunny Side Up
     ['plug','arms'],          // Gold Rush
-    ['bubble','jet']          // Thunderhead
+    ['bubble','jet'],         // Thunderhead
+    ['stealth','armor'],      // Rat Run
+    ['ember','shield'],       // Boiler Room
+    ['jet','boots'],          // Stack Yard
+    ['plug','air'],           // Sky Garden
+    ['plug','socks']          // Orbit Lab
   ];
   // Pickups that expire, in seconds. Leash, mirror and cinder boots last until
   // used or timed out; double jump works for its whole duration. Draft perks

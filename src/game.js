@@ -247,7 +247,8 @@ function menuChanged(){
 // Map picker. A grid of every arena opens on the right of the menu. Any set
 // of maps can be on: one plays every round, two or more rotate one per round,
 // shuffled or in menu order. The hidden #arena input holds the room setting.
-let mapHover=null,mapOrderPref='shuffle',mapsBuilt=false
+// Each card shows its map's tags, and the filter narrows the grid to one tag.
+let mapHover=null,mapOrderPref='shuffle',mapsBuilt=false,mapFilter='all'
 const mapThumbs=[],mapPhotos=new Set()
 const mapTips={
  20:'Match the portal colours to skip the stairs. Watch the glass above the clock court.',
@@ -261,8 +262,15 @@ const mapTips={
  28:'Cross a petal swirl for a short cloak. Watch your footing on the glass above the void.',
  29:'Ride the pop-up toasters onto the stacks. Socks keep you steady on jam.',
  30:'Smash a gold crate for armour. Ride the conveyor belts or wear socks to stand your ground.',
- 31:'When the tower charges up, jump over the electric ring or climb to higher ground.'
+ 31:'When the tower charges up, jump over the electric ring or climb to higher ground.',
+ 32:'Cut through the arcades or climb the ramp to the upper rooms. The clock tower blocks the square.',
+ 33:'Hold the pump rooms, run the grate walkway or climb the second ramp to the gantry.',
+ 34:'Walk through the open containers or take the ramp onto the roofs and cross the bridges.',
+ 35:'Cross the glass to the obelisk or climb to the terrace. The lawn ends at the drop.',
+ 36:'Race the catwalks over open space between modules, or take the ramp onto the roofs.'
 }
+const tagLabels={mini:'MINI',void:'↓ VOID',new:'NEW'}
+const shownMaps=()=>Sim.mapOrder().filter(i=>mapFilter==='all'||Arena.maps[i].tags.includes(mapFilter))
 function mapPool(){
  const value=$('arena').value
  if(value==='none')return []
@@ -285,16 +293,22 @@ function renderMaps(){
  $('mapsHint').textContent=!n?'Turn on at least one map to play.':tip||
    (n===1?'One map plays every round. Turn on more to rotate.':
    pool.every(i=>Arena.maps[i].encore||Arena.maps[i].features)&&pool.some(i=>Arena.maps[i].voidY!=null)?n+' maps in rotation. On maps marked ↓ VOID, a fall can cost you the round.':
+   pool.every(i=>Arena.maps[i].mini)?n+' mini maps in rotation. Tight streets and quick fights.'+
+     (pool.some(i=>Arena.maps[i].voidY!=null)?' On maps marked ↓ VOID, a fall can cost you the round.':''):
    'Moves to the next map each round and carries on through rematches.')
  renderChoices($('mapOrder'),n<2,n<2?null:mapOrderPref)
- $('mapsAll').disabled=n===Arena.maps.length
- $('mapsNone').disabled=!n
+ renderChoices($('mapFilter'),false,mapFilter)
+ // Select all and Deselect all work on the maps the filter shows.
+ const shown=shownMaps()
+ $('mapsAll').disabled=shown.every(i=>pool.includes(i))
+ $('mapsNone').disabled=!shown.some(i=>pool.includes(i))
  if(screen==='practice'||screen==='host'||editing)$('play').disabled=!n
  if(!mapsBuilt)return
  for(const card of $('mapGrid').children){
    const on=pool.includes(Number(card.value))
    card.setAttribute('aria-pressed',on)
    card.classList.toggle('off',!on)
+   card.hidden=!shown.includes(Number(card.value))
  }
 }
 function buildMaps(){
@@ -303,17 +317,22 @@ function buildMaps(){
  for(const i of Sim.mapOrder()){
    const card=document.createElement('button'),thumb=document.createElement('canvas')
    const name=document.createElement('span'),mark=document.createElement('span')
-   card.type='button';card.className=Arena.maps[i].features?'mapCard newMap':Arena.maps[i].encore?'mapCard encoreMap':'mapCard';card.value=i
+   card.type='button';card.className=(Arena.maps[i].features?'mapCard newMap':Arena.maps[i].encore?'mapCard encoreMap':'mapCard')+(Arena.maps[i].mini?' miniMap':'');card.value=i
    thumb.width=320;thumb.height=180;mapThumbs[i]=thumb
    name.className='mapLabel';name.textContent=Arena.maps[i].name
    const pair=Arena.maps[i].features
    if(pair)card.title='Map weapons · '+pair.map(k=>Models.names[k]).join(' + ')
    mark.className='mapMark';mark.setAttribute('aria-hidden','true')
    card.append(thumb,name,mark)
-   if(Arena.maps[i].voidY!=null){
-     const flag=document.createElement('span')
-     flag.className='voidFlag';flag.textContent='↓ VOID'
-     card.append(flag)
+   if(Arena.maps[i].tags.length){
+     const tags=document.createElement('span')
+     tags.className='mapTags'
+     for(const tag of Arena.maps[i].tags){
+       const chip=document.createElement('span')
+       chip.className='mapTag '+tag;chip.textContent=tagLabels[tag]||tag.toUpperCase()
+       tags.append(chip)
+     }
+     card.append(tags)
    }
    card.onclick=()=>{
      const pool=mapPool()
@@ -347,8 +366,14 @@ function tour(includeEarlier){
 }
 $('mapsNew').onclick=()=>tour(false)
 $('mapsRecent').onclick=()=>tour(true)
-$('mapsAll').onclick=()=>{setPool(Sim.mapOrder());SFX.play('click',null,.3)}
-$('mapsNone').onclick=()=>{setPool([]);SFX.play('click',null,.3)}
+$('mapsAll').onclick=()=>{setPool([...new Set([...mapPool(),...shownMaps()])]);SFX.play('click',null,.3)}
+$('mapsNone').onclick=()=>{const shown=shownMaps();setPool(mapPool().filter(i=>!shown.includes(i)));SFX.play('click',null,.3)}
+for(const button of $('mapFilter').children)button.onclick=()=>{
+ mapFilter=button.value;mapHover=null
+ renderMaps()
+ $('mapGrid').scrollTop=0
+ SFX.play('click',null,.3)
+}
 for(const button of $('mapOrder').children)button.onclick=()=>{setPool(mapPool(),button.value);SFX.play('click',null,.3)}
 applyPrefs()
 for(const id of fields)$(id).onchange=menuChanged

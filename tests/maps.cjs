@@ -18,7 +18,7 @@ test('map snapshots identify the first active collider under the crosshair',()=>
 })
 
 test('each arena has four unobstructed openings, accessible pads and a complete finite mesh',()=>{
-  assert.equal(Arena.maps.length,32)
+  assert.equal(Arena.maps.length,37)
   const layouts=new Set()
   for(const [map,world] of Arena.maps.entries()){
     const s=Sim.create(4,{map})
@@ -42,7 +42,7 @@ test('each arena has four unobstructed openings, accessible pads and a complete 
       assert.ok(Math.hypot(spawn.x-p.x,spawn.z-p.z)>7.8)
     }
   }
-  assert.equal(layouts.size,32)
+  assert.equal(layouts.size,37)
 })
 
 test('Afterburn launch pads carry fighters onto upper decks',()=>{
@@ -94,8 +94,9 @@ test('changing maps rebuilds static geometry and shadow depth once per switch',(
 test('large levels keep all spawn pairs out of sight and give each a clear opening run',()=>{
   for(const map of Arena.maps.slice(1).map((_,i)=>i+1)){
     const s=Sim.create(4,{map})
-    assert.ok(Arena.extent>=30)
-    if(map!==13)assert.ok(s.pickups.length>=18)
+    // Mini maps are small by design. They still hide every start.
+    if(!Arena.maps[map].mini)assert.ok(Arena.extent>=30)
+    if(map!==13&&!Arena.maps[map].mini)assert.ok(s.pickups.length>=18)
     for(let t=0;t<=48;t++){
       if(t%12===0)for(const a of s.players)for(const b of s.players){
         if(a.id>=b.id)continue
@@ -183,7 +184,7 @@ test('expedition landmarks animate without changing their collision shapes',()=>
 test('large arena previews have clearance, open space and a bounded static mesh',()=>{
   for(let i=9;i<Arena.maps.length;i++){
     const m=Arena.select(i),cam=m.preview,g=new Graphics.Mesh()
-    assert.ok(m.extent>=30&&m.lights.length<=12)
+    assert.ok((m.mini||m.extent>=30)&&m.lights.length<=12)
     Arena.build(g)
     assert.ok(g.packed().length<720000,m.name)
     for(const drift of [-.036,0,.036])for(let d=0;d<5;d+=.25){
@@ -191,8 +192,29 @@ test('large arena previews have clearance, open space and a bounded static mesh'
       assert.ok(m.boxes.every(b=>Math.abs(b.x-x)>b.w/2+.16||Math.abs(b.y-y)>b.h/2+.24||Math.abs(b.z-z)>b.d/2+.16),m.name)
     }
     const area=m.boxes.reduce((a,b)=>a+(b.kind!=='rim'&&b.y>0&&b.y-b.h*.5<1.8?b.w*b.d:0),0)
-    assert.ok(area<4*m.extent**2*.38,m.name)
+    if(!m.mini)assert.ok(area<4*m.extent**2*.38,m.name)
   }
+})
+
+test('five mini maps are small, stack storeys joined by ramps and doors, and two drop into the void',()=>{
+  const minis=Arena.maps.filter(m=>m.mini)
+  assert.equal(minis.length,5)
+  const big=Arena.maps.filter(m=>!m.mini&&m.extent>18)
+  for(const m of minis){
+    assert.ok(m.tags.includes('mini'),m.name)
+    assert.equal(m.tags.includes('void'),m.voidY!=null,m.name)
+    assert.ok(m.extent<=18,m.name)
+    assert.ok(m.plan.length>=2,m.name+' needs an upper storey')
+    const parts=new Set(m.boxes.map(b=>b.part))
+    for(const part of ['lintel','step'])assert.ok(parts.has(part),m.name+' has no '+part)
+    assert.ok(parts.has('roof')||parts.has('deck')||m.floors?.length,m.name+' has no upper floor')
+    assert.ok(m.boxes.filter(b=>b.part==='lintel').length>=12,m.name+' needs more doorways')
+    // Several times as many doorways per square metre as any large arena.
+    const doors=w=>w.boxes.filter(b=>b.part==='lintel').length/(4*w.extent**2)
+    assert.ok(big.every(w=>doors(m)>3*doors(w)),m.name)
+    assert.equal(Arena.maps.filter(w=>!w.mini&&w.tags?.includes('mini')).length,0)
+  }
+  assert.equal(minis.filter(m=>m.voidY!=null).length,2)
 })
 
 test('each new arena has a working local mechanic and a safe first weapon',()=>{

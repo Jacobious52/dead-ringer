@@ -4013,6 +4013,597 @@ const Arena = (() => {
   }
   for(let id=26;id<=31;id++)maps.push(festival(id))
 
+  // Each mini map has its own dressing. Floor marks sit flush, wall trim
+  // stays within a few centimetres of the wall and scenery stays outside.
+  const miniStyles={
+    // Old town: cobbles, striped awnings, washing lines and tiled roofs.
+    town:{
+      draw(g,{map,spec,S,N,at,cx,sides}){
+        const {wall,trim,dark,glow,floor}=spec.palette,B=g.box.bind(g),T=g.tri.bind(g)
+        for(let z=0;z<S;z++)for(let x=0;x<S;x++)if(at(0,x,z)==='.'&&at(1,x,z)===' ')
+          B(cx(x),.004,cx(z),.92,.01,.92,(x+z)%2?floor:'#8f857b',2)
+        for(const b of map.boxes){
+          if(b.part!=='lintel'||b.y-b.h/2>3)continue
+          const n=b.w>b.d,run=n?b.w:b.d
+          for(let i=0;i<run*3;i++){
+            const u=(i+.5)/3-run/2
+            for(const s of sides)B(b.x+(n?u:s*.75),2.62,b.z+(n?s*.75:u),n?.33:.7,.06,n?.7:.33,i%2?'#f4e9d0':'#b8323a',2,0,n?0:s*.35,n?s*.35:0)
+          }
+        }
+        for(let j=0;j<16;j++){
+          const a=j*Math.PI/8,r=30+5*Math.sin(j*2.1),x=r*Math.sin(a),z=r*Math.cos(a),h=7+4*Math.cos(j*1.7)
+          B(x,h/2,z,7,h,5,j%2?wall:'#a86a4c',1,a)
+          T([x+3.6*Math.cos(a),h,z-3.6*Math.sin(a)],[x,h+2.6,z],[x-3.6*Math.cos(a),h,z+3.6*Math.sin(a)],'#6e2f25',1)
+          B(x,h+.1,z,7.1,.2,5.1,trim,2,a)
+        }
+      },
+      animate(g,t,{map,spec}){
+        const {glow,trim}=spec.palette
+        for(const [k,l] of map.lights.entries()){
+          const a=Math.sin(t*1.4+k)*.25
+          g.bar([l.x,l.y+1,l.z],[l.x+Math.sin(a)*.7,l.y+.3,l.z],.03,.03,trim,2)
+          g.box(l.x+Math.sin(a)*.7,l.y+.15,l.z,.32,.42,.32,glow,4,a)
+        }
+      }
+    },
+    // Pump house: hazard edges, wall pipes, and stacks venting steam.
+    plant:{
+      draw(g,{map,spec,S,at,cx,sides}){
+        const {trim,dark,glow,floor}=spec.palette,B=g.box.bind(g),C=g.cyl.bind(g)
+        for(let z=0;z<S;z++)for(let x=0;x<S;x++){
+          if(at(0,x,z)!=='.')continue
+          for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]])if(at(0,x+u,z+v)==='#')
+            B(cx(x)+u*.42,.005,cx(z)+v*.42,u?.12:.9,.01,v?.12:.9,(x+z)%2?'#f2b632':dark,2)
+        }
+        for(const b of map.boxes)if(b.part==='wall'&&b.y+b.h/2>6){
+          const n=b.w>b.d
+          for(const s of sides)C(b.x+(n?0:s*(b.w/2+.12)),b.y+b.h/2-.6,b.z+(n?s*(b.d/2+.12):0),.12,.12,n?b.w:b.d,8,trim,2,n?0:Math.PI/2,n?Math.PI/2:0)
+        }
+        for(let j=0;j<10;j++){
+          const a=j*Math.PI/5+.3,r=31,x=r*Math.sin(a),z=r*Math.cos(a)
+          C(x,9,z,2,2.6,18,10,j%2?dark:'#55606a',2)
+          C(x,18.2,z,2.2,2.2,.5,10,glow,4)
+        }
+      },
+      animate(g,t){
+        for(let j=0;j<10;j++){
+          const a=j*Math.PI/5+.3,x=31*Math.sin(a),z=31*Math.cos(a)
+          for(let i=0;i<5;i++){
+            const f=(t*.3+i/5+j*.13)%1
+            g.box(x+f*2,19+f*7,z,1.2+f*2,1.2+f*2,1.2+f*2,'#d9dde0',0,f*3,j)
+          }
+        }
+      }
+    },
+    // Container yard: ribbed steel, lane paint and a travelling crane.
+    yard:{
+      draw(g,{map,spec,S,at,cx,sides}){
+        const {dark,glow}=spec.palette,B=g.box.bind(g)
+        const paint=['#2f6f8f','#b8452f','#d9a031','#3f7d4a','#6b4a8a']
+        for(const [i,b] of map.boxes.entries()){
+          if(b.part!=='wall')continue
+          const n=b.w>b.d,run=n?b.w:b.d,c=paint[i%paint.length]
+          B(b.x,b.y,b.z,b.w+.02,b.h-.02,b.d+.02,c,2)
+          for(let u=-run/2+.25;u<run/2;u+=.5)B(b.x+(n?u:0),b.y,b.z+(n?0:u),n?.09:b.w+.07,b.h-.1,n?b.d+.07:.09,dark,2)
+        }
+        for(let z=0;z<S;z++)for(let x=0;x<S;x++)if(at(0,x,z)==='.'&&(x*7+z*3)%5===0)
+          B(cx(x),.005,cx(z),.15,.01,.8,'#f2d14a',2)
+        for(const s of sides){
+          B(s*28,11,0,1.2,22,1.2,'#e0a020',2)
+          B(0,22,s*28,58,1.2,1.2,'#e0a020',2)
+        }
+      },
+      animate(g,t){
+        const x=24*Math.sin(t*.15)
+        g.box(x,21,0,3,1.5,58,'#c48a18',2)
+        g.bar([x,20,8*Math.sin(t*.2)],[x,13,8*Math.sin(t*.2)],.05,.05,'#222',2)
+        g.box(x,12.4,8*Math.sin(t*.2),2.4,1.2,6,'#2f6f8f',2)
+      }
+    },
+    // Sky garden: lawns, white stone, floating rocks and falling water.
+    garden:{
+      draw(g,{map,spec,S,at,cx}){
+        const {trim,dark,floor}=spec.palette,B=g.box.bind(g),C=g.cyl.bind(g)
+        for(const b of map.boxes)if(b.kind==='land'){
+          C(b.x,-2.5,b.z,Math.min(b.w,b.d)*.45,Math.min(b.w,b.d)*.12,4,7,'#7b6a58',1)
+        }
+        for(let z=0;z<S;z++)for(let x=0;x<S;x++)if(at(0,x,z)==='.'&&(x+2*z)%3===0)
+          B(cx(x),.005,cx(z),.6,.01,.6,trim,2,(x*z)%3*.4)
+        for(let j=0;j<14;j++){
+          const a=j*Math.PI/7,r=34+5*Math.sin(j*3),x=r*Math.sin(a),z=r*Math.cos(a),y=-6+5*Math.cos(j*2)
+          C(x,y-3,z,4,.6,6,7,'#7b6a58',1)
+          C(x,y+.3,z,4.2,4.2,.6,9,floor,1)
+          C(x,y+2,z,.3,.3,3,6,'#5a3f2a',3)
+          C(x,y+4.4,z,1.9,.4,2.6,8,j%2?'#3f8f4a':'#6fbf5a',1)
+        }
+      },
+      animate(g,t){
+        for(let j=0;j<14;j++){
+          const a=j*Math.PI/7,r=34+5*Math.sin(j*3),x=r*Math.sin(a)*.93,z=r*Math.cos(a)*.93,y=-6+5*Math.cos(j*2)
+          for(let i=0;i<6;i++){
+            const f=(t*.5+i/6)%1
+            g.box(x,y-f*12,z,.25,1.2,.25,'#bfefff',4,a)
+          }
+        }
+      }
+    },
+    // Orbital lab: panelled decks, light seams, stars and a turning ring.
+    station:{
+      draw(g,{map,spec,S,at,cx}){
+        const {glow,dark}=spec.palette,B=g.box.bind(g),C=g.cyl.bind(g)
+        for(let z=0;z<S;z++)for(let x=0;x<S;x++)if(at(0,x,z)==='.'&&x%3===0&&z%3===0)
+          B(cx(x)-.5,.005,cx(z),.04,.01,3,glow,4)
+        for(let j=0;j<90;j++){
+          const a=j*2.4,e=Math.sin(j*1.7)*.8,r=70
+          B(r*Math.cos(e)*Math.sin(a),r*Math.sin(e)+10,r*Math.cos(e)*Math.cos(a),.35,.35,.35,'#ffffff',4)
+        }
+        C(-40,-25,30,16,16,32,24,'#3a5a8a',1)
+      },
+      animate(g,t){
+        g.group([0,24,0],t*.08,.4,0,1,()=>{
+          for(let i=0;i<24;i++){
+            const a=i*Math.PI/12
+            g.box(30*Math.sin(a),0,30*Math.cos(a),8,1.2,2,i%3?'#8fa3b8':'#59e1ff',i%3?2:4,a)
+          }
+        })
+      }
+    }
+  }
+  // Mini arenas: small, busy maps with two or three storeys. Each storey is
+  // drawn as one quadrant of 1 m cells and turned four ways round the
+  // centre, so every start has the same streets. A quadrant's last column
+  // always copies its last row, so the quarters meet cleanly. Storeys are
+  // 3 m apart and an upper floor is a thin slab, open underneath. Legend:
+  //   #  wall               .  floor, or a drop on the void maps' ground
+  //   D  doorway            W  window, jump through
+  //   C  crawl hole under a lid at 1.45 m
+  //   1-8 ramp, 0.375 m a cell, up to the storey above
+  //   =  grate floor        G  glass floor, breakable
+  //   space above the ground storey is open air
+  const STOREY=3
+  const minis=[
+    {name:'Rat Run',extent:17,track:5,style:'town',
+      palette:{wall:'#b0705a',trim:'#efd7a8',dark:'#3a2a26',glow:'#ffb347',floor:'#7d746a',mat:1},
+      preview:[-15.5, 13, -15.5, 0.785, -0.62],
+      layers:[
+        [
+          '#################',
+          '#....#...........',
+          '#....#...........',
+          '#....#...........',
+          '#....#..87654321.',
+          '##D###.###DD###..',
+          '#......#......#..',
+          '#......D......#..',
+          '#......#......D..',
+          '#......#......#..',
+          '#......###DD###..',
+          '#................',
+          '#................',
+          '#...####.........',
+          '#...#..D.........',
+          '#...D..#.......##',
+          '#...####.......##'
+        ],
+        [
+          '                 ',
+          '                 ',
+          '                 ',
+          '                 ',
+          '                 ',
+          '       #D##D###  ',
+          '       #......#  ',
+          '       W......D  ',
+          '       #......#  ',
+          '       #......#  ',
+          '       ###...##  ',
+          '         ......  ',
+          '         ......  ',
+          '         ......  ',
+          '         ......  ',
+          '         ......  ',
+          '         ......  '
+        ]
+      ],
+      spawn:[2, 2, 's'],
+      pads:[['pistol', 2, 6, 0], ['rocket', 10, 7, 1], ['shotgun', 11, 11, 0], ['sword', 5, 14, 0], ['gravity', 12, 14, 1]],
+      lights:[[10, 7, 5.6, 8], [3, 9, 2.6, 7], [12, 12, 2.4, 7]]
+    },
+    {name:'Boiler Room',extent:15,track:3,style:'plant',
+      palette:{wall:'#4f5d63',trim:'#c9d36a',dark:'#151c22',glow:'#ff6a2b',floor:'#3b4146',mat:2},
+      preview:[-13.5, 13.8, -13.5, 0.785, -0.62],
+      layers:[
+        [
+          '###############',
+          '#....#.........',
+          '#....D.........',
+          '#....#.........',
+          '##D###########.',
+          '#11.....#....#.',
+          '#22.....D....#.',
+          '#33.....D....#.',
+          '#44.....#....#.',
+          '#55.....###W##.',
+          '#66............',
+          '#77.###...##...',
+          '#88.......##...',
+          '#..............',
+          '#..............'
+        ],
+        [
+          '               ',
+          '               ',
+          '               ',
+          '               ',
+          '            8= ',
+          '         ...7= ',
+          '         ...6= ',
+          '         ...5= ',
+          '         ...4= ',
+          '            3= ',
+          '            2= ',
+          '            1= ',
+          '   =========== ',
+          ' ============= ',
+          '               '
+        ],
+        [
+          '               ',
+          '          .... ',
+          '          .... ',
+          '          .... ',
+          '               ',
+          '               ',
+          '               ',
+          '               ',
+          '               ',
+          '               ',
+          '               ',
+          '               ',
+          '               ',
+          '               ',
+          '               '
+        ]
+      ],
+      spawn:[2, 2, 'e'],
+      pads:[['pistol', 7, 2, 0], ['gravity', 11, 2, 2], ['shotgun', 12, 7, 0], ['rocket', 4, 8, 0], ['sword', 8, 13, 1]],
+      lights:[[3, 8, 2.6, 8], [11, 7, 2.6, 7], [11, 2, 8, 8]]
+    },
+    {name:'Stack Yard',extent:16,track:19,style:'yard',
+      palette:{wall:'#2f6f8f',trim:'#f0b23c',dark:'#1a2430',glow:'#ffd23f',floor:'#8a8072',mat:2},
+      preview:[-14.5, 13, -14.5, 0.785, -0.66],
+      layers:[
+        [
+          '################',
+          '#............##.',
+          '#............##.',
+          '#............##.',
+          '#..#########.##.',
+          '#..D.......D....',
+          '#..#########....',
+          '#.....12345678..',
+          '#..##.########..',
+          '#..##.########..',
+          '#..##...........',
+          '#..##...........',
+          '#..##.###..##...',
+          '#.....D.D..##...',
+          '#.....###..##...',
+          '#...............'
+        ],
+        [
+          '                ',
+          '                ',
+          '                ',
+          '                ',
+          '   .........    ',
+          '   .........    ',
+          '   .........    ',
+          '    .         . ',
+          '   ............ ',
+          '   ............ ',
+          '   ..           ',
+          '   ..           ',
+          '   ......  ##   ',
+          '      ...  ##   ',
+          '      ...  ##   ',
+          '                '
+        ]
+      ],
+      spawn:[2, 2, 's'],
+      pads:[['pistol', 2, 5, 0], ['rocket', 7, 4, 1], ['shotgun', 9, 11, 0], ['gravity', 7, 13, 1], ['sword', 1, 13, 0]],
+      lights:[[7, 5, 5.6, 8], [2, 12, 2.6, 7], [13, 11, 2.6, 8]]
+    },
+    {name:'Sky Garden',extent:18,track:9,style:'garden',void:true,
+      palette:{wall:'#e8e2d4',trim:'#b9a47a',dark:'#4a4a3c',glow:'#9be27a',floor:'#6f9e57',mat:1},
+      preview:[-16, 13, -16, 0.785, -0.6],
+      layers:[
+        [
+          '                  ',
+          ' ........        .',
+          ' ........        .',
+          ' ............88...',
+          ' ..#####..#..77...',
+          ' ..#...#..#..66...',
+          ' ..W...D..D..55...',
+          ' ..#...#..#..44...',
+          ' ..##D##..#..33...',
+          '   .......#..22...',
+          '   ..........11...',
+          '   ........       ',
+          '   ###D###.       ',
+          '   ........       ',
+          '   ........       ',
+          '   ........    ...',
+          '   ........    ...',
+          '   ........GGGG..#'
+        ],
+        [
+          '         ........ ',
+          '        ......... ',
+          '        ......... ',
+          '        .         ',
+          '   ......         ',
+          '   ......         ',
+          '   ......         ',
+          '   .....          ',
+          '   .....          ',
+          '                  ',
+          '                  ',
+          '                  ',
+          '                  ',
+          '                  ',
+          '                  ',
+          '                  ',
+          '                  ',
+          '                  '
+        ]
+      ],
+      spawn:[3, 2, 'e'],
+      pads:[['pistol', 6, 2, 0], ['gravity', 12, 1, 1], ['shotgun', 12, 7, 0], ['rocket', 10, 15, 0], ['sword', 4, 11, 0]],
+      lights:[[5, 6, 2.4, 7], [12, 1, 5.6, 8], [8, 13, 2.6, 8]]
+    },
+    {name:'Orbit Lab',extent:17,track:16,style:'station',void:true,
+      palette:{wall:'#c9d2dc',trim:'#59e1ff',dark:'#1b2230',glow:'#59e1ff',floor:'#5d6878',mat:2},
+      preview:[-15.5, 13, -15.5, 0.785, -0.62],
+      layers:[
+        [
+          '#######       ## ',
+          '#.....#       #. ',
+          '#.....D.......#. ',
+          '#.....#.......#. ',
+          '#.....#.......D. ',
+          '#.....#11     #. ',
+          '##D####22     #. ',
+          '  ...  33     W. ',
+          '  ...  44     #. ',
+          '  ...  55     #. ',
+          '  ...  66     #. ',
+          '  ...  77  ####D#',
+          '  ...  88  #.....',
+          '  ...      #.....',
+          '####D##W####.....',
+          '#..........D.....',
+          '#..........D.....'
+        ],
+        [
+          '             ....',
+          '             ....',
+          '             ....',
+          '             ....',
+          '             ....',
+          '             ....',
+          '             ....',
+          '             ....',
+          '             ....',
+          '             ....',
+          '             ....',
+          '           ......',
+          '           ......',
+          '.................',
+          '..............GGG',
+          '...##.........GGG',
+          '...##.........GGG'
+        ]
+      ],
+      spawn:[2, 2, 'e'],
+      pads:[['pistol', 4, 2, 0], ['shotgun', 11, 3, 0], ['rocket', 5, 15, 0], ['sword', 13, 13, 0], ['gravity', 8, 14, 1]],
+      lights:[[3, 3, 2.4, 7], [6, 15, 2.4, 8], [13, 13, 2.6, 8]]
+    }
+  ]
+  function mini(id){
+    const spec=minis[id-32],N=spec.extent,S=2*N,L=spec.layers.length,hole=!!spec.void
+    const H=STOREY*L+1.2
+    const [px,py,pz,yaw,pitch]=spec.preview
+    const map={name:spec.name,extent:N,track:spec.track,mini:true,tags:hole?['mini','void']:['mini'],
+      ceiling:H+4,preview:{x:px,y:py,z:pz,yaw,pitch},draw,animate,
+      boxes:[],hazards:[],spawns:[],pickups:[],lights:[],cover:[]}
+    if(hole)map.voidY=-10
+    const K=kit(map,spec.palette)
+    // Lay each storey out four times, a quarter turn each time.
+    const turn=(i,j,r)=>{for(let k=0;k<r;k++)[i,j]=[S-1-j,i];return [i,j]}
+    const grids=spec.layers.map(rows=>{
+      const quad=Array.from({length:N},(_,j)=>Array.from({length:N},(_,i)=>rows[j]?.[i]??' '))
+      for(let j=0;j<N;j++)quad[j][N-1]=quad[N-1][j]
+      const grid=Array.from({length:S},()=>Array(S).fill(' '))
+      for(let j=0;j<N;j++)for(let i=0;i<N;i++)for(let r=0;r<4;r++){
+        const [x,z]=turn(i,j,r)
+        grid[z][x]=quad[j][i]
+      }
+      return grid
+    })
+    map.plan=grids.map(g=>g.map(r=>r.join('')))
+    const at=(k,x,z)=>x<0||z<0||x>=S||z>=S?(k?' ':'#'):grids[k]?.[z][x]??' '
+    const cx=x=>x-N+.5
+    const ramp=c=>c>='1'&&c<='8'
+    const level=(k,c)=>k*STOREY+(ramp(c)?(c.charCodeAt(0)-48)*.375:0)
+    const solid=c=>'#DWC'.includes(c)
+    const wallish=c=>'#DW'.includes(c)
+    // A storey's walls stop under the floor above, or rise to full height
+    // when nothing is built over them.
+    // A wall stacked on a wall runs straight up with no slab between.
+    const stacked=(k,x,z)=>k>0&&at(k,x,z)==='#'&&at(k-1,x,z)==='#'
+    const cap=(k,x,z)=>k+1<L&&at(k+1,x,z)!==' '?stacked(k+1,x,z)?(k+1)*STOREY:(k+1)*STOREY-.2:H
+    // A grate over a wall below is laid as a plain slab: there is nothing
+    // under it to see through to.
+    const grate=(k,x,z)=>at(k,x,z)==='='&&!(k&&solid(at(k-1,x,z)))
+    function rects(key){
+      const seen=new Set(),out=[]
+      for(let z=0;z<S;z++)for(let x=0;x<S;x++){
+        const k=key(x,z)
+        if(k==null||seen.has(x+z*S))continue
+        let x1=x
+        while(x1+1<S&&!seen.has(x1+1+z*S)&&key(x1+1,z)===k)x1++
+        let z1=z
+        grow:while(z1+1<S){
+          for(let u=x;u<=x1;u++)if(seen.has(u+(z1+1)*S)||key(u,z1+1)!==k)break grow
+          z1++
+        }
+        for(let v=z;v<=z1;v++)for(let u=x;u<=x1;u++)seen.add(u+v*S)
+        out.push({k,x:(x+x1+1)/2-N,z:(z+z1+1)/2-N,w:x1-x+1,d:z1-z+1})
+      }
+      return out
+    }
+    for(let k=0;k<L;k++){
+      const base=k*STOREY,c=(x,z)=>at(k,x,z),across=(x,z)=>wallish(c(x-1,z))||wallish(c(x+1,z))?'n':'e'
+      // The ground, then a thin slab under everything on the upper storeys.
+      if(!k){
+        if(hole){for(const r of rects((x,z)=>c(x,z)===' '||c(x,z)==='G'?null:'land'))
+          map.boxes.push({kind:'land',x:r.x,z:r.z,w:r.w,d:r.d,h:1,y:-.5})}
+        else map.boxes.push({kind:'land',x:0,z:0,w:S,d:S,h:1,y:-.5})
+      }else for(const r of rects((x,z)=>{const v=c(x,z);return v===' '||ramp(v)||grate(k,x,z)||v==='G'||stacked(k,x,z)?null:'slab'}))
+        K.put('roof',r.x,r.z,r.w,r.d,base-.2,.2)
+      const top=(x,z)=>cap(k,x,z)
+      for(const r of rects((x,z)=>c(x,z)==='#'?'#'+top(x,z):null))K.put('wall',r.x,r.z,r.w,r.d,base,+r.k.slice(1)-base,{side:r.w>r.d?'n':'e'})
+      for(const r of rects((x,z)=>c(x,z)==='D'?across(x,z)+top(x,z):null)){
+        const h=+r.k.slice(1)
+        K.put('lintel',r.x,r.z,r.w,r.d,base+doorway,h-base-doorway,{side:r.k[0]})
+      }
+      for(const r of rects((x,z)=>c(x,z)==='W'?across(x,z)+top(x,z):null)){
+        const h=+r.k.slice(1)
+        K.put('sill',r.x,r.z,r.w,r.d,base,pane.sill,{side:r.k[0]})
+        K.put('lintel',r.x,r.z,r.w,r.d,base+2.6,h-base-2.6,{side:r.k[0]})
+      }
+      for(const r of rects((x,z)=>c(x,z)==='C'?'C'+top(x,z):null)){
+        const h=+r.k.slice(1)
+        K.put('lid',r.x,r.z,r.w,r.d,base+duck,.3,{axis:r.w>r.d?'x':'z'})
+        K.put('wall',r.x,r.z,r.w,r.d,base+duck+.3,h-base-duck-.3,{side:r.w>r.d?'n':'e'})
+      }
+      for(const r of rects((x,z)=>ramp(c(x,z))?c(x,z):null))
+        K.put('step',r.x,r.z,r.w,r.d,k?base-.2:0,level(k,r.k)-(k?base-.2:0))
+      for(const r of rects((x,z)=>grate(k,x,z)?'=':null))K.put('deck',r.x,r.z,r.w,r.d,base-.15,.15,{sieve:true})
+      for(const r of rects((x,z)=>c(x,z)==='G'?'G':null))K.glass(r.x,r.z,r.w,r.d,base)
+    }
+    // Everything else is authored once per quadrant and turned with it.
+    const place=(i,j,r,k=0)=>{const [x,z]=turn(i,j,r);return {x:cx(x),z:cx(z),y:level(k,at(k,x,z)),cell:[x,z]}}
+    const heading={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}
+    for(let r=0;r<4;r++){
+      const s=place(spec.spawn[0],spec.spawn[1],r)
+      let [u,v]=heading[spec.spawn[2]]
+      for(let k=0;k<r;k++)[u,v]=[-v,u]
+      map.spawns.push({x:s.x,y:s.y,z:s.z,yaw:Math.atan2(u,v)})
+      for(const [type,i,j,k] of spec.pads){const p=place(i,j,r,k);map.pickups.push({type,x:p.x,y:p.y,z:p.z})}
+      for(const [i,j,y,rad] of spec.lights){const p=place(i,j,r);map.lights.push({x:p.x,y,z:p.z,r:rad})}
+    }
+    // Cover is found, not placed by hand: doors fill ground floor doorways,
+    // and crates, barrels and boxes go wherever they can stand flush to a
+    // wall without leaving a slot beside one, well away from the starts and
+    // pads. Each pick is checked in all four quarters at once.
+    const size={crate:[1.45,1.42],barrel:[1,1.33],box:[.95,.9],stack:[1.5,2.5]}
+    const solids=map.boxes.filter(b=>b.y+b.h/2>.05&&b.y-b.h/2<2.5&&!b.r),chosen=[]
+    function fits(p){
+      for(const b of map.boxes)if(Math.abs(p.x-b.x)<(p.w+b.w)/2-.001&&Math.abs(p.z-b.z)<(p.d+b.d)/2-.001&&
+        b.y+b.h/2>.001&&b.y-b.h/2<p.h)return false
+      for(const b of solids.concat(chosen)){
+        const gx=Math.abs(p.x-b.x)-(p.w+b.w)/2,gz=Math.abs(p.z-b.z)-(p.d+b.d)/2
+        // A gap beside a face that overlaps is a slot. Corners are fine.
+        if(gz<-1e-6&&gx>=.08&&gx<2.2||gx<-1e-6&&gz>=.08&&gz<2.2)return false
+      }
+      if(map.spawns.some(s=>Math.hypot(s.x-p.x,s.z-p.z)<7.2))return false
+      if([...map.spawns,...map.pickups].some(a=>Math.abs(a.x-p.x)<p.w/2+.6&&Math.abs(a.z-p.z)<p.d/2+.6))return false
+      if(hole)for(const a of [-1,1])for(const c of [-1,1])
+        if(!map.boxes.some(b=>b.y<0&&Math.abs(p.x+a*p.w/2-b.x)<=b.w/2&&Math.abs(p.z+c*p.d/2-b.z)<=b.d/2))return false
+      return true
+    }
+    const keep=set=>{
+      const before=chosen.length
+      for(const p of set){if(!fits(p)){chosen.length=before;return false}chosen.push(p)}
+      return true
+    }
+    // A door may close any ground doorway, as long as the ground floor
+    // stays connected round it.
+    const g0=(x,z)=>at(0,x,z),open=c=>!'#WC '.includes(c)
+    function reachable(shut){
+      const start=[Math.floor(map.spawns[0].x+N),Math.floor(map.spawns[0].z+N)],seen=new Set([start[0]+start[1]*S]),todo=[start]
+      while(todo.length){
+        const [x,z]=todo.pop()
+        for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]]){
+          const a=x+u,b=z+v,k=a+b*S
+          if(a<0||b<0||a>=S||b>=S||seen.has(k)||!open(g0(a,b))||shut.has(k))continue
+          seen.add(k);todo.push([a,b])
+        }
+      }
+      return seen.size
+    }
+    const everywhere=reachable(new Set()),shut=new Set(),across0=(x,z)=>wallish(g0(x-1,z))||wallish(g0(x+1,z))?'n':'e'
+    let doors=0
+    for(let j=0;j<N-1&&doors<(spec.doors??2);j++)for(let i=0;i<N-1&&doors<(spec.doors??2);i++){
+      if(g0(i,j)!=='D'||g0(i-1,j)==='D'||g0(i,j-1)==='D')continue
+      const set=[0,1,2,3].map(r=>{
+        const [x,z]=turn(i,j,r),along=across0(x,z)==='n'
+        let lo=0,hi=0
+        while(g0(x+(along?lo-1:0),z+(along?0:lo-1))==='D')lo--
+        while(g0(x+(along?hi+1:0),z+(along?0:hi+1))==='D')hi++
+        const span=hi-lo+1,cells=[]
+        for(let k=lo;k<=hi;k++)cells.push(x+(along?k:0)+(z+(along?0:k))*S)
+        return {kind:'door',x:cx(x)+(along?(lo+hi)/2:0),z:cx(z)+(along?0:(lo+hi)/2),w:along?span:.22,d:along?.22:span,h:2.48,side:along?0:1,span,cells}
+      })
+      const jamb=p=>[-1,1].every(e=>map.boxes.some(b=>b.y+b.h/2>=2.3&&b.y-b.h/2<=.3&&
+        Math.abs(p.x+(p.side?0:e*(p.span/2+.2))-b.x)<=b.w/2&&Math.abs(p.z+(p.side?e*(p.span/2+.2):0)-b.z)<=b.d/2))
+      if(set.some(p=>p.span>3||!jamb(p)))continue
+      const trial=new Set([...shut,...set.flatMap(p=>p.cells)])
+      if(reachable(trial)<everywhere-trial.size)continue
+      if(keep(set)){for(const k of trial)shut.add(k);doors++}
+    }
+    const kinds=['crate','barrel','stack','box'],block=c=>c!=='.'&&c!=='D'&&c!==' '
+    const fit=(c,w,lo,hi)=>block(lo)?c-.5+w/2:block(hi)?c+.5-w/2:c
+    let n=0
+    for(let k=0;k<N*N&&n<(spec.crates??3);k++){
+      // Walk the quadrant in a fixed scattered order.
+      const cell=(k*97+31)%(N*N),i=cell%N,j=Math.floor(cell/N)
+      if(g0(i,j)!=='.')continue
+      // Prefer the next kind in turn, but take any that fits here.
+      for(let t=0;t<kinds.length;t++){
+        const kind=kinds[(n+t)%kinds.length],[w,h]=size[kind]
+        if(keep([0,1,2,3].map(r=>{
+          const [x,z]=turn(i,j,r)
+          return {kind,x:fit(cx(x),w,g0(x-1,z),g0(x+1,z)),z:fit(cx(z),w,g0(x,z-1),g0(x,z+1)),w,d:w,h,side:0}
+        }))){n++;break}
+      }
+    }
+    map.cover=chosen.map(p=>p.kind==='door'?['door',p.x,p.z,p.side,p.span]:[p.kind,p.x,p.z,0])
+    map.traverse=travel(map)
+    const style=miniStyles[spec.style]
+    return map
+
+    function draw(g){
+      const pal=spec.palette,B=g.box.bind(g)
+      for(const {x,y,z,w,h,d,kind} of map.boxes){
+        if(kind!=='land')continue
+        B(x,y,z,w,h,d,pal.floor,pal.ground??2)
+        if(hole)for(const s of sides){
+          B(x+s*(w/2-.06),-.09,z,.13,.22,d,pal.glow,4)
+          B(x,-.09,z+s*(d/2-.06),w,.22,.13,pal.glow,4)
+        }
+      }
+      style.draw(g,{map,spec,S,N,H,at,cx,sides,hole})
+    }
+    function animate(g,t){style.animate(g,t,{map,spec,S,N,H,at,cx,sides,hole})}
+  }
+  for(let id=32;id<32+minis.length;id++)maps.push(mini(id))
+  // Tags show on the map cards and drive the grid filter.
+  for(const map of maps)map.tags=[...new Set([...map.tags||[],...map.features?['new']:[],...map.voidY!=null?['void']:[]])]
+
   // Collision templates are immutable. Only the remaining hit points travel on the wire.
   // [kind, x, z, quarter turn, width]. Doors and panes are cut to the doorway
   // they close. Crates, boxes, stacks and barrels sit flush to a wall or well clear.
@@ -4059,7 +4650,7 @@ const Arena = (() => {
     barrel:[1,1.33,1,22,'metal'],crate:[1.45,1.42,1.45,65,'wood'],
     box:[.95,.9,.95,30,'wood'],stack:[1.5,2.5,1.5,120,'wood']};
   for(const [i,map] of maps.entries()){
-    map.props=sites[i].map(([kind,x,z,side,span],slot)=>{
+    map.props=(sites[i]||map.cover).map(([kind,x,z,side,span],slot)=>{
       const [width,h,d,hp,material]=profile[kind],w=span||width;
       return {kind,x,y:h/2,z,w:side?d:w,h,d:side?w:d,side,span:w,hp,slot,material};
     });

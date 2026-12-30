@@ -466,6 +466,11 @@ const Graphics=(()=>{
      if(theme==29){light*=vec3(1.08,1.,.86);lamp=vec3(.98,.65,.3);}
      if(theme==30){light*=vec3(1.03,.89,.73);lamp=vec3(1.,.65,.14);}
      if(theme==31){light*=vec3(.79,.87,1.18);lamp=vec3(.31,1.,1.);}
+     if(theme==32){light*=vec3(1.08,.93,.84);lamp=vec3(1.,.55,.18);}
+     if(theme==33){light*=vec3(.9,.95,1.03);lamp=vec3(1.,.36,.12);}
+     if(theme==34){light*=vec3(1.05,1.02,.92);lamp=vec3(1.,.8,.2);}
+     if(theme==35){light*=vec3(.95,1.06,.92);lamp=vec3(.7,1.,.5);}
+     if(theme==36){light*=vec3(.86,.94,1.12);lamp=vec3(.4,.8,1.);}
      if(theme==4){light*=vec3(.86,.98,1.13);lamp=vec3(.19,.72,1.);}
      if(theme==5){light*=vec3(.98,.79,1.15);lamp=vec3(1.,.09,.47);}
      if(theme==6){

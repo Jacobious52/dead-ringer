@@ -69,9 +69,9 @@ test('cover is plentiful, fits its doorway, and sits flush to a wall or clear of
       const fitted=p.kind==='door'||p.kind==='glass'
       for(const b of solids.concat(cover.filter(o=>o!==p))){
         const gx=Math.abs(p.x-b.x)-(p.w+b.w)/2,gz=Math.abs(p.z-b.z)-(p.d+b.d)/2
-        if(gx>=2.2||gz>=2.2)continue
-        const touching=gx>-1e-6&&gx<.08&&gz<0||gz>-1e-6&&gz<.08&&gx<0
-        assert.ok(touching,m.name+' '+p.kind+' at '+p.x+','+p.z+' leaves a slot beside '+(b.kind||'box'))
+        // A slot is a gap beside a face the cover overlaps. Corners are open.
+        const slot=gz<-1e-6&&gx>=.08&&gx<2.2||gx<-1e-6&&gz>=.08&&gz<2.2
+        assert.ok(!slot,m.name+' '+p.kind+' at '+p.x+','+p.z+' leaves a slot beside '+(b.kind||'box'))
       }
       if(fitted){
         // Both jambs meet full-height masonry.

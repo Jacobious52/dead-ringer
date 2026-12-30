@@ -609,7 +609,12 @@ const Wild=(()=>{
    ['#ee7098','#51183e','#ffd049','#fff2da'], // Petal Shrine
    ['#ffb629','#8b3726','#87ffce','#fff8d2'], // Sunny Side Up
    ['#bc6a38','#26323f','#ffcf32','#ffe39e'], // Gold Rush
-   ['#7164ed','#191c46','#71fbff','#ffc753']  // Thunderhead
+   ['#7164ed','#191c46','#71fbff','#ffc753'], // Thunderhead
+   ['#c0603f','#3a2a26','#ffb347','#f6dfb0'], // Rat Run
+   ['#8f9aa3','#2b2622','#ff7a2e','#ffe2b8'], // Boiler Room
+   ['#2f8fc4','#3b2a1d','#ffd23a','#e9f2ff'], // Stack Yard
+   ['#6fbf5a','#1f3a33','#ffe86b','#f4ffe0'], // Sky Garden
+   ['#d9e3f0','#1a2142','#5ee8ff','#ff8fb8']  // Orbit Lab
  ].map(([hide,shell,hot,bone])=>{
    const dim=c=>c.replace(/[0-9a-f]{2}/g,x=>Math.round(parseInt(x,16)*.65).toString(16).padStart(2,'0'))
    return {hide,shell,hot,bone,shade:dim(hide),fallen:{hide:dim(hide),shell:dim(shell),hot:dim(shell),bone:dim(bone)}}

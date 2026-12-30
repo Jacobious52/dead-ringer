@@ -47,13 +47,23 @@ Use **Practice → Maps → New maps → Done** for the latest six arenas. Selec
 - **Knife Edge** — Shoot the glass out of the high crossing to drop a rival into the chasm. Two suspension bridges stay open below. Watch for amber gusts before the crosswind hits. Hold **C** to crouch through it.
 - **Spin Cycle** — An orbital laundromat with linked portals and a reversing drum. The centre ring flashes amber before it spins. Jump clear or wear socks to stay in control.
 
+### Mini maps
+
+Five small, busy arenas for fast rounds, each with its own look. Every map has two or three real storeys: upper floors are thin slabs over open ground, reached by long ramps, so you can fight above and below. Each is built as one quarter turned four ways, so every start is the same. Cards carry a **MINI** tag. Select **Show → Mini** in the map grid, then **Select all** to play only these.
+
+- **Rat Run**: an old town of cobbled streets and arcades under upper rooms. A ramp climbs to the terraces and a clock tower blocks the square.
+- **Boiler Room**: pump halls with a grate walkway at the second level and a gantry on the third, under steaming chimney stacks.
+- **Stack Yard**: shipping containers one and two high. Walk through the open-ended ones, or take the ramps onto the roofs and cross the bridges.
+- **Sky Garden** (↓ VOID): a floating lawn round one big central hole. Glass bridges lead to the obelisk, and a terrace hangs over the edge.
+- **Orbit Lab** (↓ VOID): station modules over open space, joined by bare catwalks and pressurised tubes. Ramps climb onto a plus of walkable roofs with a glass skylight over the core.
+
 Maps marked **↓ VOID** have no floor between platforms or beyond the edge. A fall counts as an elimination. The last rival to hit you within three seconds earns the kill. Solo practice respawns you automatically. A Magic Plug can save you once.
 
 Shoot through glass, break crates and doors to open routes, or detonate barrels to hit nearby opponents. Every map carries nine to sixteen pieces of cover: doors and glass panes fitted to real doorways, plus crates, small boxes, tall crate stacks and barrels set against the walls. A door never seals an area, so there is always another way round. Cover resets each round.
 
 Look for buildings with doors, windows you can jump through and half-lowered shutters to crawl under, plus pipes, crawl ducts and low girders. Hold **C** while moving to crouch-walk under them. Grate catwalks carry you, but sight, shots and blasts pass straight through, so you can fight across levels. Glass floors carry you too and stop shots, but enough fire shatters them and drops whoever is standing on them. Every roof, catwalk and glass floor has stairs. A vault, ledge climb or wall run is a shortcut, never the only way up.
 
-Select **Maps** at the top of the Practice, Host or lobby Settings screen to open the map grid on the right. Each card shows the arena and its name. Click a card to turn that map on or off, or use **Select all** and **Clear**. With one map on, every round is played there. With two or more on, the match moves one map per round. **Shuffle** visits each chosen map once in random order before reshuffling. **In order** follows the grid order. Rotations continue through rematches in the same room or local session. A new room, or a settings change in the lobby, starts a new rotation.
+Select **Maps** at the top of the Practice, Host or lobby Settings screen to open the map grid on the right. Each card shows the arena, its name and its tags: **MINI**, **↓ VOID** or **NEW**. Use **Show** to list only the maps with one tag. Click a card to turn that map on or off, or use **Select all** and **Clear**, which apply to the maps shown. With one map on, every round is played there. With two or more on, the match moves one map per round. **Shuffle** visits each chosen map once in random order before reshuffling. **In order** follows the grid order. Rotations continue through rematches in the same room or local session. A new room, or a settings change in the lobby, starts a new rotation.
 
 For the widest variety, choose **Arsenal → All weapons · Shuffle**. The host deals 50 regular weapons without replacement and avoids repeating a weapon from the previous round. The deck continues across rematches, even on one map. Each player’s opening weapon also takes their last five starts into account. Abracadabra stays on its designated high pads.
 
@@ -257,7 +267,7 @@ Your second pickup stores the previous weapon as backup. With both slots occupie
 
 ## Soundtrack
 
-The twelve additional arenas reuse existing cues. Tilt City plays Neon Canopy, Pressure Dome plays High Water, Petal Shrine plays Witchfire, Sunny Side Up plays Sugar Rush, Gold Rush plays Solar Seal and Thunderhead plays Phase Shift. Etcher’s Staircase plays Phase Shift, Sugar Badlands plays Dry Gulch, Powder Keg plays Thin Ice, Bird’s Nest plays Bog Runner, Knife Edge plays Updraft and Spin Cycle plays Escape Velocity.
+The twelve additional arenas reuse existing cues. Tilt City plays Neon Canopy, Pressure Dome plays High Water, Petal Shrine plays Witchfire, Sunny Side Up plays Sugar Rush, Gold Rush plays Solar Seal and Thunderhead plays Phase Shift. Etcher’s Staircase plays Phase Shift, Sugar Badlands plays Dry Gulch, Powder Keg plays Thin Ice, Bird’s Nest plays Bog Runner, Knife Edge plays Updraft and Spin Cycle plays Escape Velocity. The mini maps do the same. Rat Run plays Neon Canopy, Boiler Room plays Pressure Vessel, Stack Yard plays Hot Type, Sky Garden plays Updraft and Orbit Lab plays Ringside.
 
 The main menu theme starts after a click or keypress. Press **P** during play to adjust Music and Master volume. Set Music to zero to keep effects only. During a match the cue follows the arena and dips at round end. The firing range stays quiet. The menu theme was generated with Sound. The 20 arena tracks were created with Suno for this personal, noncommercial playtest. Some tracks were generated on the free plan. Replace or clear them before commercial use. See [Suno’s licensing guidance](https://help.suno.com/en/articles/2425729).
 
