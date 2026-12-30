@@ -1,11 +1,9 @@
 const {createLobby,createServer,handler}=require('../server.cjs');
 const {duplexPair}=require('node:stream');
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {once}=require('node:events');
 const assert=require('node:assert/strict');
 const test=require('node:test');
-const src=['arena','sim','online'].map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n');
+const {load}=require('./support/load.cjs');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 let WebSocket;
 try{WebSocket=require('ws');}catch{}
@@ -32,7 +30,7 @@ function harness(t,deflate=false){
       peers.push(this);
     }
   }
-  const Online=new Function('location','WebSocket','EventSource','fetch',src+'\nreturn Online')(site,BrowserSocket,assert.fail,assert.fail);
+  const {Online}=load(['arena','sim','online'],{globals:{location:site,WebSocket:BrowserSocket,EventSource:assert.fail,fetch:assert.fail}});
   async function add(name,options={}){
     const client={events:[]};
     client.net=Online.connect((state,events,id,humans)=>{
@@ -159,8 +157,7 @@ test('a refused socket upgrade falls back once with cookie-free HTTP input',asyn
     close(){}
   }
   const post=async(url,opts)=>{request={url,opts};return {ok:true};};
-  const {Online,Sim}=new Function('location','WebSocket','EventSource','fetch',src+'\nreturn {Online,Sim}')(
-    {protocol:'https:',host:'example.org'},Blocked,Source,post);
+  const {Online,Sim}=load(['arena','sim','online'],{globals:{location:{protocol:'https:',host:'example.org'},WebSocket:Blocked,EventSource:Source,fetch:post}});
   const client=Online.connect(()=>{},assert.fail,'X');
   t.after(()=>client.close());
   await flush();

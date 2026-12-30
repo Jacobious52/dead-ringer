@@ -1,5 +1,6 @@
-const fs=require('node:fs'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict')
-const {Sim,Arena}=new Function(['arena','sim'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n;')+';return {Sim,Arena}')()
+const test=require('node:test'),assert=require('node:assert/strict')
+const {load}=require('./support/load.cjs')
+const {Sim,Arena}=load(['arena','sim'])
 const top=b=>b.y+b.h/2,bottom=b=>b.y-b.h/2
 
 test('a round column stops a fighter at its curved face and lets a glancing run slide past',()=>{

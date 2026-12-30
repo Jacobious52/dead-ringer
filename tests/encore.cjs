@@ -1,8 +1,7 @@
 'use strict'
-const fs=require('node:fs'),path=require('node:path')
 const test=require('node:test'),assert=require('node:assert/strict')
-const code=['arena','sim','bots','render','looks','models','kit'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;')
-const {Arena,Sim,Bots,Graphics,Models,Kit}=new Function(code+';return {Arena,Sim,Bots,Graphics,Models,Kit}')()
+const {load}=require('./support/load.cjs')
+const {Arena,Sim,Bots,Graphics,Models,Kit}=load(['arena','sim','bots','render','looks','models','kit'])
 const fresh=Arena.maps.flatMap((m,i)=>m.encore?[i]:[])
 const pits=fresh.filter(i=>Arena.maps[i].voidY!=null)
 const guns=['bass','whip','rapier','guitar','rings','camera']

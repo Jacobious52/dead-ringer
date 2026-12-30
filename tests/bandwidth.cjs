@@ -1,13 +1,15 @@
 // Snapshot size, congestion and page delivery. These keep slow links playable:
 // small frames, no queue of stale snapshots, and a compressed cacheable page.
 const {createRoom,handler,ownerOnly,peerView}=require('../server.cjs');
-const {readFileSync,existsSync}=require('node:fs');
+const {readFileSync,writeFileSync,mkdtempSync,rmSync}=require('node:fs');
+const {tmpdir}=require('node:os');
 const {join}=require('node:path');
 const {gunzipSync}=require('node:zlib');
 const {performance}=require('node:perf_hooks');
 const {EventEmitter}=require('node:events');
 const assert=require('node:assert/strict');
 const test=require('node:test');
+const {read}=require('./support/load.cjs');
 function socket(){
   const s=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,frames:[],send(json){s.frames.push(JSON.parse(json));}});
   return s;
@@ -30,8 +32,8 @@ test('owners get their physics state, peers get a rounded visual subset',()=>{
 test('client code never reads a key that peers no longer receive',()=>{
   // Only the owner runs prediction, which lives in sim.js. Drawing, audio,
   // HUD and interpolation must not depend on dropped bookkeeping.
-  const client=['game','render','models','ragdoll','looks','audio','wild','online','kit','codex','horde-art','horde-view']
-    .map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n');
+  const client=['game','render','models','ragdoll','looks','audio','wild','online','kit','codex','horde-art','horde-view','curtain']
+    .map(read).join('\n');
   for(const k of ownerOnly)assert.ok(!new RegExp('\\b'+k+'\\b').test(client),k+' is read by client code');
 });
 test('a congested link skips stale snapshots, keeps events and is dropped after 8 s',t=>{
@@ -59,14 +61,17 @@ test('a congested link skips stale snapshots, keeps events and is dropped after 
   now+=1500;for(let i=0;i<3;i++)room.advance();
   assert.equal(closed,true);
 });
-test('the page is gzipped once, revalidated and served 304 when unchanged',{skip:!existsSync(join(__dirname,'..','outputs','DeadRinger.html'))},()=>{
-  const service=handler({humans:0,size:0});
+test('the page is gzipped once, revalidated and served 304 when unchanged',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'dr-page-')),file=join(dir,'page.html');
+  t.after(()=>rmSync(dir,{recursive:true}));
+  writeFileSync(file,'<!doctype html>'+'<p>Dead Ringer</p>'.repeat(500));
+  const service=handler({humans:0,size:0},{file});
   function get(headers){
     const res={body:null,writeHead(status,h){this.status=status;this.headers=h;return this;},end(b){this.body=b;}};
     service({url:'/',method:'GET',headers:{host:'localhost:8080',...headers}},res);
     return res;
   }
-  const raw=readFileSync(join(__dirname,'..','outputs','DeadRinger.html'));
+  const raw=readFileSync(file);
   const zipped=get({'accept-encoding':'gzip, deflate, br'});
   assert.equal(zipped.status,200);
   assert.equal(zipped.headers['Content-Encoding'],'gzip');

@@ -1,7 +1,7 @@
 const {poseBuffer}=require('../server.cjs')
-const {readFileSync}=require('node:fs'),{join}=require('node:path')
 const assert=require('node:assert/strict'),test=require('node:test')
-const {Sim}=new Function(['arena','sim'].map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n')+'\nreturn {Sim}')()
+const {load}=require('./support/load.cjs')
+const {Sim}=load(['arena','sim'])
 function duel(x=0,z=-10,targetZ=-4){
   const s=Sim.create(2),[p,q]=s.players,history=poseBuffer()
   Object.assign(p,{x,z,yaw:0,weapon:'pistol',ammo:18})

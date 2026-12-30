@@ -2,7 +2,7 @@
 // Dead Ringer playtest server. Authoritative four-seat versus and co-op rooms.
 // Start: node server.cjs  |  open http://127.0.0.1:8080/?online
 const http = require('node:http');
-const {readFileSync,statSync} = require('node:fs');
+const {readFile,readFileSync,statSync} = require('node:fs');
 const {gzipSync} = require('node:zlib');
 const {join} = require('node:path');
 const {randomBytes,createHash} = require('node:crypto');
@@ -49,8 +49,7 @@ function poseBuffer(){
 function streamHeader(res){
   res.writeHead?.(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});
 }
-function emitPacket(res,packet){
-  const json=JSON.stringify(packet);
+function emitPacket(res,json){
   if(res.writeHead)res.write('data: '+json+'\n\n');
   else res.send(json);
 }
@@ -87,9 +86,14 @@ function encodeSnapshot(c,shared,head){
   return head.slice(0,-1)+',"state":{"players":['+players+'],'+shared.rest.slice(1)+'}';
 }
 function rejectSeat(res,error){
-  emitPacket(res,{error});
+  emitPacket(res,JSON.stringify({error}));
   if(res.writeHead)res.end();
   else res.close();
+}
+// Refuse a seat before any stream has started.
+function refuse(res,error){
+  streamHeader(res);
+  rejectSeat(res,error);
 }
 function createRoom(onEmpty=()=>{},settings={}){
   const clients=new Map(),poses=poseBuffer();
@@ -151,8 +155,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     encoded??=shared();
     const head=JSON.stringify({id:c.id,token:c.token,humans:[...clients.keys()],epoch,tick,events:c.events,ack:c.ack,held:Math.max(0,tick-c.last-1)});
     const json=encodeSnapshot(c,encoded,head);
-    if(c.res.writeHead)c.res.write('data: '+json+'\n\n');
-    else c.res.send(json);
+    emitPacket(c.res,json);
     c.events=[];
   }
   function broadcast(){
@@ -174,25 +177,25 @@ function createRoom(onEmpty=()=>{},settings={}){
       returns++;
       if(require.main===module)console.info('Client rejoined',state.phase,options.reason||'unknown','round',state.round);
     }
-    const c={id:slot.id,name:options.name,look:options.look,token:randomBytes(24).toString('hex'),res,events:[],stalls:0,ready:false,ack:-1,seq:-1,last:tick,input:empty(slot),press:{}};
+    const c={id:slot.id,name:options.name,look:options.look,token:randomBytes(24).toString('hex'),res,events:[],ready:false,ack:-1,seq:-1,last:tick,input:empty(slot),press:{}};
     const wasWaiting=state.waitingForPlayers;
     clients.set(c.id,c);
     if(noBots){
       const saved=departed.get(slot.id);
       const resume=preferred===slot.id&&saved&&saved.round===state.round;
+      // A new joiner never inherits a departed player's record.
+      const fresh=()=>{
+        slot.death=null;slot.kills=slot.deaths=0;
+        slot.score=state.teams?state.players.find(p=>p.team===slot.team&&!p.absent&&p!==slot)?.score||0:0;
+      };
       if(resume&&state.horde)Sim.horde.resume(state,saved.player,saved.cleared,saved.at);
       else if(resume)state.players[slot.id]=saved.player;
       else if(state.horde&&state.phase!=='lobby')Sim.horde.join(state,slot);
       else if(state.phase==='live'||state.phase==='end'||state.phase==='draft'){
-        slot.death=null;slot.waiting=true;
-        slot.hp=0;
-        slot.kills=slot.deaths=0;
-        slot.score=state.teams?state.players.find(p=>p.team===slot.team&&!p.absent&&p!==slot)?.score||0:0;
+        fresh();slot.waiting=true;slot.hp=0;
       }else if(state.phase==='countdown'&&!state.kickoff){
-        // A between-round countdown has fresh spawns. Join this round, but
-        // never inherit a departed player's record.
-        slot.death=null;slot.kills=slot.deaths=0;
-        slot.score=state.teams?state.players.find(p=>p.team===slot.team&&!p.absent&&p!==slot)?.score||0:0;
+        // A between-round countdown has fresh spawns. Join this round.
+        fresh();
       }
       departed.delete(slot.id);
       syncSeats();
@@ -353,10 +356,7 @@ function createLobby(limit=32){
     get humans(){let n=0;for(const r of rooms.values())n+=r.humans;return n;},
     joinRoom(res,code='',preferred,options={}){
       if(!rooms.has(code)){
-        if(rooms.size>=limit){
-          streamHeader(res);
-          return rejectSeat(res,'Server at room limit');
-        }
+        if(rooms.size>=limit)return refuse(res,'Server at room limit');
         rooms.set(code,createRoom(()=>rooms.delete(code),options));
       }
       return rooms.get(code).joinRoom(res,code,preferred,options);
@@ -395,17 +395,14 @@ function matchSettings(get){
   const loot=get('loot');
   return {
     teams:get('mode')==='teams',props:true,extras:get('extras'),time:Sim.roundLimit(get('time')),loot,
-    wild:['wild','all','melee','guns','magic'].includes(loot),...Sim.mapChoice(get('map')),
+    wild:![null,'classic'].includes(Sim.lootChoice(loot).loot),...Sim.mapChoice(get('map')),
     noBots:get('skill')==='off',grunts:get('grunts')==='on',
     level:['0','1','2'].includes(get('skill'))?Number(get('skill')):1
   };
 }
 function joinPlayer(room,res,code,params,version){
   const mismatch=versionMismatch(params,version);
-  if(mismatch){
-    streamHeader(res);
-    return rejectSeat(res,mismatch);
-  }
+  if(mismatch)return refuse(res,mismatch);
   const seat=params.get('seat');
   const reason=params.get('reason');
   const options={
@@ -418,17 +415,16 @@ function joinPlayer(room,res,code,params,version){
 }
 // Compress the page once per build. Revalidate so a deploy is never stale.
 let page=null;
-function loadPage(){
-  const file=join(__dirname,'outputs','DeadRinger.html');
+function loadPage(file){
   let stat;
   try{stat=statSync(file);}catch{return null;}
-  if(page?.mtime!==stat.mtimeMs){
+  if(page?.file!==file||page.mtime!==stat.mtimeMs){
     const raw=readFileSync(file);
-    page={mtime:stat.mtimeMs,raw,gzip:gzipSync(raw,{level:9}),etag:'"'+createHash('sha1').update(raw).digest('base64url')+'"'};
+    page={file,mtime:stat.mtimeMs,raw,gzip:gzipSync(raw,{level:9}),etag:'"'+createHash('sha1').update(raw).digest('base64url')+'"'};
   }
   return page;
 }
-function handler(room,{version}={}){
+function handler(room,{version,file=join(__dirname,'outputs','DeadRinger.html')}={}){
   return (req,res)=>{
     const finish=code=>res.writeHead(code).end();
     if(!sameOrigin(req))return finish(403);
@@ -441,14 +437,13 @@ function handler(room,{version}={}){
     }
     const track=/^\/music\/([0-9]|1[0-9]|menu)\.ogg$/.exec(path);
     if(req.method==='GET'&&track){
-      const {readFile}=require('node:fs');
       return readFile(join(__dirname,'music',track[1]+'.ogg'),(err,data)=>{
         if(err)return finish(404);
         res.writeHead(200,{'Content-Type':'audio/ogg','Content-Length':data.length,'Cache-Control':'public, max-age=604800'}).end(data);
       });
     }
     if(req.method==='GET'&&path==='/'){
-      const page=loadPage();
+      const page=loadPage(file);
       if(!page)return res.writeHead(503,{'Content-Type':'text/plain'}).end('Build outputs/DeadRinger.html first.');
       const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','ETag':page.etag,'Vary':'Accept-Encoding'};
       if(req.headers['if-none-match']===page.etag)return res.writeHead(304,headers).end();

@@ -107,6 +107,7 @@ function createHordeMaps(castBell){
       {x:4.3,y:3.2,z:-13.1,yaw:-.32,pitch:.075});
     map.bell=true;map.metal=false;delete map.exit;
     block('dais',0,15.5,15,5,1.8);
+    map.podium={x:0,y:1.8,z:14.2};
     stair(0,10,0,1,6,15);
     gate(-5.6,15.4,1.8);
     for(const s of sides){

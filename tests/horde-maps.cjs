@@ -1,9 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs'),{join}=require('node:path');
-const source=['horde-maps','arena','horde','sim','bots','render','horde-art']
-  .map(file=>readFileSync(join(__dirname,'..','src',file+'.js'),'utf8')).join('\n;\n');
-const {Arena,Sim,Bots,Graphics}=new Function(source+'\nreturn {Arena,Sim,Bots,Graphics}')();
+const {load}=require('./support/load.cjs');
+const {Arena,Sim,Bots,Graphics}=load(['horde-maps','arena','horde','sim','bots','render','horde-art']);
 
 function stage(round,n=1){
   const s=Sim.create(n,{horde:true,seed:21});

@@ -5,6 +5,8 @@ const SFX=(()=>{
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
   let ctx, master, bus, roomSend, volumeSetting=.56
   const random=(a,b)=>a+Math.random()*(b-a)
+  // Sounds that pick one of three takes per play, besides footsteps.
+  const varied=new Set(['wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment'])
 
   // Stereo stone hall. Distinct early paths establish the scale, followed
   // by increasingly diffuse, dark reflections. No feedback or infinite tail.
@@ -72,7 +74,7 @@ const SFX=(()=>{
       const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal','smg','rifle','sniper','knife','shuriken','ready','bomb','tome','axe','chop','pin','fragment','nova']
       // Varied sounds pick one of three takes per play. Bake every take up front
       // so a first footstep or shot mid-match never synthesizes on the frame.
-      const takes=['step','stepEarth','stepIce','stepMetal','stepWater','stepWood','wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment']
+      const takes=['step','stepEarth','stepIce','stepMetal','stepWater','stepWood',...varied]
       queue.push('headshot','cut','jump','land','kick','metal','clash','draw','empty',...takes.flatMap(k=>[k+':1',k+':2']),'knife:1')
       const warm=()=>{
         if(!queue.length)return
@@ -939,11 +941,9 @@ const SFX=(()=>{
         break
       case 'victory':
       case 'defeat':
-      case 'end':
-      case 'start':
         level=.51;wet=.44
         thud(0,.51);bolt(.038,.46,.71)
-        if(key==='victory'||key==='start')metal(.065,.36,607,.52)
+        if(key==='victory')metal(.065,.36,607,.52)
         else ring(.018,.49,.48,197,44,.12)
         break
       default:return null
@@ -1011,9 +1011,8 @@ const SFX=(()=>{
     else if((kind==='pickup'||kind==='swap')&&['axe','knife','shuriken','sword'].includes(w))key='draw'
     else if(kind==='jump'&&opts.kick)key='kick'
     else if(kind==='land'&&opts.force)gain*=clamp(opts.force/12,.63,1.21)
-    const varied=kind==='step'||['wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment'].includes(key)
     const voice=kind==='wail'?cache.get(key+'-'+opts.take):
-      sample(key,key==='knife'&&opts.alt?1:varied?Math.floor(Math.random()*3):0)
+      sample(key,key==='knife'&&opts.alt?1:kind==='step'||varied.has(key)?Math.floor(Math.random()*3):0)
     if(!voice)return
     const src=ctx.createBufferSource(), g=ctx.createGain(), pos=ctx.createStereoPanner(), send=ctx.createGain()
     src.buffer=voice.buffer

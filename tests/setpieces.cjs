@@ -1,8 +1,9 @@
 // Shared set pieces and the shape of every arena: raised pieces reachable on
 // foot, grates and glass that carry fighters but not sight, openings that
 // work as their type says, and no large open fields at ground level.
-const fs=require('node:fs'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict')
-const {Arena,Sim,Bots}=new Function(['arena','sim','bots'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n;')+';return {Arena,Sim,Bots}')()
+const test=require('node:test'),assert=require('node:assert/strict')
+const {load}=require('./support/load.cjs')
+const {Arena,Sim,Bots}=load(['arena','sim','bots'])
 const top=b=>b.y+b.h/2
 const kit=(m,...parts)=>m.boxes.filter(b=>b.kind==='kit'&&parts.includes(b.part))
 const inward={n:[0,-1],s:[0,1],e:[-1,0],w:[1,0]}

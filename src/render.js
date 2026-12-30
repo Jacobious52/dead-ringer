@@ -196,13 +196,6 @@ const Graphics=(()=>{
     this.room(30);this.put(ax,ay,az,bx,by,bz,cx,cy,cz,r[0],r[1],r[2],m)
     this.mark(this.open?this.part:++this.part)
   }
-  // Every triangle remembers the primitive that emitted it, so settle()
-  // can move a whole face at once.
-  shape(fn){
-    if(this.open)return fn()
-    this.part++;this.open=true
-    try{fn()}finally{this.open=false}
-  }
   // Both triangles of a quad, and every triangle of a cylinder cap, end on
   // the same corner. The shader anchors moving surfaces' textures to a
   // triangle's last vertex, so this keeps each face's pattern seamless.
@@ -218,7 +211,6 @@ const Graphics=(()=>{
   // shaded faces are left alone: they cannot shimmer.
   settle(near=.003,lift=.006){
     const d=this.data,owner=this.owner,count=d.length/30,faces=new Map(),order=[]
-    const info=new Array(count)
     for(let t=0;t<count;t++){
       const i=t*30,nx=d[i+3],ny=d[i+4],nz=d[i+5]
       if(!(nx*nx+ny*ny+nz*nz>.5))continue
@@ -850,7 +842,7 @@ const Graphics=(()=>{
      Arena.lights.slice(0,12).forEach((l,i)=>lamps.set([l.x,l.y,l.z,l.r],4*i))
      gl.uniform4fv(loc(main,'lights[0]'),lamps)
    }
-   function draw(cam,entities,weapon,t,players,flash,fov,weaponFov=64,adsFov,viewCam={x:0,y:0,z:0,yaw:0,pitch:0}){
+   function draw(cam,entities,weapon,t,players,flash,fov,weaponFov,viewCam={x:0,y:0,z:0,yaw:0,pitch:0}){
      if(loaded!==Arena.index)changeMap()
      const aspect=canvas.width/canvas.height
      gl.viewport(0,0,canvas.width,canvas.height)
@@ -871,9 +863,9 @@ const Graphics=(()=>{
      // A backdrop replaces the sky and arena with one flat colour, for
      // photographing the view pass alone (the Codex renders weapons this way).
      if(cam.backdrop!=null){
-       const v=cam.backdrop
-       gl.clearColor(v,v,v,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST)
-       camera(main,viewCam,adsFov??weaponFov,true)
+       const v=cam.backdrop,[r,g,b]=Array.isArray(v)?v:[v,v,v]
+       gl.clearColor(r,g,b,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST)
+       camera(main,viewCam,weaponFov,true)
        gl.uniform1i(loc(main,'pass'),2);gl.uniform1i(loc(main,'anchored'),1);gl.uniform1f(loc(main,'contact'),0);gl.uniform4fv(loc(main,'flash'),flash)
        view.load(weapon)
        gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);view.draw();gl.disable(gl.BLEND)
@@ -895,7 +887,7 @@ const Graphics=(()=>{
      gl.uniform1i(anchored,1);actors.load(entities);actors.draw()
      if(cam.bloom)halo()
      if(weapon){
-       gl.clear(gl.DEPTH_BUFFER_BIT);camera(main,viewCam,adsFov??weaponFov,true)
+       gl.clear(gl.DEPTH_BUFFER_BIT);camera(main,viewCam,weaponFov,true)
        gl.uniform1i(loc(main,'pass'),2);view.load(weapon)
        gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);view.draw();gl.disable(gl.BLEND)
      }

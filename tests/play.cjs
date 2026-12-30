@@ -1,12 +1,12 @@
 // Drive the same event listeners and fixed-step client loop as the standalone page.
 // This exercises browser game logic; WebGL, pointer capture and audio are stand-ins here.
-const fs=require('node:fs'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict')
-const src=name=>fs.readFileSync(path.join(__dirname,'..','src',name+'.js'),'utf8')
+const test=require('node:test'),assert=require('node:assert/strict')
+const {read}=require('./support/load.cjs')
 function session(botInput,host){
  const listeners={},elements={},tones=[],draws=[]
  const noop=()=>{},on=(key,fn)=>listeners[key]=fn
  const labels=[]
- const ctx=new Proxy({fillText:text=>labels.push(text),createRadialGradient:()=>({addColorStop:noop})},{get:(x,y)=>x[y]||noop})
+ const ctx=new Proxy({fillText:text=>labels.push(text),createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop})},{get:(x,y)=>x[y]||noop})
  function element(){
    let active=false
    return {parentElement:{},firstElementChild:{},hidden:true,classList:{toggle:(key,v)=>active=v,contains:()=>active},style:{},children:[],value:'10',setAttribute(k,v){this[k]=v},removeAttribute:noop,addEventListener:on,getContext:()=>ctx,requestPointerLock(){doc.pointerLockElement=this;listeners.pointerlockchange()}}
@@ -15,7 +15,7 @@ function session(botInput,host){
  // Tests start in Bell Foundry with the classic arsenal unless they pick otherwise.
  doc.getElementById('arena').value='0'
  doc.getElementById('loot').value='classic'
- const html=fs.readFileSync(path.join(__dirname,'../src/shell.html'),'utf8')
+ const html=read('shell.html')
  for(const [,id,buttons] of html.matchAll(/<div class="choices" id="(\w+)"[^>]*>(.*?)<\/div>/g)){
    doc.getElementById(id).children=Array.from(buttons.matchAll(/<button value="([^"]+)"/g),([,value])=>({...element(),value}))
  }
@@ -23,7 +23,7 @@ function session(botInput,host){
    doc.getElementById(id).children=Array.from(options.matchAll(/<option value="([^"]*)"/g),([,value])=>({value}))
  }
  doc.getElementById('fov').value=html.match(/id="fov"[^>]*value="(\d+)"/)[1]
- const code='const Path2D=class {};\n'+['horde-maps','arena','horde','sim','bots','render','looks','models','ragdoll','kit','wild','codex','horde-art','horde-view'].map(src).join('\n;\n')+`
+ const code='const Path2D=class {};\n'+['horde-maps','arena','horde','sim','bots','render','looks','models','ragdoll','kit','wild','codex','horde-art','horde-view','curtain'].map(read).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
  const history=host?.history,Online=host?.online,document=doc,localStorage=host?.storage||{getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>time()}
@@ -36,7 +36,7 @@ function session(botInput,host){
    check([cam.x,cam.y,cam.z,cam.yaw,cam.pitch,fov].every(Number.isFinite))
    draws.push({cam,fov,gun:gun&&{emitter:!!gun.emitter,size:gun.packed().length}})
  }
- `+src('game')+`
+ `+read('game')+`
  return {loop,events,Sim,get gore(){return gore},get feed(){return feed},get roundKills(){return roundKills},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
  let i=0
@@ -164,6 +164,21 @@ test('Horde hosts send the mode, guests see the friendly fire rules and the lobb
  host.receive(lobbyState(host,{host:1}),[],0,[0,1]);run(3)
  assert.match(api.label,/Free for all/)
  assert.ok(elements.hordeBrief.hidden&&!elements.arenaRules.hidden)
+})
+test('Horde credits local weapon and variant kills to the Codex, never friendly fire or partner kills',()=>{
+ const saved={}
+ const storage={getItem:k=>saved[k]??null,setItem:(k,v)=>saved[k]=v}
+ const host=onlineHost('https://game.example/',{storage})
+ const {elements,api}=session(null,host)
+ elements.hostGame.onclick();elements.play.onclick()
+ const s=host.create(2,{horde:true})
+ s.players[1].hp=2
+ host.receive(s,api.Sim.step(s,[{fire:true,yaw:Math.PI/2,pitch:.04}]),0,[0,1],true)
+ assert.equal(s.players[1].hp,0)
+ assert.equal(saved['dr.kills'],undefined)
+ const kill={type:'gruntDeath',target:9,kind:'runner',x:0,y:1,z:0,weapon:'shotgun',mod:'knell'}
+ api.events([{...kill,id:1},{...kill,id:0}])
+ assert.deepEqual(JSON.parse(saved['dr.kills']),{'w:shotgun':1,'v:knell':1})
 })
 test('Horde shows link timing to a teammate, then distinguishes the spike owner from anyone in danger',()=>{
  for(const me of [0,1]){
@@ -1171,12 +1186,17 @@ test('local rematches advance the current shuffle instead of starting over',()=>
 test('the map grid toggles maps, selects all or none and rotates only the chosen pool',()=>{
  const {api,run,elements}=botMatch(()=>({}))
  assert.equal(elements.mapSummary.textContent,'Bell Foundry')
+ assert.equal(elements.mapsOnly.hidden,true)
+ // Clear works straight away, without selecting everything first.
+ assert.equal(elements.mapsNone.disabled,false)
  elements.mapsAll.onclick()
  assert.equal(elements.arena.value,'shuffle')
  assert.equal(elements.mapSummary.textContent,'All 38 · Shuffle')
+ assert.equal(elements.mapsAll.disabled,true)
  elements.mapOrder.children[1].onclick()
  assert.equal(elements.arena.value,'rotate')
  elements.mapsNone.onclick()
+ assert.equal(elements.mapsNone.disabled,true)
  assert.equal(elements.arena.value,'none')
  assert.equal(elements.play.disabled,true)
  assert.equal(elements.mapSummary.textContent,'No maps')
@@ -1189,12 +1209,13 @@ test('the map grid toggles maps, selects all or none and rotates only the chosen
  assert.equal(api.s.map,3)
 })
 
-test('New maps works in both orders and the menu opens the seven-map tour with a local cue',()=>{
+test('the New filter plays the seven newest maps in either order with a local cue',()=>{
  const {api,run,elements}=botMatch(()=>({}))
- elements.mapsRecent.onclick()
- assert.equal(elements.arena.value,'shuffle.20.21.22.23.24.25.26.27.28.29.30.31.37')
- assert.match(elements.mapsHint.textContent,/13 maps in rotation/)
- elements.mapsNew.onclick()
+ const filter=value=>elements.mapFilter.children.find(b=>b.value===value)
+ assert.equal(filter('new')['data-count'],'0/7')
+ filter('new').onclick()
+ assert.equal(elements.mapsOnly.textContent,'Only new')
+ elements.mapsOnly.onclick()
  assert.equal(elements.arena.value,'shuffle.26.27.28.29.30.31.37')
  assert.match(elements.mapsHint.textContent,/7 maps in rotation/)
  elements.arena.value='shuffle.23.24'
@@ -1203,7 +1224,7 @@ test('New maps works in both orders and the menu opens the seven-map tour with a
  elements.arena.value='shuffle.21.22'
  elements.arena.onchange()
  assert.doesNotMatch(elements.mapsHint.textContent,/VOID/)
- elements.mapsNew.onclick()
+ elements.mapsOnly.onclick()
  elements.mapOrder.children[1].onclick()
  assert.equal(elements.arena.value,'rotate.26.27.28.29.30.31.37')
  assert.equal(elements.mapsCount.textContent,'7 of 38 on')
@@ -1216,29 +1237,114 @@ test('New maps works in both orders and the menu opens the seven-map tour with a
 test('the Mini filter shows the five mini maps, selects them alone and tags the void ones',()=>{
  const {api,run,elements}=botMatch(()=>({}))
  const filter=value=>elements.mapFilter.children.find(b=>b.value===value)
+ assert.equal(filter('mini')['data-count'],'0/5')
  filter('mini').onclick()
  assert.equal(filter('mini')['aria-pressed'],true)
- elements.mapsNone.onclick()
- assert.equal(elements.arena.value,'0')
- elements.mapsAll.onclick()
- assert.equal(elements.arena.value,'shuffle.32.33.34.35.36.0')
- filter('all').onclick()
- elements.mapsNone.onclick()
- filter('mini').onclick()
- elements.mapsAll.onclick()
+ assert.equal(elements.mapsOnly.textContent,'Only mini')
+ assert.equal(elements.mapsNone.disabled,true)
+ // Only swaps the whole pool for the maps shown.
+ elements.mapsOnly.onclick()
  assert.equal(elements.arena.value,'shuffle.32.33.34.35.36')
- assert.equal(elements.mapsAll.disabled,true)
+ assert.equal(elements.mapsOnly.disabled,true)
+ assert.equal(filter('mini')['data-count'],'5/5')
+ assert.equal(filter('void')['data-count'],'2/7')
  assert.equal(elements.mapsCount.textContent,'5 of 38 on')
  assert.match(elements.mapsHint.textContent,/5 mini maps in rotation.*VOID/)
- elements.arena.value='shuffle.32.33';elements.arena.onchange()
- assert.doesNotMatch(elements.mapsHint.textContent,/VOID/)
- // Deselect all only clears what the filter shows.
+ // Select all and Clear touch only what the filter shows.
  elements.arena.value='shuffle.3.32.33';elements.arena.onchange()
+ assert.equal(elements.mapsAll.disabled,false)
+ assert.equal(elements.mapsNone.disabled,false)
+ elements.mapsAll.onclick()
+ assert.equal(elements.arena.value,'shuffle.3.32.33.34.35.36')
  elements.mapsNone.onclick()
  assert.equal(elements.arena.value,'3')
- elements.arena.value='shuffle.32.33.34.35.36';elements.arena.onchange()
+ // Clicking the active filter again shows every map.
+ filter('mini').onclick()
+ assert.equal(filter('all')['aria-pressed'],true)
+ assert.equal(elements.mapsOnly.hidden,true)
+ elements.arena.value='shuffle.32.33';elements.arena.onchange()
+ assert.doesNotMatch(elements.mapsHint.textContent,/VOID/)
+ filter('mini').onclick();elements.mapsOnly.onclick()
  elements.play.onclick();run(3)
  assert.ok(api.s.route.every(i=>i>=32))
+})
+
+test('search narrows the map grid and Only keeps what matches',()=>{
+ const {elements}=botMatch(()=>({}))
+ elements.mapSearch.value='  Rat ';elements.mapSearch.oninput()
+ assert.equal(elements.mapsOnly.hidden,false)
+ assert.equal(elements.mapsOnly.textContent,'Only these')
+ elements.mapsOnly.onclick()
+ assert.equal(elements.arena.value,'32')
+ // Search also matches tag names, inside the active filter.
+ elements.mapSearch.value='void';elements.mapSearch.oninput()
+ elements.mapFilter.children.find(b=>b.value==='mini').onclick()
+ elements.mapsAll.onclick()
+ assert.equal(elements.arena.value,'shuffle.32.35.36')
+ elements.mapSearch.value='zzz';elements.mapSearch.oninput()
+ assert.equal(elements.mapGrid['data-empty'],true)
+ assert.equal(elements.mapsAll.disabled,true)
+})
+
+test('the arsenal grid picks weapons and gear by tag or search, switches deal modes and blocks an unarmed deck',()=>{
+ const {api,run,elements}=botMatch(()=>({}))
+ const filter=value=>elements.weaponFilter.children.find(b=>b.value===value)
+ const mode=value=>elements.lootMode.children.find(b=>b.value===value)
+ const gear=api.Sim.gearOrder()
+ assert.equal(elements.weaponSummary.textContent,'Classic')
+ assert.equal(mode('classic')['aria-pressed'],true)
+ assert.equal(elements.weaponGrid['data-idle'],true)
+ assert.equal(filter('melee')['data-count'],'13/13')
+ assert.equal(filter('gear')['data-count'],'18/18')
+ assert.equal(filter('all')['data-count'],'70/70')
+ // Touching the grid switches to a chosen deck, starting from everything.
+ filter('melee').onclick()
+ assert.equal(elements.weaponsOnly.textContent,'Only melee')
+ elements.weaponsOnly.onclick()
+ assert.equal(mode('all')['aria-pressed'],true)
+ assert.equal(elements.weaponGrid['data-idle'],false)
+ assert.equal(elements.loot.value,'all.'+api.Sim.decks.melee.join('.'))
+ assert.equal(elements.weaponSummary.textContent,'13 weapons · 0 gear')
+ assert.equal(elements.weaponsCount.textContent,'13 of 70 on')
+ assert.match(elements.weaponsHint.textContent,/No gear/)
+ // Add the jetpack and the shield by searching for them.
+ filter('melee').onclick()
+ for(const word of ['jet','shield']){
+   elements.weaponSearch.value=word;elements.weaponSearch.oninput()
+   elements.weaponsAll.onclick()
+ }
+ assert.equal(elements.loot.value,'all.'+api.Sim.decks.melee.join('.')+'.shield.jet')
+ assert.equal(elements.weaponSummary.textContent,'13 weapons · 2 gear')
+ assert.match(elements.weaponsHint.textContent,/gear from your 2 picks/)
+ // Map weapons keeps the picks for later.
+ mode('wild').onclick()
+ assert.equal(elements.loot.value,'wild')
+ assert.equal(elements.weaponSummary.textContent,'Map weapons')
+ mode('all').onclick()
+ assert.ok(elements.loot.value.endsWith('.shield.jet'))
+ // A deck of only harmless weapons cannot start.
+ elements.weaponSearch.value='pump';elements.weaponSearch.oninput()
+ elements.weaponsOnly.onclick()
+ assert.equal(elements.loot.value,'all.tar')
+ assert.equal(elements.play.disabled,true)
+ assert.match(elements.weaponsHint.textContent,/deals damage/)
+ elements.weaponSearch.value='';elements.weaponSearch.oninput()
+ elements.weaponsNone.onclick()
+ assert.equal(elements.loot.value,'none')
+ assert.equal(elements.weaponSummary.textContent,'Nothing chosen')
+ elements.weaponSearch.value='rail hammer';elements.weaponSearch.oninput()
+ elements.weaponsAll.onclick()
+ elements.weaponSearch.value='';elements.weaponSearch.oninput()
+ filter('gear').onclick();elements.weaponsAll.onclick()
+ assert.equal(elements.play.disabled,false)
+ assert.equal(elements.weaponSummary.textContent,'Rail Hammer')
+ elements.play.onclick();run(3)
+ assert.equal(api.s.loot,'all')
+ assert.deepEqual(api.s.weapons,['hammer'])
+ assert.equal(api.s.kit,undefined)
+ assert.ok(api.s.pickups.every(q=>q.type==='hammer'))
+ assert.deepEqual(api.s.gear.map(g=>g.type),api.Sim.gearThemes[api.s.map])
+ assert.equal(gear.length,18)
 })
 
 test('the range picker grants Four Arms and holds the new kit through a target respawn',()=>{

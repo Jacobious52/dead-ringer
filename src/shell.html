@@ -163,49 +163,66 @@ input{accent-color:var(--gold)}
 @media(max-height:820px){#home #logo{width:65%}#setup{margin-top:1.1vh}#setup .row{height:clamp(29px,5.35vh,43px)}#setup .action{margin-top:1.25vh}}
 #home:has(#rooms:not([hidden])) #setup .row{height:clamp(26px,4.85vh,49px)}
 @media(max-height:630px){#menu{overflow-y:auto}#home{top:1em;padding-bottom:1em}}
-/* Map picker: a grid of arenas on the right of the menu. */
-#mapPick{width:61%;height:82%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;border:1px solid var(--line);background:#121c26ed;font:700 clamp(12px,1.55vh,15px) var(--mono);text-align:left}
-#mapPick[aria-expanded="true"]{border-color:var(--gold);color:var(--gold)}
-#mapSummary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#mapPick svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
-#maps{position:absolute;top:calc(4.4vh + 58px);bottom:6.5vh;right:3.3vw;left:calc(7% + min(44vw,67vh,650px) + 3vw);max-width:1040px;margin-left:auto;display:flex;flex-direction:column;gap:12px;padding:clamp(14px,2vh,24px) clamp(14px,1.6vw,26px);background:linear-gradient(130deg,#162130f2,#0c121bee);border-top:3px solid var(--gold);box-shadow:0 12px 32px #0008;backdrop-filter:blur(6px);z-index:2}
-#maps header{display:flex;align-items:center;gap:14px}
-#maps h2{margin:0;flex:1;text-transform:uppercase;font:italic 900 clamp(26px,4vh,40px) var(--impact);letter-spacing:.03em}
-#mapsCount{color:#b1becc}
-#maps .small{border:1px solid var(--line)}
-#mapTools .small{padding:0 clamp(7px,.8vw,14px);height:36px;flex:1 0 auto;justify-content:center}
-#maps .small:disabled{opacity:.4;cursor:default;pointer-events:none}
-#mapTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#mapTools .choices{flex:1 1 202px;width:auto;height:36px;min-width:190px}
-#mapTools .choices button{padding:0 12px}
-#mapTools .choices[aria-disabled="true"]{opacity:.45}
-#mapGrid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(150px,13vw,210px),1fr));grid-auto-rows:max-content;align-content:start;gap:10px;padding:3px;scrollbar-width:thin}
-.mapCard{position:relative;container-type:inline-size;display:flex;flex-direction:column;padding:0;background:linear-gradient(135deg,#2a3a4f,#111a26);border:2px solid #ffffff2a;text-transform:none;overflow:hidden}
+/* Pickers: the map and weapon grids open on the right of the menu and share one layout. */
+#mapPick,#weaponPick{width:61%;height:82%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;border:1px solid var(--line);background:#121c26ed;font:700 clamp(12px,1.55vh,15px) var(--mono);text-align:left}
+#mapPick[aria-expanded="true"],#weaponPick[aria-expanded="true"]{border-color:var(--gold);color:var(--gold)}
+#mapSummary,#weaponSummary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mapPick svg,#weaponPick svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
+.picker{position:absolute;top:calc(4.4vh + 58px);bottom:6.5vh;right:3.3vw;left:calc(7% + min(44vw,67vh,650px) + 3vw);max-width:1040px;margin-left:auto;display:flex;flex-direction:column;gap:12px;padding:clamp(14px,2vh,24px) clamp(14px,1.6vw,26px);background:linear-gradient(130deg,#162130f2,#0c121bee);border-top:3px solid var(--gold);box-shadow:0 12px 32px #0008;backdrop-filter:blur(6px);z-index:2}
+.picker header{display:flex;align-items:center;gap:14px}
+.picker h2{margin:0;text-transform:uppercase;font:italic 900 clamp(26px,4vh,40px) var(--impact);letter-spacing:.03em}
+.picker .small{border:1px solid var(--line)}
+.picker .small:disabled{opacity:.4;cursor:default;pointer-events:none}
+.pickSearch{flex:1;min-width:0;height:34px;padding:0 10px 0 32px;border:1px solid var(--line);background:#0b111a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b1becc' stroke-width='2.5'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Cpath d='M15 15l6 6'/%3E%3C/svg%3E") 10px center/15px no-repeat;color:var(--cream);font:14px system-ui}
+.pickSearch:focus{outline:1px solid var(--gold);border-color:var(--gold)}
+.pickCount{color:#b1becc;white-space:nowrap}
+.pickFilterRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#b1becc}
+.pickFilterRow .choices{width:auto;height:34px;gap:4px}
+.pickFilterRow .choices button{flex:none;padding:0 8px}
+.pickFilterRow .choices button::after{content:attr(data-count);margin-left:5px;font:700 11px system-ui;opacity:.65}
+.pickFilterRow .choices button.full::after{color:var(--gold);opacity:1}
+.pickFilterRow .choices button.active::after{color:inherit;opacity:.7}
+.pickSelect{display:flex;gap:6px;margin-left:auto}
+.pickSelect .small{height:34px;padding:0 8px;white-space:nowrap}
+.pickGrid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(150px,13vw,210px),1fr));grid-auto-rows:max-content;align-content:start;gap:10px;padding:3px;scrollbar-width:thin}
+.pickGrid[data-empty="true"]::after{content:'Nothing matches. Clear the search or pick another tag.';grid-column:1/-1;padding:20px 4px;color:#b1becc;font:14px system-ui}
+#weaponGrid{grid-template-columns:repeat(auto-fill,minmax(clamp(118px,9.5vw,150px),1fr))}
+#weaponGrid[data-idle="true"] .pickCard{opacity:.45}
+.pickCard{position:relative;container-type:inline-size;display:flex;flex-direction:column;padding:0;background:linear-gradient(135deg,#2a3a4f,#111a26);border:2px solid #ffffff2a;text-transform:none;overflow:hidden}
+.pickCard[hidden]{display:none}
+.pickCard:hover,.pickCard:focus-visible{outline:2px solid var(--cream);outline-offset:1px;color:var(--cream)}
+.pickCard[aria-pressed="true"]{border-color:var(--gold)}
+.pickLabel{flex:none;padding:8px;font:italic 900 clamp(13px,9cqw,19px) var(--impact);letter-spacing:.025em;text-transform:uppercase;text-align:left;background:#0b111a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pickCard.off .pickLabel{color:#8c96a3}
+.pickMark{position:absolute;right:7px;top:7px;width:20px;height:20px;border:2px solid #becbdd;background:#0b111a;box-shadow:0 1px 4px #0009}
+.pickCard[aria-pressed="true"] .pickMark{background:var(--gold);border-color:var(--gold)}
+.pickCard[aria-pressed="true"] .pickMark:after{content:'';position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #161e28;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.pickTags{flex:none;display:flex;flex-wrap:wrap;gap:3px;padding:0 8px 7px;background:#0b111a;pointer-events:none}
+.pickTag{background:#ffffff14;color:#b1becc;border-radius:3px;padding:2px 5px;font:800 10px system-ui;letter-spacing:.8px;text-transform:uppercase}
+.pickTag.void{background:#3a1f2c;color:#ffb574}
+.pickTag.mini{background:#0f2a36;color:#7fe6ff}
+.pickTag.new{background:#3a3010;color:var(--gold)}
+.pickTag.gun{background:#2d2a14;color:#ffd36b}
+.pickTag.melee{background:#3a1f22;color:#ff9a8a}
+.pickTag.magic{background:#2a1f3d;color:#c9a6ff}
+.pickTag.special{background:#123028;color:#86f0c4}
+.pickTag.gear{background:#10283a;color:#8fd8ff}
+.pickFooter{display:flex;align-items:center;gap:10px}
+.pickFooter .micro{color:#b1becc}
+.pickFooter .choices{flex:none;width:auto;height:32px}
+.pickFooter .choices button{padding:0 12px;white-space:nowrap}
+.pickFooter .choices[aria-disabled="true"]{opacity:.45}
+.pickHint{flex:1;margin:0;color:#c7ccd4;font:13px/1.4 Arial,sans-serif}
 .mapCard:not(.encoreMap)+.encoreMap,.mapCard:not(.newMap)+.newMap{grid-column-start:1}
 .mapCard:not(.miniMap)+.miniMap{grid-column-start:1}
-.mapCard[hidden]{display:none}
-.mapTags{position:absolute;top:7px;left:7px;right:34px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none}
-.mapTag{background:#0b111aee;color:var(--gold);border-radius:3px;padding:3px 6px;font:800 11px system-ui;letter-spacing:1px}
-.mapTag.void{background:#25152bee;color:#ffb574}
-.mapTag.mini{background:#0f2a36ee;color:#7fe6ff}
-#mapFilter{width:auto;height:34px;min-width:260px}
-#mapFilter button{padding:0 12px}
-#mapFilterRow{display:flex;align-items:center;gap:10px;color:#b1becc}
-.mapCard canvas{position:static;inset:auto;flex:none;display:block;width:100%;aspect-ratio:16/9;height:auto;opacity:0;transition:opacity .3s,filter .15s}
-.mapCard.shot canvas{opacity:1}
-.mapLabel{flex:none;padding:8px;font:italic 900 clamp(13px,9cqw,19px) var(--impact);letter-spacing:.025em;text-transform:uppercase;text-align:left;background:#0b111a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mapMark{position:absolute;right:7px;top:7px;width:20px;height:20px;border:2px solid #becbdd;background:#0b111a;box-shadow:0 1px 4px #0009}
-.mapCard[aria-pressed="true"]{border-color:var(--gold)}
-.mapCard[aria-pressed="true"] .mapMark{background:var(--gold);border-color:var(--gold)}
-.mapCard[aria-pressed="true"] .mapMark:after{content:'';position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #161e28;border-width:0 3px 3px 0;transform:rotate(45deg)}
-.mapCard.off canvas{filter:grayscale(1) brightness(.45)}
-.mapCard.off .mapLabel{color:#8c96a3}
-.mapCard:hover,.mapCard:focus-visible{outline:2px solid var(--cream);outline-offset:1px;color:var(--cream)}
-#mapsHint{margin:0;color:#c7ccd4;font:13px/1.4 Arial,sans-serif}
-@media(max-aspect-ratio:6/5){#maps{left:3vw;top:2vh;bottom:2vh}}
-/* Codex: every weapon and piece of gear, locked as a silhouette until carried once. */
+.pickCard canvas{position:static;inset:auto;flex:none;display:block;width:100%;aspect-ratio:16/9;height:auto;opacity:0;transition:opacity .3s,filter .15s}
+.pickCard.shot canvas{opacity:1}
+.pickCard.off canvas{filter:grayscale(1) brightness(.45)}
+.itemCard{background:#1c2838}
+.pickCard:not(.gearCard)+.gearCard{grid-column-start:1}
+@media(max-aspect-ratio:6/5){.picker{left:3vw;top:2vh;bottom:2vh}}
+/* Codex: every weapon and piece of gear, with your kills for each weapon. */
 #modes #codexOpen{grid-column:1/-1;height:clamp(46px,7vh,70px)}
-#codexNew{margin-left:auto;background:var(--gold);color:#131b25;font:800 clamp(10px,1.4vh,13px) var(--mono);letter-spacing:.08em;padding:4px 8px;font-style:normal;text-transform:uppercase}
 #codex{position:absolute;inset:4.4vh 3.3vw 4vh;max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding:clamp(14px,2vh,24px) clamp(14px,1.6vw,26px);background:linear-gradient(130deg,#162130f5,#0c121bf2);border-top:3px solid var(--gold);box-shadow:0 12px 32px #0008;backdrop-filter:blur(6px);z-index:3}
 #codex header{display:flex;align-items:center;gap:14px}
 #codex h2{margin:0;flex:1;text-transform:uppercase;font:italic 900 clamp(30px,5vh,52px) var(--impact);letter-spacing:.03em}
@@ -216,8 +233,8 @@ input{accent-color:var(--gold)}
 #codexFilter{width:auto;height:36px;flex:0 1 640px}
 #codexFilter button{padding:0 12px}
 #codexBody{flex:1;min-height:0;overflow-y:auto;padding:3px 6px 3px 3px;scrollbar-width:thin}
-.codexGroup{position:static;width:auto;height:auto;margin-bottom:22px}
-.codexGroup h3{margin:0 0 10px;color:var(--gold)}.codexGroup h3 span{color:#b1becc}
+.codexGroup{margin-bottom:22px}
+.codexGroup h3{margin:0 0 10px;color:var(--gold)}
 .codexGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(170px,14vw,230px),1fr));gap:10px}
 .codexCard{position:relative;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--tone) 22%,#2e3d52),#111a26 72%);border:1px solid #ffffff2a;border-top:3px solid var(--tone);overflow:hidden}
 .codexCard canvas{position:static;inset:auto;width:100%;height:auto;aspect-ratio:4/3;display:block}
@@ -225,9 +242,11 @@ input{accent-color:var(--gold)}
 .codexText b{display:block;font:italic 900 clamp(15px,2.1vh,20px) var(--impact);letter-spacing:.03em;text-transform:uppercase;color:var(--tone)}
 .codexText i{display:block;font:700 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#9faebe;font-style:normal;margin-top:2px}
 .codexText p{margin:5px 0 0;color:#c7ccd4;font:13px/1.38 Arial,sans-serif}
-.codexCard.locked{background:radial-gradient(ellipse at 50% 38%,#4a5566,#1a222e 75%)}
-.codexCard.locked .codexText b,.codexCard.locked .codexText p{color:#6c7787}
-.codexCard.fresh:after{content:'NEW';position:absolute;top:8px;right:8px;background:var(--gold);color:#131b25;font:800 11px var(--mono);letter-spacing:.1em;padding:3px 6px}
+.codexText dl{display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:baseline;margin:7px 0 0;padding-top:7px;border-top:1px solid #ffffff17}
+.codexText dt{margin:0}.codexText dt kbd{min-width:3.6em}
+.codexText dd{margin:0;color:#c7ccd4;font:13px/1.38 Arial,sans-serif}
+.codexKills{position:absolute;top:8px;right:8px;background:#0b111ad9;border:1px solid var(--tone);color:var(--tone);font:800 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:3px 6px}
+.codexKills.none{border-color:#ffffff2a;color:#8a96a6}
 #menu:has(#codex:not([hidden])) #wardrobe{display:none}
 @media(max-aspect-ratio:6/5){#codex{inset:2vh 3vw}}
 /* Wardrobe: the fighter is drawn on the canvas. JS pins each control beside its body part. */
@@ -242,7 +261,7 @@ input{accent-color:var(--gold)}
 #wardrobe .pick span{font:italic 900 clamp(14px,2.2vh,22px) var(--impact);letter-spacing:.04em;text-transform:uppercase}
 #shuffleLook{transform:translateX(-50%);border:1px solid var(--line)}
 @media(max-aspect-ratio:6/5){#wardrobe{display:none}}
-#menu:has(#maps:not([hidden])) #wardrobe{display:none}
+#menu:has(.picker:not([hidden])) #wardrobe{display:none}
 </style>
 </head>
 <body>
@@ -278,7 +297,7 @@ input{accent-color:var(--gold)}
 <button class="online" id="hostGame"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Host</button>
 <button id="range"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg>Firing range</button>
 <button id="practice"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M12 7V3h3M8 12v2m8-2v2m-6 3h4M1 12v4m22-4v4"/></svg>Practice</button>
-<button id="codexOpen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4ZM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6Z"/></svg>Codex<span id="codexNew" hidden></span></button>
+<button id="codexOpen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4ZM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6Z"/></svg>Codex</button>
 </div>
 <div id="setup" hidden>
 <header><button class="small" id="modeBack">← Back</button><span class="micro" id="setupTitle"></span></header>
@@ -303,7 +322,7 @@ input{accent-color:var(--gold)}
 <div class="row"><span>Lobby size</span><div class="choices" id="count" role="group" aria-label="Lobby size"><button value="2">2</button><button value="3">3</button><button value="4">4</button></div></div>
 <div class="row"><span>Grunts</span><div class="choices" id="grunts" role="group" aria-label="Grunts" aria-describedby="gruntHint"><button value="off">Off</button><button value="on">On</button></div></div>
 <p id="gruntHint">Grunts, flying Imps and rare Gimps. Kill one to heal. Switch off for health packs.</p>
-<label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Map weapons</option><option value="all">All weapons · Shuffle</option><option value="classic">Classic</option><option value="melee">Melee only</option><option value="guns">Guns only</option><option value="magic">Magic only</option></select></label>
+<div class="row"><span>Arsenal</span><button type="button" id="weaponPick" aria-controls="weapons" aria-expanded="false"><span id="weaponSummary">Map weapons</span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button><input type="hidden" id="loot" value="wild"></div>
 <label class="row"><span>Twist</span><select id="extras"><option value="standard">Standard</option><option value="mutations">Round mutations</option><option value="draft">Roguelike draft</option><option value="chaos">Draft + mutations</option></select></label>
 <div class="row"><span>Round time</span><div class="choices" id="time" role="group" aria-label="Round time"><button value="60" title="1:00 rounds">Fast</button><button value="90" title="1:30 rounds">Mid</button><button value="180" title="3:00 rounds">Slow</button><button value="unlimited" title="No time limit">Unlimited</button></div></div>
 </div></div>
@@ -316,16 +335,21 @@ input{accent-color:var(--gold)}
 <p id="roomError" role="alert" hidden></p>
 <button class="action" id="play"><span id="playLabel">Enter arena</span><svg width="39" height="26" viewBox="0 0 42 26"><path fill="currentColor" d="M0 0H12L22 13L12 26H0L10 13ZM18 0H30L40 13L30 26H18L28 13Z"/></svg></button>
 </div></div>
-<aside id="maps" hidden aria-labelledby="mapsTitle">
-<header><h2 id="mapsTitle">Maps</h2><span class="micro" id="mapsCount"></span><button class="small" id="mapsDone">Done</button></header>
-<div id="mapTools"><button class="small" id="mapsAll">Select all</button><button class="small" id="mapsNew" title="Select the seven newest arenas">New maps</button><button class="small" id="mapsRecent" title="Select the thirteen newest arenas">Last 13</button><button class="small" id="mapsNone">Clear</button><div class="choices" id="mapOrder" role="group" aria-label="Map order"><button value="shuffle">Shuffle</button><button value="rotate">In order</button></div></div>
-<div id="mapFilterRow"><span class="micro">Show</span><div class="choices" id="mapFilter" role="group" aria-label="Show maps"><button value="all">All</button><button value="mini">Mini</button><button value="void">Void</button><button value="new">New</button></div></div>
-<div id="mapGrid" role="group" aria-label="Maps in play"></div>
-<p id="mapsHint" role="status"></p>
+<aside id="maps" class="picker" hidden aria-labelledby="mapsTitle">
+<header><h2 id="mapsTitle">Maps</h2><input type="search" class="pickSearch" id="mapSearch" placeholder="Search maps" aria-label="Search maps" autocomplete="off" spellcheck="false"><span class="micro pickCount" id="mapsCount"></span><button class="small" id="mapsDone">Done</button></header>
+<div class="pickFilterRow"><div class="choices" id="mapFilter" role="group" aria-label="Show maps"><button value="all">All</button><button value="new">New</button><button value="mini">Mini</button><button value="void">↓ Void</button></div><div class="pickSelect"><button class="small" id="mapsAll">Select all</button><button class="small" id="mapsNone">Clear</button><button class="small" id="mapsOnly">Only</button></div></div>
+<div class="pickGrid" id="mapGrid" role="group" aria-label="Maps in play"></div>
+<div class="pickFooter"><p class="pickHint" id="mapsHint" role="status"></p><span class="micro">Order</span><div class="choices" id="mapOrder" role="group" aria-label="Map order"><button value="shuffle" title="Play each chosen map once in random order">Shuffle</button><button value="rotate" title="Play the chosen maps in grid order">In order</button></div></div>
+</aside>
+<aside id="weapons" class="picker" hidden aria-labelledby="weaponsTitle">
+<header><h2 id="weaponsTitle">Arsenal</h2><input type="search" class="pickSearch" id="weaponSearch" placeholder="Search weapons and gear" aria-label="Search weapons and gear" autocomplete="off" spellcheck="false"><span class="micro pickCount" id="weaponsCount"></span><button class="small" id="weaponsDone">Done</button></header>
+<div class="pickFilterRow"><div class="choices" id="weaponFilter" role="group" aria-label="Show weapons"><button value="all">All</button><button value="gun">Gun</button><button value="melee">Melee</button><button value="magic">Magic</button><button value="special">Special</button><button value="gear">Gear</button></div><div class="pickSelect"><button class="small" id="weaponsAll">Select all</button><button class="small" id="weaponsNone">Clear</button><button class="small" id="weaponsOnly">Only</button></div></div>
+<div class="pickGrid" id="weaponGrid" role="group" aria-label="Weapons and gear in play"></div>
+<div class="pickFooter"><p class="pickHint" id="weaponsHint" role="status"></p><span class="micro">Deal</span><div class="choices" id="lootMode" role="group" aria-label="How weapons are dealt"><button value="all" title="Deal only the weapons and gear ticked above">Chosen</button><button value="wild" title="Each arena's own weapons plus a visitor or two">Map weapons</button><button value="classic" title="Each arena's original weapons with no modifiers">Classic</button></div></div>
 </aside>
 <aside id="codex" hidden aria-labelledby="codexTitle">
 <header><h2 id="codexTitle">Codex</h2><span class="micro" id="codexCount"></span><button class="small" id="codexBack">← Back</button></header>
-<div id="codexTools"><div class="choices" id="codexFilter" role="group" aria-label="Show entries"><button value="all">All</button><button value="melee">Melee</button><button value="guns">Guns</button><button value="magic">Magic</button><button value="tools">Tools</button><button value="variants">Variants</button><button value="gear">Gear</button></div><p>Pick something up in a match to add it here.</p></div>
+<div id="codexTools"><div class="choices" id="codexFilter" role="group" aria-label="Show entries"><button value="all">All</button><button value="melee">Melee</button><button value="guns">Guns</button><button value="magic">Magic</button><button value="tools">Tools</button><button value="variants">Variants</button><button value="gear">Gear</button></div><p>Kills you land in matches are tallied on each weapon.</p></div>
 <div id="codexBody"></div>
 </aside>
 <div id="tools">
@@ -347,7 +371,7 @@ input{accent-color:var(--gold)}
 <section id="help" hidden>
 <div class="panel">
 <header><h2 id="panelTitle">Controls</h2><span id="panelMap"></span></header>
-<div class="columns" id="settingsColumns"><div>
+<div class="columns"><div>
 <h3 class="micro">Controls</h3>
 <div id="rangePicker" hidden><label class="row">Range target<select id="rangeTarget"><option value="0">Still</option><option value="1">Strafe</option><option value="2">Parry</option><option value="3">Movement</option><option value="4">Rocket return</option><option value="5">Guard</option><option value="6">Grunt</option><option value="7">Imp</option><option value="8">Gimp</option></select></label><label class="row">Range weapon<select id="rangeGun"></select></label><label class="row">Try equipment<select id="rangeKit"><option value="">Choose gear</option><option value="godhammer">★ God Hammer · 3 strikes</option><option value="eclipse">★ Pocket Eclipse · 2 throws</option><option value="gorgon">★ Gorgon’s Eye · 1 gaze</option><option value="arms">Four Arms · General Kenobi</option><option value="plug">Magic Plug</option><option value="socks">Socks</option><option value="grow">Grow</option><option value="shrink">Shrink</option><option value="shield">Held shield</option><option value="leash">Leash</option><option value="spikes">Spikes</option><option value="stealth">Cloak</option><option value="air">Double jump</option></select></label></div>
 <div id="normalGear" class="row">Shield / spike trap<span class="keys">hold <kbd>R</kbd> / tap <kbd>R</kbd></span></div>

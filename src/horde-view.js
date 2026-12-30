@@ -415,11 +415,11 @@ function hordeDisplay(p,vp,cam,fov,W,H,cue){
  }
 }
 
-function hordeResult(W,H,tab=false){
+function hordeResult(W,H,tab=false,side=false){
  const h=state.horde,win=state.outcome==='survived',rows=roster()
  const height=226+rows.length*46
- ctx.save();ctx.translate(W/2,H/2)
- const fit=min(1,(W-24)/650,(H-28)/height)
+ ctx.save();ctx.translate(side?W*.76:W/2,H/2)
+ const fit=min(1,((side?W*.48:W)-24)/650,(H-28)/height)
  ctx.scale(fit,fit);ctx.translate(-325,-height/2)
  rect(0,0,650,height,'#08111bf5');rect(0,0,650,4,win?'#78ffbb':gold)
  txt('LAST BELL   /   '+Arena.at(state.map).name.toUpperCase(),26,30,14,gold,'left')
@@ -431,7 +431,8 @@ function hordeResult(W,H,tab=false){
  rows.forEach((a,i)=>{
    const y=156+i*46,ms=state.pings?.[a.id]
    rect(15,y-20,620,40,a.id===me?'#26384b':'#152231');rect(15,y-20,4,40,teams[a.id])
-   txt(state.names?.[a.id]||humanName(a.id),28,y,16,cream,'left')
+   portrait(a.id,25,y-17,34)
+   txt(state.names?.[a.id]||humanName(a.id),66,y,16,cream,'left')
    const last=tab?(ms!=null?ms+' ms':net?'—':'LOCAL'):a.deaths
    for(const [v,x] of [[a.kills,291],[a.assists,401],[a.score,512],[last,620]])txt(v,x,y,16,x===512?'#89fddd':cream,'right')
  })

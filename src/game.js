@@ -66,41 +66,62 @@ function showcase(time,model=null){
  if(map.machine)hordeMachine(scene,map.machine)
  if(map.encore||map.features)Arena.weather(scene,{map:Arena.index,destructible:true,cycleTime:time,puck:map.puck})
  cam.bloom=$('bloom').checked
- render(cam,scene,model,time,[],[0,0,0,0],paused?baseFov:55,figureFov,undefined,figureCam)
+ render(cam,scene,model,time,[],[0,0,0,0],paused?baseFov:55,figureFov,figureCam)
 }
-// Photograph a single missing preview per menu frame. Only the three
-// campaign frames are needed here, regardless of the versus map filter.
 const routePhotos=new Set()
 let stagePreview=0,previewing=false
+// While a picker is open, photograph one missing card per menu frame. The
+// copy is taken before the frame is presented, then the menu repaints.
 function photograph(){
  if(!canvas.width||!canvas.height)return
- const horde=!$('menu').hidden&&!$('setup').hidden&&!$('matchSettings').hidden&&!$('hordeBrief').hidden
- let i,thumb
- if(horde){
-   i=Arena.hordeRoute.find(id=>!routePhotos.has(id))
-   if(i==null)return
-   thumb=$('card'+Arena.hordeRoute.indexOf(i))
- }else{
-   if(!mapsBuilt||$('maps').hidden||mapPhotos.size===Arena.maps.length)return
-   const missing=k=>!mapPhotos.has(k)
-   i=mapPool().find(missing)??Sim.mapOrder().find(missing)
-   if(i==null)return
-   thumb=mapThumbs[i]
- }
- const keep=Arena.index,aspect=thumb.width/thumb.height
- Arena.select(i);showcase(4)
+ if(!$('menu').hidden&&!$('setup').hidden&&!$('matchSettings').hidden&&!$('hordeBrief').hidden){
+   const id=Arena.hordeRoute.find(k=>!routePhotos.has(k))
+   if(id==null)return
+   photoMap(id,$('card'+Arena.hordeRoute.indexOf(id)))
+   routePhotos.add(id)
+ }else for(const p of pickers)p.photograph()
+}
+function photoMap(id,thumb){
+ const keep=Arena.index
+ Arena.select(id);showcase(4);snap(thumb)
+ Arena.select(keep)
+}
+// Copy the middle of the scene canvas into a card thumbnail.
+function snap(thumb){
+ const aspect=thumb.width/thumb.height
  let sw=canvas.width,sh=canvas.height
  if(sw/sh>aspect)sw=sh*aspect;else sh=sw/aspect
  thumb.getContext('2d').drawImage(canvas,(canvas.width-sw)/2,(canvas.height-sh)/2,sw,sh,0,0,thumb.width,thumb.height)
- if(horde)routePhotos.add(i)
- else{mapPhotos.add(i);thumb.parentElement.classList.add('shot')}
- Arena.select(keep)
+}
+// Photograph one weapon or gear model on the flat card background. Try a few
+// three-quarter views and keep the one that fills the frame best, favouring
+// the side view, so guns show their profile and fans and stars their face.
+const itemMesh=new Graphics.Mesh(),itemCam={x:0,y:0,z:0,yaw:0,pitch:0}
+const ITEM_BACK=[.11,.157,.22],ITEM_FOV=30,ITEM_DISTANCE=2
+const itemViews={weapon:[[-PI/2+.38,.2],[-PI/2+.5,.75],[-PI/2+.3,1.25]],gear:[[.62,.32],[.62,.8]]}
+function photoItem(key,gear,thumb){
+ const make=g=>gear?Wild.item(g,key):Models.weapon(g,key)
+ const aspect=thumb.width/thumb.height,view=canvas.width/canvas.height,reach=Math.tan(ITEM_FOV*PI/360)*ITEM_DISTANCE
+ const halfH=view>=aspect?reach:reach*view/aspect,halfW=halfH*aspect
+ let best
+ for(const [i,[yaw,tilt]] of itemViews[gear?'gear':'weapon'].entries()){
+   const probe=itemMesh.reset();probe.group([0,0,0],yaw,tilt,0,1,()=>make(probe))
+   const data=probe.packed(),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
+   for(let j=0;j<data.length;j+=10)for(let k=0;k<3;k++){lo[k]=min(lo[k],data[j+k]);hi[k]=max(hi[k],data[j+k])}
+   const w=max(hi[0]-lo[0],.01),h=max(hi[1]-lo[1],.01),k=.8*min(2*halfW/w,2*halfH/h)
+   const fill=k*k*w*h/(4*halfW*halfH)*(i?1:1.6)
+   if(!best||fill>best.fill)best={fill,yaw,tilt,k,at:[0,1,2].map(n=>(lo[n]+hi[n])/2)}
+ }
+ const {yaw,tilt,k,at}=best,mesh=itemMesh.reset()
+ mesh.group([-k*at[0],-k*at[1],ITEM_DISTANCE-k*at[2]],yaw,tilt,0,k,()=>make(mesh))
+ render({...itemCam,backdrop:ITEM_BACK},meshes.menu.reset(),mesh,t,[],[0,0,0,0],ITEM_FOV,ITEM_FOV,itemCam)
+ snap(thumb)
 }
 // The menu fighter hides while the map grid covers the right of the menu.
 function backdrop(dressing=false){
  photograph()
  Codex.photograph(render,canvas,t)
- showcase(t,dressing&&!previewing&&$('maps').hidden&&!Codex.isOpen()?mannequin():null)
+ showcase(t,dressing&&!previewing&&!pickers.some(p=>p.open())&&!Codex.isOpen()?mannequin():null)
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
@@ -210,7 +231,9 @@ const fields=['level','rules','count','arena','grunts','loot','extras','time']
 const defaults={time:'90'}
 // Older invite links also carried the settings. Drop them on arrival.
 const legacyKeys=['skill','mode','map','grunts','loot','extras','time']
-const choices=id=>id==='arena'?['shuffle']:Array.from($(id).children,option=>option.value)
+const choices=id=>id==='arena'?['shuffle']:id==='loot'?['wild']:Array.from($(id).children,option=>option.value)
+// Maps and weapons are free-form values. Read them back in their tidy form.
+const tidy={arena:v=>Sim.mapValue(Sim.mapChoice(v)),loot:v=>{const c=Sim.lootChoice(v);return c.loot&&Sim.lootValue(c)}}
 function renderChoices(group,disabled=false,value=group.value){
  group.setAttribute('aria-disabled',disabled)
  for(const button of group.children){
@@ -249,6 +272,7 @@ for(const [i,id] of Arena.hordeRoute.entries()){
 }
 function renderMenu(){
  renderMaps()
+ renderWeapons()
  const horde=$('rules').value==='horde'
  $('arenaRules').hidden=horde
  $('hordeBrief').hidden=!horde
@@ -256,11 +280,12 @@ function renderMenu(){
  $('hordeSize').textContent=netMode?'Co-op · 1–4':'Solo · Practice'
  $('comboBonus').textContent=netMode?'Split the combo to heal both shooters.':'Each solo shatter heals 4 HP.'
  if(horde){
-   showMaps(false)
+   closePickers()
    $('play').disabled=false
    stageBackdrop(stagePreview)
  }else{
    stagePreview=0;previewStage(false)
+   if(screen==='practice'||screen==='host'||editing)$('play').disabled=!mapPool().length||!lootReady()
    Arena.select(mapHover??mapPool()[0]??Sim.mapChoice($('arena').value).map)
    $('mapName').textContent=Arena.current.name
  }
@@ -282,8 +307,8 @@ try{prefs=JSON.parse(localStorage.getItem('dr.match'))||{}}catch{}
 function applyPrefs(){
  for(const id of fields){
    const control=$(id),values=choices(id)
-   const want=[prefs[id],control.value].find(v=>typeof v==='string'&&v&&(id==='arena'||values.includes(v)))
-   control.value=id==='arena'&&want?Sim.mapValue(Sim.mapChoice(want)):want??defaults[id]??values[0]
+   const want=[prefs[id],control.value].map(v=>typeof v==='string'&&v&&(tidy[id]?tidy[id](v):values.includes(v)&&v)).find(Boolean)
+   control.value=want||defaults[id]||values[0]
  }
  prefs=Object.fromEntries(fields.map(id=>[id,$(id).value]))
 }
@@ -293,14 +318,110 @@ function menuChanged(){
  renderMenu()
  prefs=Object.fromEntries(fields.map(id=>[id,$(id).value]))
  try{localStorage.setItem('dr.match',JSON.stringify(prefs))}catch{}
- if(editing&&net&&($('rules').value==='horde'||mapPool().length))net.settings(options())
+ if(editing&&net&&($('rules').value==='horde'||mapPool().length&&lootReady()))net.settings(options())
 }
-// Map picker. A grid of every arena opens on the right of the menu. Any set
-// of maps can be on: one plays every round, two or more rotate one per round,
-// shuffled or in menu order. The hidden #arena input holds the room setting.
-// Each card shows its map's tags, and the filter narrows the grid to one tag.
-let mapHover=null,mapOrderPref='shuffle',mapsBuilt=false,mapFilter='all'
-const mapThumbs=[],mapPhotos=new Set()
+// Pickers. Maps and weapons open the same panel on the right of the menu:
+// a search box, a tag filter where each tag shows how many of its items are
+// on, Select all / Clear / Only for whatever is shown, then a grid of cards
+// to turn on or off. Clicking the active tag again shows everything.
+const pickers=[]
+function picker(key,o){
+ const el=suffix=>$(key+suffix),cards=new Map(),thumbs=new Map(),photos=new Set()
+ const p={filter:'all',search:'',cards}
+ const tagged=(k,tag)=>tag==='all'||o.tags(k).includes(tag)
+ const words=k=>[k,o.name(k),...o.tags(k).map(t=>o.tagNames[t])].join(' ').toLowerCase()
+ p.shown=()=>o.items().filter(k=>tagged(k,p.filter)&&(!p.search||words(k).includes(p.search)))
+ p.render=()=>{
+   const pool=o.pool(),shown=p.shown(),on=shown.filter(k=>pool.includes(k)).length
+   renderChoices(el('Filter'),false,p.filter)
+   for(const button of el('Filter').children){
+     if(!button.value)continue
+     const group=o.items().filter(k=>tagged(k,button.value)),n=group.filter(k=>pool.includes(k)).length
+     button.setAttribute('data-count',n+'/'+group.length)
+     button.classList.toggle('full',n===group.length)
+   }
+   el('sAll').disabled=on===shown.length
+   el('sNone').disabled=!on
+   el('sOnly').hidden=p.filter==='all'&&!p.search
+   el('sOnly').textContent=p.search?'Only these':'Only '+(o.tagNames[p.filter]||'').replace('↓ ','').toLowerCase()
+   el('sOnly').disabled=on===shown.length&&on===pool.length
+   el('Grid').setAttribute('data-empty',!shown.length)
+   for(const [k,card] of cards){
+     card.setAttribute('aria-pressed',pool.includes(k))
+     card.classList.toggle('off',!pool.includes(k))
+     card.hidden=!shown.includes(k)
+   }
+ }
+ function build(){
+   for(const k of o.items()){
+     const card=document.createElement('button'),name=document.createElement('span'),mark=document.createElement('span')
+     card.type='button';card.className='pickCard '+(o.cardClass?.(k)||'')
+     name.className='pickLabel';name.textContent=o.name(k)
+     mark.className='pickMark';mark.setAttribute('aria-hidden','true')
+     const thumb=document.createElement('canvas')
+     thumb.width=320;thumb.height=180;thumbs.set(k,thumb)
+     card.append(thumb,name,mark)
+     if(o.tags(k).length){
+       const tags=document.createElement('span')
+       tags.className='pickTags'
+       for(const tag of o.tags(k)){
+         const chip=document.createElement('span')
+         chip.className='pickTag '+tag;chip.textContent=o.tagNames[tag]||tag
+         tags.append(chip)
+       }
+       card.append(tags)
+     }
+     card.onclick=()=>{const pool=o.pool();o.set(pool.includes(k)?pool.filter(x=>x!==k):[...pool,k]);click()}
+     card.onmouseenter=card.onfocus=()=>o.hover?.(k)
+     card.onblur=()=>o.hover?.(null,k)
+     el('Grid').append(card);cards.set(k,card)
+   }
+   el('Grid').onmouseleave=()=>o.hover?.(null)
+ }
+ p.open=()=>!$(key+'s').hidden
+ // Chosen items first, then the rest in grid order.
+ p.photograph=()=>{
+   if(!cards.size||!p.open()||photos.size===cards.size)return
+   const missing=k=>!photos.has(k)
+   const k=o.pool().find(missing)??o.items().find(missing)
+   o.photo(k,thumbs.get(k))
+   photos.add(k);cards.get(k).classList.add('shot')
+ }
+ p.show=open=>{
+   const panel=$(key+'s')
+   if(panel.hidden===!open)return
+   if(open){
+     for(const other of pickers)if(other!==p)other.show(false)
+     if(!cards.size)build()
+     p.render()
+   }
+   panel.hidden=!open
+   $(key+'Pick').setAttribute('aria-expanded',open)
+   o.hover?.(null)
+   if(open)el('Grid').firstElementChild?.focus?.()
+   else if(panel.contains?.(document.activeElement))$(key+'Pick').focus?.()
+ }
+ const click=()=>SFX.play('click',null,.3)
+ const top=()=>{el('Grid').scrollTop=0}
+ $(key+'Pick').onclick=()=>p.show(!p.open())
+ el('sDone').onclick=()=>{p.show(false);renderMenu()}
+ el('sAll').onclick=()=>{o.set([...o.pool(),...p.shown()]);click()}
+ el('sNone').onclick=()=>{const shown=p.shown();o.set(o.pool().filter(k=>!shown.includes(k)));click()}
+ el('sOnly').onclick=()=>{o.set(p.shown());click()}
+ el('Search').oninput=()=>{p.search=el('Search').value.trim().toLowerCase();p.render();top()}
+ for(const button of el('Filter').children)if(button.value)button.onclick=()=>{
+   p.filter=button.value===p.filter?'all':button.value
+   p.render();top();click()
+ }
+ pickers.push(p)
+ return p
+}
+const closePickers=()=>{for(const p of pickers)p.show(false)}
+
+// Maps. Any set of maps can be on: one plays every round, two or more rotate
+// one per round, shuffled or in menu order. The hidden #arena input holds the
+// room setting. Tags are new, mini and void.
+let mapHover=null,mapOrderPref='shuffle'
 const mapTips={
  20:'Match the portal colours to skip the stairs. Watch the glass above the clock court.',
  21:'Shoot the sundae when its sprinkles glow. Frosted rivals shatter on the next physical hit.',
@@ -320,8 +441,6 @@ const mapTips={
  35:'Cross the glass to the obelisk or climb to the terrace. The lawn ends at the drop.',
  36:'Race the catwalks over open space between modules, or take the ramp onto the roofs.'
 }
-const tagLabels={mini:'MINI',void:'↓ VOID',new:'NEW'}
-const shownMaps=()=>Sim.mapOrder().filter(i=>mapFilter==='all'||Arena.maps[i].tags.includes(mapFilter))
 function mapPool(){
  const value=$('arena').value
  if(value==='none')return []
@@ -334,6 +453,14 @@ function setPool(pool,order=mapOrderPref){
  $('arena').value=!on.length?'none':on.length===1?String(on[0]):Sim.mapValue({rotate:true,shuffle:order==='shuffle',pool:all?null:on})
  menuChanged()
 }
+const mapPicker=picker('map',{
+ items:Sim.mapOrder,tags:i=>Arena.maps[i].tags,name:i=>Arena.maps[i].name,
+ tagNames:{new:'New',mini:'Mini',void:'↓ Void'},
+ pool:mapPool,set:pool=>setPool(pool),
+ cardClass:i=>'mapCard'+(Arena.maps[i].features?' newMap':Arena.maps[i].encore?' encoreMap':'')+(Arena.maps[i].mini?' miniMap':''),
+ photo:photoMap,
+ hover:(i,left)=>{if(left==null||mapHover===left){mapHover=i;renderMenu()}}
+})
 function renderMaps(){
  const pool=mapPool(),n=pool.length,choice=Sim.mapChoice($('arena').value)
  if(choice.rotate&&n)mapOrderPref=choice.shuffle?'shuffle':'rotate'
@@ -348,84 +475,68 @@ function renderMaps(){
      (pool.some(i=>Arena.maps[i].voidY!=null)?' On maps marked ↓ VOID, a fall can cost you the round.':''):
    'Moves to the next map each round and carries on through rematches.')
  renderChoices($('mapOrder'),n<2,n<2?null:mapOrderPref)
- renderChoices($('mapFilter'),false,mapFilter)
- // Select all and Deselect all work on the maps the filter shows.
- const shown=shownMaps()
- $('mapsAll').disabled=shown.every(i=>pool.includes(i))
- $('mapsNone').disabled=!shown.some(i=>pool.includes(i))
- if(screen==='practice'||screen==='host'||editing)$('play').disabled=!n
- if(!mapsBuilt)return
- for(const card of $('mapGrid').children){
-   const on=pool.includes(Number(card.value))
-   card.setAttribute('aria-pressed',on)
-   card.classList.toggle('off',!on)
-   card.hidden=!shown.includes(Number(card.value))
- }
-}
-function buildMaps(){
- mapsBuilt=true
- const grid=$('mapGrid')
- for(const i of Sim.mapOrder()){
-   const card=document.createElement('button'),thumb=document.createElement('canvas')
-   const name=document.createElement('span'),mark=document.createElement('span')
-   card.type='button';card.className=(Arena.maps[i].features?'mapCard newMap':Arena.maps[i].encore?'mapCard encoreMap':'mapCard')+(Arena.maps[i].mini?' miniMap':'');card.value=i
-   thumb.width=320;thumb.height=180;mapThumbs[i]=thumb
-   name.className='mapLabel';name.textContent=Arena.maps[i].name
-   const pair=Arena.maps[i].features
-   if(pair)card.title='Map weapons · '+pair.map(k=>Models.names[k]).join(' + ')
-   mark.className='mapMark';mark.setAttribute('aria-hidden','true')
-   card.append(thumb,name,mark)
-   if(Arena.maps[i].tags.length){
-     const tags=document.createElement('span')
-     tags.className='mapTags'
-     for(const tag of Arena.maps[i].tags){
-       const chip=document.createElement('span')
-       chip.className='mapTag '+tag;chip.textContent=tagLabels[tag]||tag.toUpperCase()
-       tags.append(chip)
-     }
-     card.append(tags)
-   }
-   card.onclick=()=>{
-     const pool=mapPool()
-     setPool(pool.includes(i)?pool.filter(k=>k!==i):pool.concat(i))
-     SFX.play('click',null,.3)
-   }
-   card.onmouseenter=card.onfocus=()=>{mapHover=i;renderMenu()}
-   card.onblur=()=>{if(mapHover===i){mapHover=null;renderMenu()}}
-   grid.append(card)
- }
- grid.onmouseleave=()=>{mapHover=null;renderMenu()}
-}
-function showMaps(open){
- const panel=$('maps')
- if(panel.hidden===!open)return
- if(open&&!mapsBuilt){buildMaps();renderMaps()}
- panel.hidden=!open
- $('mapPick').setAttribute('aria-expanded',open)
- mapHover=null
- if(open)$('mapGrid').firstElementChild?.focus?.()
- else if(panel.contains?.(document.activeElement))$('mapPick').focus?.()
-}
-$('mapPick').onclick=()=>showMaps($('maps').hidden)
-$('mapsDone').onclick=()=>{showMaps(false);renderMenu()}
-function tour(includeEarlier){
- const pool=Sim.mapOrder().filter(i=>Arena.maps[i].tags.includes('new')||includeEarlier&&Arena.maps[i].encore)
- mapHover=null
- setPool(pool)
- mapThumbs[pool[0]]?.parentElement.scrollIntoView?.({block:'start'})
- SFX.play('click',null,.3)
-}
-$('mapsNew').onclick=()=>tour(false)
-$('mapsRecent').onclick=()=>tour(true)
-$('mapsAll').onclick=()=>{setPool([...new Set([...mapPool(),...shownMaps()])]);SFX.play('click',null,.3)}
-$('mapsNone').onclick=()=>{const shown=shownMaps();setPool(mapPool().filter(i=>!shown.includes(i)));SFX.play('click',null,.3)}
-for(const button of $('mapFilter').children)button.onclick=()=>{
- mapFilter=button.value;mapHover=null
- renderMaps()
- $('mapGrid').scrollTop=0
- SFX.play('click',null,.3)
+ mapPicker.render()
 }
 for(const button of $('mapOrder').children)button.onclick=()=>{setPool(mapPool(),button.value);SFX.play('click',null,.3)}
+
+// Weapons and gear. The hidden #loot input holds the room setting: 'wild'
+// deals each arena's own weapons and gear, 'classic' its original weapons,
+// and 'all' or 'all.pistol.sword.jet' deals only what is ticked in the grid.
+// The grid remembers your picks while an arena-based mode is on, and touching
+// it switches back to Chosen. Weapons are tagged gun, melee, magic or special,
+// and every gear pickup is tagged gear.
+const lootItems=()=>[...Sim.weaponOrder(),...Sim.gearOrder()]
+const isGear=k=>Sim.gearOrder().includes(k)
+const gearName=k=>Wild.equipment[k].name.split('  /')[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
+let weaponMemory=lootItems(),weaponHover=null
+const lootMode=()=>['wild','classic'].includes($('loot').value)?$('loot').value:'all'
+function chosenWeapons(value=$('loot').value){
+ if(value==='none')return []
+ const [kind,...ids]=value.split('.')
+ if(kind==='all')return ids.length?lootItems().filter(k=>ids.includes(k)):lootItems()
+ return Sim.decks[kind]?[...Sim.decks[kind],...kind==='magic'?['bloom']:[],...Sim.gearOrder()]:null
+}
+const weaponPool=()=>lootMode()==='all'?chosenWeapons():weaponMemory
+// A chosen deck needs a weapon that deals damage so every start is armed.
+const lootReady=()=>lootMode()!=='all'||weaponPool().some(k=>!isGear(k)&&Sim.stats[k].damage)
+function setWeapons(pool){
+ const all=lootItems(),on=all.filter(k=>pool.includes(k))
+ weaponMemory=on
+ $('loot').value=!on.length?'none':on.length===all.length?'all':'all.'+on.join('.')
+ menuChanged()
+}
+const weaponPicker=picker('weapon',{
+ items:lootItems,tags:k=>[isGear(k)?'gear':Sim.weaponKind(k)],name:k=>isGear(k)?gearName(k):Models.names[k],
+ tagNames:{gun:'Gun',melee:'Melee',magic:'Magic',special:'Special',gear:'Gear'},
+ pool:weaponPool,set:setWeapons,
+ cardClass:k=>isGear(k)?'itemCard gearCard':'itemCard',
+ photo:(k,thumb)=>photoItem(k,isGear(k),thumb),
+ hover:(k,left)=>{if(left==null||weaponHover===left){weaponHover=k;renderWeapons()}}
+})
+function renderWeapons(){
+ const mode=lootMode(),pool=weaponPool(),all=lootItems().length
+ const arms=pool.filter(k=>!isGear(k)),kit=pool.filter(isGear),n=arms.length
+ const count=(k,one,many)=>k+' '+(k===1?one:many)
+ $('weaponSummary').textContent=mode==='wild'?'Map weapons':mode==='classic'?'Classic':
+   !pool.length?'Nothing chosen':pool.length===all?'Everything · Shuffle':
+   (n===1?Models.names[arms[0]]:count(n,'weapon','weapons'))+(kit.length<Sim.gearOrder().length?' · '+count(kit.length,'gear','gear'):'')
+ $('weaponsCount').textContent=mode==='all'?pool.length+' of '+all+' on':mode==='wild'?'Map weapons':'Classic'
+ const hint=k=>isGear(k)?Wild.equipment[k].hint.replace(/\s+\/\s+/g,' · '):Sim.hints[k]
+ const tip=weaponHover&&(isGear(weaponHover)?gearName(weaponHover):Models.names[weaponHover])+(hint(weaponHover)?' · '+hint(weaponHover).replace(/\s+/g,' '):'')
+ const gearNote=!kit.length?' No gear.':kit.length===Sim.gearOrder().length?' Each arena keeps its own gear.':' Arenas offer gear from your '+count(kit.length,'pick','picks')+'.'
+ $('weaponsHint').textContent=tip||(mode==='wild'?'Each arena deals its own weapons and gear plus a visiting weapon or two. Tick items to deal only those instead.':
+   mode==='classic'?'Each arena deals its original weapons with no modifiers or gear. Tick items to deal only those instead.':
+   !n?'Turn on at least one weapon to play.':!lootReady()?'Add a weapon that deals damage so every start is armed.':
+   (n===1?'Every pad deals this one weapon.':'Deals these '+n+' weapons in shuffled order, each once before any repeats.')+gearNote)
+ renderChoices($('lootMode'),false,mode)
+ $('weaponGrid').setAttribute('data-idle',mode!=='all')
+ weaponPicker.render()
+}
+for(const button of $('lootMode').children)button.onclick=()=>{
+ if(button.value==='all')setWeapons(weaponMemory)
+ else{$('loot').value=button.value;menuChanged()}
+ SFX.play('click',null,.3)
+}
 applyPrefs()
 for(const id of fields)$(id).onchange=menuChanged
 for(const id of ['level','rules','count','grunts','time'])for(const button of $(id).children)button.onclick=()=>{
@@ -438,7 +549,7 @@ const playLabels={join:'Join room',host:'Create room'}
 // Setup screens. Editing between matches reuses the screen you came from,
 // showing only the match settings.
 function showSetup(next){
- if(next!==screen){showMaps(false);previewStage(false);stagePreview=0}
+ if(next!==screen){closePickers();previewStage(false);stagePreview=0}
  screen=next
  netMode=screen==='join'||screen==='host'
  $('modes').hidden=!!screen
@@ -485,7 +596,7 @@ function canEdit(){
 function openSettings(){
  if(editing||!canEdit())return
  editing=true
- $('lobbyActions').hidden=$('inviteFallback').hidden=true
+ lobbyBar.hidden=$('inviteFallback').hidden=true
  if(document.pointerLockElement)document.exitPointerLock()
  showSetup(screen)
  $('wardrobe').hidden=true;$('menu').hidden=false
@@ -630,7 +741,7 @@ $('inviteMatch').onclick=async()=>toast(await copyInvite(),2.5)
 $('roomSettings').onclick=openSettings
 $('menuMatch').onclick=panel
 function panel(){
- $('lobbyActions').hidden=true
+ lobbyBar.hidden=true
  $('rangePicker').hidden=!range
  for(const id of ['normalKeys','normalGear','legendKeys','practiceHint','possessHint','brief'])$(id).hidden=!!state?.horde
  for(const id of ['hordeKeys','hordeGear','hordeHelp','areaTip'])$(id).hidden=!state?.horde
@@ -650,12 +761,12 @@ $('controls').onclick=panel
 $('back').onclick=()=>{paused=false;$('help').hidden=true;clearInput();if(playing){if(state?.phase!=='lobby')mouseLock();SFX.init();settings()}}
 $('quit').onclick=home
 function home(){
- $('lobbyActions').hidden=$('inviteFallback').hidden=true
+ lobbyBar.hidden=$('inviteFallback').hidden=true
  closeSettings()
  if(net){applyPrefs();setLink()}
  SFX.music(null)
  previewFov=null
- range=false;playing=paused=false;warmup=0;renderMenu();Codex.badge()
+ range=false;playing=paused=false;warmup=0;renderMenu()
  hud.removeAttribute('aria-label');lastLabel='';net?.close();net=null;state=null;me=0;humans=[0];clearInput()
  $('menu').hidden=false;$('help').hidden=true
  if(document.pointerLockElement)document.exitPointerLock()
@@ -666,6 +777,8 @@ const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tom
 $('rangeGun').innerHTML=loadout.map(key=>'<option value="'+key+'">'+Wild.name(key)+'</option>').join('')
 $('rangeGun').onchange=()=>{if(range)equipRange($('rangeGun').value)}
 const drills=['STILL','STRAFE','PARRY','MOVEMENT','ROCKET RETURN','GUARD','GRUNT','IMP','GIMP']
+// Melee weapons the guard drill dummy can block with.
+const guardDrill=['sword','fish','flail','hammer','rapier','pan']
 const rangeTarget=()=>state.grunts?.[0]||state.players[1]
 $('rangeTarget').onchange=()=>{
  if(!range)return
@@ -703,7 +816,7 @@ function resetCamera(){
 }
 function start(training=false,resume=null){
  range=training===true;mode=0;rangeKills=0;chosen='pistol';respawn=0
- SFX.init();settings();SFX.play('click');showMaps(false);playing=true;paused=false;$('menu').hidden=true;$('help').hidden=true
+ SFX.init();settings();SFX.play('click');closePickers();playing=true;paused=false;$('menu').hidden=true;$('help').hidden=true
  clearInput();if(!netMode)mouseLock();acc=clock=0;last=performance.now();warmup=0
  if(netMode){
     state=null;uiMessage='JOINING ARENA'
@@ -719,7 +832,7 @@ function start(training=false,resume=null){
       state=s;me=id;humans=ids
       if(s.phase==='lobby'&&locked&&(reset||s.waitingForPlayers||s.host!==me))document.exitPointerLock()
       // Mirror the room's settings in the menu, except while the host edits.
-      const room=s.phase==='lobby'&&s.loot&&Object.entries(s.horde?{rules:'horde'}:{arena:Sim.mapValue(s),loot:s.loot,extras:s.extras||'standard',
+      const room=s.phase==='lobby'&&s.loot&&Object.entries(s.horde?{rules:'horde'}:{arena:Sim.mapValue(s),loot:Sim.lootValue(s),extras:s.extras||'standard',
         level:s.noBots?'off':String(s.level??1),rules:s.teams?'teams':'ffa',grunts:s.gruntsEnabled?'on':'off',time:Sim.timeValue(s)})
       const changed=room&&!editing&&room.some(([id,value])=>$(id).value!==value)
       if(changed){
@@ -749,9 +862,8 @@ $('play').onclick=()=>{
 $('range').onclick=()=>start(true)
 // The Codex covers the menu. The arena keeps turning behind it.
 function closeCodex(){Codex.close();$('home').hidden=$('tools').hidden=false;$('codexOpen').focus()}
-$('codexOpen').onclick=()=>{SFX.init();SFX.play('click');showMaps(false);$('home').hidden=$('tools').hidden=true;Codex.open();$('codexBack').focus()}
+$('codexOpen').onclick=()=>{SFX.init();SFX.play('click');closePickers();$('home').hidden=$('tools').hidden=true;Codex.open();$('codexBack').focus()}
 $('codexBack').onclick=closeCodex
-Codex.badge()
 function equipRange(type){
  const p=state.players[0]
  if(p.relic)Object.assign(p.relic,{drawn:false,charge:0,raise:0,wind:0,flash:0,blocked:false,held:false,queued:false})
@@ -800,7 +912,7 @@ function practice(input){
  const q=rangeTarget(),age=state.elapsed-targetBorn
  const u={yaw:Math.atan2(p.x-q.x,p.z-q.z),pitch:0}
  if(mode===5){
-    q.weapon=['sword','fish','flail','hammer','rapier','pan'].includes(p.weapon)?p.weapon:'sword'
+    q.weapon=guardDrill.includes(p.weapon)?p.weapon:'sword'
     u.alt=age%2.5<1.76
  }
  if(mode===1)u.strafe=.4*Math.sin(age*1.9)
@@ -863,7 +975,7 @@ function logMapSnapshot(){
  const snapshot={
    build:$('buildInfo').textContent.trim(),
    arena:{name:map.name,id:state.map},
-   practice:{round:state.round,cycleTime:state.cycleTime,solo:state.solo,grunts:state.gruntsEnabled,arsenal:state.loot,twist:state.extras,time:Sim.timeValue(state)},
+   practice:{round:state.round,cycleTime:state.cycleTime,solo:state.solo,grunts:state.gruntsEnabled,arsenal:Sim.lootValue(state),twist:state.extras,time:Sim.timeValue(state)},
    units:'Metres and radians. Player position is at the feet. Box coordinates are centres; w/h/d are full dimensions.',
    player:{
      position:{x:player.x,y:player.y,z:player.z},
@@ -889,7 +1001,7 @@ addEventListener('keydown',e=>{
  if(editing){
    if(e.code==='Escape'&&!e.repeat){
      e.preventDefault()
-     if(!$('maps').hidden){showMaps(false);renderMenu()}
+     if(pickers.some(p=>p.open())){closePickers();renderMenu()}
      else closeSettings()
    }
    return
@@ -899,7 +1011,7 @@ addEventListener('keydown',e=>{
    if(!$('help').hidden){e.preventDefault();$('back').onclick()}
    else if(!playing&&Codex.isOpen()){e.preventDefault();closeCodex()}
    else if(playing&&(!locked||e.code==='KeyP'))panel()
-   else if(!playing&&$('maps').hidden===false){e.preventDefault();showMaps(false);renderMenu()}
+   else if(!playing&&pickers.some(p=>p.open())){e.preventDefault();closePickers();renderMenu()}
    return
  }
  if(!playing||paused)return
@@ -942,7 +1054,7 @@ addEventListener('keydown',e=>{
    if((e.code==='KeyR'&&!state.players[0].shield&&!state.players[0].spikes)||e.code==='Backspace'){resetRange();return}
    if(e.code==='KeyL'){
      mode=mode===5?0:5
-     if(mode===5&&!['sword','fish','flail','hammer','rapier'].includes(chosen))chosen='sword'
+     if(mode===5&&!guardDrill.includes(chosen))chosen='sword'
      resetRange();return
    }
    if(e.code==='KeyG'){mode=mode===4?0:4;chosen='gravity';resetRange();return}
@@ -1303,6 +1415,7 @@ function events(list){
        else if(hits.has(target))hits.get(target).gruntKill=true
      }
      if(kill){
+       if(state.horde&&local)Codex.kill(weapon,e.mod)
        SFX.play('fragment',null,min(.62,6/(1+r)),pan)
        const wail=gruntWail(e)
        if(wail)SFX.play('wail',null,min(1,11/(1+r)),pan,{distance:r,...wail})
@@ -1478,6 +1591,8 @@ function events(list){
        continue
      }
      const entry=feedEntry(id,target,weapon,e.mod,head,e.tally,e.stoneShatter)
+     // The Codex tallies each weapon's kills from real matches only.
+     if(local&&target!==me&&!range)Codex.kill(weapon,e.mod)
      feed.unshift({...entry,time:clock+feedLife});roundKills.push(entry)
      if(local&&target!==me){
        const h=hits.get(target)
@@ -1828,6 +1943,7 @@ function motionHud(p,W,H,X,Y){
  }
  ctx.restore()
 }
+const lootLabel=()=>(state.weapons?state.weapons.length+' weapons':{wild:'map weapons',all:'all weapons'}[state.loot]||state.loot||'classic').toUpperCase()
 // Silhouettes share a 72 x 40 view box. Keep their alpha independent of the scene.
 const glyphs=Object.fromEntries(Object.entries({
  ...Kit.glyphs,
@@ -2143,9 +2259,9 @@ function trackPings(){
  else if(pingNotice.since==null)pingNotice.since=clock
  else if(clock-pingNotice.since>2&&pingNotice.shown<pingNotice.since)pingNotice.shown=clock
 }
-function lagIcon(x,y,s=1,color='#ff6a3d'){
+function lagIcon(x,y,s=1){
  // One lit bar of three: a weak connection.
- for(let i=0;i<3;i++)rect(x+i*6*s,y-(4+i*4)*s,4*s,(4+i*4)*s,i?'#ff6a3d40':color)
+ for(let i=0;i<3;i++)rect(x+i*6*s,y-(4+i*4)*s,4*s,(4+i*4)*s,i?'#ff6a3d40':'#ff6a3d')
 }
 function pingWarning(W,X){
  if(!highPing[me]||pingNotice.shown<pingNotice.since)return
@@ -2162,6 +2278,12 @@ function pingWarning(W,X){
    lagIcon(W-140,128,1)
    txt('HIGH PING  '+ms+' MS',W-29,123,12,'#ff8a5c','right')
  }
+}
+// A seat's head and hat. Draws nothing until the portrait has developed.
+function portrait(id,x,y,size){
+ const a=state.players[id]
+ const shot=a&&Curtain.head(Looks.of(a),teams[id])
+ if(shot)ctx.drawImage(shot,x,y,size,size)
 }
 function scoreboard(W,H){
  if(!keys.Tab||range)return
@@ -2186,14 +2308,15 @@ function scoreboard(W,H){
    const lagging=human&&net&&highPing[id]
    const name=state.names?.[id]||humanName(id)
    rect(12,y,636,48,self?'#29384c':'#15202f');rect(12,y,4,48,teams[id])
-   txt(name+(self&&name!=='YOU'?'  (YOU)':''),26,y+17,16,self?gold:cream,'left')
-   txt((state.teams?faction(id)+'  /  ':'')+(p.waiting?'NEXT ROUND':p.hp?'ALIVE':'OUT'),26,y+35,11,teams[id],'left')
+   portrait(id,20,y+2,44)
+   txt(name+(self&&name!=='YOU'?'  (YOU)':''),70,y+17,16,self?gold:cream,'left')
+   txt((state.teams?faction(id)+'  /  ':'')+(p.waiting?'NEXT ROUND':p.hp?'ALIVE':'OUT'),70,y+35,11,teams[id],'left')
    txt(p.score,339,y+24,23,gold,'right','impact')
    txt(p.kills,425,y+24,18,cream,'right');txt(p.deaths,524,y+24,18,cream,'right')
    if(lagging)lagIcon(548,y+31,1.1)
    txt(latency,636,y+24,15,lagging?'#ff8a5c':human?cream:'#93a6b3','right')
  })
- txt(arenaLabel()+'  /  '+(state.loot||'classic').toUpperCase(),24,height-24,14,cream,'left')
+ txt(arenaLabel()+'  /  '+lootLabel(),24,height-24,14,cream,'left')
  if(!state.solo)txt(state.teams?'LAST TEAM STANDING  /  MOST TOTAL HP AT TIME':'LAST ALIVE  /  MOST HP AT TIME',636,height-24,12,'#bac8d7','right')
  ctx.restore()
 }
@@ -2508,7 +2631,8 @@ function display(p,vp,viewAngle,cam){
      }
    }
  }
- if(!watching){
+ // The curtain call is a third-person shot, so the fighter's own HUD steps aside.
+ if(!watching&&!cam.staged){
  let hpColor=vp.hp<30?'#ff583c':cream
  // Health panel: stamina runs underneath; gear, perks and conditions stack above.
  const top=panelTop(H)
@@ -2584,7 +2708,7 @@ function display(p,vp,viewAngle,cam){
  if(net&&!locked&&!freeAim&&!paused&&state.phase==='live'&&p.hp&&!state.waitingForPlayers){
    rect(X-145,Y-168,290,40,dark);txt('CLICK TO CAPTURE MOUSE',X,Y-148,17,gold)
  }
- if(state.teams)txt(faction(me)+'   /   2V2',24,showStats?78:56,15,teams[me],'left')
+ if(state.teams&&!cam.staged)txt(faction(me)+'   /   2V2',24,showStats?78:56,15,teams[me],'left')
  if(watching){
    const shot=fall[p.id],age=clock-shot.at
    const bars=smooth(clamp(age/.22,0,1))*H*.079
@@ -2619,8 +2743,8 @@ function display(p,vp,viewAngle,cam){
    }
  }
  if(state.solo&&state.phase==='end'){txt('RESPAWNING…',X,Y+55,18,gold)}
- else if(recap&&state.horde)hordeResult(W,H)
- else if(recap)results(W,H,X,Y,seconds)
+ else if(recap&&state.horde)hordeResult(W,H,false,!!cam.staged&&Curtain.wide(w/h))
+ else if(recap)results(W,H,X,Y,seconds,!!cam.staged&&Curtain.wide(w/h))
  if(!range&&!state.solo)roundStart(X,Y,W,H)
  if(state.waitingForPlayers&&state.phase==='live'){
    rect(X-220,Y-27,440,54,dark);txt('WAITING FOR AN OPPONENT',X,Y,21,gold)
@@ -2637,11 +2761,18 @@ function sides(){
 // Round and match results: a colour band that says won, lost or draw at a
 // glance, who took it, every side's progress to five and the round's kills.
 // A card too tall for the window shrinks to fit, as the scoreboard does.
-function results(W,H,X,Y,seconds){
+// With the curtain call on a wide screen the card moves right, clear of the
+// staged fighters on the left, and only that side of the arena dims.
+function results(W,H,X,Y,seconds,side=false){
  const over=state.phase==='over',win=won(state.winner),draw=state.winner<0
  const age=clamp(clock-endTime,0,9),pop=smooth(clamp(age/.24,0,1))
  const tone=draw?{band:'#26303ee8',edge:'#9fb0c4',text:cream}:win?{band:'#6b4a08ec',edge:gold,text:'#fff4d6'}:{band:'#5a1414ec',edge:'#ff5a4a',text:'#ffe7e2'}
- rect(0,0,W,H,'#040917b0')
+ if(side){
+   X=W*.7
+   const shade=ctx.createLinearGradient(W*.36,0,W*.56,0)
+   shade.addColorStop(0,'#04091700');shade.addColorStop(1,'#040917b8')
+   ctx.fillStyle=shade;ctx.fillRect(W*.36,0,W*.64,H)
+ }else rect(0,0,W,H,'#040917b0')
  const rows=sides().sort((a,b)=>b.score-a.score||b.kills-a.kills||a.id-b.id)
  const tall=over?150:124,top=Y-60-tall/2,listed=top+tall+74+rows.length*30+18
  const bottom=listed+(roundKills.length?30+roundKills.length*28+10:0)+(over?12:42)
@@ -2649,7 +2780,7 @@ function results(W,H,X,Y,seconds){
  const height=bottom-top,fit=min(1,H*.88/height)
  ctx.save()
  ctx.translate(X,(H-height*fit)*.43);ctx.scale(fit,fit);ctx.translate(-X,-top)
- const span=W*pop/fit
+ const span=(side?W*.6:W)*pop/fit
  rect(X-span/2,top,span,tall,tone.band)
  rect(X-span/2,top,span,4,tone.edge);rect(X-span/2,top+tall-4,span,4,tone.edge)
  const headline=draw?'DRAW':win?(over?'VICTORY':'ROUND WON'):(over?'DEFEAT':'ROUND LOST')
@@ -2668,7 +2799,10 @@ function results(W,H,X,Y,seconds){
  rows.forEach((r,i)=>{
    const y=top+tall+74+i*30,fresh=r.id===winnerSide,c=teams[r.id]
    rect(X-210,y-12,420,24,r.mine?'#1f2c3dd9':'#0b1220c4');rect(X-210,y-12,4,24,c)
-   txt(r.name+(r.mine&&r.name!=='YOU'&&!state.teams?'  (YOU)':''),X-196,y,14,r.mine?gold:cream,'left')
+   // One head per player, both teammates on a team's row.
+   const faces=state.teams?roster().filter(a=>a.team===r.id&&!a.absent).slice(0,2).map(a=>a.id):[r.id]
+   faces.forEach((id,j)=>portrait(id,X-205+j*19,y-16,30))
+   txt(r.name+(r.mine&&r.name!=='YOU'&&!state.teams?'  (YOU)':''),X-170+(faces.length-1)*19,y,14,r.mine?gold:cream,'left')
    for(let k=0;k<5;k++){
      const filled=k<r.score,flash=fresh&&k===r.score-1&&age<1.2&&Math.floor(age*8)%2===0
      rect(X-14+k*28,y-7,22,14,flash?'#ffffff':filled?(fresh?gold:'#c99a3c'):'#2b3646')
@@ -2885,13 +3019,13 @@ function lobbyScreen(){
  rect(X-316,Y-243,632,485,'#08101bed');rect(X-316,Y-243,632,4,gold)
  const host=state.host===me
  const room=$('code').value||'OPEN',{ready,total,mine}=readiness()
- const label='Lobby '+room+' · '+humans.length+' of 4 · '+(state.horde?'Horde · Last Bell':state.teams?'2 vs 2':'Free for all')+(state.noBots?' · Bots off':'')+' · '+(state.phase==='lobby'?state.waitingForPlayers?'Waiting for opponent':host?'Enter to start':'Waiting for host':'Starting')+
+ const label='Lobby '+room+' · '+humans.length+' of 4 · '+(state.horde?'Horde · Last Bell':state.teams?'2 vs 2':'Free for all')+(state.noBots?' · Bots off':'')+' · '+(state.waitingForPlayers?'Waiting for opponent':host?'Enter to start':'Waiting for host')+
    ' · '+ready+' of '+total+' ready · '+(mine?'You are ready':'Press R to ready up')
  if(lastLabel!==label){hud.setAttribute('aria-label',label);lastLabel=label}
  txt('DEAD RINGER    /    '+(state.horde?'HORDE · LAST BELL':state.teams?'2 VS 2':'FREE FOR ALL')+'    /    '+humans.length+' OF 4',X,Y-203,16,gold)
  txt(room,X,Y-151,51,cream,'center','impact')
  if(state.extras)txt(Sim.extras[state.extras].toUpperCase(),X,Y-226,15,'#83f5ea')
- txt(state.horde?'9 WAVES   /   3 AREAS   /   FRIENDLY FIRE 35%   /   HOLD E TO REVIVE':arenaLabel()+'    /    '+(state.loot||'classic').toUpperCase()+(state.gruntsEnabled?'  /  GRUNTS':'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS')+'    /    '+(state.limit?Sim.roundTimes[state.limit]+' ROUNDS':'NO TIME LIMIT'),X,Y-106,12,cream)
+ txt(state.horde?'9 WAVES   /   3 AREAS   /   FRIENDLY FIRE 35%   /   HOLD E TO REVIVE':arenaLabel()+'    /    '+lootLabel()+(state.gruntsEnabled?'  /  GRUNTS':'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS')+'    /    '+(state.limit?Sim.roundTimes[state.limit]+' ROUNDS':'NO TIME LIMIT'),X,Y-106,12,cream)
  state.players.forEach((a,i)=>{
    const y=Y-59+i*48,c=teams[i],human=humans.includes(i)
    rect(X-270,y-21,540,42,i===me?'#2c3b4d':'#182331')
@@ -2903,13 +3037,12 @@ function lobbyScreen(){
    if(human&&highPing[i])lagIcon(X+104,y+7)
  })
  const link=net.status()
- const waiting=state.phase==='lobby'
- const bar=lobbyBar,hide=!waiting||paused||!!keys.Tab||locked
- if(bar.hidden!==hide)bar.hidden=hide
- if(!bar.hidden){
+ const hide=paused||!!keys.Tab||locked
+ if(lobbyBar.hidden!==hide)lobbyBar.hidden=hide
+ if(!hide){
     if($('roomSettings').hidden===host)$('roomSettings').hidden=!host
-    bar.style.top=(h/2+scale*152)+'px'
-    bar.style.transform='translate(-50%,-50%) scale('+scale+')'
+    lobbyBar.style.top=(h/2+scale*152)+'px'
+    lobbyBar.style.transform='translate(-50%,-50%) scale('+scale+')'
     $('beginMatch').disabled=!host||state.waitingForPlayers||link.phase==='reconnecting'
     const warned=clock-startWarned<=4
     $('beginLabel').textContent=warned?'Start anyway':'Start match'
@@ -2918,8 +3051,8 @@ function lobbyScreen(){
  }
  const count=ready+' OF '+total+' READY'
  const status=link.phase==='reconnecting'?'RECONNECTING…':link.delayed?'NETWORK DELAY':state.waitingForPlayers?'WAITING FOR OPPONENT   /   '+count:host?count+'   /   [R] READY   [S] SETTINGS':count+'   /   [R] READY   /   WAITING FOR HOST'
- if(!waiting||locked)txt(waiting?'STARTING…':'STARTING IN  '+Math.ceil(state.time),X,Y+156,27,gold,'center','impact')
- hint(noticeTime>0?notice.toUpperCase():waiting?status:!locked?'CLICK TO CAPTURE MOUSE':'',X,Y+210,14,cream)
+ if(locked)txt('STARTING…',X,Y+156,27,gold,'center','impact')
+ hint(noticeTime>0?notice.toUpperCase():status,X,Y+210,14,cream)
  trackPings()
  scoreboard(X*2,Y*2)
  ctx.restore()
@@ -2974,8 +3107,11 @@ function frame(dt){
  if(editing){backdrop();return}
  if(!state){backdrop();txt(net?.status().phase==='reconnecting'?'RECONNECTING…':uiMessage,w/2,h/2,30);return}
  roundCues()
+ // Portraits develop before this frame's render paints over the scratch
+ // work: every seat between rounds, and only what the scoreboard asks for live.
+ if(state.phase!=='live')for(const a of roster())Curtain.head(Looks.of(a),teams[a.id])
+ Curtain.develop(render,canvas,t,state.phase==='live'?1:2)
  const p=state.players[me]
- if(!range)Codex.observe(p)
  let vp=p
  if(p.possessing!=null&&fall[p.id])fall[p.id].done=true
  const watching=watchDeath(p)
@@ -3051,18 +3187,24 @@ function frame(dt){
    yaw:(vp===p||vp.grunt?yaw+sideKick:vp.yaw),pitch:(vp===p||vp.grunt?pitch+punch:vp.pitch),roll:force*(lean+shakeRoll+shake*sin(clock*155))}
  if(vp.hp&&vp.relic?.drawn&&vp.relic.raise&&!watching)cam.pitch+=(1.168-cam.pitch)*smooth(vp.relic.raise)
  if(watching)deathCamera(cam,p,replay.body)
+ const call=curtainCall(watching),stage=call?.stage
+ if(stage)Curtain.camera(stage,cam,clock-call.at,w/h)
  practiceCamera=!net&&!range&&live&&p.hp&&vp===p?cam:null
  const g=meshes.world.reset()
  Arena.scenery(g,state.integrity)
  Arena.weather(g,state,!net&&live?acc:0)
- Models.items(g,state,t)
  Arena.at(state.map).animate?.(g,clock)
- Wild.encounters(g,vp,glint,fall,dt,$('breakup').checked)
- if(state.horde)hordeWorld(g)
+ if(!stage||!state.horde){
+   Models.items(g,state,t)
+   Wild.encounters(g,vp,glint,fall,dt,$('breakup').checked)
+   if(state.horde)hordeWorld(g)
+ }
  const shadows=state.players.slice()
- for(const a of state.players){
+ if(stage?.kind==='finale')finaleScene(g,call,shadows)
+ else for(const a of state.players){
     if(state.horde&&a.hp)fall[a.id]=null
     if(a.absent||a.waiting){shadows[a.id]=null;continue}
+    if(a.id===stage?.id){heroPose(g,a,stage);continue}
     if(cam.portrait&&a.id===replay.attacker.id){
        Models.enemy(g,replay.attacker,t,false,false,{age:4,shotAge:.1})
        shadows[a.id]=replay.attacker
@@ -3088,7 +3230,7 @@ function frame(dt){
 
        continue
     }
-    if(a===vp)continue
+    if(a===vp&&!stage)continue
     const r=react[a.id]??={}
     r.brace=(r.brace||0)+((a.guard?1:0)-(r.brace||0))*(1-Math.exp(-dt*24))
     const sample={brace:r.brace,drawAge:clock-(r.draw??-1),age:clock-(r.hit??-1),zone:r.zone,side:r.side,shotAge:clock-(r.shot??-1)}
@@ -3109,10 +3251,10 @@ function frame(dt){
  const shielded=!!vp.shieldUp&&!vp.grunt
  if(shieldRaised===vp.id&&!shielded)switching=1
  shieldRaised=shielded?vp.id:null
- const gun=vp.hp?vp.grunt?gruntHands(vp,walk):shielded?meshes.view.reset():Models.view(vp,stepPhase,walk,kick,switching,look,motion,meshes.view):null
+ const gun=stage?null:vp.hp?vp.grunt?gruntHands(vp,walk):shielded?meshes.view.reset():Models.view(vp,stepPhase,walk,kick,switching,look,motion,meshes.view):null
  if(gun&&shielded)Wild.shieldView(gun,vp)
  const fov=baseFov+min(13,max(0,speed-8)*.65+burstFov)*force
- const viewAngle=watching?(cam.zoom||72):shock*force+fov+((adsFov[vp.weapon]||baseFov)-fov)*aimed
+ const viewAngle=watching||stage?(cam.zoom||72):shock*force+fov+((adsFov[vp.weapon]||baseFov)-fov)*aimed
  // View models render with a narrower lens. Match the projected muzzle
  // on the world pass, including the actual swing, recoil, sway and roll.
  if(gun?.emitter&&!watching){
@@ -3136,6 +3278,34 @@ function frame(dt){
  flash[3]*=Math.exp(-dt*16);switching=max(0,switching-dt*6);damage=max(0,damage-dt*1.65)
  shake*=Math.exp(-dt*17);dip*=Math.exp(-dt*14);look*=Math.exp(-dt*10)
  noticeTime=max(0,noticeTime-dt)
+}
+// Curtain call. Once the results card is up, cut to the round winner in a
+// hero pose holding their last weapon, or at match point to the winners
+// standing over everyone they beat. Staging is chosen once per result.
+let curtain=null
+function curtainCall(watching){
+ if(range||state.solo||(state.phase!=='end'&&state.phase!=='over')||!(state.winner>=0)){curtain=null;return null}
+ if(curtain?.endTime!==endTime){
+   const stage=state.phase==='over'?Curtain.finale(state):Curtain.hero(state,state.winner)
+   curtain={endTime,stage,bodies:stage?.kind==='finale'?Curtain.fallen(stage):null,at:null}
+ }
+ // Let the death camera and the finishing blow play out first.
+ if(!curtain.stage||watching||clock-endTime<.55)return null
+ curtain.at??=clock
+ return curtain
+}
+function heroPose(g,a,stage){
+ const hero={...a,x:stage.x,y:stage.y,z:stage.z,yaw:stage.yaw,pitch:0,pose:a.relic?.drawn?null:'hero',arms:0,walk:0,wall:0,vx:0,vz:0,swing:null,guard:false,bind:null,
+   sprinting:false,slide:false,climbing:false,mantle:0,stealth:0,windup:null,spin:0,thrust:false,glide:false}
+ Models.enemy(g,hero,t,false,false,{drawAge:9,shotAge:9,age:9})
+}
+function finaleScene(g,{stage,bodies},shadows){
+ shadows.fill(null)
+ for(const w of stage.winners){
+   Models.enemy(g,{id:w.id,look:w.look,scale:w.scale,x:w.x,y:w.y,z:w.z,yaw:w.yaw,pitch:0,vx:0,vz:0,walk:0,wall:0,weapon:'fists',pose:'proud'},t,false,false,{})
+   shadows[w.id]=w
+ }
+ bodies.forEach((body,i)=>{Ragdoll.draw(g,body,0);shadows[stage.losers[i].id]=body.pelvis})
 }
 // The arena that plays next. Its music downloads and its static geometry
 // builds while players read results or draft, not when the countdown starts.

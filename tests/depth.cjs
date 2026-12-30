@@ -1,9 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const fs=require('node:fs')
-const path=require('node:path')
-const code=['arena','render'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
-const {Arena,Graphics}=new Function(code+';return {Arena,Graphics}')()
+const {load}=require('./support/load.cjs')
+const {Arena,Graphics}=load(['arena','render'])
 
 // Group triangles by normal, then test for overlap of their 2D
 // projections using all edge normals. Shared edges have zero overlap.

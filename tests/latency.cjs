@@ -2,8 +2,8 @@
 // Loss is simulated at the game-message level. Receipts are separate, as on
 // the fallback transport. A lost reliable frame is also tested as an ordered stall.
 const {createRoom}=require('../server.cjs'),{EventEmitter}=require('node:events')
-const fs=require('node:fs'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict')
-const code=['arena','sim','online'].map(f=>fs.readFileSync(path.join(__dirname,'../src',f+'.js'),'utf8')).join('\n;')
+const test=require('node:test'),assert=require('node:assert/strict')
+const {load}=require('./support/load.cjs')
 function match(rtt,jitter,loss,seed){
  const room=createRoom(),players=[],corrections=[]
  let now=0,drops=0,stalls=0,shots=0,hits=0,snaps=0
@@ -46,8 +46,7 @@ function match(rtt,jitter,loss,seed){
        if(packet.tick>=20&&packet.state.phase==='live')corrections.push(client.net.status().correctionCm)
      },packet.tick>0)
    }
-   const Online=new Function('location','WebSocket','performance',code+';return Online')(
-    {protocol:'https:',host:'example.org'},PipeSocket,{now:()=>now*1000/60})
+   const {Online}=load(['arena','sim','online'],{globals:{location:{protocol:'https:',host:'example.org'},WebSocket:PipeSocket,performance:{now:()=>now*1000/60}}})
    client.net=Online.connect(s=>client.state=s,assert.fail)
    room.joinRoom(peer)
    players.push(client)

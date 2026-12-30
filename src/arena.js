@@ -4,6 +4,8 @@ const Arena = (() => {
   const boxes = [], spawns = [], pickups = [], lights = [];
   const solid = (x,y,z,w,h,d) => boxes.push({x,y,z,w,h,d});
   const pickup = (type,x,y,z) => pickups.push({type,x,y,z});
+  // The compass side facing each side, for mirrored layouts.
+  const reverse = {n:'s',s:'n',e:'w',w:'e'};
   const bell = {x:0,y:4.9,z:0};
   const sides = [-1,1];
   const corners = [[-1,-1],[1,1],[1,-1],[-1,1]];
@@ -50,7 +52,7 @@ const Arena = (() => {
     const key=integrity?bits:-1;
     if(prior!==index||key!==mask){
       mask=key;
-      activeBoxes=integrity?world.boxes.concat(world.props.filter(b=>integrity[b.slot])):world.whole||world.boxes;
+      activeBoxes=integrity?world.boxes.concat(world.props.filter(b=>integrity[b.slot])):world.whole;
     }
     return world;
   }
@@ -1097,7 +1099,7 @@ const Arena = (() => {
       {wall:'#4b5078',trim:'#ffce80',dark:'#191833',glow:'#ae9bff',floor:'#a0a8c7',mat:9,pipe:'#8fb4ff'})
     // Kit openings are listed for the +x or +z half and mirrored through the
     // centre for the other half, so both halves stay point symmetric.
-    const mirror=(s,open)=>s>0?open:open.map(([side,at,span,type])=>[{n:'s',s:'n',e:'w',w:'e'}[side],-at,span,type])
+    const mirror=(s,open)=>s>0?open:open.map(([side,at,span,type])=>[reverse[side],-at,span,type])
     const add=(x,z,w,d,h,kind='wall',base=0)=>map.boxes.push({x,z,w,d,h,y:base+h/2,kind})
     const pad=(type,x,z,y=0)=>map.pickups.push({x,z,y,type})
     const lamp=(x,z,y=2.8,r=9)=>map.lights.push({x,z,y,r})
@@ -1585,7 +1587,8 @@ const Arena = (() => {
     const indoor=[10,11,12,13,14,19].includes(id)
     const E=[36,30,32,36,40,32,40,38,36,38,34][id-9],H=[22,9,12,15,14,12,20,20,22,18,14][id-9]
     const map={name,preview:{x,y,z,yaw,pitch},extent:E,ceiling:H,boxes:[],pickups:[],spawns:[],lights:[],hazards:[],draw,animate}
-    const K=kit(map,{wall,trim,dark,glow,floor,mat:[9,10,15,16,17].includes(id)?1:[11,18].includes(id)?3:9})
+    const surface=[9,10,15,16,17].includes(id)?1:[11,18].includes(id)?3:9
+    const K=kit(map,{wall,trim,dark,glow,floor,mat:surface})
     const A=(x,z,w,d,h,k='wall',base=0)=>map.boxes.push({x,z,w,d,h,y:base+h/2,kind:k})
     // Upright drums give round towers, columns and platforms.
     const D=(x,z,r,h,k='column',base=0)=>map.boxes.push({x,z,w:2*r,d:2*r,r,h,y:base+h/2,kind:k})
@@ -1646,7 +1649,6 @@ const Arena = (() => {
       // A stepped ziggurat under open sky. Stairs wind up three terraces to
       // the summit and thermals at the corners lift to the pavilion roofs.
       A(0,0,28,28,3,'terrace');A(0,0,18,18,6,'terrace');A(0,0,9,9,9,'terrace')
-      const flip={n:'s',s:'n',e:'w',w:'e'}
       for(const {u,v,at,wall} of turns){
         spawn(...at(32,8),v,-u)
         wall(28.25,5,1.5,12,6,'screen')
@@ -1666,7 +1668,7 @@ const Arena = (() => {
         D(-20*s,31*s,1.5,2.4,'urn')
         // Openings are written for the +x and +z quarters and turned
         // half way round for the opposite pair.
-        const R=o=>o.map(([side,at,w,t])=>[s>0?side:flip[side],at*s,w,t])
+        const R=o=>o.map(([side,at,w,t])=>[s>0?side:reverse[side],at*s,w,t])
         // A gatehouse is built against each flank of the lowest terrace,
         // its roof level with the terrace. The ring walk passes through its
         // offset doors or around the outside past a stair to the roof.
@@ -1922,7 +1924,7 @@ const Arena = (() => {
         K.girder(-7*s,26*s,8,'x')
         // An X-ray room in the other two quarters, under a glass roof that
         // can be walked and seen through, and shot out.
-        const f=side=>s>0?side:{n:'s',s:'n',e:'w',w:'e'}[side]
+        const f=side=>s>0?side:reverse[side]
         K.room({x:-21*s,z:-20*s,w:10,d:8,h:3.5,roof:false,open:[
           [f('n'),-2.5*s,1.8,'door'],[f('n'),2*s,2,'window'],
           [f('e'),0,2,'shutter'],[f('w'),0,2,'window'],[f('s'),2.5*s,1.8,'door']]})
@@ -2200,7 +2202,7 @@ const Arena = (() => {
         A(0,22*s,9,2,3,'screen')
         // An open-topped proof office on each end lane, beside the screen:
         // a door and a window to the floor, and a shutter by the stair.
-        const f=side=>s>0?side:{n:'s',s:'n',e:'w',w:'e'}[side]
+        const f=side=>s>0?side:reverse[side]
         K.room({x:8*s,z:23*s,w:7,d:6,roof:false,open:[
           [f('s'),1.5*s,1.8,'door'],[f('s'),-1.5*s,1.6,'window'],[f('e'),2*s,1.8,'shutter']]})
         D(2*s,4*s,1.45,2,'roll')
@@ -2359,7 +2361,7 @@ const Arena = (() => {
     }
     function draw(g){
       const B=g.box.bind(g),C=g.cyl.bind(g),L=g.bar.bind(g)
-      const pale='#fff2ce',black='#17171f',mat=[9,10,15,16,17].includes(id)?1:[11,18].includes(id)?3:9
+      const pale='#fff2ce',black='#17171f',mat=surface
       const group=(x,y,z,a,fn)=>g.group([x,y,z],a,0,0,1,fn)
       const ring=(x,y,z,r,w,c,m=4,tilt=0)=>g.group([x,y,z],0,tilt,0,1,()=>halo(g,r,w,c,m))
       // Drums are drawn at their collision radius. Trim sits inside it.
@@ -2704,7 +2706,7 @@ const Arena = (() => {
       const [u,v]=axes[dir]
       for(let i=0;i<n;i++){
         const l=(i+.5)*.5
-        put('step',x+l*u,z+l*v,u?.5:width,v?.5:width,floor,(i+1)*.3,{dir})
+        put('step',x+l*u,z+l*v,u?.5:width,v?.5:width,floor,(i+1)*.3)
       }
       return floor+n*.3
     }
@@ -2822,7 +2824,7 @@ const Arena = (() => {
           const u=span*(i/n-.5)
           B(x+(long?u:0),y-.02,z+(long?0:u),long?.06:w-.1,h*.8,long?d-.1:.06,dark,2)
         }
-        B(x+(long?0:0),base-.03,z,long?w:.05,.05,long?.05:d,glow,4)
+        B(x,base-.03,z,long?w:.05,.05,long?.05:d,glow,4)
       }else if(part==='rail'){
         const run=long?w:d,n=Math.max(1,Math.round(run/1.6))
         B(x,top-.03,z,w,.06,d,trim,2)
@@ -4849,9 +4851,9 @@ const Arena = (() => {
     const spec=minis[id-32],N=spec.extent,S=2*N,L=spec.layers.length,hole=!!spec.void
     const H=STOREY*L+1.2
     const [px,py,pz,yaw,pitch]=spec.preview
-    const map={name:spec.name,extent:N,track:spec.track,mini:true,tags:hole?['mini','void']:['mini'],
+    const map={name:spec.name,extent:N,track:spec.track,mini:true,
       ceiling:H+4,preview:{x:px,y:py,z:pz,yaw,pitch},draw,animate,
-      boxes:[],hazards:[],spawns:[],pickups:[],lights:[],cover:[]}
+      boxes:[],hazards:[],spawns:[],pickups:[],lights:[]}
     if(hole)map.voidY=-10
     const K=kit(map,spec.palette)
     // Lay each storey out four times, a quarter turn each time.
@@ -4929,7 +4931,7 @@ const Arena = (() => {
       for(const r of rects((x,z)=>c(x,z)==='G'?'G':null))K.glass(r.x,r.z,r.w,r.d,base)
     }
     // Everything else is authored once per quadrant and turned with it.
-    const place=(i,j,r,k=0)=>{const [x,z]=turn(i,j,r);return {x:cx(x),z:cx(z),y:level(k,at(k,x,z)),cell:[x,z]}}
+    const place=(i,j,r,k=0)=>{const [x,z]=turn(i,j,r);return {x:cx(x),z:cx(z),y:level(k,at(k,x,z))}}
     const heading={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}
     for(let r=0;r<4;r++){
       const s=place(spec.spawn[0],spec.spawn[1],r)
@@ -5036,8 +5038,16 @@ const Arena = (() => {
   }
   for(let id=32;id<32+minis.length;id++)maps.push(mini(id))
   maps.push(crypt())
-  // Tags show on the map cards and drive the grid filter.
-  for(const map of maps)map.tags=[...new Set([...map.tags||[],...map.features?['new']:[],...map.voidY!=null?['void']:[]])]
+  // Tags show on the map cards and drive the grid filter. There are only three:
+  // new (the latest arenas), mini (small fast maps) and void (a fall eliminates).
+  const tagOrder=['new','mini','void']
+  for(const map of maps){
+    const tags=new Set(map.tags||[])
+    if(map.features)tags.add('new')
+    if(map.mini)tags.add('mini')
+    if(map.voidY!=null)tags.add('void')
+    map.tags=tagOrder.filter(t=>tags.has(t))
+  }
 
   // Collision templates are immutable. Only the remaining hit points travel on the wire.
   // [kind, x, z, quarter turn, width]. Doors and panes are cut to the doorway
@@ -5724,7 +5734,7 @@ const Arena = (() => {
     }
   }
   return {
-    maps,at,select,bell,build,scenery,hordeRoute:Object.keys(course),get current(){return at(index)},crosswind,pulse,environment,weather,floodHeight,inFlood,
+    maps,tagOrder,at,select,bell,build,scenery,hordeRoute:Object.keys(course),get current(){return at(index)},crosswind,pulse,environment,weather,floodHeight,inFlood,
     get extent(){return at(index).extent||18},get ceiling(){return at(index).ceiling||10},
     get index(){return index},get boxes(){return activeBoxes},get spawns(){return at(index).spawns},
     get pickups(){return at(index).pickups},get lights(){return at(index).lights},

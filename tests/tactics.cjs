@@ -1,8 +1,8 @@
-const fs=require('node:fs'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict')
-const src=['arena','sim','bots'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n')
+const test=require('node:test'),assert=require('node:assert/strict')
+const {load}=require('./support/load.cjs')
 const math=Object.create(Math)
 math.random=()=>.5
-const {Sim,Bots}=new Function('Math',src+';return {Sim,Bots}')(math)
+const {Sim,Bots}=load(['arena','sim','bots'],{globals:{Math:math}})
 function duel() {
   const s=Sim.create(2),[p,q]=s.players,b=Bots.create()
   s.pickups=[]

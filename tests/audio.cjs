@@ -38,7 +38,7 @@ for(const travel of ['boost','stream','portal'])cues.push(['jump',null,{travel}]
 for(const kill of [false,true])for(const headshot of [false,true])cues.push(['confirm','pistol',{kill,headshot,local:true}])
 for(const w of ['pistol','shotgun','sword','gravity','fists','rocket'])cues.push(['shoot',w])
 for(const w of ['shotgun','sword','gravity'])cues.push(['shoot',w,{alt:true,heavy:true}])
-for(const kind of ['boom','slash','guard','parry','bell','hit','hurt','headshot','death','impact','whiz','step','land','jump','wall','slide','swap','pickup','draw','aim','click','empty','victory','defeat','start','end'])cues.push([kind,null])
+for(const kind of ['boom','slash','guard','parry','bell','hit','hurt','headshot','death','impact','whiz','step','land','jump','wall','slide','swap','pickup','draw','aim','click','empty','victory','defeat'])cues.push([kind,null])
 cues.push(['slash','sword',{heavy:true,local:true}],['hit','sword'],['impact','pistol',{material:'metal'}],['jump','fists',{kick:true}])
 cues.push(['guard','sword',{clash:true}],['impact','sword',{heavy:true}],['hit','pistol',{zone:'head',damage:60}])
 cues.push(['dash',null,{local:true,side:-1}],['dash',null,{direction:'back'}],['wallStep',null,{side:1}])

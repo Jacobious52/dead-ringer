@@ -1,9 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const fs=require('node:fs')
-const path=require('node:path')
-const code=['arena','sim','render','looks','models'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
-const {Graphics,Arena,Models,Sim}=new Function(code+';return {Graphics,Arena,Models,Sim}')()
+const {load,read}=require('./support/load.cjs')
+const {Graphics,Arena,Models,Sim}=load(['arena','sim','render','looks','models'])
 test('map, weapon pickups, view models, guards and dead fighters produce finite triangles',()=>{
  const world=new Graphics.Mesh()
  Arena.build(world)
@@ -31,7 +29,7 @@ test('every spawn runs through a pistol and clears cover without steering',()=>{
  }
 })
 test('mod cycling, spells, equipped armour, planted traps and gear render finite geometry',()=>{
- const source=fs.readFileSync(path.join(__dirname,'..','src','wild.js'),'utf8')
+ const source=read('wild')
  const state=Sim.create(4,{wild:true}),[p,q]=state.players
  const labels=[]
  const wild=new Function('Sim','Graphics','Models','state','labels',`
@@ -92,7 +90,7 @@ test('bloom reuses its targets on map change, resizes on demand and restores the
 })
 
 test('caster ribbons begin at the view model without moving chained impacts or remote shots',()=>{
- const source=fs.readFileSync(path.join(__dirname,'..','src','wild.js'),'utf8')
+ const source=read('wild')
  const state=Sim.create(2)
  const wild=new Function('Sim','Graphics','Models','state',`
    let clock=0,me=0,particles=[]
@@ -128,7 +126,7 @@ test('caster ribbons begin at the view model without moving chained impacts or r
 })
 
 test('Abracadabra bows toward local and remote aim while both ends stay pinned',()=>{
- const source=fs.readFileSync(path.join(__dirname,'..','src','wild.js'),'utf8')
+ const source=read('wild')
  const state=Sim.create(2),p=state.players[0]
  const wild=new Function('Sim','Graphics','Models','state',`
    const clock=0,me=0,{min,max,PI,sin,cos,hypot,abs}=Math

@@ -1,8 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const fs=require('node:fs'), path=require('node:path')
-const code=['arena','sim','render'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
-const {Arena,Sim,Graphics}=new Function(code+';return {Arena,Sim,Graphics}')()
+const {load}=require('./support/load.cjs')
+const {Arena,Sim,Graphics}=load(['arena','sim','render'])
 
 test('map snapshots identify the first active collider under the crosshair',()=>{
   const state=Sim.create(1,{map:0,solo:true,props:true})
@@ -215,6 +214,17 @@ test('five mini maps are small, stack storeys joined by ramps and doors, and two
     assert.equal(Arena.maps.filter(w=>!w.mini&&w.tags?.includes('mini')).length,0)
   }
   assert.equal(minis.filter(m=>m.voidY!=null).length,2)
+})
+
+test('maps carry only the new, mini and void tags, each matching the map',()=>{
+  for(const m of Arena.maps){
+    assert.deepEqual(m.tags,Arena.tagOrder.filter(t=>m.tags.includes(t)),m.name)
+    assert.equal(m.tags.includes('void'),m.voidY!=null,m.name)
+    assert.equal(m.tags.includes('mini'),!!m.mini,m.name)
+    if(m.features)assert.ok(m.tags.includes('new'),m.name)
+  }
+  assert.deepEqual(Arena.tagOrder,['new','mini','void'])
+  assert.equal(Arena.maps.filter(m=>m.tags.includes('new')).length,7)
 })
 
 test('each new arena has a working local mechanic and a safe first weapon',()=>{

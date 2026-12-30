@@ -271,6 +271,27 @@ const Sim = (() => {
     return {map:Number.isInteger(n)&&Arena.maps[n]?n:0};
   }
   const mapValue=s=>s.rotate?(s.shuffle?'shuffle':'rotate')+(s.pool?'.'+s.pool.join('.'):''):String(s.map);
+  // Every weapon a deck can hold, in picker order. Abracadabra only ever
+  // appears on an arena's high pad, and only when the deck includes it.
+  const weaponOrder=()=>[...decks.all,'bloom'];
+  // One tag per weapon for the picker: gun, melee, magic or special.
+  const weaponKind=w=>decks.guns.includes(w)?'gun':stats[w].blade?'melee':decks.magic.includes(w)||w==='bloom'?'magic':'special';
+  // Every gear pickup, in picker order.
+  const gearOrder=()=>['armor','shield','bubble','mirror','recall','plug','jet','air','boots','socks','ember','stealth','grow','shrink','arms','dynamo','leash','spikes'];
+  // An arsenal setting is 'wild', 'classic', a named deck or 'all' for every
+  // weapon and gear, or 'all.pistol.sword.jet' for a chosen deck: the weapons
+  // and gear ticked in the picker. A chosen deck needs one weapon that deals
+  // damage so every opening pad is armed. Each arena keeps its own gear when
+  // that gear is ticked and fills its other gear pads from the rest.
+  function lootChoice(value){
+    const [kind,...ids]=String(value??'').split('.');
+    if(kind==='all'&&ids.length){
+      const all=weaponOrder(),weapons=all.filter(w=>ids.includes(w)),kit=gearOrder().filter(g=>ids.includes(g));
+      return {loot:'all',...weapons.length<all.length&&weapons.some(w=>stats[w].damage)?{weapons}:{},...kit.length<gearOrder().length?{kit}:{}};
+    }
+    return {loot:!ids.length&&(Object.hasOwn(decks,kind)||kind==='wild'||kind==='classic')?kind:null};
+  }
+  const lootValue=s=>s.weapons||s.kit?'all.'+[...s.weapons||weaponOrder(),...s.kit||gearOrder()].join('.'):s.loot||'classic';
   const perks={
     air:{name:'Double jump',desc:'Tap jump again in midair.',color:'#83eeff'},
     siphon:{name:'Blood pact',desc:'Heal 15% of damage dealt to rivals.',color:'#ff7c90'},
@@ -426,7 +447,10 @@ const Sim = (() => {
     if(opts.teams)count=4;
     const s={players:Array.from({length:clamp(count|0,1,4)},()=>({score:0})),round:1,elapsed:0,seed:12345,limit:roundLimit(opts.time)};
     Object.assign(s,{map:Number.isInteger(opts.map)&&Arena.maps[opts.map]?opts.map:0,teams:!!opts.teams,
-      loot:Object.hasOwn(decks,opts.loot)||opts.loot==='wild'?opts.loot:opts.wild?'wild':'classic',rotate:!!opts.rotate,seed:opts.seed??12345});
+      loot:lootChoice(opts.loot).loot??(opts.wild?'wild':'classic'),rotate:!!opts.rotate,seed:opts.seed??12345});
+    const {weapons,kit}=lootChoice(opts.loot);
+    if(weapons)s.weapons=weapons;
+    if(kit)s.kit=kit;
     if(opts.props)s.destructible=true;
     if(['draft','chaos','mutations'].includes(opts.extras)){
       s.extras=opts.extras;s.ruleSeed=s.seed^0x5716b36f;
@@ -443,7 +467,7 @@ const Sim = (() => {
     }
     s.wild=s.loot!=='classic';
     // A rematch keeps the current deck, even in a single-arena room.
-    if(s.wild&&opts.resume?.loot===s.loot&&opts.resume.armory){
+    if(s.wild&&opts.resume&&lootValue(opts.resume)===lootValue(s)&&opts.resume.armory){
       const prior=opts.resume.armory;
       s.armory={...prior,queue:prior.queue.slice(),history:prior.history.map(row=>row.slice())};
     }
@@ -482,6 +506,8 @@ const Sim = (() => {
     }
     s.pickups=chosen;
   }
+  // The weapons a non-themed arsenal deals from, without Abracadabra.
+  const deckOf=s=>(s.weapons||decks[s.loot])?.filter(w=>w!=='bloom');
   // Deal without replacement across rounds. The queue belongs to the host.
   // We use a separate RNG so neither firing nor choosing a perk can change
   // the order. Only the resulting pads need to go to online clients.
@@ -495,7 +521,7 @@ const Sim = (() => {
       }
       return list;
     }
-    const themed=s.loot==='wild',pool=themed?Object.keys(hints).filter(w=>w!=='bloom'&&stats[w].damage):decks[s.loot];
+    const themed=s.loot==='wild',pool=themed?Object.keys(hints).filter(w=>w!=='bloom'&&stats[w].damage):deckOf(s);
     const guests=[],selected=themed?local.slice():[];
     // Keep at least one modified core weapon alongside the local specials.
     const slots=themed?min(2,max(0,count-local.length-1)):count;
@@ -513,7 +539,8 @@ const Sim = (() => {
         a.queue.push(...rest);
         j=a.queue.findIndex(available);
       }
-      if(j<0)break;
+      // A chosen deck smaller than the pads repeats its weapons.
+      if(j<0){if(themed||!pool.length)break;selected.push(pool[i%pool.length]);continue;}
       const w=a.queue.splice(j,1)[0];
       selected.push(w);
       if(themed)guests.push(w);
@@ -547,7 +574,13 @@ const Sim = (() => {
         const home=pair&&pair.includes(w);
         return fresh*4+(home?3:guests.includes(w)?2:0);
       };
+      // A small chosen deck can run out of armed openings. Repeat one.
       const pick=options.sort((a,b)=>score(b)-score(a))[0];
+      if(pick===undefined){
+        result[i]=pool.find(w=>stats[w].damage)||'pistol';
+        if(seat!=null)history[seat]=result[i];
+        continue;
+      }
       result[i]=pick;
       if(seat!=null)history[seat]=pick;
       order.splice(order.indexOf(pick),1);
@@ -558,11 +591,11 @@ const Sim = (() => {
   function setupWild(s){
     s.gear=[];s.traps=[];
     const index=s.map||0,bags={},map=Arena.maps[index];
-    const deck=(decks[s.loot]||arsenal[index]).filter(w=>w!=='bloom');
+    const deck=deckOf(s)||arsenal[index].filter(w=>w!=='bloom');
     // Reserve the highest authored non-opening pad before spacing the rest.
     // Alternate equal-height sites so neither entrance owns the prize.
     let relic;
-    if(arsenal[index].includes('bloom')&&['wild','all','magic'].includes(s.loot)){
+    if(arsenal[index].includes('bloom')&&(s.weapons?s.weapons.includes('bloom'):['wild','all','magic'].includes(s.loot))){
       const sites=s.pickups.filter(q=>q.type!=='pistol');
       const peak=max(...sites.map(q=>q.y)),high=sites.filter(q=>q.y===peak);
       relic=high[(s.round-1)%high.length];
@@ -604,7 +637,15 @@ const Sim = (() => {
       item.mod=bag.splice(i,1)[0];
     }
     // Gear is rare: each arena has one or two themed items, one pad each.
-    for(const type of gearThemes[index]||[]){
+    // A chosen deck keeps the ticked ones and fills the rest from its picks.
+    const themed=gearThemes[index]||[];
+    let offered=themed;
+    if(s.kit){
+      const rest=s.kit.filter(g=>!themed.includes(g));
+      offered=themed.filter(g=>s.kit.includes(g));
+      while(offered.length<themed.length&&rest.length)offered.push(draw(rest));
+    }
+    for(const type of offered){
       if(!free.length)break;
       s.gear.push({...floor(),type});
     }
@@ -916,7 +957,8 @@ const Sim = (() => {
   // Upward travel and ceilings are resolved separately so small steps can be climbed.
   // A collider with a radius is an upright drum. Its w and d hold the
   // bounding square, so code that only needs a coarse box can ignore r.
-  function footprint(p,b,rad=R*(p.scale||1)){
+  function footprint(p,b){
+    const rad=R*(p.scale||1);
     if(b.r){const x=p.x-b.x,z=p.z-b.z,reach=b.r+rad;return x*x+z*z<reach*reach-EPS;}
     const dx=max(0,abs(p.x-b.x)-b.w/2), dz=max(0,abs(p.z-b.z)-b.d/2);
     return dx*dx+dz*dz<rad*rad-EPS;
@@ -927,7 +969,7 @@ const Sim = (() => {
     [2.165,2.84,.30],[2.84,3.18,2.34],[3.18,3.55,2.06],[3.55,4.25,1.85],
     [4.25,5.0,1.68],[5,6.6,1.55],[6.6,7.05,1.32],[7.05,7.45,.68]
   ];
-  function bellClearance(y,h,rad=R){
+  function bellClearance(y,h,rad){
     if(!Arena.current.bell)return 0;
     let radius=0;
     for(const [base,top,r] of bellBands)
@@ -4139,5 +4181,5 @@ const Sim = (() => {
     point,eye,unit,distance,fx,visible,room,move,hurt,kick,supply,floorAt,cancelAttack,
     freshPlayer,gruntAt,steerGrunt,steerImp,throwEmber,embers,stats,openDraft,deal,boxRay,ignite,chip,trace,dir
   });
-  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,ROUND_TIME,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue};
+  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,floorAt,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue,decks,weaponOrder,weaponKind,gearOrder,lootChoice,lootValue};
 })();

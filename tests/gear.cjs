@@ -1,7 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict')
-const fs=require('node:fs'),path=require('node:path')
-const read=f=>fs.readFileSync(path.join(__dirname,'..','src',f+'.js'),'utf8')
-const {Sim,Arena,Bots}=new Function(['arena','sim','bots'].map(read).join('\n;\n')+';return {Sim,Arena,Bots}')()
+const {load,read}=require('./support/load.cjs')
+const {Sim,Arena,Bots}=load(['arena','sim','bots'])
 function arena(){
   const s=Sim.create(2)
   s.pickups=[]

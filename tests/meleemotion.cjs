@@ -1,10 +1,8 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const fs=require('node:fs')
-const path=require('node:path')
-const code=['arena','sim','render','looks','models'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
+const {load}=require('./support/load.cjs')
 // Inspect the pose without adding test-only exports to the shipped client.
-const {Graphics,Models,Sim}=new Function(code.replace('return {view,items','return {bladePose,trail,view,items')+';return {Graphics,Models,Sim}')()
+const {Graphics,Models,Sim}=load(['arena','sim','render','looks','models'],{edit:code=>code.replace('return {view,items','return {bladePose,trail,view,items')})
 function attack(weapon,combo=0,counter=0,alt=false){
   const s=Sim.create(2),p=s.players[0]
   Object.assign(p,{weapon,combo,comboTime:1,counter,ammo:-1,x:0,z:-10,yaw:0})

@@ -1,9 +1,8 @@
 // Run shared traversal on real Bell Foundry geometry, including prediction
 // replay from JSON snapshots. No player input is allowed to specify a victim.
-const {readFileSync}=require('node:fs'),{join}=require('node:path')
 const assert=require('node:assert/strict'),test=require('node:test')
-const code=['arena','sim'].map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n')
-const {Sim,Arena}=new Function(code+';return {Sim,Arena}')()
+const {load}=require('./support/load.cjs')
+const {Sim,Arena}=load(['arena','sim'])
 const snapshot=p=>JSON.parse(JSON.stringify(p))
 function run(start,cmd,n){
   const s=Sim.create(1),p=s.players[0],events=[]
@@ -173,9 +172,7 @@ test('network prediction replays unacknowledged rebound input without changing r
     send(){}
     close(){}
   }
-  const online=readFileSync(join(__dirname,'..','src','online.js'),'utf8')
-  const Online=new Function('location','WebSocket',code+'\n'+online+';return Online')(
-    {protocol:'https:',host:'example.org'},WS)
+  const {Online}=load(['arena','sim','online'],{globals:{location:{protocol:'https:',host:'example.org'},WebSocket:WS}})
   const net=Online.connect(s=>view=s,assert.fail)
   t.after(()=>net.close())
   const {s}=encounter()

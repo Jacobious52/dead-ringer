@@ -1,12 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict')
-const fs=require('node:fs'),path=require('node:path')
-const read=f=>fs.readFileSync(path.join(__dirname,'..','src',f+'.js'),'utf8')
-const code=['arena','sim','render','models','kit','wild','codex'].map(read).join('\n;\n')
+const support=require('./support/load.cjs'),{read}=support
 // Load the Codex against a fake localStorage, so saves can be inspected.
 function load(saved={}){
   const store={...saved}
   const localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v)}}
-  const api=new Function('localStorage',`const Path2D=class {};${code};return {Sim,Codex,Wild,Models}`)(localStorage)
+  const api=support.load(['arena','sim','render','models','kit','wild','codex'],{globals:{localStorage,Path2D:class {}}})
   return {...api,store}
 }
 
@@ -24,8 +22,10 @@ test('the Codex lists every weapon, variant and gear pickup once, under one grou
   for(const key of gear)assert.ok(ids.includes('g:'+key),key)
   for(const e of Codex.entries){
     assert.ok(Codex.groups.some(g=>g.key===e.group),e.id)
-    assert.ok(e.name&&e.desc&&e.color,e.id)
-    assert.ok(e.desc.length<=110,e.id+' description is short')
+    assert.ok(e.name&&e.color,e.id)
+    assert.ok(e.desc||e.moves.length,e.id+' says what it does')
+    for(const line of [e.desc,...e.moves.map(m=>m[1])])assert.ok(line.length<=110,e.id+' description is short')
+    for(const [key] of e.moves)assert.match(key,/^(LMB|RMB|Space|R|V)$/,e.id)
     if(e.kind==='gear'){assert.ok(Wild.equipment[e.key],e.id);assert.ok(e.glyph,e.id)}
     else assert.ok(Models.names[e.key],e.id)
   }
@@ -36,47 +36,54 @@ test('the Codex lists every weapon, variant and gear pickup once, under one grou
   for(const key of ['wand','scroll','staff','tome','storm','gravity','orbit','chrono','bloom'])assert.equal(group(key),'magic',key)
 })
 
-test('carrying a weapon, variant or gear unlocks it and the find is saved',()=>{
-  const {Codex,store}=load()
-  assert.equal(Codex.found.size,0)
-  Codex.observe({hp:100,weapon:'fists'})
-  assert.equal(Codex.found.size,0,'empty hands are not an entry')
-  Codex.observe({hp:100,weapon:'sword',mod:'quake',jet:true,armor:0,shield:90})
-  assert.deepEqual([...Codex.found].sort(),['g:jet','g:shield','v:quake','w:sword'])
-  Codex.observe({hp:100,weapon:'pistol',armor:40,tether:{id:1}})
-  assert.ok(Codex.found.has('g:armor')&&Codex.found.has('g:leash')&&Codex.found.has('w:pistol'))
-  // A possessed grunt or a fallen fighter's leftovers do not count.
-  Codex.observe({hp:100,grunt:true,weapon:'rocket'})
-  Codex.observe({hp:0,weapon:'axe'})
-  assert.ok(!Codex.found.has('w:rocket')&&!Codex.found.has('w:axe'))
-  const saved=JSON.parse(store['dr.codex'])
-  assert.deepEqual(saved.sort(),[...Codex.found].sort())
-  // A fresh page reads the saved finds back.
-  const again=load(store)
-  assert.deepEqual([...again.Codex.found].sort(),saved)
+test('every weapon lists its attack first and its right click second, if it has one',()=>{
+  const {Codex}=load()
+  for(const e of Codex.entries.filter(e=>e.id.startsWith('w:'))){
+    assert.equal(e.moves[0][0],'LMB',e.id)
+    assert.ok(e.moves.length<=2&&(e.moves.length<2||e.moves[1][0]==='RMB'),e.id)
+  }
+  assert.equal(Codex.entries.find(e=>e.id==='w:bloom').moves.length,1)
+  assert.equal(Codex.entries.find(e=>e.id==='w:sword').moves[1][0],'RMB')
 })
 
-test('legendary gear has its own journal renders and unlocks once even when stowed',()=>{
-  const {Sim,Codex,Models,store}=load()
-  const p=Sim.create(1).players[0]
+test('kills are tallied per weapon, variant and legendary, and saved',()=>{
+  const {Codex,store}=load()
+  assert.equal(Codex.killsOf('w:sword'),0)
+  Codex.kill('sword','quake');Codex.kill('sword');Codex.kill('pistol','fan')
+  assert.equal(Codex.killsOf('w:sword'),2)
+  assert.equal(Codex.killsOf('v:quake'),1)
+  assert.equal(Codex.killsOf('w:pistol'),1)
+  assert.equal(Codex.killsOf('v:fan'),1,'the pistol variant, not the fan weapon')
+  assert.equal(Codex.killsOf('w:fan'),0)
+  Codex.kill('godhammer','')
+  assert.equal(Codex.killsOf('r:godhammer'),1)
+  // A variant reported against another weapon, a hazard or fists counts nothing new.
+  Codex.kill('rocket','quake');Codex.kill('lava');Codex.kill('fists')
+  assert.equal(Codex.killsOf('v:quake'),1)
+  assert.equal(Codex.killsOf('w:rocket'),1)
+  assert.deepEqual(Object.keys(JSON.parse(store['dr.kills'])).sort(),['r:godhammer','v:fan','v:quake','w:pistol','w:rocket','w:sword'])
+  // A fresh page reads the saved tally back.
+  assert.equal(load(store).Codex.killsOf('w:sword'),2)
+})
+
+test('legendary gear has its own journal entries',()=>{
+  const {Sim,Codex,Models}=load()
   const entries=Codex.entries.filter(e=>e.kind==='relic')
   assert.deepEqual(entries.map(e=>e.key).sort(),Object.keys(Sim.relics).sort())
   for(const e of entries){
     assert.equal(e.group,'gear')
     assert.equal(e.name,Models.names[e.key])
     assert.equal(e.uses,Sim.relics[e.key].uses)
-    assert.equal(Codex.found.has(e.id),false)
-    Sim.grantGear(p,e.key)
-    p.relic.drawn=false;Codex.observe(p)
-    p.relic.drawn=true;Codex.observe(p)
-    assert.ok(Codex.found.has(e.id))
+    assert.ok(e.moves.some(([key])=>key==='V'),e.id)
   }
-  assert.deepEqual([...load(store).Codex.found],entries.map(e=>e.id))
 })
 
-test('the firing range never fills the Codex and the pause menu has no gear guide',()=>{
-  const game=read('game'),shell=fs.readFileSync(path.join(__dirname,'..','src','shell.html'),'utf8')
-  assert.match(game,/if\(!range\)Codex\.observe\(p\)/)
+test('only your own match kills reach the Codex and the pause menu has no gear guide',()=>{
+  const game=read('game'),codex=read('codex'),shell=read('shell.html')
+  assert.match(game,/if\(local&&target!==me&&!range\)Codex\.kill\(weapon,e\.mod\)/)
   for(const gone of ['guideToggle','gearGuide','Gear guide'])assert.ok(!shell.includes(gone)&&!game.includes(gone),gone)
+  // Nothing is locked any more.
+  for(const gone of ['codexNew','Codex.observe','Codex.badge'])assert.ok(!shell.includes(gone)&&!game.includes(gone),gone)
+  for(const gone of ['.locked','???','dr.codex'])assert.ok(!shell.includes(gone)&&!codex.includes(gone),gone)
   assert.match(shell,/id="codexOpen"/)
 })

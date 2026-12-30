@@ -1,13 +1,11 @@
 // Repeatable soak test with the same game and bot control code as a live match.
 // Usage: node tests/bots.cjs [rounds per lobby size] [difficulty 0..2]
-const fs = require('node:fs');
-const path = require('node:path');
 const assert = require('node:assert/strict');
-const code = ['arena','sim','bots'].map(f => fs.readFileSync(path.join(__dirname,'../src',f+'.js'),'utf8')).join('\n');
+const {load}=require('./support/load.cjs');
 const math = Object.create(Math);
 let seed=3011;
 math.random=()=> ((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
-const {Sim,Bots} = new Function('Math',code+'\nreturn {Sim,Bots}')(math);
+const {Sim,Bots} = load(['arena','sim','bots'],{globals:{Math:math}});
 const rounds=+(process.argv[2]||10);
 const level=+(process.argv[3]||1);
 const dt=1/60;

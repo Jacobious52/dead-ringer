@@ -1,6 +1,6 @@
-const fs=require('node:fs'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict')
-const code=['arena','sim'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n')
-const Sim=new Function(code+';return Sim')()
+const test=require('node:test'),assert=require('node:assert/strict')
+const {load}=require('./support/load.cjs')
+const {Sim}=load(['arena','sim'])
 function runner(){
  const s=Sim.create(1),p=s.players[0]
  s.pickups=[]

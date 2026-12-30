@@ -228,7 +228,7 @@ const Ragdoll=(()=>{
    const f=unit(cross(right,up)),r=unit(cross(up,f)),u=cross(f,r)
    g.group(origin,atan2(f[0],f[2]),atan2(-f[1],hypot(f[0],f[2])),atan2(r[1],u[1]),1,fn)
  }
- const iron='#394350',ebony='#171d29',gold='#dc943b'
+ const gold='#dc943b'
  function draw(g,body,dt){
    step(body,dt)
    if(body.grunt)return Wild.fallenGrunt(g,body,orient)
