@@ -74,7 +74,7 @@ input{accent-color:var(--gold)}
 #roomError{color:var(--gold)}
 @media(max-aspect-ratio:6/5){#modes{width:100%}#modes button{font-size:clamp(14px,4vw,28px);padding:0 5%;gap:6px}#modes .online{font-size:clamp(34px,10vw,68px)}}
 .panel .row{gap:10px}.panel .row input{max-width:37%}#quit{width:100%;justify-content:center;margin-top:10px}
-#callsign,#code{width:56%;text-align:right;font:700 18px var(--mono);color:var(--gold);background:#090e18b5;padding:8px;border:1px solid var(--line);letter-spacing:.1em}
+#code{width:56%;text-align:right;font:700 18px var(--mono);color:var(--gold);background:#090e18b5;padding:8px;border:1px solid var(--line);letter-spacing:.1em}
 #rooms .small{justify-content:center;border:1px solid var(--line);flex:1}
 #rooms p{font:14px/1.42 Arial,sans-serif;color:#eee5d3;margin:.7em 0}
 #rooms .roomButtons{display:flex;gap:6px;flex-wrap:wrap} #rooms #latency{display:block;color:var(--gold);font-family:var(--mono)}
@@ -86,44 +86,57 @@ input{accent-color:var(--gold)}
 #home::-webkit-scrollbar{display:none}
 #logo{width:80%}
 #setup .row{height:clamp(31px,5.65vh,54px)}
-#setup select,#callsign,#code{width:61%;border:1px solid var(--line);border-radius:0;color:var(--cream);background:#121c26ed;font:700 clamp(12px,1.55vh,15px) var(--mono);height:82%;padding:0 10px;text-transform:uppercase}
+#setup select,#code{width:61%;border:1px solid var(--line);border-radius:0;color:var(--cream);background:#121c26ed;font:700 clamp(12px,1.55vh,15px) var(--mono);height:82%;padding:0 10px;text-transform:uppercase}
 #code{color:var(--gold)}
 #setup .choices{width:61%;height:80%}
 #setup .action{height:clamp(44px,7vh,70px)}
 #rooms .small{margin-top:5px;padding:8px}
 #rooms p{font-size:12px;margin:5px 0}
 #setup .row>span{font-size:clamp(12px,1.7vh,17px)}
+/* Game mode tabs. Full width and always in the same place, so switching mode never moves the button under the cursor. */
+#setup #rules{width:100%;height:clamp(34px,5.2vh,50px);gap:4px;margin:0}
+#rules button{font:italic 900 clamp(15px,2.2vh,21px) var(--impact);letter-spacing:.05em;white-space:nowrap;padding:0 6px}
 #rules button:disabled{opacity:.45}
 #rules button[value=horde]{color:#81f5ee;box-shadow:inset 0 -2px #54d7d4}
 #rules button[value=horde].active{background:#71eee5;color:#07111c}
-#hordeBrief{padding:clamp(9px,1.6vh,18px) 4%;background:linear-gradient(120deg,#122332fa,#09111dec);border-top:2px solid #71eee5;margin:6px 0 12px}
-#hordeBrief .micro{justify-content:space-between;color:#71eee5;font-size:clamp(10px,1.35vh,13px);letter-spacing:.06em}
-#hordeBrief .micro span+span{color:#ff946a}
-#hordeBrief h2{font:italic 900 clamp(27px,5.1vh,55px)/1 var(--impact);text-transform:uppercase;margin:.88vh 0 0}
-#hordeBrief p{font:clamp(12px,1.75vh,16px)/1.4 Arial,sans-serif;color:#ede8dc;margin:.85vh 0}
-#hordeBrief p:last-child{margin-bottom:0}
-#hordeBrief b{color:#71eee5}
-#hordeBrief b:last-of-type{color:var(--gold)}
+/* The arena rules and the Horde brief share one cell, sized to the taller of the two. The other is kept in layout but invisible, so the panel and the button below it stay put when the mode changes. */
+#modeBody{display:grid}
+#modeBody>*{grid-area:1/1;min-width:0}
+#modeBody>[hidden]{display:block!important;visibility:hidden}
+#modeBody>:not([hidden]){animation:modeIn .18s ease-out}
+@keyframes modeIn{from{opacity:0;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){#modeBody>*{animation:none!important}}
+#arenaRules,#hordeBrief{align-self:start}
+/* Mode banner: what the picked mode is, who it is for and how a match is won. Game options follow beneath it. */
+.modeBanner{--tone:var(--gold);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:12px;padding:clamp(8px,1.3vh,14px) 4%;background:linear-gradient(120deg,#1a2738fa,#09111dec);border-top:2px solid var(--tone)}
+.modeBanner.coop{--tone:#71eee5;background:linear-gradient(120deg,#122332fa,#09111dec)}
+.modeBanner .micro{grid-area:1/2;flex-direction:column;align-items:end;gap:3px;padding-bottom:3px;color:var(--tone);font-size:clamp(10px,1.3vh,13px);letter-spacing:.06em;white-space:nowrap}
+.modeBanner .micro span+span{color:#ff946a}
+.modeBanner h2{grid-area:1/1;font:italic 900 clamp(26px,4.4vh,48px)/1 var(--impact);text-transform:uppercase;margin:0;letter-spacing:.02em}
+.modeBanner p{grid-column:1/-1;font:clamp(12px,1.6vh,15px)/1.35 Arial,sans-serif;color:#ede8dc;margin:.6vh 0 0}
+.optionsHead{color:#9faebe;font-size:clamp(9px,1.25vh,12px);margin:clamp(7px,1.2vh,12px) 0 clamp(3px,.5vh,5px);text-shadow:0 1px 4px #000}
+#hordeBrief>p{text-shadow:0 1px 3px #000,0 0 8px #000}
+#hordeBrief .optionsHead+.route{margin-top:2px}
+#hordeBrief>p{font:clamp(12px,1.6vh,15px)/1.4 Arial,sans-serif;color:#ede8dc;margin:.6vh 0}
+#hordeBrief .howTo b{color:#71eee5}
+#hordeBrief .howTo b:last-of-type{color:var(--gold)}
 #hordeBrief .route{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .route button{text-align:left;position:relative;background:#050d16;padding:0;border-bottom:2px solid #405366}
 .route canvas{position:static;display:block;width:100%;height:clamp(42px,7.4vh,77px);object-fit:cover}
 .route small{position:absolute;left:0;top:0;padding:3px 5px;color:var(--cream);background:#07111be0;font:800 clamp(9px,1.25vh,12px) var(--mono)}
 .route span{display:block;padding:5px 2px;text-align:center;font:800 clamp(9px,min(1.38vh,.87vw),12px) var(--mono);white-space:nowrap}
 .route button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
-#hordeBrief .tactic{color:#ffe1a5;font-size:clamp(11px,1.54vh,14px);min-height:2.7em;margin:.85vh 0 0}
+#hordeBrief .tactic{color:#ffe1a5;font-size:clamp(11px,1.5vh,14px);min-height:2.7em;margin:.6vh 0 0}
 #menu.previewStage #wardrobe{display:none}
-#home:has(#setup:not([hidden]) #matchSettings:not([hidden]) #hordeBrief:not([hidden])) #logo{width:52%}
-@media(max-height:825px){
-  #hordeBrief{padding-block:1.25vh;margin-bottom:6px}
-  #hordeBrief h2{margin-top:.6vh}
-}
+/* Any screen with match settings uses the smaller logo, whichever mode is picked. */
+#logo{transition:width .2s ease-out}
+#home:has(#setup:not([hidden]) #matchSettings:not([hidden])) #logo{width:40%}
 @media(max-height:700px){
-  #home:has(#setup:not([hidden]) #matchSettings:not([hidden]) #hordeBrief:not([hidden])) #logo{width:40%}
+  #home:has(#setup:not([hidden]) #matchSettings:not([hidden])) #logo{width:34%}
   #hordeBrief .route span{white-space:normal}
-  #hordeBrief>p:first-of-type{display:none}
-  #hordeBrief h2{margin-bottom:6px}
+  .modeBanner p{display:none}
 }
-#gruntHint{margin:0 0 8px;color:#eee5d3;font:clamp(11px,1.5vh,14px)/1.35 Arial,sans-serif}
+#gruntHint{margin:0 0 6px;color:#eee5d3;font:clamp(11px,1.5vh,14px)/1.35 Arial,sans-serif}
 #tools{z-index:1}
 @media(max-height:700px){#logo{width:60%}#rooms p{display:none}}
 
@@ -167,7 +180,7 @@ input{accent-color:var(--gold)}
  .panel{gap:9px}
 }
 @media(max-height:820px){#home #logo{width:65%}#setup{margin-top:1.1vh}#setup .row{height:clamp(29px,5.35vh,43px)}#setup .action{margin-top:1.25vh}}
-#home:has(#rooms:not([hidden])) #setup .row{height:clamp(26px,4.85vh,49px)}
+#home:has(#rooms:not([hidden])) #setup .row{height:clamp(26px,4.3vh,46px)}
 @media(max-height:630px){#menu{overflow-y:auto}#home{top:1em;padding-bottom:1em}}
 /* Pickers: the map and weapon grids open on the right of the menu and share one layout. */
 #mapPick,#weaponPick{width:61%;height:82%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;border:1px solid var(--line);background:#121c26ed;font:700 clamp(12px,1.55vh,15px) var(--mono);text-align:left}
@@ -285,7 +298,20 @@ input{accent-color:var(--gold)}
 #wardrobe .pick b{display:block;color:var(--gold);font:700 clamp(9px,1.25vh,12px) var(--mono);letter-spacing:.16em;text-transform:uppercase}
 #wardrobe .pick span{font:italic 900 clamp(14px,2.2vh,22px) var(--impact);letter-spacing:.04em;text-transform:uppercase}
 #shuffleLook{transform:translateX(-50%);border:1px solid var(--line)}
-@media(max-aspect-ratio:6/5){#wardrobe{display:none}}
+/* Callsign: a name tag under the fighter, since it is part of who you are rather than a match setting. */
+#nameplate{transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px}
+#nameplate b{color:var(--gold);font:800 clamp(10px,1.3vh,12px) var(--mono);letter-spacing:.2em;text-transform:uppercase;text-shadow:0 1px 4px #000,0 0 10px #000}
+#nameplate .field{display:flex;align-items:center;gap:10px;height:clamp(44px,6vh,56px);padding:0 14px 0 18px;background:linear-gradient(115deg,#1c2a3cf2,#0b121cf2);border:2px solid var(--gold);box-shadow:0 6px 18px #0009,inset 0 0 0 1px #0006;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+#nameplate .field svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--gold);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+#nameplate:focus-within .field{background:linear-gradient(115deg,#24364df5,#0f1826f5);box-shadow:0 6px 18px #0009,0 0 0 3px #ffbc4640}
+#nameplate:focus-within .field svg{opacity:0}
+#callsign{width:clamp(170px,14vw,240px);min-width:0;text-align:center;font:italic 900 clamp(24px,3.4vh,32px) var(--impact);letter-spacing:.06em;text-transform:uppercase;color:var(--cream);background:none;border:0;border-radius:0;padding:0;outline:0}
+/* Unset callsigns ask for a name, and the frame breathes until one is typed. */
+#callsign::placeholder{color:#ffbc4699;font-size:.75em;letter-spacing:.1em}
+#nameplate:has(#callsign:placeholder-shown):not(:focus-within) .field{animation:askName 2.2s ease-in-out infinite}
+@keyframes askName{50%{border-color:#fff3da;box-shadow:0 6px 18px #0009,0 0 14px #ffbc4688}}
+@media(prefers-reduced-motion:reduce){#nameplate .field{animation:none!important}}
+@media(max-aspect-ratio:6/5){#wardrobe>:not(#nameplate){display:none}#nameplate{left:auto!important;right:3.3vw;top:calc(4.4vh + 58px)!important;transform:none;align-items:end}}
 #menu:has(.picker:not([hidden])) #wardrobe{display:none}
 </style>
 </head>
@@ -327,32 +353,42 @@ input{accent-color:var(--gold)}
 <div id="setup" hidden>
 <header><button class="small" id="modeBack">← Back</button><span class="micro" id="setupTitle"></span></header>
 <div id="matchSettings">
-<div class="row"><span>Game mode</span><div class="choices" id="rules" role="group" aria-label="Game mode"><button value="ffa">Free for all</button><button value="teams">Teams · 2v2</button><button value="horde">Horde</button></div></div>
+<div class="choices" id="rules" role="group" aria-label="Game mode"><button value="ffa">Free for all</button><button value="teams">Teams 2v2</button><button value="horde">Horde</button></div>
+<div id="modeBody">
 <div id="hordeBrief" hidden>
+<div class="modeBanner coop">
 <div class="micro"><span id="hordeSize">Co-op · 1–4</span><span>Friendly fire · 35%</span></div>
 <h2>Last Bell</h2>
-<p>Nine waves. Keep both guns and draft a perk between areas.</p>
+<p>Nine waves across three areas. Keep both guns and draft a perk between areas.</p>
+</div>
+<h3 class="micro optionsHead">Route</h3>
 <div class="route" id="hordeRoute" role="group" aria-label="Preview the route">
 <button type="button" id="route0"><canvas id="card0" width="320" height="156" aria-hidden="true"></canvas><small>1–3</small><span>Freight Lock</span></button>
 <button type="button" id="route1"><canvas id="card1" width="320" height="156" aria-hidden="true"></canvas><small>4–6</small><span>Pressure Works</span></button>
 <button type="button" id="route2"><canvas id="card2" width="320" height="156" aria-hidden="true"></canvas><small>7–9</small><span>Crown Belfry</span></button>
 </div>
 <p id="routeHint" class="tactic" aria-live="polite"></p>
-<p><b>Freeze</b> with Rime. Press <kbd>Q</kbd> to swap and <b>shatter</b> with Knell. <span id="comboBonus">Split the combo to heal both shooters.</span></p>
+<h3 class="micro optionsHead">How to play</h3>
+<p class="howTo"><b>Freeze</b> with Rime. Press <kbd>Q</kbd> to swap and <b>shatter</b> with Knell. <span id="comboBonus">Split the combo to heal both shooters.</span></p>
 <p><kbd>G</kbd> Lure &nbsp; <kbd>R</kbd> Spikes &nbsp; <kbd>T</kbd> Mark &nbsp; Hold <kbd>E</kbd> Revive</p>
 </div>
 <div id="arenaRules">
+<div class="modeBanner" id="pvpBanner">
+<div class="micro"><span id="pvpSize">PvP · 2–4</span><span id="pvpGoal">First to 5 rounds</span></div>
+<h2 id="pvpTitle">Free for all</h2>
+<p id="pvpPitch">Every fighter for themselves. Last one standing takes the round.</p>
+</div>
+<h3 class="micro optionsHead">Game options</h3>
 <div class="row"><span>Maps</span><button type="button" id="mapPick" aria-controls="maps" aria-expanded="false"><span id="mapSummary">All 32 · Shuffle</span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button><input type="hidden" id="arena" value="shuffle"></div>
+<div class="row"><span>Weapons</span><button type="button" id="weaponPick" aria-controls="weapons" aria-expanded="false"><span id="weaponSummary">Map weapons</span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button><input type="hidden" id="loot" value="wild"></div>
 <div class="row"><span>Bots</span><div class="choices" id="level" role="group" aria-label="Bots"><button value="off">Off</button><button value="0">Easy</button><button value="1">Normal</button><button value="2">Hard</button></div></div>
-<div class="row"><span>Lobby size</span><div class="choices" id="count" role="group" aria-label="Lobby size"><button value="2">2</button><button value="3">3</button><button value="4">4</button></div></div>
+<div class="row" id="countRow"><span>Lobby size</span><div class="choices" id="count" role="group" aria-label="Lobby size"><button value="2">2</button><button value="3">3</button><button value="4">4</button></div></div>
 <div class="row"><span>Grunts</span><div class="choices" id="grunts" role="group" aria-label="Grunts" aria-describedby="gruntHint"><button value="off">Off</button><button value="on">On</button></div></div>
-<p id="gruntHint">Grunts, flying Imps and rare Gimps. Kill one to heal. Switch off for health packs.</p>
-<div class="row"><span>Arsenal</span><button type="button" id="weaponPick" aria-controls="weapons" aria-expanded="false"><span id="weaponSummary">Map weapons</span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button><input type="hidden" id="loot" value="wild"></div>
-<label class="row"><span>Twist</span><select id="extras"><option value="standard">Standard</option><option value="mutations">Round mutations</option><option value="draft">Roguelike draft</option><option value="chaos">Draft + mutations</option></select></label>
+<p id="gruntHint">Grunts, Imps and rare Gimps. Kill one to heal. Off for health packs.</p>
+<label class="row"><span>Mutators</span><select id="extras"><option value="standard">Standard</option><option value="mutations">Round mutations</option><option value="draft">Roguelike draft</option><option value="chaos">Draft + mutations</option></select></label>
 <div class="row"><span>Round time</span><div class="choices" id="time" role="group" aria-label="Round time"><button value="60" title="1:00 rounds">Fast</button><button value="90" title="1:30 rounds">Mid</button><button value="180" title="3:00 rounds">Slow</button><button value="unlimited" title="No time limit">Unlimited</button></div></div>
-</div></div>
+</div></div></div>
 <div id="rooms" hidden>
-<label class="row"><span>Callsign</span><input id="callsign" autocomplete="off" maxlength="10" placeholder="PLAYER"></label>
 <label class="row" id="codeRow">Room code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="OPEN"></label>
 <div class="roomButtons"><button class="small" id="benchmark">Test ping</button></div><p id="latency" role="status" hidden></p>
 <p id="botHint">Bots fill empty seats.</p>
@@ -367,7 +403,7 @@ input{accent-color:var(--gold)}
 <div class="pickFooter"><p class="pickHint" id="mapsHint" role="status"></p><span class="micro">Order</span><div class="choices" id="mapOrder" role="group" aria-label="Map order"><button value="shuffle" title="Play each chosen map once in random order">Shuffle</button><button value="rotate" title="Play the chosen maps in grid order">In order</button></div></div>
 </aside>
 <aside id="weapons" class="picker" hidden aria-labelledby="weaponsTitle">
-<header><h2 id="weaponsTitle">Arsenal</h2><input type="search" class="pickSearch" id="weaponSearch" placeholder="Search weapons and gear" aria-label="Search weapons and gear" autocomplete="off" spellcheck="false"><span class="micro pickCount" id="weaponsCount"></span><button class="small" id="weaponsDone">Done</button></header>
+<header><h2 id="weaponsTitle">Weapons</h2><input type="search" class="pickSearch" id="weaponSearch" placeholder="Search weapons and gear" aria-label="Search weapons and gear" autocomplete="off" spellcheck="false"><span class="micro pickCount" id="weaponsCount"></span><button class="small" id="weaponsDone">Done</button></header>
 <div class="pickFilterRow"><div class="choices" id="weaponFilter" role="group" aria-label="Show weapons"><button value="all">All</button><button value="legendary">Legendary</button><button value="melee">Melee</button><button value="gun">Guns</button><button value="tech">Tech</button><button value="magic">Magic</button><button value="thrown">Thrown</button><button value="gadget">Gadgets</button><button value="gear">Gear</button></div><div class="pickSelect"><button class="small" id="weaponsAll">Select all</button><button class="small" id="weaponsNone">Clear</button><button class="small" id="weaponsOnly">Only</button></div></div>
 <div class="pickGrid" id="weaponGrid" role="group" aria-label="Weapons and gear in play"></div>
 <div class="pickFooter"><p class="pickHint" id="weaponsHint" role="status"></p><span class="micro">Deal</span><div class="choices" id="lootMode" role="group" aria-label="How weapons are dealt"><button value="all" title="Deal only the weapons and gear ticked above">Chosen</button><button value="wild" title="Each arena's own weapons plus a visitor or two">Map weapons</button><button value="classic" title="Each arena's original weapons with no modifiers">Classic</button></div></div>
@@ -384,6 +420,7 @@ input{accent-color:var(--gold)}
 </div>
 <div id="wardrobe" role="group" aria-label="Character">
 <div id="mannequin" title="Drag to turn"></div>
+<label id="nameplate"><b>Your callsign</b><span class="field"><input id="callsign" autocomplete="off" maxlength="10" spellcheck="false" placeholder="Type a name"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg></span></label>
 <span class="pick" id="hatPick"><b>Hat</b><span id="hatName"></span></span><button class="turn" id="hatPrev" aria-label="Previous hat">‹</button><button class="turn" id="hatNext" aria-label="Next hat">›</button>
 <span class="pick" id="headPick"><b>Head</b><span id="headName"></span></span><button class="turn" id="headPrev" aria-label="Previous head">‹</button><button class="turn" id="headNext" aria-label="Next head">›</button>
 <span class="pick" id="outfitPick"><b>Outfit</b><span id="outfitName"></span></span><button class="turn" id="outfitPrev" aria-label="Previous outfit">‹</button><button class="turn" id="outfitNext" aria-label="Next outfit">›</button>

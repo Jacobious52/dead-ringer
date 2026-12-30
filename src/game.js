@@ -142,8 +142,9 @@ const wardrobe=Looks.slots.map((slot,i)=>({slot,i,prev:$(slot.key+'Prev'),next:$
 // Anchor heights on the unscaled fighter: hat, head, outfit and shoes.
 const anchors=[1.98,1.65,1.2,.14]
 function figureFrame(){
- const aspect=w/h,s=1/Math.tan(figureFov*PI/360),Z=3.4,k=.57
- const X=.43*aspect*Z/s,Y=-.7*Z/s
+ const aspect=w/h,s=1/Math.tan(figureFov*PI/360),Z=3.4,k=.52
+ // Sits high enough to leave room for Randomise and the callsign underneath.
+ const X=.43*aspect*Z/s,Y=-.5*Z/s
  const screen=(x,y)=>[(x*s/aspect/Z+1)/2*w,(1-y*s/Z)/2*h]
  return {X,Y,Z,k,screen}
 }
@@ -171,7 +172,10 @@ function mannequin(){
  const [x0,y0]=screen(X-.36*k,Y+2.15*k),[x1,y1]=screen(X+.36*k,Y)
  const box=$('mannequin')
  pin(box,x0,y0);box.style.width=Math.round(x1-x0)+'px';box.style.height=Math.round(y1-y0)+'px'
- pin($('shuffleLook'),(x0+x1)/2,y1+h*.045)
+ // Under the plinth: Randomise, then the callsign as a name tag.
+ const shuffle=$('shuffleLook'),below=y1+h*.04
+ pin(shuffle,(x0+x1)/2,below)
+ pin($('nameplate'),(x0+x1)/2,below+(shuffle.offsetHeight||40)+h*.014)
  const hop=max(0,1-(t-changedAt)/.22)
  const g=meshes.figure.reset()
  g.group([0,0,0],figureCam.yaw,0,0,1,()=>stage(g,{X,Y,Z,k}))
@@ -292,7 +296,15 @@ function renderMenu(){
  }
  const off=$('level').value==='off'
  const solo=!netMode&&off
- const fixedSize=netMode||$('rules').value==='teams'
+ const teams=$('rules').value==='teams'
+ const fixedSize=netMode||teams
+ // Teams is always two against two, so there is no size to pick.
+ $('countRow').hidden=teams
+ // The PvP banner names the mode, who plays it and how a match is won.
+ const banner=solo?['Solo · No bots','Free play','Solo practice','No opponents. Learn the maps and weapons, or add bots for a match.']:
+   teams?['PvP · 2v2','First to 5 rounds','Teams 2v2','Pair up. The last team standing takes the round.']:
+   ['PvP · 2–4','First to 5 rounds','Free for all','Every fighter for themselves. Last one standing takes the round.']
+ for(const [i,id] of ['pvpSize','pvpGoal','pvpTitle','pvpPitch'].entries())$(id).textContent=banner[i]
  renderChoices($('level'))
  renderChoices($('grunts'))
  renderChoices($('time'))
@@ -625,6 +637,8 @@ function closeSettings(){
  if(state)Arena.select(state.map,state.integrity)
 }
 $('joinGame').disabled=$('hostGame').disabled=!hosted
+// Only online rooms show names, so offline builds leave the nameplate off.
+$('nameplate').hidden=!hosted
 $('practice').onclick=()=>showSetup('practice')
 $('joinGame').onclick=()=>{showSetup('join');$('code').value=''}
 $('hostGame').onclick=()=>showSetup('host')
