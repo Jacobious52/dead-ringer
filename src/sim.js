@@ -152,7 +152,8 @@ const Sim = (() => {
     'flail microwave smg hammer tar blower minigun spring',
     'rifle crossbow mortar tow sniper disc guitar spring',
     'whip bass blower tow staff disc spring orbit',
-    'whip rings fish blower rapier camera bass knife'
+    'whip rings fish blower rapier camera bass knife',
+    'scroll staff flail crossbow wand axe tow storm'
   ].map(line=>line.split(' '));
   // Only these arenas have a summit or gallery reserved for Abracadabra.
   for(const index of [3,6,9,15,17])arsenal[index].push('bloom');
@@ -622,7 +623,8 @@ const Sim = (() => {
     ['ember','shield'],       // Boiler Room
     ['jet','boots'],          // Stack Yard
     ['plug','air'],           // Sky Garden
-    ['plug','socks']          // Orbit Lab
+    ['plug','socks'],         // Orbit Lab
+    ['recall','stealth']      // Pharaoh's Crypt
   ];
   // Pickups that expire, in seconds. Leash, mirror and cinder boots last until
   // used or timed out; double jump works for its whole duration. Draft perks

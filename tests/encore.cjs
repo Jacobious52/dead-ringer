@@ -19,7 +19,7 @@ function duel(weapon,gap=4){
   return {s,p,q}
 }
 test('Encore tours, map weapons and gear are available from host links',()=>{
-  assert.deepEqual(fresh,[20,21,22,23,24,25])
+  assert.deepEqual(fresh,[20,21,22,23,24,25,37])
   assert.deepEqual(pits,[23,24,25])
   const choice='rotate.'+fresh.join('.'),s=Sim.create(4,{...Sim.mapChoice(choice),loot:'wild',props:true})
   const deck=new Set(),gear=new Set()
