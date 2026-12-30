@@ -496,7 +496,7 @@ test('rocket drill returns a missile, shows credit, then allows a dodge with a p
 })
 test('HTTPS room invites carry host settings through lobby, countdown and live play',()=>{
  const host={
-   url:new URL('https://game.example/?room=clash&mode=teams&map=3&loot=wild&skill=2'),
+   url:new URL('https://game.example/?room=clash&mode=teams&map=3&loot=wild&skill=2&time=unlimited'),
    history:{replaceState(_,__,url){host.link=url.href}},
    online:{connect(onFrame,onError,code,options){
      host.code=code;host.options=options;host.receive=onFrame
@@ -506,14 +506,15 @@ test('HTTPS room invites carry host settings through lobby, countdown and live p
  const {elements,api,run,tap,labels}=session(null,host)
  elements.callsign.value='Ace'
  elements.play.onclick()
- assert.deepEqual(host.options,{name:'Ace',look:'0-0-0-0',extras:'standard',mode:'teams',map:'3',loot:'wild',grunts:'off',skill:2,lobby:1})
+ assert.deepEqual(host.options,{name:'Ace',look:'0-0-0-0',extras:'standard',mode:'teams',map:'3',loot:'wild',grunts:'off',skill:2,time:'unlimited',lobby:1})
  assert.equal(host.code,'CLASH')
  assert.ok(!host.link.includes('Ace'))
- const state=host.create(4,{teams:true,wild:true,map:3})
+ const state=host.create(4,{teams:true,wild:true,map:3,time:'unlimited'})
  Object.assign(state,{host:0,names:['ACE','PIXEL','',''],phase:'lobby',level:2})
  host.receive(state,[],0,[0,1],true);run(3)
  assert.match(api.label,/Lobby CLASH.*2 vs 2.*Enter/)
  assert.ok(labels.includes('PIXEL'))
+ assert.ok(labels.some(s=>s.includes('NO TIME LIMIT')))
  assert.equal(elements.lobbyActions.hidden,false)
  assert.ok(!elements.beginMatch.disabled)
  elements.beginMatch.onclick();assert.ok(host.started)
@@ -522,9 +523,11 @@ test('HTTPS room invites carry host settings through lobby, countdown and live p
  state.phase='countdown';state.time=1.9;run(2)
  assert.ok(labels.includes('ROUND  1')&&labels.includes('3'))
  assert.ok(elements.lobbyActions.hidden)
- state.phase='live';state.time=90
+ state.phase='live';state.time=75
  host.receive(state,[],0,[0,1],true);run(5)
  assert.match(api.label,/PIXEL 0/)
+ // Unlimited rounds count up instead of down.
+ assert.ok(labels.includes('1:15'))
 })
 test('range cycles modifiers for all five weapon families',()=>{
  const {elements,api,tap,run,click}=session()

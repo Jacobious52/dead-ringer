@@ -180,9 +180,10 @@ const roomCode=codeOf(url?.searchParams.get('room')||'')
 let fromInvite=!!roomCode||url?.searchParams.has('open')
 let screen=null,netMode=false
 // Match settings and their room link keys. Each control's first option is its
-// default, so the markup order alone decides what a fresh menu shows.
-const fields=[['level','skill'],['rules','mode'],['count'],['arena','map'],['grunts','grunts'],['loot','loot'],['extras','extras']]
+// default unless listed in defaults, so a fresh menu needs no extra markup.
+const fields=[['level','skill'],['rules','mode'],['count'],['arena','map'],['grunts','grunts'],['loot','loot'],['extras','extras'],['time','time']]
 const linkKeys=fields.map(([,key])=>key).filter(Boolean)
+const defaults={time:'90'}
 const choices=id=>id==='arena'?['shuffle']:Array.from($(id).children,option=>option.value)
 function renderChoices(group,disabled=false,value=group.value){
  group.setAttribute('aria-disabled',disabled)
@@ -195,7 +196,7 @@ function renderChoices(group,disabled=false,value=group.value){
 }
 function options(){
  const extras=$('extras').value,skill=$('level').value
- return {...(Object.hasOwn(Sim.extras,extras)?{extras}:{}),mode:$('rules').value,map:$('arena').value,loot:$('loot').value,grunts:$('grunts').value,skill:skill==='off'?'off':Number(skill)}
+ return {...(Object.hasOwn(Sim.extras,extras)?{extras}:{}),mode:$('rules').value,time:$('time').value,map:$('arena').value,loot:$('loot').value,grunts:$('grunts').value,skill:skill==='off'?'off':Number(skill)}
 }
 function renderMenu(){
  renderMaps()
@@ -206,12 +207,13 @@ function renderMenu(){
  const fixedSize=netMode||$('rules').value==='teams'
  renderChoices($('level'))
  renderChoices($('grunts'))
+ renderChoices($('time'))
  renderChoices($('rules'),solo,solo?null:$('rules').value)
  renderChoices($('count'),solo||fixedSize,solo?null:fixedSize?'4':$('count').value)
  $('botHint').textContent=off?'At least two players must join.':'Bots fill empty seats.'
 }
 function menuChanged(){renderMenu();syncRoom()}
-function resetSettings(){for(const [id] of fields)$(id).value=choices(id)[0]}
+function resetSettings(){for(const [id] of fields)$(id).value=defaults[id]??choices(id)[0]}
 // Map picker. A grid of every arena opens on the right of the menu. Any set
 // of maps can be on: one plays every round, two or more rotate one per round,
 // shuffled or in menu order. The hidden #arena input holds the link value.
@@ -288,10 +290,10 @@ for(const [id,key] of fields){
  const control=$(id),values=choices(id),requested=key&&url?.searchParams.get(key)
  // Older room links omitted the bot level and meant Normal.
  if(id==='arena')control.value=requested?Sim.mapValue(Sim.mapChoice(requested)):control.value||values[0]
- else control.value=values.includes(requested)?requested:id==='level'&&roomCode?'1':values.includes(control.value)?control.value:values[0]
+ else control.value=values.includes(requested)?requested:id==='level'&&roomCode?'1':values.includes(control.value)?control.value:defaults[id]??values[0]
  control.onchange=menuChanged
 }
-for(const id of ['level','rules','count','grunts'])for(const button of $(id).children)button.onclick=()=>{
+for(const id of ['level','rules','count','grunts','time'])for(const button of $(id).children)button.onclick=()=>{
  $(id).value=button.value
  menuChanged()
  SFX.play('click',null,.3)
@@ -564,7 +566,7 @@ function start(training=false,resume=null){
       state=s;me=id;humans=ids
       if(s.phase==='lobby'&&locked&&(reset||s.waitingForPlayers||s.host!==me))document.exitPointerLock()
       // Show the room's settings in the menu and invite link.
-      const room=s.phase==='lobby'&&s.loot&&Object.entries({arena:Sim.mapValue(s),loot:s.loot,extras:s.extras||'standard'})
+      const room=s.phase==='lobby'&&s.loot&&Object.entries({arena:Sim.mapValue(s),loot:s.loot,extras:s.extras||'standard',time:Sim.timeValue(s)})
       if(room&&room.some(([id,value])=>$(id).value!==value)){
         for(const [id,value] of room)$(id).value=value
         menuChanged();Arena.select(s.map)
@@ -576,7 +578,7 @@ function start(training=false,resume=null){
     if(range){resetRange();return}
     const opts=options()
     const solo=opts.skill==='off'
-    state=Sim.create(solo?1:Number($('count').value),{props:true,extras:opts.extras,solo,teams:!solo&&opts.mode==='teams',...Sim.mapChoice(opts.map),resume,loot:opts.loot,grunts:opts.grunts==='on',seed:Math.random()*4294967296>>>0})
+    state=Sim.create(solo?1:Number($('count').value),{props:true,extras:opts.extras,time:opts.time,solo,teams:!solo&&opts.mode==='teams',...Sim.mapChoice(opts.map),resume,loot:opts.loot,grunts:opts.grunts==='on',seed:Math.random()*4294967296>>>0})
     brains=solo?[null]:state.players.map(()=>Bots.create(opts.skill))
     // Matches open on the 3, 2, 1. Solo exploration only needs a title card.
     Sim.countdown(state);warmup=solo?1.2:0;resetCamera()
@@ -684,7 +686,7 @@ function logMapSnapshot(){
  const snapshot={
    build:$('buildInfo').textContent.trim(),
    arena:{name:map.name,id:state.map},
-   practice:{round:state.round,cycleTime:state.cycleTime,solo:state.solo,grunts:state.gruntsEnabled,arsenal:state.loot,twist:state.extras},
+   practice:{round:state.round,cycleTime:state.cycleTime,solo:state.solo,grunts:state.gruntsEnabled,arsenal:state.loot,twist:state.extras,time:Sim.timeValue(state)},
    units:'Metres and radians. Player position is at the feet. Box coordinates are centres; w/h/d are full dimensions.',
    player:{
      position:{x:player.x,y:player.y,z:player.z},
@@ -2038,13 +2040,13 @@ function display(p,vp,viewAngle){
      if(state.mutation){
        const [name,desc]=Sim.mutations[state.mutation]
        txt('◆  '+name.toUpperCase()+'  ◆',X,67,15,'#83f5ea')
-       if(state.time>85||keys.Tab)txt(desc.toUpperCase(),X,88,13,cream)
+       if(Sim.roundAge(state)<5||keys.Tab)txt(desc.toUpperCase(),X,88,13,cream)
      }
      if(state.solo)txt('SOLO PRACTICE',X,38,15,cream)
      else{
        const left=roster().filter(f=>f.hp>0).length
-       const timer=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
-       txt(timer,X-12,37,27,seconds<11?'#ff9767':cream,'right','impact')
+       const shown=state.limit?seconds:Math.floor(state.time),timer=Math.floor(shown/60)+':'+String(shown%60).padStart(2,'0')
+       txt(timer,X-12,37,27,state.limit&&seconds<11?'#ff9767':cream,'right','impact')
        rect(X,27,2,20,gold)
        txt(left+' ALIVE',X+14,38,15,cream,'left')
      }
@@ -2413,7 +2415,7 @@ function lobbyScreen(){
  txt('DEAD RINGER    /    '+(state.teams?'2 VS 2':'FREE FOR ALL')+'    /    '+humans.length+' OF 4',X,Y-203,16,gold)
  txt(room,X,Y-151,51,cream,'center','impact')
  if(state.extras)txt(Sim.extras[state.extras].toUpperCase(),X,Y-226,15,'#83f5ea')
- txt(arenaLabel()+'    /    '+(state.loot||'classic').toUpperCase()+(state.gruntsEnabled?'  /  GRUNTS':'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS'),X,Y-106,12,cream)
+ txt(arenaLabel()+'    /    '+(state.loot||'classic').toUpperCase()+(state.gruntsEnabled?'  /  GRUNTS':'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS')+'    /    '+(state.limit?Sim.roundTimes[state.limit]+' ROUNDS':'NO TIME LIMIT'),X,Y-106,12,cream)
  state.players.forEach((a,i)=>{
    const y=Y-59+i*48,c=teams[i],human=humans.includes(i)
    rect(X-270,y-21,540,42,i===me?'#2c3b4d':'#182331')

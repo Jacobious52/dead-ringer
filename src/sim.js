@@ -290,7 +290,7 @@ const Sim = (() => {
     }
     Arena.select(s.map,s.integrity);
     const n=s.players.length;
-    s.time=90; s.phase='live'; s.winner=-1; s.outcome=''; s.bell=0; s.rockets=[];
+    s.time=s.limit; s.phase='live'; s.winner=-1; s.outcome=''; s.bell=0; s.rockets=[];
     s.pickups=Arena.pickups.map(q=>({...point(q),type:q.type,ammo:stats[q.type].ammo}));
     for(let i=0;i<n;i++){
       const index=n===2?[0,1,2,3,1,0,3,2][(2*(s.round-1)+i)%8]:(i+s.round-1)%4;
@@ -316,13 +316,25 @@ const Sim = (() => {
   // range and solo exploration respawn straight into play.
   // Three quick beats. Results hold for 15 seconds, or until everyone readies.
   const BEAT=.65,COUNTDOWN=3*BEAT,RESULTS=15;
+  // Round time limits in seconds. Zero means unlimited: the clock counts up
+  // and only the last player or team standing ends the round.
+  const roundTimes={60:'1:00',90:'1:30',180:'3:00',0:'Unlimited'};
+  const ROUND_TIME=90;
+  function roundLimit(value){
+    if(value==='unlimited')return 0;
+    const n=value==null||value===''?NaN:Number(value);
+    return Object.hasOwn(roundTimes,n)?n:ROUND_TIME;
+  }
+  const timeValue=s=>s.limit?String(s.limit):'unlimited';
+  // Seconds since the round went live, for either clock direction.
+  const roundAge=s=>s.limit?s.limit-s.time:s.time;
   function countdown(s){
     if(s.training||s.solo)return;
     s.phase='countdown';s.time=COUNTDOWN;
   }
   function create(count=2,opts={}){
     if(opts.teams)count=4;
-    const s={players:Array.from({length:clamp(count|0,1,4)},()=>({score:0})),round:1,elapsed:0,seed:12345};
+    const s={players:Array.from({length:clamp(count|0,1,4)},()=>({score:0})),round:1,elapsed:0,seed:12345,limit:roundLimit(opts.time)};
     Object.assign(s,{map:Number.isInteger(opts.map)&&Arena.maps[opts.map]?opts.map:0,teams:!!opts.teams,
       loot:Object.hasOwn(decks,opts.loot)||opts.loot==='wild'?opts.loot:opts.wild?'wild':'classic',rotate:!!opts.rotate,seed:opts.seed??12345});
     if(opts.props)s.destructible=true;
@@ -2715,9 +2727,11 @@ const Sim = (() => {
     if(s.phase==='end'||s.phase==='over')
       for(const p of s.players)if(p.bloom)castBloom(s,p,events,dt);
     if(s.phase==='over') return events;
-    s.elapsed+=dt; s.time=max(0,s.time-dt);
+    s.elapsed+=dt;
+    if(s.phase==='live'&&!s.limit&&!s.solo)s.time+=dt;
+    else s.time=max(0,s.time-dt);
     if(s.phase==='countdown'){
-      if(!s.time){s.phase='live';s.time=90;fx(events,'go',s.players[0]);}
+      if(!s.time){s.phase='live';s.time=s.limit;fx(events,'go',s.players[0]);}
       return events;
     }
     if(s.phase==='end'||s.phase==='draft'){
@@ -2799,7 +2813,8 @@ const Sim = (() => {
       return events;
     }
     const lastSide=s.teams?new Set(alive.map(p=>p.team)).size<=1:alive.length<=1;
-    if(!s.time||(lastSide&&n>1)){
+    const timeUp=s.limit&&!s.time;
+    if(timeUp||(lastSide&&n>1)){
       let winner;
       if(s.teams){
         const health=[0,0];
@@ -2812,7 +2827,7 @@ const Sim = (() => {
         winner=alive.length&&alive[0].hp!==alive[1]?.hp?alive[0]:null;
         if(winner)winner.score++;
       }
-      s.outcome=s.time?'last':'time';
+      s.outcome=timeUp?'time':'last';
       if(s.gruntsEnabled)for(const g of s.grunts)releaseGrunt(s,g);
       s.winner=winner?winner.id:-1; s.time=RESULTS;
       s.phase=winner&&winner.score>=5?'over':'end';
@@ -2820,5 +2835,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {BEAT,COUNTDOWN,RESULTS,restockTime,countdown,ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue};
+  return {BEAT,COUNTDOWN,RESULTS,ROUND_TIME,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue};
 })();

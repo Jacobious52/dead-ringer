@@ -259,7 +259,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     const paused=state.waitingForPlayers&&(state.phase==='live'||state.phase==='draft');
     if(state.phase==='lobby'||state.phase==='countdown'||paused){
       if(state.phase==='countdown'&&(state.time-=DT)<=0){
-        state.phase='live';state.time=90;delete state.kickoff;epoch++;poses.clear();poses.record(tick,state.players);
+        state.phase='live';state.time=state.limit;delete state.kickoff;epoch++;poses.clear();poses.record(tick,state.players);
       }
       if(tick%6===0||state.phase==='live'&&!state.waitingForPlayers)broadcast();
       return;
@@ -358,7 +358,7 @@ function joinPlayer(room,res,code,params,version){
     name:(params.get('name')||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,10).toUpperCase(),
     look:/^\d{1,2}(-\d{1,2}){3}$/.test(params.get('look')||'')?params.get('look'):'',
     lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
-    props:true,extras:params.get('extras'),loot:params.get('loot'),wild:['wild','all','melee','guns','magic'].includes(params.get('loot')),...Sim.mapChoice(params.get('map')),
+    props:true,extras:params.get('extras'),time:Sim.roundLimit(params.get('time')),loot:params.get('loot'),wild:['wild','all','melee','guns','magic'].includes(params.get('loot')),...Sim.mapChoice(params.get('map')),
     noBots:params.get('skill')==='off',grunts:params.get('grunts')==='on',
     level:['0','1','2'].includes(params.get('skill'))?Number(params.get('skill')):1
   };

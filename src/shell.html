@@ -216,6 +216,7 @@ input{accent-color:var(--gold)}
 <p id="gruntHint">Grunts are melee enemies. Kill them to heal. Turn them off for health packs.</p>
 <label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Map weapons</option><option value="all">All weapons · Random</option><option value="classic">Classic</option><option value="melee">Melee only</option><option value="guns">Guns only</option><option value="magic">Magic only</option></select></label>
 <label class="row"><span>Twist</span><select id="extras"><option value="standard">Standard</option><option value="mutations">Round mutations</option><option value="draft">Roguelike draft</option><option value="chaos">Draft + mutations</option></select></label>
+<div class="row"><span>Round time</span><div class="choices" id="time" role="group" aria-label="Round time"><button value="60" title="1:00 rounds">Fast</button><button value="90" title="1:30 rounds">Mid</button><button value="180" title="3:00 rounds">Slow</button><button value="unlimited" title="No time limit">Unlimited</button></div></div>
 </div>
 <div id="rooms" hidden>
 <label class="row"><span>Callsign</span><input id="callsign" autocomplete="off" maxlength="10" placeholder="PLAYER"></label>
