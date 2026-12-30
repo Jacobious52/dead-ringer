@@ -71,11 +71,15 @@ test('server and local play agree on a running shotgun pickup and airborne shot'
   })
   const shooter=listeners[2],{token}=shooter.packet
   // Follow the east lane from spawn. Fire on the last tick before a snapshot.
+  // The server holds the first command a tick to buffer the next, so it
+  // plays each input one tick after it arrives.
+  let prev={}
   for(let seq=1;seq<=78;seq++){
-    const input={forward:seq<=70?1:0,yaw:0,aim:true,fire:seq===78,jump:seq===78}
-    assert.equal(room.update({token,seq,input}),204)
+    const input={forward:seq<=70?1:0,yaw:0,aim:true,fire:seq===77,jump:seq===77}
+    if(seq<78)assert.equal(room.update({token,seq,input}),204)
     room.advance()
-    Sim.step(local,[{},{},input,{}])
+    Sim.step(local,[{},{},prev,{}])
+    prev=input
   }
   const shot=shooter.packet.events.find(e=>e.type==='shoot')
   assert.equal(shot.weapon,'shotgun')

@@ -78,8 +78,9 @@ test('two real socket clients share snapshots, input, ping and occupancy with no
   assert.ok(b.state.players[0].stamina<1 && b.state.players[0].stamina>0);
   assert.equal(b.state.players[1].stamina,1);
   await play(18,(c,i)=>c===a?{forward:1,sprint:true,jump:i===2,yaw:a.state.players[0].yaw}:{});
-  assert.ok(sent.some(m=>m.input.sprint));
-  assert.ok(sent.every(m=>Number.isInteger(m.viewTick)));
+  const cmds=sent.flatMap(m=>m.cmds??[]);
+  assert.ok(cmds.some(c=>c.input.sprint));
+  assert.ok(cmds.length&&cmds.every(c=>Number.isInteger(c.viewTick)));
   assert.equal(b.events.filter(e=>e.type==='jump'&&e.id===0).length,1);
   assert.ok(b.state.players[0].vy>0);
   assert.ok(Number.isFinite(a.net.status().rtt));

@@ -1373,7 +1373,7 @@ const Sim = (() => {
     // Capture the intended direction at the press, including pre-landing taps.
     // If the evade press leads WASD slightly, wait for direction during the same buffer.
     if(input.slide&&!p.slideHeld){
-      p.slideQueue=.155;p.slideF=input.evadeF??f;p.slideR=input.evadeR??r;
+      p.slideQueue=.155;p.slideF=f;p.slideR=r;
     }
     if(p.slideQueue&&!p.slideF&&!p.slideR){p.slideF=f;p.slideR=r;}
     const sf=p.slideF,sr=p.slideR;

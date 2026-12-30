@@ -23,10 +23,14 @@ function command(packet,p){
 }
 
 const buttons=['fire','alt','jump','slide','use','swap','possess','gear','relic','spot'];
-// At most 15 ticks (250ms) of target history, scoped to one room and round.
+// Commands per input packet, and queued commands kept against jitter.
+const maxBatch=12,buffered=2;
+// Rewind at most 15 ticks (250ms) from when a command arrives, scoped to one
+// room and round. History covers that plus time spent in the input queue.
 // Rewind only hitscan targets. Damage, parries, ammunition and motion stay live.
+const rewind=15;
 function poseBuffer(){
-  const history=new Map(),limit=15;
+  const history=new Map(),limit=rewind+8;
   return {
     clear(){history.clear();},
     record(tick,players,grunts){
@@ -123,9 +127,15 @@ function createRoom(onEmpty=()=>{},settings={}){
     state.noBots=noBots;
     brains=noBots?null:state.players.map(()=>Bots.create(state.level));
     departed.clear();syncSeats();
-    unready();tick=0;rematch=360;epoch++;poses.clear();poses.record(tick,state.players);
+    unready();tick=0;rematch=360;newEpoch();
   }
   function unready(){for(const c of clients.values())c.ready=false;}
+  // Every epoch starts from fresh spawns. Commands queued for the old one
+  // must not move anyone in the new one.
+  function newEpoch(){
+    epoch++;poses.clear();poses.record(tick,state.players);
+    for(const c of clients.values())idle(c);
+  }
   function shared(){
     state.host=clients.keys().next().value;
     state.pings=state.players.map(p=>clients.get(p.id)?.rtt??null);
@@ -153,7 +163,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     }
     c.stalled=null;
     encoded??=shared();
-    const head=JSON.stringify({id:c.id,token:c.token,humans:[...clients.keys()],epoch,tick,events:c.events,ack:c.ack,held:Math.max(0,tick-c.last-1)});
+    const head=JSON.stringify({id:c.id,token:c.token,humans:[...clients.keys()],epoch,tick,events:c.events,ack:c.ack,held:c.debt});
     const json=encodeSnapshot(c,encoded,head);
     emitPacket(c.res,json);
     c.events=[];
@@ -177,7 +187,8 @@ function createRoom(onEmpty=()=>{},settings={}){
       returns++;
       if(require.main===module)console.info('Client rejoined',state.phase,options.reason||'unknown','round',state.round);
     }
-    const c={id:slot.id,name:options.name,look:options.look,token:randomBytes(24).toString('hex'),res,events:[],ready:false,ack:-1,seq:-1,last:tick,input:empty(slot),press:{}};
+    const c={id:slot.id,name:options.name,look:options.look,token:randomBytes(24).toString('hex'),res,events:[],ready:false,ack:-1,seq:-1,last:tick,queue:[]};
+    idle(c);
     const wasWaiting=state.waitingForPlayers;
     clients.set(c.id,c);
     if(noBots){
@@ -203,7 +214,7 @@ function createRoom(onEmpty=()=>{},settings={}){
         // A new opponent replaces a departed player. Restart this round
         // with a fair spawn instead of awarding a point for an empty seat.
         Sim.reset(state,false);departed.clear();syncSeats();
-        Sim.countdown(state);epoch++;poses.clear();
+        Sim.countdown(state);newEpoch();
       }
     }
     res.once('close',()=>{
@@ -228,7 +239,8 @@ function createRoom(onEmpty=()=>{},settings={}){
   function update(packet,peer){
     if(!packet||typeof packet!=='object')return 400;
     const {token,seq,input}=packet;
-    if(!input||typeof input!=='object'||!Number.isSafeInteger(seq)||seq<0)return 400;
+    const cmds=Array.isArray(packet.cmds)?packet.cmds:[{seq,input,viewTick:packet.viewTick}];
+    if(cmds.length>maxBatch||!cmds.every(cmd=>cmd&&typeof cmd.input==='object'&&cmd.input)||!Number.isSafeInteger(seq)||seq<0)return 400;
     const c=[...clients.values()].find(v=>v.token===token);
     if(!c||(peer&&c.res!==peer))return 403;
     if(seq<=c.seq)return 204;
@@ -279,25 +291,56 @@ function createRoom(onEmpty=()=>{},settings={}){
       return 204;
     }
     if(state.phase!=='live'||state.waitingForPlayers)return 204;
-    const previous=c.seq;
-    c.seq=seq;c.last=tick;
-    c.input=command(input,state.players[c.id]);
-    // Client cannot submit positions or reuse an old frame throughout a burst.
-    c.viewTick=packet.viewTick;
-    // Keep a tap for at least one simulation tick when press and release arrive together.
-    // Press sequence numbers recover short taps when the release packet wins
-    // the race over HTTP or the client has reached its in-flight request cap.
-    for(const action of buttons){
-      const edge=packet.presses?.[action];
-      const fresh=Number.isSafeInteger(edge)&&edge>previous&&edge<=seq;
-      if(c.input[action]||fresh)c.press[action]=true;
-      // Preserve direction on a tap, even if its release arrives first.
-      if(action==='slide'&&fresh&&packet.evadeInput){
-        c.press.evadeF=clamp(packet.evadeInput.forward);
-        c.press.evadeR=clamp(packet.evadeInput.strafe);
-      }
+    // Each command is one client tick. Queue them so every one is simulated
+    // for exactly one server tick, in order, the way the client predicted it.
+    // Batches repeat recent commands in case a send was lost.
+    for(const cmd of cmds){
+      if(!Number.isSafeInteger(cmd.seq)||cmd.seq<=c.seq||cmd.seq>seq)continue;
+      // Client cannot submit positions or claim a view from the future.
+      const view=Number.isSafeInteger(cmd.viewTick)&&cmd.viewTick>=0&&cmd.viewTick<=tick?Math.max(cmd.viewTick,tick-rewind):undefined;
+      c.seq=cmd.seq;
+      c.queue.push({seq:cmd.seq,input:command(cmd.input,state.players[c.id]),view,at:tick});
     }
+    c.last=tick;
+    // Ticks already spent repeating the last input while these commands were
+    // late stand in for them, so a late batch does not add latency. Keep one
+    // to play next tick.
+    for(;c.debt>0&&c.queue.length>1;c.debt--)skip(c);
     return 204;
+  }
+  // Drop the oldest queued command. A tap it carried lands next tick.
+  function skip(c){
+    const gone=c.queue.shift();
+    for(const action of buttons)if(gone.input[action])c.tap[action]=true;
+    c.ack=gone.seq;
+  }
+  function idle(c){c.queue.length=0;c.input=null;c.view=undefined;c.debt=0;c.low=0;c.tap={};}
+  // One queued command per tick. Starting from rest, wait a tick for the
+  // next batch so 30 Hz sends never leave the queue empty. Starved, repeat
+  // the last command, which is what a held key would send anyway, and count
+  // the debt. Debt the client never sends commands for, because its frame
+  // stalled, is written off. Stop altogether after 24 ticks without input.
+  // A backlog that never drains below the buffer, such as a burst after a
+  // hitch, sheds a command every quarter second so latency returns to normal.
+  function nextInput(c,p){
+    c.low=Math.min(c.low,c.queue.length);
+    if(tick%15===0){
+      if(c.low>buffered)skip(c);
+      c.low=c.queue.length;
+    }
+    const ready=c.input||c.queue.length>1||tick-c.queue[0]?.at>1;
+    const cmd=ready&&c.queue.shift();
+    if(cmd){
+      c.input=cmd.input;c.view=cmd.view;c.ack=cmd.seq;c.debt=0;
+    }else if(c.input&&tick-c.last<=24){
+      c.debt++;
+      if(c.view!==undefined)c.view++;
+    }else if(!c.queue.length)idle(c);
+    const input={...(c.input??empty(p)),...c.tap};
+    c.tap={};
+    // Rewind hitscan targets to the poses on this player's screen.
+    if(c.view!==undefined)input.hitPoses=poses.get(tick,c.view);
+    return input;
   }
   function advance(){
     if(!clients.size){
@@ -308,7 +351,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     const paused=state.waitingForPlayers&&(state.phase==='live'||state.phase==='draft');
     if(state.phase==='lobby'||state.phase==='countdown'||paused){
       if(state.phase==='countdown'&&(state.time-=DT)<=0){
-        state.phase='live';state.time=state.limit;delete state.kickoff;epoch++;poses.clear();poses.record(tick,state.players);
+        state.phase='live';state.time=state.limit;delete state.kickoff;newEpoch();
       }
       if(tick%6===0||state.phase==='live'&&!state.waitingForPlayers)broadcast();
       return;
@@ -316,20 +359,14 @@ function createRoom(onEmpty=()=>{},settings={}){
     const inputs=state.players.map(p=>{
       const c=clients.get(p.id);
       if(!c)return !noBots&&state.phase==='draft'?{autoDraft:true}:!noBots&&state.phase==='live'?Bots.think(brains[p.id],state,p.id,DT):{};
-      c.ack=c.seq;
-      const input=tick-c.last>24?empty(p):{...c.input,...c.press};
-      if(Number.isSafeInteger(c.viewTick)&&c.viewTick<=c.last&&c.viewTick>=0){
-        input.hitPoses=poses.get(tick,c.viewTick+tick-c.last-1);
-      }
-      c.press={};
-      return input;
+      return nextInput(c,p);
     });
     const round=state.round;
     if(state.phase==='end'&&[...clients.values()].every(c=>c.ready))state.time=0;
     const events=Sim.step(state,inputs,DT);
     if(state.round!==round||state.phase!=='end')unready();
     if(state.round!==round){
-      epoch++;poses.clear();
+      newEpoch();
       // A dropped connection can span the lift and draft. Save the new
       // spawn and perk before vacant seats are hidden for the next area.
       if(state.horde){
@@ -351,10 +388,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     // without a lobby roll straight into the next match.
     if(state.phase==='over'&&!settings.lobby&&--rematch<=0)restart(state);
     for(const c of clients.values()){
-      if(state.round!==round||tick===0){
-        c.viewTick=undefined;c.press={};c.input=empty(state.players[c.id]);
-        c.events=[];
-      }
+      if(state.round!==round||tick===0)c.events=[];
       c.events.push(...events);
     }
     if(tick%3===0)broadcast();

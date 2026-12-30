@@ -107,11 +107,11 @@ test('possession sends a tap and controls while the dead player stays put',t=>{
   c.world.grunts=[{...q,id:4}];
   p.hp=0;
   c.send(0);c.net.tick({possess:true});
-  assert.ok(c.sent.at(-1).input.possess);
+  assert.ok(c.sent.at(-1).cmds.at(-1).input.possess);
   p.possessing=4;
   c.world.grunts[0].owner=0;
   c.send(3);c.net.tick({forward:1});
-  assert.equal(c.sent.at(-1).input.forward,1);
+  assert.equal(c.sent.at(-1).cmds.at(-1).input.forward,1);
   assert.equal(c.state.players[0].z,p.z);
 });
 test('the 120 Hz local camera advances between ticks without false reversals',t=>{
@@ -129,15 +129,18 @@ test('the 120 Hz local camera advances between ticks without false reversals',t=
     }
   }
 });
-test('a repeated held tick never doubles speed and a newly pressed jump is still replayed',t=>{
+test('a tick the server held for a late command is not replayed twice, and a newly pressed jump still is',t=>{
   const c=session(t);
   c.send(0);
   c.net.tick({forward:1});
   c.net.tick({forward:1});
+  // Command 2 was late, so the server repeated command 1 in its place.
   Object.assign(c.world.players[0],c.state.players[0]);
   c.send(2,{ack:1,held:1});
+  assert.equal(c.state.players[0].z,c.world.players[0].z);
+  assert.equal(c.net.status().correctionCm,0);
   c.net.tick({forward:1,jump:true});
-  c.send(3,{ack:1,held:2});
+  c.send(3,{ack:1,held:1});
   assert.ok(c.state.players[0].vy>0);
 });
 test('grunts and projectiles sample the same positions between snapshots even if projectiles reorder',t=>{
@@ -163,5 +166,9 @@ test('interpolated shot tick is monotonic across subframes and simulated deliver
     c.net.render(.9);
     if(i%3===0)c.send(i);
   }
-  for(let i=1;i<c.sent.length;i++)assert.ok(c.sent[i].viewTick>=c.sent[i-1].viewTick);
+  const view=new Map(c.sent.flatMap(p=>p.cmds??[]).map(cmd=>[cmd.seq,cmd.viewTick]));
+  const ticks=[...view.keys()].sort((a,b)=>a-b).map(seq=>view.get(seq));
+  // No receipts arrive here, so the socket stops at 16 sends in flight.
+  assert.ok(ticks.length>=16);
+  for(let i=1;i<ticks.length;i++)assert.ok(ticks[i]>=ticks[i-1]);
 });

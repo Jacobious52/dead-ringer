@@ -69,13 +69,13 @@ test('case-insensitive rooms isolate scores, inputs and streams, clean up and en
   const fresh=await add('ABC123');assert.equal(fresh.state.elapsed,0);
   other.net.close();fresh.net.close();assert.equal(lobby.size,0);
 });
-test('out-of-order button presses survive and a blocked stream receives each impact once',async t=>{
+test('a tap resent in a later batch survives a reordered POST and a blocked stream receives each impact once',async t=>{
   const {lobby,send}=harness(t);
   const a=send('/events'),b=send('/events');
   const {token,epoch}=a.packet;
-  const press=(seq,held)=>send('/input',{token,seq,epoch,input:{jump:held},presses:{jump:1}});
   b.writableNeedDrain=true;
-  press(2,false);press(1,true);
+  send('/input',{token,seq:2,epoch,cmds:[{seq:1,input:{jump:true}},{seq:2,input:{}}]});
+  send('/input',{token,seq:1,epoch,input:{jump:true}});
   for(let i=0;i<3;i++)lobby.advance();
   assert.ok(a.packet.state.players[0].vy>0);
   assert.equal(a.packet.events.filter(e=>e.id===0&&e.type==='jump').length,1);
@@ -187,9 +187,9 @@ test('dash tap and direction survive when release arrives before the press',asyn
  const {lobby,send}=harness(t)
  const a=send('/events'),b=send('/events')
  const {token,epoch}=a.packet
- const cmd={token,epoch,presses:{slide:1},evadeInput:{forward:0,strafe:-1}}
- send('/input',{...cmd,seq:2,input:{slide:false}})
- send('/input',{...cmd,seq:1,input:{slide:true,strafe:-1}})
+ const tap={seq:1,input:{slide:true,strafe:-1}}
+ send('/input',{token,epoch,seq:2,cmds:[tap,{seq:2,input:{}}]})
+ send('/input',{token,epoch,...tap})
  for(let i=0;i<3;i++)lobby.advance()
  assert.equal(b.packet.state.players[0].evade,'left')
  assert.equal(a.packet.events.filter(e=>e.type==='dash').length,1)
@@ -457,10 +457,12 @@ test('clients send an interpolated server tick without sending target positions'
   const {add,requests,play}=harness(t)
   const a=await add('TIMING')
   await play(30,()=>({forward:1}))
-  const ticks=requests.map(({packet})=>packet.viewTick)
+  const cmds=requests.flatMap(({packet})=>packet.cmds??[])
+  const view=new Map(cmds.map(cmd=>[cmd.seq,cmd.viewTick]))
+  const ticks=[...view.keys()].sort((a,b)=>a-b).map(seq=>view.get(seq))
   assert.deepEqual(ticks,[...ticks].sort((a,b)=>a-b))
   assert.ok(ticks.at(-1)>=a.source.packet.tick-7&&ticks.at(-1)<a.source.packet.tick)
-  assert.ok(requests.every(({packet})=>!('hitPoses' in packet.input)))
+  assert.ok(cmds.length&&cmds.every(cmd=>!('hitPoses' in cmd.input)&&!('x' in cmd.input)))
 })
 test('a shared disconnect preserves the running match and expires abandoned rooms',async t=>{
  const {send,lobby}=harness(t)

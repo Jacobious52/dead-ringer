@@ -5,15 +5,18 @@ const Online = (() => {
   const actions=['jump','slide','sprint','fire','aim','alt','use','swap','possess','gear','relic','spot'];
   const lerp=(a,b,t)=>a+(b-a)*t;
   const zero=()=>({x:0,y:0,z:0});
+  // Released buttons are the default. Leave them out to keep batches small.
+  const compact=input=>Object.fromEntries(Object.entries(input).filter(([k,v])=>v||k==='yaw'||k==='pitch'));
   // build.cjs stamps the game version here. The server refuses a seat to
   // any page built from different sources than its own.
   const version=/* buildVersion */'dev';
   function connect(onFrame,onError,code='',options){
     const query=code?'?room='+encodeURIComponent(code.toUpperCase()):'';
     const join=query+(query?'&':'?')+new URLSearchParams({...options,v:version});
-    let closed=false, seq=0, pending=[], posted=null, frame, predicted;
-    let inflight=0, offset=zero(), presses={}, lastInput={};
-    let evadeInput=null
+    // Every live tick makes one command. The server simulates each one for
+    // exactly one tick, so replaying the unacknowledged ones reproduces it.
+    let closed=false, seq=0, pending=[], sent=null, frame, predicted;
+    let inflight=0, offset=zero();
     let source,controller,watchdog,retry,deadline,phase='joining',rtt=null;
     let reconnects=0,lastDrop='',lastSuccess=0
     let delays=0,delayed=false,startPending=false,nextStart=0
@@ -97,7 +100,7 @@ const Online = (() => {
     // All time here is measured in simulation ticks, including in replays.
     const snapshots=[],barriers=new Map();
     let step=0,cursor=0,phaseOffset=0,lastArrival=0,jitter=0,buffer=3,rate=1,viewTick=0;
-    let priorLocal,ackedInput,cycleTime,correction=0,snaps=0;
+    let priorLocal,cycleTime,correction=0,snaps=0;
     function enqueue(packet,continuous){
       const {tick,state}=packet;
       const last=snapshots.at(-1);
@@ -227,27 +230,16 @@ const Online = (() => {
       if(phase!=='live'){inflight=0;lastSuccess=seq;delayed=false}
       if(state.waitingForPlayers||state.phase!=='lobby'||state.host!==id)startPending=false
       phase='live';
-      if(!continuous||Boolean(next.hp)!==Boolean(predicted.hp)){
-        presses={};lastInput={};posted=null;evadeInput=null;ackedInput=null;
+      if(!continuous||Boolean(next.hp)!==Boolean(predicted.hp)){pending=[];sent=null;}
+      pending=pending.filter(cmd=>cmd.seq>ack);
+      // While starved the server repeats its last command. Those ticks stand
+      // in for the oldest commands still on their way, which it then skips.
+      let held=packet.held||0;
+      if(next.hp)for(const cmd of pending){
+        if(held-->0)continue;
+        if(cycleTime!=null)cycleTime+=dt;
+        Sim.predict(next,cmd.input,dt,undefined,state.fields,state.players,cycleTime);
       }
-      if(continuous&&next.hp){
-        // An ack confirms receipt of a command, not one command per
-        // physics tick. Skip identical inputs the server already held
-        // between sends. Always replay a fresh tap or direction change.
-        ackedInput=pending.find(c=>c.seq===ack)?.input||ackedInput;
-        pending=pending.filter(cmd=>cmd.seq>ack);
-        let held=packet.held||0;
-        for(const cmd of pending){
-          const input=cmd.input;
-          if(held>0&&ackedInput&&input.forward===ackedInput.forward&&input.strafe===ackedInput.strafe&&
-              input.yaw===ackedInput.yaw&&input.pitch===ackedInput.pitch&&actions.every(k=>input[k]===ackedInput[k])){
-            held--;continue;
-          }
-          held=0;
-          if(cycleTime!=null)cycleTime+=dt;
-          Sim.predict(next,input,dt,undefined,state.fields,state.players,cycleTime);
-        }
-      }else pending=[];
       correction=0;
       if(continuous&&next.hp&&predicted.hp&&barriers.get(id)!==packet.tick){
         // Correct physics now. Blend small visual errors, but never
@@ -266,10 +258,9 @@ const Online = (() => {
       rtt=Math.round(rtt===null?sample:lerp(rtt,sample,.15));
     }
     function post(cmd){
-      posted=cmd;inflight++;
+      inflight++;
       const {signal}=controller, started=performance.now();
-      // Report which remote poses were on screen. Only the server owns their coordinates.
-      const body=JSON.stringify({...cmd,token:frame.token,epoch:frame.epoch,rtt,presses,evadeInput,viewTick});
+      const body=JSON.stringify({...cmd,token:frame.token,epoch:frame.epoch,rtt});
       if(useSocket){
         if(source.readyState!==1)return reconnect('stream closed');
         const timeout=setTimeout(()=>reconnect('input timeout'),4000);
@@ -320,7 +311,7 @@ const Online = (() => {
         post({seq:++seq,input:{},begin:true})
       }
       const controlling=!frame.state.horde&&frame.state.gruntsEnabled&&!predicted.hp&&
-        (predicted.possessing!=null||input?.possess||lastInput.possess||posted?.input.possess||presses.possess>frame.ack);
+        (predicted.possessing!=null||input?.possess||pending.some(c=>c.input.possess));
       if(!controlling&&!startPending&&options?.lobby&&(frame.state.waitingForPlayers||frame.state.phase!=='live'||!predicted.hp)&&!inflight&&performance.now()>=nextPing){
         // Keep pings fresh for the lobby and spectators without sending movement.
         nextPing=performance.now()+1000
@@ -329,27 +320,29 @@ const Online = (() => {
       if(frame.state.waitingForPlayers||frame.state.phase!=='live')return;
       playback();
       if(predicted.hp>0||controlling){
-        const cmd={seq:++seq,input:{...(input||{yaw:predicted.yaw,pitch:predicted.pitch})}};
+        // Report which remote poses were on screen. Only the server owns their coordinates.
+        const cmd={seq:++seq,input:{...(input||{yaw:predicted.yaw,pitch:predicted.pitch})},viewTick};
+        pending.push(cmd);
+        if(pending.length>60)pending.shift();
         if(predicted.hp){
           priorLocal=localPose();
-          pending.push(cmd);
-          if(pending.length>30)pending.shift();
           if(cycleTime!=null)cycleTime+=dt;
           Sim.predict(predicted,cmd.input,dt,undefined,frame.state.fields,frame.state.players,cycleTime);
         }
-        for(const k of actions)if(cmd.input[k]&&!lastInput[k])presses[k]=seq;
-        if(cmd.input.slide&&!lastInput.slide){
-          evadeInput={forward:cmd.input.forward,strafe:cmd.input.strafe}
-        }
-        lastInput=cmd.input;
-        // Send changes immediately, with a 30 Hz refresh while held.
+        // Send changes immediately, with a 30 Hz batch while held.
         // Four outstanding HTTP requests are plenty for the fallback.
         // Sockets can pipeline 30 Hz input at 200+ ms RTT without waiting
         // on receipts, while retaining a finite cap under backpressure.
         const ready=useSocket?inflight<16&&!(source.bufferedAmount>16384):inflight<4;
-        if(ready&&(!posted||seq-posted.seq>=2||
-          actions.some(k=>!!cmd.input[k]!==!!posted.input[k])||
-          cmd.input.forward!==posted.input.forward||cmd.input.strafe!==posted.input.strafe))post(cmd);
+        if(ready&&(!sent||seq-sent.seq>=2||
+          actions.some(k=>!!cmd.input[k]!==!!sent.input[k])||
+          cmd.input.forward!==sent.input.forward||cmd.input.strafe!==sent.input.strafe)){
+          // Repeat the last few unconfirmed commands in case a send was lost.
+          const after=Math.max(lastSuccess,frame.ack);
+          const cmds=pending.filter(c=>c.seq>after).slice(-6).map(({seq,input,viewTick})=>({seq,input:compact(input),viewTick}));
+          sent=cmd;
+          post({seq,cmds});
+        }
       }
       const decay=Math.hypot(offset.x,offset.y,offset.z)>.42?.72:.84;
       offset.x*=decay;offset.y*=decay;offset.z*=decay;

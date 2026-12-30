@@ -26,7 +26,8 @@ test('lag compensation hits the visible head and leaves the target at its curren
 test('pose history is bounded, rejects invalid ticks and clears on a round change',()=>{
   const h=poseBuffer()
   for(let t=0;t<=30;t++)h.record(t,[{x:t}])
-  assert.equal(h.get(30,0)[0].x,15)
+  // 15 ticks of rewind plus 8 ticks a command may wait in the input queue.
+  assert.equal(h.get(30,0)[0].x,7)
   assert.equal(h.get(30,29)[0].x,29)
   for(const t of [-1,31,24.2,null,undefined,'26'])assert.equal(h.get(30,t),undefined)
   h.clear()
