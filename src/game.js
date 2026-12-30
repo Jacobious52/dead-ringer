@@ -98,13 +98,14 @@ function snap(thumb){
 // the side view, so guns show their profile and fans and stars their face.
 const itemMesh=new Graphics.Mesh(),itemCam={x:0,y:0,z:0,yaw:0,pitch:0}
 const ITEM_BACK=[.11,.157,.22],ITEM_FOV=30,ITEM_DISTANCE=2
-const itemViews={weapon:[[-PI/2+.38,.2],[-PI/2+.5,.75],[-PI/2+.3,1.25]],gear:[[.62,.32],[.62,.8]]}
+const itemViews={weapon:[[-PI/2+.38,.2],[-PI/2+.5,.75],[-PI/2+.3,1.25]],gear:[[.62,.32],[.62,.8]],relic:[[0,0]]}
 function photoItem(key,gear,thumb){
- const make=g=>gear?Wild.item(g,key):Models.weapon(g,key)
+ const relic=Sim.relicOrder().includes(key)
+ const make=g=>gear?Wild.item(g,key):relic?Models.relicPose(g,key):Models.weapon(g,key)
  const aspect=thumb.width/thumb.height,view=canvas.width/canvas.height,reach=Math.tan(ITEM_FOV*PI/360)*ITEM_DISTANCE
  const halfH=view>=aspect?reach:reach*view/aspect,halfW=halfH*aspect
  let best
- for(const [i,[yaw,tilt]] of itemViews[gear?'gear':'weapon'].entries()){
+ for(const [i,[yaw,tilt]] of itemViews[gear?'gear':relic?'relic':'weapon'].entries()){
    const probe=itemMesh.reset();probe.group([0,0,0],yaw,tilt,0,1,()=>make(probe))
    const data=probe.packed(),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
    for(let j=0;j<data.length;j+=10)for(let k=0;k<3;k++){lo[k]=min(lo[k],data[j+k]);hi[k]=max(hi[k],data[j+k])}
@@ -343,17 +344,27 @@ function picker(key,o){
    el('sAll').disabled=on===shown.length
    el('sNone').disabled=!on
    el('sOnly').hidden=p.filter==='all'&&!p.search
-   el('sOnly').textContent=p.search?'Only these':'Only '+(o.tagNames[p.filter]||'').replace('↓ ','').toLowerCase()
+   el('sOnly').textContent=p.search?'Only these':'Only '+(o.filterNames?.[p.filter]||o.tagNames[p.filter]||'').replace('↓ ','').toLowerCase()
    el('sOnly').disabled=on===shown.length&&on===pool.length
    el('Grid').setAttribute('data-empty',!shown.length)
+   for(const {head,list} of heads)head.hidden=!list.some(k=>shown.includes(k))
    for(const [k,card] of cards){
      card.setAttribute('aria-pressed',pool.includes(k))
      card.classList.toggle('off',!pool.includes(k))
      card.hidden=!shown.includes(k)
    }
  }
+ // Optional section headings, one per group of items, as in the Codex.
+ const heads=[]
  function build(){
+   const groups=o.groups?.()||[]
    for(const k of o.items()){
+     const g=groups.find(g=>g.list[0]===k)
+     if(g){
+       const head=document.createElement('h3')
+       head.className='micro pickGroup';head.textContent=g.title
+       el('Grid').append(head);heads.push({head,list:g.list})
+     }
      const card=document.createElement('button'),name=document.createElement('span'),mark=document.createElement('span')
      card.type='button';card.className='pickCard '+(o.cardClass?.(k)||'')
      name.className='pickLabel';name.textContent=o.name(k)
@@ -483,10 +494,12 @@ for(const button of $('mapOrder').children)button.onclick=()=>{setPool(mapPool()
 // deals each arena's own weapons and gear, 'classic' its original weapons,
 // and 'all' or 'all.pistol.sword.jet' deals only what is ticked in the grid.
 // The grid remembers your picks while an arena-based mode is on, and touching
-// it switches back to Chosen. Weapons are tagged gun, melee, magic or special,
-// and every gear pickup is tagged gear.
-const lootItems=()=>[...Sim.weaponOrder(),...Sim.gearOrder()]
+// it switches back to Chosen. Each weapon is tagged with its category from
+// Sim.weaponKinds, and each gear pickup with gear and its Sim.gearKinds category.
+// Cards follow Sim.lootOrder, category by category, legendaries first.
+const lootItems=Sim.lootOrder
 const isGear=k=>Sim.gearOrder().includes(k)
+const isRelic=k=>Sim.relicOrder().includes(k)
 const gearName=k=>Wild.equipment[k].name.split('  /')[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
 let weaponMemory=lootItems(),weaponHover=null
 const lootMode=()=>['wild','classic'].includes($('loot').value)?$('loot').value:'all'
@@ -498,7 +511,7 @@ function chosenWeapons(value=$('loot').value){
 }
 const weaponPool=()=>lootMode()==='all'?chosenWeapons():weaponMemory
 // A chosen deck needs a weapon that deals damage so every start is armed.
-const lootReady=()=>lootMode()!=='all'||weaponPool().some(k=>!isGear(k)&&Sim.stats[k].damage)
+const lootReady=()=>lootMode()!=='all'||weaponPool().some(k=>Sim.stats[k]?.damage)
 function setWeapons(pool){
  const all=lootItems(),on=all.filter(k=>pool.includes(k))
  weaponMemory=on
@@ -506,16 +519,16 @@ function setWeapons(pool){
  menuChanged()
 }
 const weaponPicker=picker('weapon',{
- items:lootItems,tags:k=>[isGear(k)?'gear':Sim.weaponKind(k)],name:k=>isGear(k)?gearName(k):Models.names[k],
- tagNames:{gun:'Gun',melee:'Melee',magic:'Magic',special:'Special',gear:'Gear'},
+ items:lootItems,groups:Sim.lootGroups,filterNames:Object.fromEntries(Sim.lootFilters()),tags:k=>isGear(k)?['gear',Sim.gearKind(k)]:[Sim.weaponKind(k)],name:k=>isGear(k)?gearName(k):Models.names[k],
+ tagNames:Object.fromEntries([...Object.entries({...Sim.weaponKinds,...Sim.gearKinds}).map(([k,v])=>[k,v.name]),['gear','Gear']]),
  pool:weaponPool,set:setWeapons,
- cardClass:k=>isGear(k)?'itemCard gearCard':'itemCard',
+ cardClass:k=>isGear(k)?'itemCard gearCard':Sim.weaponKind(k)==='legendary'?'itemCard legendaryCard':'itemCard',
  photo:(k,thumb)=>photoItem(k,isGear(k),thumb),
  hover:(k,left)=>{if(left==null||weaponHover===left){weaponHover=k;renderWeapons()}}
 })
 function renderWeapons(){
  const mode=lootMode(),pool=weaponPool(),all=lootItems().length
- const arms=pool.filter(k=>!isGear(k)),kit=pool.filter(isGear),n=arms.length
+ const arms=pool.filter(k=>Sim.stats[k]),relics=pool.filter(isRelic),kit=pool.filter(isGear),n=arms.length
  const count=(k,one,many)=>k+' '+(k===1?one:many)
  $('weaponSummary').textContent=mode==='wild'?'Map weapons':mode==='classic'?'Classic':
    !pool.length?'Nothing chosen':pool.length===all?'Everything · Shuffle':
@@ -523,11 +536,12 @@ function renderWeapons(){
  $('weaponsCount').textContent=mode==='all'?pool.length+' of '+all+' on':mode==='wild'?'Map weapons':'Classic'
  const hint=k=>isGear(k)?Wild.equipment[k].hint.replace(/\s+\/\s+/g,' · '):Sim.hints[k]
  const tip=weaponHover&&(isGear(weaponHover)?gearName(weaponHover):Models.names[weaponHover])+(hint(weaponHover)?' · '+hint(weaponHover).replace(/\s+/g,' '):'')
+ const relicNote=relics.length===Sim.relicOrder().length?'':!relics.length?' No relics.':' Relics: '+relics.map(k=>Models.names[k]).join(', ')+'.'
  const gearNote=!kit.length?' No gear.':kit.length===Sim.gearOrder().length?' Each arena keeps its own gear.':' Arenas offer gear from your '+count(kit.length,'pick','picks')+'.'
  $('weaponsHint').textContent=tip||(mode==='wild'?'Each arena deals its own weapons and gear plus a visiting weapon or two. Tick items to deal only those instead.':
    mode==='classic'?'Each arena deals its original weapons with no modifiers or gear. Tick items to deal only those instead.':
    !n?'Turn on at least one weapon to play.':!lootReady()?'Add a weapon that deals damage so every start is armed.':
-   (n===1?'Every pad deals this one weapon.':'Deals these '+n+' weapons in shuffled order, each once before any repeats.')+gearNote)
+   (n===1?'Every pad deals this one weapon.':'Deals these '+n+' weapons in shuffled order, each once before any repeats.')+relicNote+gearNote)
  renderChoices($('lootMode'),false,mode)
  $('weaponGrid').setAttribute('data-idle',mode!=='all')
  weaponPicker.render()

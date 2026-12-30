@@ -29,11 +29,12 @@ test('the Codex lists every weapon, variant and gear pickup once, under one grou
     if(e.kind==='gear'){assert.ok(Wild.equipment[e.key],e.id);assert.ok(e.glyph,e.id)}
     else assert.ok(Models.names[e.key],e.id)
   }
-  // Melee, guns and magic follow the Arsenal decks.
-  const group=key=>Codex.entries.find(e=>e.id==='w:'+key).group
-  for(const key of weapons)if(Sim.stats[key].blade)assert.equal(group(key),'melee',key)
-  for(const key of ['pistol','shotgun','rocket','smg','rifle','sniper','minigun','coin','camera'])assert.equal(group(key),'guns',key)
-  for(const key of ['wand','scroll','staff','tome','storm','gravity','orbit','chrono','bloom'])assert.equal(group(key),'magic',key)
+  // Weapons and gear sit under the same category the Arsenal picker tags them with.
+  for(const e of Codex.entries.filter(e=>e.id.startsWith('w:')))assert.equal(e.group,Sim.weaponKind(e.key),e.id)
+  for(const e of Codex.entries.filter(e=>e.kind==='gear'))assert.equal(e.group,Sim.gearKind(e.key),e.id)
+  // Legendaries come first, and the gear categories share one Gear filter.
+  assert.equal(Codex.groups[0].key,'legendary')
+  assert.deepEqual(Codex.groups.filter(g=>g.filter==='gear').map(g=>g.key),Object.keys(Sim.gearKinds))
 })
 
 test('every weapon lists its attack first and its right click second, if it has one',()=>{
@@ -66,12 +67,14 @@ test('kills are tallied per weapon, variant and legendary, and saved',()=>{
   assert.equal(load(store).Codex.killsOf('w:sword'),2)
 })
 
-test('legendary gear has its own journal entries',()=>{
+test('legendaries, Abracadabra included, have their own group of big cards',()=>{
   const {Sim,Codex,Models}=load()
+  assert.deepEqual(Codex.entries.filter(e=>e.group==='legendary').map(e=>e.key).sort(),[...Object.keys(Sim.relics),'bloom'].sort())
+  assert.match(read('shell.html'),/\.codexGroup\[data-group=legendary\] \.codexGrid\{grid-template-columns:repeat\(auto-fill,minmax\(clamp\(230px/)
   const entries=Codex.entries.filter(e=>e.kind==='relic')
   assert.deepEqual(entries.map(e=>e.key).sort(),Object.keys(Sim.relics).sort())
   for(const e of entries){
-    assert.equal(e.group,'gear')
+    assert.equal(e.group,'legendary')
     assert.equal(e.name,Models.names[e.key])
     assert.equal(e.uses,Sim.relics[e.key].uses)
     assert.ok(e.moves.some(([key])=>key==='V'),e.id)

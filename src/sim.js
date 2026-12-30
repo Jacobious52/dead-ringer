@@ -162,8 +162,9 @@ const Sim = (() => {
   const decks={
     all:Object.keys(stats).filter(w=>w!=='fists'&&w!=='bloom'),
     melee:Object.keys(stats).filter(w=>stats[w].blade),
-    guns:'pistol shotgun rocket rifle smg sniper elephant minigun microwave mortar bass camera coin balloon duo prism crossbow'.split(' '),
-    magic:'wand scroll staff tome storm gravity orbit chrono pearl hive rod star'.split(' ')
+    // The older one-category arsenal settings deal from these.
+    get guns(){return weaponKinds.gun.list},
+    get magic(){return weaponKinds.magic.list}
   };
   // Server rolls a modifier per pickup. Names, cues and range selections share one catalogue.
   const mods={
@@ -274,24 +275,54 @@ const Sim = (() => {
   // Every weapon a deck can hold, in picker order. Abracadabra only ever
   // appears on an arena's high pad, and only when the deck includes it.
   const weaponOrder=()=>[...decks.all,'bloom'];
-  // One tag per weapon for the picker: gun, melee, magic or special.
-  const weaponKind=w=>decks.guns.includes(w)?'gun':stats[w].blade?'melee':decks.magic.includes(w)||w==='bloom'?'magic':'special';
+  // Every weapon, legendary and gear pickup sits in exactly one category.
+  // The Arsenal picker and the Codex both read these, in this order. `name`
+  // labels one item and `title` a group. Legendaries are Abracadabra, which
+  // takes an arena's high pad, and the relics, which turn up every few rounds.
+  const weaponKinds={
+    legendary:{name:'Legendary',title:'Legendary',list:'godhammer eclipse gorgon bloom'.split(' ')},
+    melee:{name:'Melee',title:'Melee',list:decks.melee},
+    gun:{name:'Gun',title:'Guns',list:'pistol duo shotgun smg rifle sniper elephant minigun rocket mortar crossbow coin'.split(' ')},
+    tech:{name:'Tech',title:'Tech',list:'microwave prism bass storm gravity orbit'.split(' ')},
+    magic:{name:'Magic',title:'Magic',list:'tome wand scroll staff rod chrono pearl hive'.split(' ')},
+    thrown:{name:'Thrown',title:'Thrown',list:'knife shuriken star disc bomb flask'.split(' ')},
+    gadget:{name:'Gadget',title:'Gadgets',list:'spring tow blower tar balloon camera'.split(' ')}
+  };
+  const weaponKind=w=>Object.keys(weaponKinds).find(k=>weaponKinds[k].list.includes(w));
+  const gearKinds={
+    defence:{name:'Defence',title:'Defence',list:'armor shield bubble mirror recall'.split(' ')},
+    movement:{name:'Movement',title:'Movement',list:'plug jet air boots socks ember'.split(' ')},
+    power:{name:'Power-up',title:'Power-ups',list:'stealth grow shrink arms dynamo leash spikes'.split(' ')}
+  };
+  const gearKind=g=>Object.keys(gearKinds).find(k=>gearKinds[k].list.includes(g));
   // Every gear pickup, in picker order.
-  const gearOrder=()=>['armor','shield','bubble','mirror','recall','plug','jet','air','boots','socks','ember','stealth','grow','shrink','arms','dynamo','leash','spikes'];
+  const gearOrder=()=>Object.values(gearKinds).flatMap(k=>k.list);
+  // The sections of the Arsenal picker and the Codex, in order. The gear
+  // categories share one Gear filter.
+  const lootGroups=()=>[
+    ...Object.entries(weaponKinds).map(([key,k])=>({key,title:k.title,filter:key,list:k.list})),
+    ...Object.entries(gearKinds).map(([key,k])=>({key,title:'Gear · '+k.title,filter:'gear',list:k.list}))
+  ];
+  const lootFilters=()=>[...new Map(lootGroups().map(g=>[g.filter,g.filter==='gear'?'Gear':g.title]))];
+  // Every relic, and everything the Arsenal picker offers in picker order.
+  const relicOrder=()=>Object.keys(relics);
+  const lootOrder=()=>lootGroups().flatMap(g=>g.list);
   // An arsenal setting is 'wild', 'classic', a named deck or 'all' for every
-  // weapon and gear, or 'all.pistol.sword.jet' for a chosen deck: the weapons
-  // and gear ticked in the picker. A chosen deck needs one weapon that deals
-  // damage so every opening pad is armed. Each arena keeps its own gear when
-  // that gear is ticked and fills its other gear pads from the rest.
+  // weapon, relic and gear, or 'all.pistol.sword.godhammer.jet' for a chosen
+  // deck: what is ticked in the picker. A chosen deck needs one weapon that
+  // deals damage so every opening pad is armed. Each arena keeps its own gear
+  // when that gear is ticked and fills its other gear pads from the rest.
   function lootChoice(value){
     const [kind,...ids]=String(value??'').split('.');
     if(kind==='all'&&ids.length){
-      const all=weaponOrder(),weapons=all.filter(w=>ids.includes(w)),kit=gearOrder().filter(g=>ids.includes(g));
-      return {loot:'all',...weapons.length<all.length&&weapons.some(w=>stats[w].damage)?{weapons}:{},...kit.length<gearOrder().length?{kit}:{}};
+      const pick=list=>list.filter(k=>ids.includes(k)),some=(name,list,all)=>list.length<all.length?{[name]:list}:{};
+      const all=weaponOrder(),weapons=pick(all);
+      return {loot:'all',...weapons.some(w=>stats[w].damage)?some('weapons',weapons,all):{},
+        ...some('relics',pick(relicOrder()),relicOrder()),...some('kit',pick(gearOrder()),gearOrder())};
     }
     return {loot:!ids.length&&(Object.hasOwn(decks,kind)||kind==='wild'||kind==='classic')?kind:null};
   }
-  const lootValue=s=>s.weapons||s.kit?'all.'+[...s.weapons||weaponOrder(),...s.kit||gearOrder()].join('.'):s.loot||'classic';
+  const lootValue=s=>s.weapons||s.relics||s.kit?'all.'+[...s.weapons||weaponOrder(),...s.relics||relicOrder(),...s.kit||gearOrder()].join('.'):s.loot||'classic';
   const perks={
     air:{name:'Double jump',desc:'Tap jump again in midair.',color:'#83eeff'},
     siphon:{name:'Blood pact',desc:'Heal 15% of damage dealt to rivals.',color:'#ff7c90'},
@@ -448,8 +479,9 @@ const Sim = (() => {
     const s={players:Array.from({length:clamp(count|0,1,4)},()=>({score:0})),round:1,elapsed:0,seed:12345,limit:roundLimit(opts.time)};
     Object.assign(s,{map:Number.isInteger(opts.map)&&Arena.maps[opts.map]?opts.map:0,teams:!!opts.teams,
       loot:lootChoice(opts.loot).loot??(opts.wild?'wild':'classic'),rotate:!!opts.rotate,seed:opts.seed??12345});
-    const {weapons,kit}=lootChoice(opts.loot);
+    const {weapons,relics,kit}=lootChoice(opts.loot);
     if(weapons)s.weapons=weapons;
+    if(relics)s.relics=relics;
     if(kit)s.kit=kit;
     if(opts.props)s.destructible=true;
     if(['draft','chaos','mutations'].includes(opts.extras)){
@@ -664,17 +696,21 @@ const Sim = (() => {
     const o=point(p,p.eye||1.55),up={x:0,y:1,z:0};
     return walls(o,up,100,true)===100&&bellRay(o,up,0)===Infinity;
   }
+  // Only relics ticked in the Arsenal turn up. The God Hammer needs open sky,
+  // so a covered arena offers one of the others instead.
   function placeRelic(s,free){
-    if(!free.length||s.loot==='guns')return;
+    const pool=s.loot==='guns'?[]:s.loot==='melee'?['godhammer']:s.relics||relicOrder();
+    if(!free.length||!pool.length)return;
     const a=s.armory;
     a.relicOffset??=(a.seed>>>12)%12;
     const index=(a.turn-1+a.relicOffset)%12;
     if(index%4)return;
-    let type=s.loot==='melee'?'godhammer':Object.keys(relics)[index/4];
+    let type=pool[index/4%pool.length];
     let sites=type==='godhammer'?free.filter(openSky):free;
     if(!sites.length){
-      if(s.loot==='melee')return;
-      type=s.round%2?'eclipse':'gorgon';sites=free;
+      const others=pool.filter(r=>r!=='godhammer');
+      if(!others.length)return;
+      type=others[(s.round+1)%others.length];sites=free;
     }
     const at=sites[(s.seed>>>8)%sites.length];
     s.relic={...at,type};
@@ -4181,5 +4217,5 @@ const Sim = (() => {
     point,eye,unit,distance,fx,visible,room,move,hurt,kick,supply,floorAt,cancelAttack,
     freshPlayer,gruntAt,steerGrunt,steerImp,throwEmber,embers,stats,openDraft,deal,boxRay,ignite,chip,trace,dir
   });
-  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,floorAt,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue,decks,weaponOrder,weaponKind,gearOrder,lootChoice,lootValue};
+  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,floorAt,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue,decks,weaponOrder,weaponKinds,weaponKind,gearKinds,gearKind,gearOrder,relicOrder,lootOrder,lootGroups,lootFilters,lootChoice,lootValue};
 })();

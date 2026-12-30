@@ -2,71 +2,62 @@
 // with a tally of the kills this browser has landed with each weapon.
 // Weapons are photographed with the game's own renderer.
 const Codex=(()=>{
- // Grouped as the Arsenal setting splits the deck. Tools are everything the
- // melee, guns and magic decks leave out. Each weapon lists its attack and,
- // where it has one, its right click.
- const weapons={
-   melee:[
-     ['sword','A three-cut combo.','Guard. Block as a swing lands to parry, then strike back.'],
-     ['axe','Hold to chain a sweep, backhand and overhead chop.','Leap into a slam.'],
-     ['rapier','Quick, narrow lunges.','Parry on contact, then thrust for a lethal riposte.'],
-     ['flail','A spiked ball on a chain that hits hardest at full reach.','Guard.'],
-     ['hammer','Slow, crushing swings that throw a shockwave past the head.','Guard.'],
-     ['fish','Slap rivals off their feet and send them flying.','Guard.'],
-     ['pan','Clobber anyone close.','Guard to bounce gunfire back. Time a parry to return more.'],
-     ['trident','Skewer at full reach to drag a rival in.','Erupt a geyser.'],
-     ['fan','Flick it open for a wide steel sweep.','Gust upward, then hold to glide down.'],
-     ['drill','Rapid thrusts that bore through cover.','Rush forward, auger spinning.'],
-     ['whip','Cracks hardest at the tip of its long reach.','Hook a rival or a wall.'],
-     ['guitar','Chop to bank charge.','Play a ranged power chord.'],
-     ['rings','A punch combo with a rising finisher.','Repel fighters and return missiles.']
-   ],
-   guns:[
-     ['pistol','A heavy revolver that rewards headshots.','Aim down the sights.'],
-     ['shotgun','A wide spread of pellets. Fire at the floor in midair to blast yourself up.','Aim to tighten the spread.'],
-     ['rocket','Rockets that splash on impact. A direct hit hurts most.','Aim down the sights.'],
-     ['smg','Full auto up close. Tap the trigger to keep it accurate.','Aim down the sights.'],
-     ['rifle','Three-round bursts. Land the whole burst to overload the target.','Aim down the sights.'],
-     ['sniper','A bolt action. Huge hits, slow to cycle.','Scope in.'],
-     ['elephant','One punishing round that pierces a whole line of targets.','Brace.'],
-     ['minigun','Hold to spin up and shred.','Spin the barrels early.'],
-     ['microwave','Cooks a target with heat.','Detonate the heat.'],
-     ['mortar','Lobs a heavy arcing shell.','Airburst it after a short fuse.'],
-     ['crossbow','Bolts stick to whatever they hit, then explode.','Aim down the sights.'],
-     ['bass','A sonic cone that shatters frost, smashes cover and reflects missiles.','Bass jump.'],
-     ['camera','Photograph a rival to mark their spot.','Rewind them to it.'],
-     ['coin','Shoot a tossed coin to explode it. The farther it flew, the bigger the blast.','Toss a coin up to 18 m.'],
-     ['balloon','Stick balloons on a rival to float them.','Pop them and slam the rival down.'],
-     ['duo','Twin pistols that take turns.','Fan every round at once.'],
-     ['prism','A beam that banks off walls and hits harder on the way back.','Split it five ways.']
-   ],
-   magic:[
-     ['gravity','Blast rivals away and slam them into walls.','Pull them in.'],
-     ['tome','Fires wisps that seek out rivals.','Cast an ice nova.'],
-     ['wand','Hexes rivals.','Turn enemy missiles into your own wisps.'],
-     ['scroll','Trade places with whoever you hit.','Blink forward.'],
-     ['staff','Freezes rivals solid.','Shatter the ice. A blade or bullet does too.'],
-     ['storm','Lightning that chains through water and fields.','Pulse around you.'],
-     ['orbit','Casts a zero-gravity field. Shoot against where you want to drift.','Cast it on yourself.'],
-     ['chrono','Freezes missiles and fuses in mid air.','Cast it around you.'],
-     ['pearl','Throw a heavy pearl.','Blink to it in flight.'],
-     ['hive','Honey shots mark and slow a target.','Send bees after them.'],
-     ['rod','Calls down a delayed lightning strike.','Strike around you.'],
-     ['star','A throwing star that cuts on the way out and back. Catch it to keep the throw.','Recall it early.'],
-     ['bloom','One charge. After a wind-up, a strike no guard, armour or shield can stop.']
-   ],
-   tools:[
-     ['bomb','A bouncing bomb that bursts into bomblets.','Lob it short.'],
-     ['shuriken','Hold to flick five stars a second. They fly straight and disappear on impact.'],
-     ['knife','Hold to wind up a throw, release to let fly.','Fan three blades.'],
-     ['disc','A saw blade that banks off walls.','Throw a triple fan.'],
-     ['flask','Shatters into a burning pool.','Toss it short.'],
-     ['tar','Lays an oil slick. Shoot the slick to set it ablaze.'],
-     ['spring','Places a spring that tosses players and low missiles.','Launch yourself.'],
-     ['tow','Reels a rival in on a cable.','Grapple to a surface.'],
-     ['blower','Blows rivals and rockets away.','Reverse it into a vacuum.']
-   ]
- }
+ // Each weapon lists its attack and, where it has one, its right click.
+ // Groups and order come from Sim.weaponKinds, as in the Arsenal picker.
+ const weapons=[
+   ['sword','A three-cut combo.','Guard. Block as a swing lands to parry, then strike back.'],
+   ['axe','Hold to chain a sweep, backhand and overhead chop.','Leap into a slam.'],
+   ['rapier','Quick, narrow lunges.','Parry on contact, then thrust for a lethal riposte.'],
+   ['flail','A spiked ball on a chain that hits hardest at full reach.','Guard.'],
+   ['hammer','Slow, crushing swings that throw a shockwave past the head.','Guard.'],
+   ['fish','Slap rivals off their feet and send them flying.','Guard.'],
+   ['pan','Clobber anyone close.','Guard to bounce gunfire back. Time a parry to return more.'],
+   ['trident','Skewer at full reach to drag a rival in.','Erupt a geyser.'],
+   ['fan','Flick it open for a wide steel sweep.','Gust upward, then hold to glide down.'],
+   ['drill','Rapid thrusts that bore through cover.','Rush forward, auger spinning.'],
+   ['whip','Cracks hardest at the tip of its long reach.','Hook a rival or a wall.'],
+   ['guitar','Chop to bank charge.','Play a ranged power chord.'],
+   ['rings','A punch combo with a rising finisher.','Repel fighters and return missiles.'],
+   ['pistol','A heavy revolver that rewards headshots.','Aim down the sights.'],
+   ['shotgun','A wide spread of pellets. Fire at the floor in midair to blast yourself up.','Aim to tighten the spread.'],
+   ['rocket','Rockets that splash on impact. A direct hit hurts most.','Aim down the sights.'],
+   ['smg','Full auto up close. Tap the trigger to keep it accurate.','Aim down the sights.'],
+   ['rifle','Three-round bursts. Land the whole burst to overload the target.','Aim down the sights.'],
+   ['sniper','A bolt action. Huge hits, slow to cycle.','Scope in.'],
+   ['elephant','One punishing round that pierces a whole line of targets.','Brace.'],
+   ['minigun','Hold to spin up and shred.','Spin the barrels early.'],
+   ['microwave','Cooks a target with heat.','Detonate the heat.'],
+   ['mortar','Lobs a heavy arcing shell.','Airburst it after a short fuse.'],
+   ['crossbow','Bolts stick to whatever they hit, then explode.','Aim down the sights.'],
+   ['bass','A sonic cone that shatters frost, smashes cover and reflects missiles.','Bass jump.'],
+   ['camera','Photograph a rival to mark their spot.','Rewind them to it.'],
+   ['coin','Shoot a tossed coin to explode it. The farther it flew, the bigger the blast.','Toss a coin up to 18 m.'],
+   ['balloon','Stick balloons on a rival to float them.','Pop them and slam the rival down.'],
+   ['duo','Twin pistols that take turns.','Fan every round at once.'],
+   ['prism','A beam that banks off walls and hits harder on the way back.','Split it five ways.'],
+   ['gravity','Blast rivals away and slam them into walls.','Pull them in.'],
+   ['tome','Fires wisps that seek out rivals.','Cast an ice nova.'],
+   ['wand','Hexes rivals.','Turn enemy missiles into your own wisps.'],
+   ['scroll','Trade places with whoever you hit.','Blink forward.'],
+   ['staff','Freezes rivals solid.','Shatter the ice. A blade or bullet does too.'],
+   ['storm','Lightning that chains through water and fields.','Pulse around you.'],
+   ['orbit','Casts a zero-gravity field. Shoot against where you want to drift.','Cast it on yourself.'],
+   ['chrono','Freezes missiles and fuses in mid air.','Cast it around you.'],
+   ['pearl','Throw a heavy pearl.','Blink to it in flight.'],
+   ['hive','Honey shots mark and slow a target.','Send bees after them.'],
+   ['rod','Calls down a delayed lightning strike.','Strike around you.'],
+   ['star','A throwing star that cuts on the way out and back. Catch it to keep the throw.','Recall it early.'],
+   ['bomb','A bouncing bomb that bursts into bomblets.','Lob it short.'],
+   ['shuriken','Hold to flick five stars a second. They fly straight and disappear on impact.'],
+   ['knife','Hold to wind up a throw, release to let fly.','Fan three blades.'],
+   ['disc','A saw blade that banks off walls.','Throw a triple fan.'],
+   ['flask','Shatters into a burning pool.','Toss it short.'],
+   ['tar','Lays an oil slick. Shoot the slick to set it ablaze.'],
+   ['spring','Places a spring that tosses players and low missiles.','Launch yourself.'],
+   ['tow','Reels a rival in on a cable.','Grapple to a surface.'],
+   ['blower','Blows rivals and rockets away.','Reverse it into a vacuum.'],
+   ['bloom','One charge. After a wind-up, a strike no guard, armour or shield can stop.']
+ ]
  // Variants are rolled onto the five classics. Names come from Sim.modInfo.
  const variants=[
    ['rime','pistol','Horde · Freeze up to three in a line. A teammate who shatters your ice heals both of you.'],
@@ -119,20 +110,21 @@ const Codex=(()=>{
    ['ember','EMBER','Cinder boots','Fireproof, with a burst of speed in flames.'],
    ['dynamo','DYNAMO','Dynamo','Faster firing while airborne.']
  ]
- const groups=[
-   {key:'melee',title:'Melee'},{key:'guns',title:'Guns'},{key:'magic',title:'Magic'},
-   {key:'tools',title:'Tools & throwables'},{key:'variants',title:'Variants'},{key:'gear',title:'Gear'}
- ]
+ // The Arsenal picker's sections, with variants after the weapons.
+ const groups=Sim.lootGroups(),filters=Sim.lootFilters()
+ groups.splice(groups.findIndex(g=>g.filter==='gear'),0,{key:'variants',title:'Variants',filter:'variants'})
+ filters.splice(filters.findIndex(([f])=>f==='gear'),0,['variants','Variants'])
+ const order=k=>Sim.lootOrder().indexOf(k)
  const entries=[
-   ...Object.entries(weapons).flatMap(([group,list])=>list.map(([key,attack,special])=>
-     ({id:'w:'+key,kind:'weapon',group,key,desc:'',moves:[['LMB',attack],...special?[['RMB',special]]:[]],
-       name:Models.names[key],color:Models.tones[key]}))),
+   ...[...Object.entries(relics).map(([key,moves])=>({id:'r:'+key,kind:'relic',group:Sim.weaponKind(key),key,desc:'',
+     moves:[...moves,['V','Draw or stow.']],...Sim.relics[key]})),
+   ...weapons.map(([key,attack,special])=>
+     ({id:'w:'+key,kind:'weapon',group:Sim.weaponKind(key),key,desc:'',moves:[['LMB',attack],...special?[['RMB',special]]:[]],
+       name:Models.names[key],color:Models.tones[key]}))].sort((a,b)=>order(a.key)-order(b.key)),
    ...variants.map(([mod,key,desc])=>({id:'v:'+mod,kind:'weapon',group:'variants',key,mod,desc,moves:[],
      name:Sim.modInfo[mod].name,base:Models.names[key],color:Sim.modInfo[mod].color})),
-   ...Object.entries(relics).map(([key,moves])=>({id:'r:'+key,kind:'relic',group:'gear',key,desc:'',
-     moves:[...moves,['V','Draw or stow.']],...Sim.relics[key]})),
-   ...gear.map(([key,glyph,name,desc,moves=[]])=>({id:'g:'+key,kind:'gear',group:'gear',key,glyph,name,desc,moves,
-     color:Wild.equipment[key]?.color||'#ffffff'}))
+   ...gear.map(([key,glyph,name,desc,moves=[]])=>({id:'g:'+key,kind:'gear',group:Sim.gearKind(key),key,glyph,name,desc,moves,
+     color:Wild.equipment[key]?.color||'#ffffff'})).sort((a,b)=>order(a.key)-order(b.key))
  ]
  const byId=new Map(entries.map(e=>[e.id,e]))
  // Kills are saved as {entry id: count}. A variant kill also counts for its
@@ -152,17 +144,15 @@ const Codex=(()=>{
  // Photography. Each weapon is drawn twice by the viewmodel pass, over black
  // and over white, so the difference gives exact coverage for the matte. One mesh is reused, and shots are kept for the session.
  const W=320,H=240,shots=new Map(),mesh=new Graphics.Mesh()
+ // Legendaries get bigger cards, so they are shot at twice the size.
+ const scale=e=>e.group==='legendary'?2:1
  let scratch=null
  // Face the sun, as the menu fighter does, with the muzzle to the right.
  const SUN=2.2,FOV=24,DIST=2.4
  // Blades and discs lie flat in their models, so roll them to show the face.
  const flat=['sword','axe','rapier','knife','shuriken','star','fan','drill','trident','guitar','pan']
  function pose(g,e){
-   if(e.kind==='relic'){
-     const hammer=e.key==='godhammer'
-     return g.group([0,0,0],hammer?.46:.28,hammer?-1.29:-.13,hammer?-.33:.12,1,
-       ()=>Models.relicMesh(g,e.key,.8,{charged:hammer}))
-   }
+   if(e.kind==='relic')return Models.relicPose(g,e.key)
    const roll=flat.includes(e.key)?Math.PI/2:0
    g.group([0,0,0],Math.PI/2+.42,-.12,0,1,()=>g.group([0,0,0],0,0,roll,1,()=>Models.weapon(g,e.key,e.mod)))
  }
@@ -191,17 +181,17 @@ const Codex=(()=>{
    if(sw/sh>W/H)sw=sh*W/H;else sh=sw*H/W
    const model=frame(e,sh/canvas.height)
    if(!model)return null
-   const sx=(canvas.width-sw)/2,sy=(canvas.height-sh)/2
+   const sx=(canvas.width-sw)/2,sy=(canvas.height-sh)/2,w=W*scale(e),h=H*scale(e)
    const view={x:0,y:0,z:0,yaw:SUN,pitch:0}
-   scratch.width=W;scratch.height=H*2
+   scratch.width=w;scratch.height=h*2
    const c=scratch.getContext('2d',{willReadFrequently:true})
    for(const [i,backdrop] of [0,1].entries()){
      // A backdrop skips the sky and arena, leaving a flat colour behind the view pass.
      render({...view,backdrop},null,model,t,[],[0,0,0,0],FOV,FOV,view)
-     c.drawImage(canvas,sx,sy,sw,sh,0,i*H,W,H)
+     c.drawImage(canvas,sx,sy,sw,sh,0,i*h,w,h)
    }
-   const dark=c.getImageData(0,0,W,H),light=c.getImageData(0,H,W,H)
-   const out=new ImageData(W,H),a=dark.data,b=light.data,o=out.data
+   const dark=c.getImageData(0,0,w,h),light=c.getImageData(0,h,w,h)
+   const out=new ImageData(w,h),a=dark.data,b=light.data,o=out.data
    for(let i=0;i<a.length;i+=4){
      const alpha=1-((b[i]-a[i])+(b[i+1]-a[i+1])+(b[i+2]-a[i+2]))/765
      if(alpha<.02)continue
@@ -216,7 +206,8 @@ const Codex=(()=>{
  const isOpen=()=>built&&!$('codex').hidden
  const plural=n=>n+(n===1?' kill':' kills')
  function text(e){
-   const detail=e.base?e.base+' variant':e.kind==='relic'?'Legendary · '+e.uses+(e.uses===1?' use':' uses'):''
+   const detail=e.base?e.base+' variant':e.kind==='relic'?'Legendary · '+e.uses+(e.uses===1?' use':' uses'):
+     e.group==='legendary'?'Legendary · 1 charge':''
    const moves=e.moves.map(([key,what])=>'<dt><kbd>'+key+'</kbd></dt><dd>'+what+'</dd>').join('')
    return '<b>'+e.name+'</b>'+(detail?'<i>'+detail+'</i>':'')+(e.desc?'<p>'+e.desc+'</p>':'')+(moves?'<dl>'+moves+'</dl>':'')
  }
@@ -224,16 +215,19 @@ const Codex=(()=>{
    if(built)return
    built=true
    const body=$('codexBody')
+   $('codexFilter').replaceChildren(...[['all','All'],...filters].map(([value,title])=>{
+     const b=document.createElement('button');b.value=value;b.textContent=title;return b
+   }))
    for(const g of groups){
      const section=document.createElement('div'),head=document.createElement('h3'),grid=document.createElement('div')
-     section.className='codexGroup';section.dataset.group=g.key
+     section.className='codexGroup';section.dataset.group=g.key;section.dataset.filter=g.filter
      head.className='micro';head.textContent=g.title
      grid.className='codexGrid'
      for(const e of entries.filter(e=>e.group===g.key)){
        const card=document.createElement('article'),art=document.createElement('canvas'),info=document.createElement('div')
-       card.className='codexCard'
+       card.className='codexCard'+(g.key==='legendary'?' legendary':'')
        card.style.setProperty('--tone',e.color)
-       art.width=W;art.height=H
+       art.width=W*scale(e);art.height=H*scale(e)
        info.className='codexText';info.innerHTML=text(e)
        card.append(art,info)
        let tally=null
@@ -248,7 +242,7 @@ const Codex=(()=>{
  }
  function paint(e,view){
    const c=view.art.getContext('2d')
-   c.clearRect(0,0,W,H)
+   c.clearRect(0,0,view.art.width,view.art.height)
    if(e.kind==='gear'){
      const glyph=Wild.statusIcons[e.glyph],size=150,x=(W-size)/2,y=(H-size)/2
      c.save()
@@ -271,7 +265,7 @@ const Codex=(()=>{
  function refresh(){
    if(!built)return
    for(const b of $('codexFilter').children)b.classList.toggle('active',b.value===filter)
-   for(const section of $('codexBody').children)section.hidden=filter!=='all'&&section.dataset.group!==filter
+   for(const section of $('codexBody').children)section.hidden=filter!=='all'&&section.dataset.filter!==filter
    let total=0
    for(const e of entries){
      const view=cards.get(e.id)
@@ -302,12 +296,13 @@ const Codex=(()=>{
    if(changed)refresh()
    let taken=0
    // The tab on show first, then everything else.
-   const order=filter==='all'?entries:[...entries.filter(e=>e.group===filter),...entries]
+   const shown=new Set(groups.filter(g=>g.filter===filter).map(g=>g.key))
+   const order=filter==='all'?entries:[...entries.filter(e=>shown.has(e.group)),...entries]
    for(const e of order){
      if(taken>=2)break
      if(e.kind==='gear'||shots.has(e.id))continue
      const shot=capture(render,canvas,e,t)
-     shots.set(e.id,shot||new ImageData(W,H))
+     shots.set(e.id,shot||new ImageData(W*scale(e),H*scale(e)))
      taken++
    }
    if(taken)refresh()

@@ -176,15 +176,20 @@ input{accent-color:var(--gold)}
 .pickSearch{flex:1;min-width:0;height:34px;padding:0 10px 0 32px;border:1px solid var(--line);background:#0b111a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b1becc' stroke-width='2.5'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Cpath d='M15 15l6 6'/%3E%3C/svg%3E") 10px center/15px no-repeat;color:var(--cream);font:14px system-ui}
 .pickSearch:focus{outline:1px solid var(--gold);border-color:var(--gold)}
 .pickCount{color:#b1becc;white-space:nowrap}
-.pickFilterRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#b1becc}
-.pickFilterRow .choices{width:auto;height:34px;gap:4px}
-.pickFilterRow .choices button{flex:none;padding:0 8px}
+.pickFilterRow{display:flex;align-items:center;gap:4px;flex-wrap:wrap;color:#b1becc}
+.pickFilterRow .choices{display:contents}
+.pickFilterRow .choices button{flex:none;height:32px;padding:0 8px}
 .pickFilterRow .choices button::after{content:attr(data-count);margin-left:5px;font:700 11px system-ui;opacity:.65}
 .pickFilterRow .choices button.full::after{color:var(--gold);opacity:1}
 .pickFilterRow .choices button.active::after{color:inherit;opacity:.7}
 .pickSelect{display:flex;gap:6px;margin-left:auto}
 .pickSelect .small{height:34px;padding:0 8px;white-space:nowrap}
 .pickGrid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(150px,13vw,210px),1fr));grid-auto-rows:max-content;align-content:start;gap:10px;padding:3px;scrollbar-width:thin}
+.pickCard.legendaryCard{border-color:#ffd76a70;background:linear-gradient(135deg,#4a3a18,#1c1428)}
+.pickCard.legendaryCard[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 14px #ffbc4655}
+.pickGroup{grid-column:1/-1;margin:8px 0 -2px;color:var(--gold)}
+.pickGroup:first-child{margin-top:0}
+.pickGroup[hidden]{display:none}
 .pickGrid[data-empty="true"]::after{content:'Nothing matches. Clear the search or pick another tag.';grid-column:1/-1;padding:20px 4px;color:#b1becc;font:14px system-ui}
 #weaponGrid{grid-template-columns:repeat(auto-fill,minmax(clamp(118px,9.5vw,150px),1fr))}
 #weaponGrid[data-idle="true"] .pickCard{opacity:.45}
@@ -205,8 +210,11 @@ input{accent-color:var(--gold)}
 .pickTag.gun{background:#2d2a14;color:#ffd36b}
 .pickTag.melee{background:#3a1f22;color:#ff9a8a}
 .pickTag.magic{background:#2a1f3d;color:#c9a6ff}
-.pickTag.special{background:#123028;color:#86f0c4}
-.pickTag.gear{background:#10283a;color:#8fd8ff}
+.pickTag.tech{background:#0f2a36;color:#6fe8ff}
+.pickTag.thrown{background:#2e2414;color:#ffb36b}
+.pickTag.gadget{background:#123028;color:#86f0c4}
+.pickTag.legendary{background:linear-gradient(90deg,#4a3608,#3a2a52);color:#ffe08a}
+.pickTag.gear,.pickTag.defence,.pickTag.movement,.pickTag.power{background:#10283a;color:#8fd8ff}
 .pickFooter{display:flex;align-items:center;gap:10px}
 .pickFooter .micro{color:#b1becc}
 .pickFooter .choices{flex:none;width:auto;height:32px}
@@ -247,6 +255,17 @@ input{accent-color:var(--gold)}
 .codexText dd{margin:0;color:#c7ccd4;font:13px/1.38 Arial,sans-serif}
 .codexKills{position:absolute;top:8px;right:8px;background:#0b111ad9;border:1px solid var(--tone);color:var(--tone);font:800 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:3px 6px}
 .codexKills.none{border-color:#ffffff2a;color:#8a96a6}
+/* Legendaries: bigger cards in a gold frame, with a slow sheen over the art. */
+.codexGroup[data-group=legendary] h3{font-size:13px;letter-spacing:.3em;text-shadow:0 0 12px #ffcf5c88}
+.codexGroup[data-group=legendary] .codexGrid{grid-template-columns:repeat(auto-fill,minmax(clamp(230px,19vw,340px),1fr));gap:16px}
+.codexCard.legendary{border:2px solid transparent;border-top-width:2px;background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--tone) 34%,#2e3d52),#0d1520 74%) padding-box,linear-gradient(135deg,#ffe9a3,var(--gold) 30%,var(--tone) 55%,#7a5a14 80%,#ffe9a3) border-box;box-shadow:0 0 0 1px #0008,0 0 26px color-mix(in srgb,var(--tone) 35%,transparent),inset 0 0 40px #0006}
+.codexCard.legendary::before{content:'';position:absolute;inset:0 0 auto;aspect-ratio:4/3;background:linear-gradient(105deg,transparent 35%,#ffffff1f 48%,#fff3 50%,#ffffff1f 52%,transparent 65%) -150% 0/250% 100% no-repeat;animation:codexSheen 5.5s ease-in-out infinite;pointer-events:none;mix-blend-mode:screen}
+.codexCard.legendary::after{content:'★ Legendary';position:absolute;top:10px;left:10px;padding:3px 8px;background:linear-gradient(90deg,#ffe28a,var(--gold));color:#2a1a00;font:900 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;box-shadow:0 2px 8px #0008}
+.codexCard.legendary .codexText{background:linear-gradient(180deg,#0b111af0,#140f06f2);border-top:1px solid #ffd76a55}
+.codexCard.legendary .codexText b{font-size:clamp(20px,2.8vh,28px);text-shadow:0 0 14px color-mix(in srgb,var(--tone) 60%,transparent)}
+.codexCard.legendary .codexText i{color:var(--gold)}
+@keyframes codexSheen{0%,55%{background-position:-150% 0}100%{background-position:250% 0}}
+@media(prefers-reduced-motion:reduce){.codexCard.legendary::before{animation:none;opacity:0}}
 #menu:has(#codex:not([hidden])) #wardrobe{display:none}
 @media(max-aspect-ratio:6/5){#codex{inset:2vh 3vw}}
 /* Wardrobe: the fighter is drawn on the canvas. JS pins each control beside its body part. */
@@ -343,13 +362,13 @@ input{accent-color:var(--gold)}
 </aside>
 <aside id="weapons" class="picker" hidden aria-labelledby="weaponsTitle">
 <header><h2 id="weaponsTitle">Arsenal</h2><input type="search" class="pickSearch" id="weaponSearch" placeholder="Search weapons and gear" aria-label="Search weapons and gear" autocomplete="off" spellcheck="false"><span class="micro pickCount" id="weaponsCount"></span><button class="small" id="weaponsDone">Done</button></header>
-<div class="pickFilterRow"><div class="choices" id="weaponFilter" role="group" aria-label="Show weapons"><button value="all">All</button><button value="gun">Gun</button><button value="melee">Melee</button><button value="magic">Magic</button><button value="special">Special</button><button value="gear">Gear</button></div><div class="pickSelect"><button class="small" id="weaponsAll">Select all</button><button class="small" id="weaponsNone">Clear</button><button class="small" id="weaponsOnly">Only</button></div></div>
+<div class="pickFilterRow"><div class="choices" id="weaponFilter" role="group" aria-label="Show weapons"><button value="all">All</button><button value="legendary">Legendary</button><button value="melee">Melee</button><button value="gun">Guns</button><button value="tech">Tech</button><button value="magic">Magic</button><button value="thrown">Thrown</button><button value="gadget">Gadgets</button><button value="gear">Gear</button></div><div class="pickSelect"><button class="small" id="weaponsAll">Select all</button><button class="small" id="weaponsNone">Clear</button><button class="small" id="weaponsOnly">Only</button></div></div>
 <div class="pickGrid" id="weaponGrid" role="group" aria-label="Weapons and gear in play"></div>
 <div class="pickFooter"><p class="pickHint" id="weaponsHint" role="status"></p><span class="micro">Deal</span><div class="choices" id="lootMode" role="group" aria-label="How weapons are dealt"><button value="all" title="Deal only the weapons and gear ticked above">Chosen</button><button value="wild" title="Each arena's own weapons plus a visitor or two">Map weapons</button><button value="classic" title="Each arena's original weapons with no modifiers">Classic</button></div></div>
 </aside>
 <aside id="codex" hidden aria-labelledby="codexTitle">
 <header><h2 id="codexTitle">Codex</h2><span class="micro" id="codexCount"></span><button class="small" id="codexBack">← Back</button></header>
-<div id="codexTools"><div class="choices" id="codexFilter" role="group" aria-label="Show entries"><button value="all">All</button><button value="melee">Melee</button><button value="guns">Guns</button><button value="magic">Magic</button><button value="tools">Tools</button><button value="variants">Variants</button><button value="gear">Gear</button></div><p>Kills you land in matches are tallied on each weapon.</p></div>
+<div id="codexTools"><div class="choices" id="codexFilter" role="group" aria-label="Show entries"></div><p>Kills you land in matches are tallied on each weapon.</p></div>
 <div id="codexBody"></div>
 </aside>
 <div id="tools">

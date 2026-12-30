@@ -1,7 +1,7 @@
 'use strict'
 const assert=require('node:assert/strict')
 const test=require('node:test')
-const {load}=require('./support/load.cjs')
+const {load,read}=require('./support/load.cjs')
 const {Sim,Arena}=load(['arena','sim'])
 function duel(weapon,range=7){
   const s=Sim.create(2,{wild:true})
@@ -36,19 +36,40 @@ test('Wild uses distinct level-specific loot and four different offensive starti
   assert.equal(unique.size,Arena.maps.length)
 })
 test('a chosen deck parses in picker order, deals only its weapons and needs one that deals damage',()=>{
-  const gear=Sim.gearOrder().join('.')
+  const gear=Sim.relicOrder().join('.')+'.'+Sim.gearOrder().join('.')
   assert.deepEqual(Sim.lootChoice('all.sword.pistol.'+gear),{loot:'all',weapons:['pistol','sword']})
-  assert.deepEqual(Sim.lootChoice('all.sword.pistol'),{loot:'all',weapons:['pistol','sword'],kit:[]})
+  assert.deepEqual(Sim.lootChoice('all.sword.pistol'),{loot:'all',weapons:['pistol','sword'],relics:[],kit:[]})
   assert.deepEqual(Sim.lootChoice('all'),{loot:'all'})
   // Zero-damage-only and unknown picks fall back to every weapon.
   assert.deepEqual(Sim.lootChoice('all.tar.spring.'+gear),{loot:'all'})
   assert.deepEqual(Sim.lootChoice('all.lasers.'+gear),{loot:'all'})
-  assert.deepEqual(Sim.lootChoice('all.'+Sim.weaponOrder().join('.')+'.jet'),{loot:'all',kit:['jet']})
+  assert.deepEqual(Sim.lootChoice('all.'+Sim.weaponOrder().join('.')+'.gorgon.jet'),{loot:'all',relics:['gorgon'],kit:['jet']})
+  assert.equal(Sim.lootValue(Sim.create(2,{loot:'all.sword.eclipse.jet'})),'all.sword.eclipse.jet')
   assert.equal(Sim.lootChoice('melee.sword').loot,null)
   assert.equal(Sim.lootChoice('wild').loot,'wild')
   assert.equal(Sim.lootValue(Sim.create(2,{loot:'all.axe.sword.jet'})),'all.sword.axe.jet')
   assert.equal(Sim.lootValue(Sim.create(2,{loot:'magic'})),'magic')
-  assert.ok(Sim.weaponOrder().every(w=>['gun','melee','magic','special'].includes(Sim.weaponKind(w))))
+  // The picker offers every weapon, relic and gear pickup once, section by section.
+  const offered=Sim.lootOrder()
+  assert.equal(new Set(offered).size,offered.length)
+  assert.deepEqual([...offered].sort(),[...Sim.weaponOrder(),...Sim.relicOrder(),...Sim.gearOrder()].sort())
+  assert.deepEqual(Sim.weaponKinds.legendary.list.slice().sort(),['bloom',...Sim.relicOrder()].sort())
+  // Its filter buttons are the shared sections' filters.
+  const buttons=[...read('shell.html').match(/id="weaponFilter"[^>]*>(.*?)<\/div>/)[1].matchAll(/<button value="(\w+)">([^<]+)</g)].map(m=>[m[1],m[2]])
+  assert.deepEqual(buttons,[['all','All'],...Sim.lootFilters()])
+  // Every weapon and gear pickup sits in exactly one category.
+  for(const w of Sim.weaponOrder()){
+    const listed=Object.keys(Sim.weaponKinds).filter(k=>Sim.weaponKinds[k].list.includes(w))
+    assert.equal(listed.length,1,w)
+    assert.equal(Sim.weaponKind(w)==='melee',!!Sim.stats[w].blade,w)
+    assert.ok(Sim.weaponKinds[Sim.weaponKind(w)],w)
+  }
+  for(const list of Object.values(Sim.weaponKinds))for(const w of list.list)assert.ok(Sim.weaponOrder().includes(w)||Sim.relicOrder().includes(w),w)
+  assert.equal(new Set(Object.values(Sim.gearKinds).flatMap(k=>k.list)).size,Sim.gearOrder().length)
+  assert.ok(Sim.gearOrder().every(g=>Sim.gearKinds[Sim.gearKind(g)]))
+  assert.equal(Sim.weaponKind('bloom'),'legendary')
+  for(const [w,kind] of [['gravity','tech'],['storm','tech'],['coin','gun'],['crossbow','gun'],['camera','gadget'],['hive','magic'],['rod','magic'],['star','thrown']])
+    assert.equal(Sim.weaponKind(w),kind,w)
   // The picker offers every gear pickup, and none shares a weapon's name.
   assert.deepEqual([...Sim.gearOrder()].sort(),[...new Set(Sim.gearThemes.flat())].sort())
   assert.ok(Sim.gearOrder().every(g=>!Sim.weaponOrder().includes(g)))
@@ -507,4 +528,15 @@ test('Jackbox banks a low shell up while retaining its owner and live fuse',()=>
   const events=run(s,1)
   assert.ok(events.some(e=>e.type==='impact'&&e.pad))
   assert.ok(missile.vy>12&&missile.life<.23&&missile.id===1)
+})
+test('only the relics ticked in the Arsenal turn up, and none when none are ticked',()=>{
+  const gear=Sim.gearOrder().join('.')
+  for(const [loot,allowed] of [['all',Sim.relicOrder()],['all.sword.gorgon.'+gear,['gorgon']],['all.sword.godhammer.eclipse.'+gear,['godhammer','eclipse']],['all.sword.'+gear,[]]]){
+    const seen=new Set()
+    for(let map=0;map<12;map++){
+      const s=Sim.create(2,{map,loot,seed:map+5})
+      for(let round=0;round<12;round++){s.round++;Sim.reset(s);if(s.relic)seen.add(s.relic.type)}
+    }
+    assert.deepEqual([...seen].sort(),[...allowed].sort(),loot.slice(0,24))
+  }
 })

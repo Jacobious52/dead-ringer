@@ -766,6 +766,11 @@ const Models=(()=>{
    barrel(g,0,0,.846,.087,.066,gold)
    barrel(g,0,0,.89,.054,.036,light,m)
  }
+ // A relic stood upright for display, as in the Codex and the Arsenal picker.
+ function relicPose(g,type){
+   const hammer=type==='godhammer'
+   g.group([0,0,0],hammer?.46:.28,hammer?-1.29:-.13,hammer?-.33:.12,1,()=>relicMesh(g,type,.8,{charged:hammer}))
+ }
  function relicMesh(g,type,t,r={}){
    const {PI,sin,cos}=Math
    if(type==='godhammer'){
@@ -2373,5 +2378,5 @@ const Models=(()=>{
      })
    }
  }
- return {view,items,enemy,marks,tones,names,teams,weapon,relicMesh,statue}
+ return {view,items,enemy,marks,tones,names,teams,weapon,relicMesh,relicPose,statue}
 })()
