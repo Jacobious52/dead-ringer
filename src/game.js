@@ -1157,6 +1157,9 @@ function commands(){
 }
 // Preserve the last pair of fixed-timestep poses for smooth high-refresh rendering.
 let prevPose=null
+// Any wider gap between poses is a blink, swap or gate, never motion. Online
+// playback draws the same line between snapshots.
+const teleport=3.5
 function tick(){
  if(!state)return
  if(state.phase==='draft')clearInput()
@@ -2542,7 +2545,7 @@ function coinSight(cam,fov){
    ctx.restore()
  }
 }
-function display(p,vp,viewAngle,cam){
+function display(p,vp,viewAngle,cam,spectator){
  const seconds=Math.ceil(state.time)
  if(confirmation&&clock-confirmation.at>confirmation.duration)confirmation=null
  const lastHit=confirmation?.rows[0]
@@ -2569,7 +2572,7 @@ function display(p,vp,viewAngle,cam){
  if(description!==lastLabel){lastLabel=description;hud.setAttribute('aria-label',lastLabel)}
  ctx.clearRect(0,0,w,h)
  drawContact()
- if(!watching&&vp.hp&&state.phase==='live')coinSight(cam,viewAngle)
+ if(!watching&&!spectator&&vp.hp&&state.phase==='live')coinSight(cam,viewAngle)
  const scale=clamp(min(w/1190,h/760),.65,1.75),W=w/scale,H=h/scale,X=W/2,Y=H/2
  hudScale=scale
  ctx.save();ctx.scale(scale,scale)
@@ -2584,7 +2587,7 @@ function display(p,vp,viewAngle,cam){
    ctx.globalAlpha=.76*max(heat,chill);rect(0,0,W,H,edge);ctx.globalAlpha=1
  }
 
- if(!watching&&vp.hp&&(state.phase==='live'||range)){
+ if(!watching&&!spectator&&vp.hp&&(state.phase==='live'||range)){
    ctx.save();ctx.translate(X,Y)
    drawBearings(vp)
    if(vp.relic?.drawn&&vp.relic.type==='godhammer'&&vp.relic.charge){
@@ -2909,6 +2912,34 @@ function watchDeath(p){
  return !state.horde&&$('killcam').checked&&!p.hp&&p.possessing==null&&p.death&&shot&&!shot.done&&
    clock-shot.at<(range?1.10:shot.attacker?1.64:.83)
 }
+// Spectating follows the watched player from over their shoulder. The rig
+// eases after them, so a 30 Hz snapshot stream or a sharp flick reads as a
+// glide, and the boom pulls in at once when a wall or ceiling gets between.
+let chase=null
+function chaseCamera(cam,a,dt){
+ const ease=rate=>1-Math.exp(-dt*rate)
+ const scale=a.scale||1,length=3.3*scale,eye={x:a.x,y:a.y+a.eye,z:a.z}
+ const lift=min(.34*scale,(Sim.mapRay(eye,0,PI/2,.6*scale)?.distance??9)-.25)
+ const pivot={x:eye.x,y:eye.y+max(0,lift),z:eye.z}
+ const aim=clamp(a.pitch*.6-.14,-.8,.75)
+ // Cut, rather than swoop, to a new player or across a teleport.
+ if(!chase||chase.id!==a.id||hypot(pivot.x-chase.x,pivot.y-chase.y,pivot.z-chase.z)>teleport)
+   chase={id:a.id,x:pivot.x,y:pivot.y,z:pivot.z,yaw:a.yaw,pitch:aim,boom:length}
+ const glide=ease(22)
+ chase.x+=(pivot.x-chase.x)*glide;chase.z+=(pivot.z-chase.z)*glide;chase.y+=(pivot.y-chase.y)*ease(16)
+ chase.yaw+=Math.atan2(sin(a.yaw-chase.yaw),cos(a.yaw-chase.yaw))*ease(9)
+ chase.pitch+=(aim-chase.pitch)*ease(7)
+ // Sit over the right shoulder, tucking in when a wall is beside them.
+ const right=chase.yaw+PI/2,reach=.46*scale
+ const side=clamp((Sim.mapRay(chase,right,0,reach+.3)?.distance??9)-.3,0,reach)
+ const shoulder={x:chase.x+side*sin(right),y:chase.y,z:chase.z+side*cos(right)}
+ const hit=Sim.mapRay(shoulder,chase.yaw+PI,-chase.pitch,length+.3)
+ const room=clamp((hit?.distance??9)-.25,0,length)
+ chase.boom=room<chase.boom?room:chase.boom+(room-chase.boom)*ease(3.5)
+ const back=chase.yaw+PI,flat=cos(chase.pitch)*chase.boom
+ Object.assign(cam,{x:shoulder.x+flat*sin(back),y:shoulder.y-sin(chase.pitch)*chase.boom,z:shoulder.z+flat*cos(back),
+   yaw:chase.yaw,pitch:chase.pitch,roll:0})
+}
 // Hold the camera near the point of death so the victim sees the launch.
 // Choose an unobstructed view. Never move the camera through a solid wall.
 function deathCamera(cam,p,body){
@@ -3177,9 +3208,9 @@ function frame(dt){
    look=vertical=0
  }
  function pose(a){
-    if(!prevPose||net||state.phase!=='live'||!a.hp||(!p.hp&&!a.grunt))return a
+    if(!prevPose||net||state.phase!=='live'||!a.hp)return a
     const q=prevPose[a.id],blend=clamp(1-acc*60,0,1)
-    if(!q||q.recalled!==a.recalled)return a
+    if(!q||q.recalled!==a.recalled||hypot(q.x-a.x,q.y-a.y,q.z-a.z)>teleport)return a
     return {...a,x:a.x+(q.x-a.x)*blend,y:a.y+(q.y-a.y)*blend,z:a.z+(q.z-a.z)*blend,eye:a.eye+(q.eye-a.eye)*blend}
  }
  // End snapshots still contain the last tick's velocity.
@@ -3228,8 +3259,12 @@ function frame(dt){
  motion.clash=max(0,motion.clash-dt*5)
  if(!vp.grunt)advanceSwing(vp,dt)
  const cam={x:cameraPose.x,y:cameraPose.y+cameraPose.eye+(.018*walk*sin(stepPhase*2)*(1-aimed)-dip+wallPulse*.046+glide*.008*sin(clock*96)-back*.065)*force-stair,z:cameraPose.z,
-   yaw:(vp===p||vp.grunt?yaw+sideKick:vp.yaw),pitch:(vp===p||vp.grunt?pitch+punch:vp.pitch),roll:force*(lean+shakeRoll+shake*sin(clock*155))}
+   yaw:yaw+sideKick,pitch:pitch+punch,roll:force*(lean+shakeRoll+shake*sin(clock*155))}
  if(vp.hp&&vp.relic?.drawn&&vp.relic.raise&&!watching)cam.pitch+=(1.168-cam.pitch)*smooth(vp.relic.raise)
+ // Spectators watch from behind the player, not through their eyes.
+ const spectator=vp!==p&&!vp.grunt&&!watching
+ if(spectator)chaseCamera(cam,cameraPose,dt)
+ else chase=null
  if(watching)deathCamera(cam,p,replay.body)
  const call=curtainCall(watching),stage=call?.stage
  if(stage)Curtain.camera(stage,cam,clock-call.at,w/h)
@@ -3274,7 +3309,7 @@ function frame(dt){
 
        continue
     }
-    if(a===vp&&!stage)continue
+    if(a===vp&&!stage&&!spectator)continue
     const r=react[a.id]??={}
     r.brace=(r.brace||0)+((a.guard?1:0)-(r.brace||0))*(1-Math.exp(-dt*24))
     const sample={brace:r.brace,drawAge:clock-(r.draw??-1),age:clock-(r.hit??-1),zone:r.zone,side:r.side,shotAge:clock-(r.shot??-1)}
@@ -3295,10 +3330,10 @@ function frame(dt){
  const shielded=!!vp.shieldUp&&!vp.grunt
  if(shieldRaised===vp.id&&!shielded)switching=1
  shieldRaised=shielded?vp.id:null
- const gun=stage?null:vp.hp?vp.grunt?gruntHands(vp,walk):shielded?meshes.view.reset():Models.view(vp,stepPhase,walk,kick,switching,look,motion,meshes.view):null
+ const gun=stage||spectator?null:vp.hp?vp.grunt?gruntHands(vp,walk):shielded?meshes.view.reset():Models.view(vp,stepPhase,walk,kick,switching,look,motion,meshes.view):null
  if(gun&&shielded)Wild.shieldView(gun,vp)
  const fov=baseFov+min(13,max(0,speed-8)*.65+burstFov)*force
- const viewAngle=watching||stage?(cam.zoom||72):shock*force+fov+((adsFov[vp.weapon]||baseFov)-fov)*aimed
+ const viewAngle=watching||stage?(cam.zoom||72):spectator?fov:shock*force+fov+((adsFov[vp.weapon]||baseFov)-fov)*aimed
  // View models render with a narrower lens. Match the projected muzzle
  // on the world pass, including the actual swing, recoil, sway and roll.
  if(gun?.emitter&&!watching){
@@ -3313,7 +3348,7 @@ function frame(dt){
  // Reuse the last local scene so previewing never advances physics or effects.
  if(!net)previewFov=angle=>render(cam,g,gun,t,shadows,flash,angle,64-4*aimed)
  render(cam,g,gun,t,shadows,flash,viewAngle,64-4*aimed)
- display(p,vp,viewAngle,cam)
+ display(p,vp,viewAngle,cam,spectator)
  impact=max(0,impact-dt)
  if(!impact)kick*=Math.exp(-dt*(recoilRate<30?14:19))
  motion.age+=dt;motion.drawAge+=dt
