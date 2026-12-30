@@ -1173,7 +1173,7 @@ function events(list){
        const attacker=state.players[id]
        fall[target].attacker={...attacker,swing:attacker.swing&&{...attacker.swing}}
      }
-     feed.unshift({msg:humanName(id)+'   /   '+(head?'HEADSHOT':Wild.name(weapon,e.mod).toUpperCase())+'   /   '+humanName(target),time:clock+3})
+     feed.unshift({...feedEntry(id,target,weapon,e.mod,head),time:clock+feedLife})
      if(local&&target!==me){
        const h=hits.get(target)
        if(h)h.kill=true
@@ -1499,13 +1499,60 @@ const glyphs=Object.fromEntries(Object.entries({
  smg:'M3 10H9V14H18V9H53V13H68V20H47L50 35H41L37 21H30L26 34H17L19 20H9V27H3ZM25 5H39V9H25Z',
  rifle:'M1 12H19L22 9H46V11H56V15H71V19H48L43 22L49 34L39 37L33 22H28L25 33H17L20 21L1 28ZM24 4H39V8H24Z',
  sniper:'M1 18H18L23 14H45V17H65V15H71V21H44L41 23H33V30H26V23H21L18 31H12L13 24L1 29ZM19 4H24V6H37V3H44V13H37V11H24V13H19Z',
- fists:'M18 9H25V21H18ZM27 5H34V20H27ZM36 4H43V19H36ZM45 7H52V19H45ZM18 23H34V28H47V25H36V21H54L51 31L45 38H26Z'
+ fists:'M18 9H25V21H18ZM27 5H34V20H27ZM36 4H43V19H36ZM45 7H52V19H45ZM18 23H34V28H47V25H36V21H54L51 31L45 38H26Z',
+ // Hazards that can kill but are never carried.
+ lava:'M36 1C40 9 49 14 49 25A13 13 0 0 1 23 25C23 18 28 15 30 9C33 15 34 17 36 18C38 12 37 7 36 1ZM36 34A5 5 0 0 0 41 29C41 26 38 24 36 21C34 24 31 26 31 29A5 5 0 0 0 36 34Z',
+ spikes:'M6 35L14 9L22 35ZM24 35L36 3L48 35ZM50 35L58 9L66 35ZM2 36H70V40H2Z',
+ // Headshot marker for the kill feed, drawn in a 40 x 40 box.
+ skull:'M20 2C9 2 3 9 3 18C3 24 6 28 10 30V37H15V33H18V37H22V33H25V37H30V30C34 28 37 24 37 18C37 9 31 2 20 2ZM9 18A5 5 0 1 0 19 18A5 5 0 1 0 9 18ZM21 18A5 5 0 1 0 31 18A5 5 0 1 0 21 18ZM20 22L17.5 27H22.5Z'
 }).map(([key,d])=>[key,new Path2D(d)]))
 const icon=(weapon,x,y,size,tint)=>{
    ctx.save();ctx.translate(x,y);ctx.scale(size,size)
    ctx.fillStyle=tint;ctx.shadowColor='#030610';ctx.shadowBlur=5;ctx.shadowOffsetY=2
    ctx.fill(glyphs[weapon],'evenodd');ctx.restore()
  }
+// Kill feed, newest on top in the top-right corner. Each row reads killer,
+// weapon silhouette, a skull for a headshot, then victim. A self-inflicted
+// death drops the killer. Your kills are green and your deaths red. In 2 vs 2
+// a teammate's kills and deaths use duller shades. The rest are grey.
+const feedLife=5,feedRows=5
+const feedTint={kill:'#1f8a4ae0',allyKill:'#3d6b50d0',death:'#a32828e0',allyDeath:'#7d4444d0',other:'#3a404ccc'}
+function feedTone(killer,victim){
+ const ally=id=>state.teams&&id!==me&&state.players[id]?.team===state.players[me]?.team
+ return victim===me?'death':killer===me?'kill':ally(victim)?'allyDeath':ally(killer)&&killer!==victim?'allyKill':'other'
+}
+function feedEntry(killer,victim,weapon,mod,head){
+ return {killer:humanName(killer),victim:humanName(victim),weapon,label:Wild.name(weapon,mod).toUpperCase(),
+   head,self:killer===victim,tone:feedTone(killer,victim)}
+}
+// Draws one row with its top edge at y. Align 'right' anchors x to the right
+// edge, 'center' to the middle. Scale enlarges the whole row.
+function feedRow(f,x,y,align='right',scale=1){
+ const size=13,gap=8,pad=10,h=24,art=72*.42,mark=40*.42,glyph=!!glyphs[f.weapon]
+ const kw=f.self?0:textWidth(f.killer,size),vw=textWidth(f.victim,size)
+ const aw=glyph?art:textWidth(f.label,11)
+ const width=pad+(f.self?0:kw+gap)+aw+(f.head?gap+mark:0)+gap+vw+pad,mid=h/2
+ ctx.save()
+ ctx.translate(x,y);ctx.scale(scale,scale);ctx.translate(align==='center'?-width/2:-width,0)
+ rect(0,0,width,h,feedTint[f.tone])
+ let at=pad
+ if(!f.self){txt(f.killer,at,mid,size,cream,'left');at+=kw+gap}
+ if(glyph)icon(f.weapon,at,mid-20*.42,.42,cream)
+ else txt(f.label,at,mid,11,cream,'left')
+ at+=aw
+ if(f.head){at+=gap;icon('skull',at,mid-20*.42,.42,gold);at+=mark}
+ txt(f.victim,at+gap,mid,size,cream,'left')
+ ctx.restore()
+}
+function killFeed(W){
+ feed=feed.filter(f=>f.time>clock)
+ feed.slice(0,feedRows).forEach((f,i)=>{
+   ctx.save()
+   ctx.globalAlpha=clamp((f.time-clock)/.4,0,1)
+   feedRow(f,W-29,24+i*28)
+   ctx.restore()
+ })
+}
 // Every key hint on the HUD is written as text with [KEY] tokens and drawn by
 // hint(), so each key gets the same keycap and sits inline with its action.
 const capFont=size=>Math.max(10,Math.round(size*.85))
@@ -1948,8 +1995,6 @@ function display(p,vp,viewAngle){
  }
  Wild.hud(vp,W,H,X,Y,hintsOn(),stack)
  }
- feed=feed.filter(a=>a.time>clock)
- feed.slice(0,3).forEach((f,i)=>txt(f.msg,W-29,43+i*24,13,cream,'right'))
  if(showStats&&status)txt((status.transport||'').toUpperCase()+'   BUFFER '+Math.round(status.bufferMs||0)+' MS   JITTER '+Math.round(status.jitterMs||0)+' MS   RECONNECTS '+(status.reconnects||0)+'   DELAYS '+(status.delays||0)+(status.lastDrop?'   '+status.lastDrop.toUpperCase():''),24,103,12,cream,'left')
  if(showStats)txt(Math.round(fps)+' FPS    '+Math.round(state.phase==='live'?hypot(p.vx,p.vz):0)+' M/S',24,31,13,cream,'left')
  if(warmup>0){
@@ -1979,16 +2024,17 @@ function display(p,vp,viewAngle){
        rect(X+a*reach,Y+b*reach,2,-b*16,gold)
      }
    }
+   // The lethal hit, as its kill feed row.
    const d=p.death
-   const name=d.killer===me?'SELF':humanName(d.killer)
    if(state.phase==='end')txt((state.builds?'DRAFT IN  ':'NEXT ROUND IN  ')+seconds,X,H-25,15,cream)
-   txt('ELIMINATED BY  '+name+'   /   '+Wild.name(d.weapon).toUpperCase(),X,Y+H*.29,17,gold)
+   feedRow(feedEntry(d.killer,me,d.weapon,d.mod,d.zone==='head'),X,Y+H*.29-21,'center',1.75)
  }else if(p.hp<=0&&state.phase==='live'){
    if(vp.grunt)hint('GRUNT   [G] RELEASE',X,H-83,15,'#81ffac')
 
    if(!vp.grunt)txt((p.waiting?'JOINING NEXT ROUND    /    ':'SPECTATING    ')+humanName(vp.id),X,H-83,17,gold)
    if(!net&&!state.solo&&!vp.grunt&&hintsOn())hint('HOLD [SPACE] FAST FORWARD',X,H-57,13)
  }
+ killFeed(W)
  if(!p.hp&&!vp.grunt&&state.phase==='live'&&state.gruntsEnabled&&!p.waiting&&state.grunts.some(g=>g.hp&&g.owner==null)){
    const y=watching?H-45:H-137
    rect(X-157,y-25,314,50,'#06191cf2');rect(X-157,y+23,314,3,'#71fbc6')

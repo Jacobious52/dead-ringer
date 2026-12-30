@@ -37,7 +37,7 @@ function session(botInput,host){
    draws.push({cam,fov,gun:gun&&{emitter:!!gun.emitter,size:gun.packed().length}})
  }
  `+src('game')+`
- return {loop,get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
+ return {loop,events,get feed(){return feed},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
  let i=0
  const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host','time',code)(doc,on,tones,draws,assert.ok,botInput,host,()=>i*1000/60)
@@ -277,7 +277,10 @@ test('a lethal bot hit renders the countdown and starts the next round',()=>{
  run(2)
  assert.equal(player.hp,0)
  assert.equal(api.s.phase,'end')
- assert.ok(labels.includes('ELIMINATED BY  CINDER   /   MAGNUM'))
+ // The death screen repeats the lethal kill feed row under the corner feed.
+ labels.length=0;run(1)
+ for(const name of ['CINDER','YOU'])assert.equal(labels.filter(l=>l===name).length,2)
+ assert.ok(!labels.some(l=>String(l).startsWith('ELIMINATED BY')))
  assert.ok(!labels.includes('ROUND LOST'))
  run(71)
  assert.match(api.label,/Killer focus/)
@@ -385,6 +388,38 @@ test('hosted menu normalises the invite, joins the named room and shows connecte
  press('KeyP')
  elements.quit.onclick()
  assert.ok(host.closed)
+})
+test('kill feed shows killer, weapon, headshot skull and victim, tinted by your involvement',()=>{
+ const {api,run,click,elements,labels,move}=botMatch(()=>({yaw:Math.PI}))
+ elements.count.children[1].onclick()
+ elements.play.onclick();run(183)
+ const [p,q]=api.s.players
+ move(-p.yaw/.0022,0)
+ Object.assign(p,{x:0,z:-10,weapon:'pistol',ammo:18})
+ Object.assign(q,{x:0,z:-1.5})
+ const fire=()=>{click(0);run(2);click(0,false)}
+ fire();run(21);labels.length=0;fire()
+ assert.equal(q.hp,0)
+ assert.deepEqual({...api.feed[0],time:0},{killer:'YOU',victim:'CINDER',weapon:'pistol',label:'MAGNUM',head:true,self:false,tone:'kill',time:0})
+ for(const name of ['YOU','CINDER'])assert.ok(labels.includes(name))
+ const death=(id,target,weapon,zone='body')=>api.events([{type:'death',id,target,weapon,zone,x:0,y:1,z:0}])
+ death(2,0,'rocket');death(2,1,'smg');death(2,2,'lava')
+ assert.deepEqual(api.feed.slice(0,3).map(f=>[f.tone,f.head,f.self]),[['other',false,true],['other',false,false],['death',false,false]])
+ labels.length=0;run(1)
+ assert.ok(labels.includes('ANVIL'),'self-inflicted rows still name the victim')
+ assert.equal(labels.filter(l=>l==='ANVIL').length,3,'ANVIL kills twice, then the lava row names ANVIL once as victim only')
+ run(60*5+30)
+ assert.equal(api.feed.length,0,'rows expire')
+})
+test('in 2 vs 2 a teammate’s kills and deaths use duller shades of green and red',()=>{
+ const {api,run,elements}=botMatch(()=>({}))
+ elements.rules.children[1].onclick()
+ elements.play.onclick();run(183)
+ assert.equal(api.s.teams,true)
+ // You are seat 0; seat 2 is your teammate, seats 1 and 3 the other side.
+ const death=(id,target,weapon='smg')=>api.events([{type:'death',id,target,weapon,zone:'body',x:0,y:1,z:0}])
+ death(2,1);death(1,2);death(2,2,'lava');death(1,1,'lava');death(0,3);death(3,0)
+ assert.deepEqual(api.feed.map(f=>f.tone).reverse(),['allyKill','allyDeath','allyDeath','other','kill','death'])
 })
 test('movement drill starts beside a wall and renders sided audio, kick and dash feedback',()=>{
  const {api,run,tap,press,elements,labels,tones,draws}=session()
