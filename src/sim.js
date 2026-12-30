@@ -17,6 +17,7 @@ const Sim = (() => {
     blower:  { ammo:90, cd:.083, range:13, damage:6 },
     microwave:{ ammo:54, cd:.12, range:18, damage:7 },
     scroll:  { ammo:6, cd:1.04, range:29, damage:36 },
+    bloom:   { ammo:1, cd:4.5, windup:1.5, stream:2.4, range:70, damage:100, restock:60 },
     wand:    { ammo:18, cd:.43, range:33, damage:32 },
     staff:   { ammo:14, cd:.65, range:41, damage:36 },
     fists:   { ammo:-1, cd:.42, range:2.15, damage:29 },
@@ -53,6 +54,7 @@ const Sim = (() => {
     blower:'Blow away   [RMB] vacuum',
     microwave:'Pop zero G   [RMB] detonate heat',
     scroll:'Swap places   [RMB] blink',
+    bloom:'One cast   /   Wind up then sweep',
     wand:'Hex   [RMB] steal missiles',
     staff:'Freeze   [RMB], melee or guns shatter',
     bomb:'Cluster bomb   [RMB] short toss',
@@ -96,8 +98,10 @@ const Sim = (() => {
     'fish blower staff elephant tar flask crossbow tow',
     'disc hammer rifle smg bomb tow spring scroll'
   ].map(line=>line.split(' '));
+  // Only these arenas have a summit or gallery reserved for Abracadabra.
+  for(const index of [3,6,9,15,17])arsenal[index].push('bloom');
   const decks={
-    all:Object.keys(stats).filter(w=>w!=='fists'),
+    all:Object.keys(stats).filter(w=>w!=='fists'&&w!=='bloom'),
     melee:Object.keys(stats).filter(w=>stats[w].blade),
     guns:'pistol shotgun rocket rifle smg sniper elephant minigun microwave mortar'.split(' '),
     magic:'wand scroll staff tome storm gravity orbit chrono'.split(' ')
@@ -365,13 +369,22 @@ const Sim = (() => {
   function setupWild(s){
     s.gear=[];s.traps=[];
     const index=s.map||0,bags={},map=Arena.maps[index];
-    const pool=decks[s.loot]||arsenal[index],deck=pool.slice();
+    const deck=(decks[s.loot]||arsenal[index]).filter(w=>w!=='bloom');
+    // Reserve the highest authored non-opening pad before spacing the rest.
+    // Alternate equal-height sites so neither entrance owns the prize.
+    let relic;
+    if(arsenal[index].includes('bloom')&&['wild','all','magic'].includes(s.loot)){
+      const sites=s.pickups.filter(q=>q.type!=='pistol');
+      const peak=max(...sites.map(q=>q.y)),high=sites.filter(q=>q.y===peak);
+      relic=high[(s.round-1)%high.length];
+      s.pickups.splice(s.pickups.indexOf(relic),1);
+    }
     const draw=arr=>arr.splice(Math.floor((noise(s)+.5)*arr.length),1)[0];
     const families=Object.keys(mods);
     const cap=index===0?9:index<9?12:14;
     // Each signature weapon appears once. Even the smallest room gets
     // four different offensive openings. Wild adds rolled core families.
-    spacePads(s,min(cap,deck.length+(s.loot==='wild'?families.length:0)));
+    spacePads(s,min(cap-(relic?1:0),deck.length+(s.loot==='wild'?families.length:0)));
     for(const [i,pad] of s.pickups.entries()){
       let type;
       if(i<4){
@@ -380,6 +393,7 @@ const Sim = (() => {
       }else type=draw(deck.length?deck:families);
       pad.type=type;pad.ammo=stats[type].ammo;
     }
+    if(relic)s.pickups.push({...relic,type:'bloom',ammo:1});
     const free=[],limit=(map.extent||18)-6;
     for(let x=-limit;x<=limit;x+=3)for(let z=-limit;z<=limit;z+=3){
       const at={x,y:0,z};
@@ -810,7 +824,7 @@ const Sim = (() => {
     if(p.stealth)p.stealth=max(0,p.stealth-dt);
     // Timed pickups count down; draft perks hold `true` and never expire.
     for(const k in gearTimers)if(typeof p[k]==='number')p[k]=max(0,p[k]-dt);
-    if(p.shield||p.shieldUp)p.shieldUp=!!(p.shield&&input.gear&&!p.stun&&!p.swing);
+    if(p.shield||p.shieldUp)p.shieldUp=!!(p.shield&&!p.bloom&&input.gear&&!p.stun&&!p.swing);
     // The boundary absorbs some initial motion and lifts standing occupants
     // off the ground. Once inside, momentum persists until a collision or shot.
     const floating=inOrbit(fields,point(p,p.eye*.63));
@@ -1380,7 +1394,13 @@ const Sim = (() => {
     }
     if(q.stealth)q.stealth=0;
     if(p!==q&&p.grow&&p.scale>1.1&&(stats[weapon]?.blade||weapon==='fists'))damage*=1.6;
-    if(p!==q&&q.shieldUp&&q.shield&&!extra.burn&&weapon!=='spikes'&&
+    // A direct touch is fatal even through armour, wards and recall.
+    const fatal=weapon==='bloom';
+    if(fatal){
+      damage=q.hp+(q.armor||0);
+      delete q.recall;
+    }
+    if(!fatal&&p!==q&&q.shieldUp&&q.shield&&!extra.burn&&weapon!=='spikes'&&
        dot(dir(q.yaw,0),unit(q,p))>.37){
       q.shield=max(0,q.shield-max(1,Math.round(damage)));
       if(!q.shield)q.shieldUp=false;
@@ -1389,7 +1409,7 @@ const Sim = (() => {
     }
     // A bubble catches the entire impact frame, including a shotgun's pellets.
     // The physics impulse still lands. Self-damage never spends the shield.
-    if(p!==q&&(q.bubble||q.shieldTick)){
+    if(!fatal&&p!==q&&(q.bubble||q.shieldTick)){
       if(q.bubble){
         q.bubble=false;q.shieldTick=true;
         fx(events,'shield',q,point(q,q.eye*.65),{attacker:p.id});
@@ -1430,7 +1450,7 @@ const Sim = (() => {
         q.respawn=10;
         supply(p,20,'grunt',events);
       }else{
-        q.swing=null;q.guard=false;q.aim=0;q.sprinting=false;
+        q.swing=null;q.guard=false;q.aim=0;q.sprinting=false;delete q.bloom;
         // Defer the recall until all simultaneous contacts resolve.
         if(q.recall){q.recalling=p.id;return;}
         q.deaths++;
@@ -2036,7 +2056,39 @@ const Sim = (() => {
     }
     hurt(p,q,w,info.damage,events,ray.at,ray.zone,{direct:true});
   }
+  // A cast is one committed action, independent of trigger release and
+  // fire-rate perks. Only the host traces the beam, once per live tick.
+  function castBloom(s,p,events,dt){
+    if(!p.hp){delete p.bloom;return;}
+    const b=p.bloom,{windup,stream,cd,range,damage}=stats.bloom;
+    const before=b.age;
+    b.age+=dt;
+    if(b.age+EPS>=cd){
+      delete p.bloom;
+      p.cd=0;
+      if(s.training){p.ammo=1;fx(events,'draw',p);}
+      else stowEmpty(p,events);
+      return;
+    }
+    if(b.age+EPS>=windup+stream){
+      if(before+EPS<windup+stream){
+        delete b.at;
+        fx(events,'crumble',p,eye(p));
+      }
+      return;
+    }
+    if(b.age+EPS<windup||s.phase!=='live')return;
+    const o=eye(p),d=dir(p.yaw,p.pitch);
+    if(before+EPS<windup)fx(events,'shoot',p,o);
+    const ray=trace(s,o,d,p.id,range,.13);
+    b.at=ray.at;
+    if(ray.victim&&!b.struck.includes(ray.victim.id)){
+      b.struck.push(ray.victim.id);
+      hurt(p,ray.victim,'bloom',damage,events,ray.at,ray.zone,{direct:true});
+    }
+  }
   function fire(s,p,input,events,dt){
+    if(p.bloom){castBloom(s,p,events,dt);return;}
     if(p.shieldUp){p.buffer=p.burst=0;return;}
     if(p.bind||!p.hp)return;
     const w=p.weapon,info=stats[w];
@@ -2080,6 +2132,11 @@ const Sim = (() => {
       p.combo=counter||cut.leap||w==='fists'?0:cut.index%3;
       p.comboTime=cut.total+.52;
       fx(events,'shoot',p,o,{alt:secondary,index:cut.index,heavy:!!cut.heavy,counter});
+      return;
+    }
+    if(w==='bloom'){
+      p.bloom={age:0,struck:[]};
+      fx(events,'gather',p,o);
       return;
     }
     const shotFx=fx(events,'shoot',p,o,{alt:secondary});
@@ -2436,13 +2493,19 @@ const Sim = (() => {
       delete p.bind;delete q.bind;
     }
   }
+  const restockTime=type=>stats[type].restock??(stats[type].damage>=70?22:16);
+  function stowEmpty(p,events){
+    p.weapon=p.backup;p.ammo=p.backupAmmo;p.mod=p.backupMod||'';p.backupMod='';
+    p.backup='fists';p.backupAmmo=-1;
+    fx(events,'swap',p);
+  }
   function equip(s,p,input,dt,events){
     if(p.bind)return;
     p.cd=max(0,p.cd-dt*(p.dynamo&&!p.ground&&p.ammo>=0?1.45:1));
     p.counter=max(0,p.counter-dt);
     p.comboTime=max(0,p.comboTime-dt);
     if(!p.comboTime)p.combo=0;
-    const locked=p.swing?.heavy&&p.swing.t<p.swing.windup+p.swing.active;
+    const locked=p.bloom||p.swing?.heavy&&p.swing.t<p.swing.windup+p.swing.active;
     const previous=p.weapon;
     p.pickDelay=max(0,p.pickDelay-dt);
     if(!locked&&input.swap&&!p.swapHeld&&p.backup!=='fists'&&p.stun<=0){
@@ -2462,7 +2525,7 @@ const Sim = (() => {
       }
       if(which>=0){
         const item=s.pickups.splice(which,1)[0];
-        if(item.pad)s.restock.push({...item,left:stats[item.type].damage>=70?22:16});
+        if(item.pad)s.restock.push({...item,left:restockTime(item.type)});
         if(p.weapon===item.type&&(p.mod||'')===(item.mod||'')&&p.ammo>=0){
           p.ammo+=item.ammo;
         }else{
@@ -2477,11 +2540,7 @@ const Sim = (() => {
         fx(events,'pickup',p);
       }
     }
-    if(p.ammo===0&&!p.cd) {
-      p.weapon=p.backup;p.ammo=p.backupAmmo;p.mod=p.backupMod||'';p.backupMod='';
-      p.backup='fists';p.backupAmmo=-1;
-      fx(events,'swap',p);
-    }
+    if(!p.bloom&&p.ammo===0&&!p.cd)stowEmpty(p,events);
     if(previous!==p.weapon){
       p.aim=p.buffer=p.counter=p.combo=p.comboTime=0;
       p.burst=p.heat=0;
@@ -2646,6 +2705,9 @@ const Sim = (() => {
   function step(s,inputs,dt=TICK){
     const events=[];
     Arena.select(s.map,s.integrity);
+    // Let a finishing cast burn out on the results screen without more hits.
+    if(s.phase==='end'||s.phase==='over')
+      for(const p of s.players)if(p.bloom)castBloom(s,p,events,dt);
     if(s.phase==='over') return events;
     s.elapsed+=dt; s.time=max(0,s.time-dt);
     if(s.phase==='countdown'){
@@ -2752,5 +2814,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {BEAT,COUNTDOWN,RESULTS,countdown,ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue};
+  return {BEAT,COUNTDOWN,RESULTS,restockTime,countdown,ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue};
 })();

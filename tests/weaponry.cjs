@@ -83,11 +83,103 @@ test('arc blade strikes distant targets and Soul Eater gains reach-independent d
  assert.ok(blood.players[0].hp>35&&blood.players[1].hp<39)
 })
 test('all new weapons can be used by a bot against a rival and changes remain JSON-safe',()=>{
- for(const key of ['fish','hammer','flail','crossbow','elephant','minigun','microwave','blower','staff','wand','scroll']){
+ for(const key of ['fish','hammer','flail','crossbow','elephant','minigun','microwave','blower','staff','wand','scroll','bloom']){
    const s=duel(key,Sim.stats[key].blade?2:7),brain=Bots.create(),p=s.players[0]
    p.backup='pistol';p.backupAmmo=8
    for(let i=0;i<24;i++)Sim.step(s,[Bots.think(brain,s,0)])
    const packet=JSON.parse(JSON.stringify(s))
    assert.ok(packet.players.every(v=>Number.isFinite(v.x)&&Number.isFinite(v.y)))
  }
+})
+
+test('Abracadabra commits once, kills through wards, then crumbles and draws the reserve',()=>{
+ const s=duel('bloom'),[p,q]=s.players
+ Object.assign(p,{backup:'pistol',backupAmmo:7,backupMod:'arc',dynamo:true})
+ Object.assign(q,{hp:180,armor:80,shield:90,bubble:true,recall:{x:1,y:0,z:1}})
+ const start=run(s,1,{fire:true})
+ assert.equal(start.filter(e=>e.type==='gather').length,1)
+ assert.equal(p.ammo,0)
+ s.pickups.push({type:'rifle',ammo:20,x:p.x,y:p.y,z:p.z})
+ run(s,89,{use:true,swap:true})
+ assert.equal(q.hp,180)
+ assert.equal(p.weapon,'bloom')
+ const release=Sim.step(s,[{},{gear:true}])
+ assert.equal(release.filter(e=>e.type==='shoot').length,1)
+ assert.equal(q.hp,0)
+ assert.equal(q.death.weapon,'bloom')
+ assert.equal(p.kills,1)
+ assert.ok(p.bloom.at)
+ run(s,143)
+ assert.ok(p.bloom.at)
+ assert.ok(run(s,1).some(e=>e.type==='crumble'))
+ assert.equal(p.bloom.at,undefined)
+ run(s,36)
+ assert.equal(p.bloom,undefined)
+ assert.deepEqual([p.weapon,p.ammo,p.mod],['pistol',7,'arc'])
+})
+test('a released beam can sweep onto enemies but cannot cross solid cover or hurt teammates',()=>{
+ const s=duel('bloom'),[p,q]=s.players
+ p.team=0;q.team=0
+ run(s,91,{fire:true})
+ assert.equal(q.hp,100)
+ q.team=1
+ Object.assign(q,{x:0,z:5})
+ // Move both players to opposite sides of an authored solid wall.
+ const wall=Sim.mapRay({x:0,y:1.55,z:-11},Math.PI/2,0,40)
+ assert.ok(wall)
+ Object.assign(q,{x:wall.point.x+2,z:-11})
+ run(s,5,{yaw:Math.PI/2})
+ assert.equal(q.hp,100)
+ Object.assign(q,{x:0,z:-5})
+ assert.ok(run(s,1,{yaw:0}).some(e=>e.type==='death'))
+})
+test('a missed cast cannot be swapped away and expires even if the trigger is held',()=>{
+ const s=duel('bloom'),[p,q]=s.players
+ const ev=run(s,271,{fire:true,yaw:Math.PI})
+ assert.equal(q.hp,100)
+ assert.equal(ev.filter(e=>e.type==='shoot'&&e.weapon==='bloom').length,1)
+ assert.equal(p.weapon,'fists')
+ assert.equal(p.bloom,undefined)
+})
+test('only selected high pads have one wand and its 60 second restock waits for release',()=>{
+ const maps=[]
+ for(let map=0;map<20;map++){
+   const s=Sim.create(2,{map,loot:'wild'})
+   const rods=s.pickups.filter(q=>q.type==='bloom')
+   if(!rods.length)continue
+   assert.equal(rods.length,1)
+   assert.ok(rods[0].y>=7&&s.pickups.indexOf(rods[0])>=4)
+   maps.push(map)
+ }
+ assert.deepEqual(maps,[3,6,9,15,17])
+ const s=Sim.create(2,{map:9,loot:'wild'}),p=s.players[0]
+ const {x,y,z}=s.pickups.find(q=>q.type==='bloom')
+ Object.assign(p,{x,y,z})
+ run(s,1)
+ assert.equal(p.weapon,'bloom')
+ const pad=s.restock.find(q=>q.type==='bloom')
+ assert.equal(pad.left,60)
+ pad.left=.01
+ run(s,2)
+ assert.ok(!s.pickups.some(q=>q.type==='bloom'))
+ Object.assign(p,{weapon:'fists',ammo:-1,x:3})
+ run(s,1)
+ assert.equal(s.pickups.filter(q=>q.type==='bloom').length,1)
+})
+
+test('one Abracadabra cast sweeps two targets without a second shot',()=>{
+ const s=Sim.create(3),[p,q,r]=s.players
+ s.pickups=[]
+ Object.assign(p,{x:0,z:-10,yaw:0,weapon:'bloom',ammo:1})
+ Object.assign(q,{x:0,z:-4})
+ Object.assign(r,{x:3,z:-4})
+ const ev=run(s,91,{fire:true})
+ assert.equal(q.hp,0)
+ assert.equal(r.hp,100)
+ const snap=JSON.parse(JSON.stringify(s)),aim={yaw:Math.atan2(3,6)}
+ const sweep=run(s,10,aim)
+ assert.deepEqual(sweep,run(snap,10,aim))
+ assert.equal(r.hp,0)
+ assert.equal(p.kills,2)
+ assert.equal([...ev,...sweep].filter(e=>e.type==='shoot').length,1)
 })

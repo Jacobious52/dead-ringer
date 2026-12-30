@@ -1010,3 +1010,22 @@ test('microwave stacks, stuns, burning, frost and pull cues clear on expiry',()=
  labels.length=0;run(1)
  for(const c of cues)assert.ok(!labels.includes(c))
 })
+
+test('Abracadabra in the range shows its charge, fires once, and reforms after crumbling',()=>{
+ const {api,elements,click,run,draws}=session()
+ elements.range.onclick()
+ elements.rangeGun.value='bloom';elements.rangeGun.onchange()
+ run(15);click(0);run(1);click(0,false);run(50)
+ const p=api.s.players[0]
+ assert.ok(p.bloom&&!p.bloom.at)
+ assert.equal(p.ammo,0)
+ run(50)
+ assert.ok(p.bloom.at)
+ assert.ok(draws.at(-1).cam.emitter.every(Number.isFinite))
+ run(145)
+ assert.equal(p.bloom.at,undefined)
+ run(30)
+ assert.equal(p.kills,1)
+ assert.equal(p.bloom,undefined)
+ assert.equal(p.ammo,1)
+})

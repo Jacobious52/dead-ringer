@@ -365,7 +365,8 @@ const Wild=(()=>{
    const eye=[cam.x||0,cam.y||0,cam.z||0],axis=sub(end,start),length=hypot(...axis)
    if(length<.025)return
    const dir=unit(axis),right=unit(cross(dir,abs(dir[1])>.94?[0,0,1]:[0,1,0])),up=cross(right,dir)
-   const zap=w.mod==='arc'||w.mod==='storm',heat=w.weapon==='microwave',fade=1-u
+   const bloom=w.weapon==='bloom'
+   const zap=bloom||w.mod==='arc'||w.mod==='storm',heat=w.weapon==='microwave',fade=1-u
    const tint=heat?(w.mod==='nova'?'#ff9528':'#baff32'):w.tint
    const radial=(p,r,a)=>add(p,add(mul(right,r*cos(a)),mul(up,r*sin(a))))
    const at=f=>add(start,mul(axis,f))
@@ -375,16 +376,16 @@ const Wild=(()=>{
      const l=mul(side,wa),r=mul(side,wb)
      g.quad(sub(a,l),add(a,l),add(b,r),sub(b,r),c,4)
    }
-   const span=min(1,length/4),phase=Math.floor(u*5),count=zap?16:13
+   const span=min(1,length/4),phase=bloom?Math.floor(clock*23)+w.strand:Math.floor(u*5),count=bloom?24:zap?16:13
    let last=start
    for(let i=1;i<=count;i++){
      // Put more detail near the muzzle, where the eye sees the widest arc.
      const t=i/count,f=t*(.32+.68*t)
      const a=zap?i*8.57+phase*1.72:w.emit===-1?f*12-u*9:f*12+u*9
      const bend=span*sin(t*PI)*(.55+.45*fade)
-     const r=heat?.054:zap?.265+.103*cos(i*4+phase):.176
+     const r=bloom?(w.strand?.36:.15)*(.7+.35*cos(i*13+phase)):heat?.054:zap?.265+.103*cos(i*4+phase):.176
      const next=i===count?end:radial(at(f),r*bend,a)
-     const width=(heat?.032:zap?.024:.019)*fade*(.58+f)
+     const width=(bloom?(w.strand?.024:.084):heat?.032:zap?.024:.019)*fade*(.58+f)
      const wa=i===1?0:width,wb=i===count?0:width
      strip(last,next,wa,wb,tint)
      // The inner filament sits slightly closer to the eye to avoid z-fighting.
@@ -412,6 +413,21 @@ const Wild=(()=>{
  }
  function draw(g,cam){
    fields(g)
+   // Follow the rendered tip but terminate exactly at the server's contact.
+   for(const p of state.players){
+     const hit=p.bloom?.at
+     if(!hit||!p.hp)continue
+     const start=cam.shooter===p.id&&cam.weapon==='bloom'?cam.emitter:g.bloomTips?.[p.id]
+     if(!start)continue
+     const end=[hit.x,hit.y,hit.z]
+     for(let strand=0;strand<3;strand++)
+       ribbon(g,cam,start,end,{weapon:'bloom',strand,tint:strand?'#13ed60':'#57ff82'},0)
+     for(let i=0;i<12;i++){
+       const u=(clock*4+i/12)%1,a=i*2.4+clock
+       g.box(hit.x+.48*u*cos(a),hit.y+.4*u*sin(i*9)-u*u*.18,hit.z+.48*u*sin(a),
+         .031,.031,.144,i%3?'#31ff69':'#deffcb',4,a,0,sin(i*9))
+     }
+   }
    for(const q of state.gear||[]){
      if(!equipment[q.type])continue
      const c=equipment[q.type].color

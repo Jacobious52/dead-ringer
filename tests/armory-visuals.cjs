@@ -4,7 +4,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const code=['arena','sim','render','looks','models'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
 const {Graphics,Models,Sim}=new Function(code+';return {Graphics,Models,Sim}')()
-const arsenal=['flail','hammer','fish','elephant','crossbow','minigun','blower','microwave','scroll','wand','staff','chrono','storm','mortar','tar','spring','tow','bomb','tome','axe','knife','smg','rifle','sniper','disc','orbit','flask']
+const arsenal=['bloom','flail','hammer','fish','elephant','crossbow','minigun','blower','microwave','scroll','wand','staff','chrono','storm','mortar','tar','spring','tow','bomb','tome','axe','knife','smg','rifle','sniper','disc','orbit','flask']
 function check(m){
   const data=m.packed()
   assert.ok(data.length&&data.length%30===0&&data.every(Number.isFinite))
@@ -40,7 +40,7 @@ test('new projectiles, bomblets and fully armed racks render with finite coordin
 test('all field tools, glyphs and rotating gear draw visible, finite geometry',()=>{
   const kit=new Function('Models',fs.readFileSync(path.join(__dirname,'../src/kit.js'),'utf8')+';return Kit')(Models)
   const types=Object.keys(kit.glyphs)
-  assert.equal(types.length,17)
+  assert.equal(types.length,18)
   for(const type of types)assert.ok(Models.names[type]&&Sim.stats[type]&&Sim.hints[type]&&kit.glyphs[type].startsWith('M'))
   for(const type of Object.keys(kit.equipment)){
     const g=new Graphics.Mesh()

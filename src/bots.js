@@ -222,7 +222,7 @@ const Bots = (() => {
     const needsGun = unarmed && (p.backup==='fists' || p.backupAmmo===0);
     const upgrade = p.backup==='fists' || (p.ammo>0 && p.ammo<=2);
     const space = !foe || distance(p,foe)>6;
-    b.gun = gun && (needsGun || (upgrade && space && best<9 && b.favorite!==p.weapon)) ? gun : null;
+    b.gun = !p.bloom && gun && (needsGun || (upgrade && space && best<9 && b.favorite!==p.weapon)) ? gun : null;
     if (!b.patrol || distance(p,b.patrol)<2 || b.patrolTime<=0) {
       const locations = [...Arena.pickups,...Arena.spawns].filter(q=>nav.range(q)<Infinity && distance(p,q)>6);
       b.patrol=locations[Math.floor(Math.random()*locations.length)] || Arena.spawns[0];
@@ -264,7 +264,7 @@ const Bots = (() => {
     b.clear=!!foe && nav.clear(p,foe.x-p.x,foe.z-p.z);
   }
 
-  const spacing = {flail:3.6,hammer:3.1,fish:1.7,elephant:15,crossbow:13,blower:6,microwave:10,minigun:11,scroll:9,wand:10,staff:14,fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
+  const spacing = {flail:3.6,hammer:3.1,fish:1.7,elephant:15,crossbow:13,blower:6,microwave:10,minigun:11,scroll:9,bloom:16,wand:10,staff:14,fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
   function suitability(weapon,range,foe,favorite) {
     const preferred=weapon===favorite;
     switch(weapon){
@@ -272,6 +272,7 @@ const Bots = (() => {
       case 'elephant': case 'crossbow': return range>9?9:6;
       case 'minigun': case 'microwave': case 'staff': return range<Sim.stats[weapon].range?8:2;
       case 'blower': case 'scroll': case 'wand': return range<Sim.stats[weapon].range?6:1;
+      case 'bloom': return range<70?12:0;
       case 'mortar': return range>6&&range<31?8:0;
       case 'storm': return range<23?8:1;
       case 'tow': return range>6&&range<24?7:3;
@@ -316,7 +317,7 @@ const Bots = (() => {
     const canSwap = p.backup!=='fists' && p.backupAmmo!==0;
     // Prefer a new weapon only when the advantage is decisive to avoid
     // oscillating between slots near the boundary of two effective ranges.
-    if(canSwap && (p.ammo===0 || (!Sim.stats[w].damage?(w==='orbit'&&q.zeroG)||d<5||d>17||p.cd>0:
+    if(!p.bloom && canSwap && (p.ammo===0 || (!Sim.stats[w].damage?(w==='orbit'&&q.zeroG)||d<5||d>17||p.cd>0:
        Sim.stats[p.backup].damage&&suitability(p.backup,d,q,b.favorite)>suitability(w,d,q,b.favorite)+1)))out.swap=true;
     if (w==='sword' && d>3.3 && d<12 && b.sign>0 && q.weapon!=='fists') out.alt=true;
     out.aim=skill.lead>.5&&d>6&&lined&&!b.cover&&Sim.stats[w].ads===true && w!=='rocket';
@@ -368,7 +369,7 @@ const Bots = (() => {
       out.use=true;
       b.grabTime=.6;
     }
-    if ((p.ammo===0 || p.weapon==='fists') && p.backupAmmo!==0 && p.backup!=='fists') out.swap=true;
+    if (!p.bloom && (p.ammo===0 || p.weapon==='fists') && p.backupAmmo!==0 && p.backup!=='fists') out.swap=true;
     if (q && q.hp>0 && !q.stealth && Sim.visible(eye(p),eye(q))) {
       duel(b,p,q,d,out,turn);
       // Circle strafe in lanes, route around walls or up stairs when needed.

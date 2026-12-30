@@ -21,7 +21,7 @@ class Context {
 const SFX=new Function('window','setTimeout',source+'\nreturn SFX')({AudioContext:Context},()=>{})
 SFX.volume(.67)
 SFX.init()
-const cues=[['breakGuard','hammer']]
+const cues=[['breakGuard','hammer'],['gather','bloom'],['shoot','bloom'],['crumble','bloom']]
 for(const material of ['wood','metal','glass'])cues.push(['breakProp',null,{material}])
 for(const material of ['stone','metal','wood','water','earth','ice'])cues.push(['step',null,{material}])
 cues.push(['danger',null],['jump',null,{mantle:true}])

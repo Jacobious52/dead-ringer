@@ -194,7 +194,7 @@ test('teammates do not absorb a shot or take blast damage, and team timeouts cou
 
 test('arsenal rules hold on every layout and keep the four opening pads offensive',()=>{
  const pools={
-   melee:'axe sword hammer fish flail',magic:'gravity tome wand scroll staff storm orbit chrono',
+   melee:'axe sword hammer fish flail',magic:'gravity tome bloom wand scroll staff storm orbit chrono',
    guns:'rifle pistol shotgun smg rocket crossbow sniper minigun microwave mortar elephant'
  }
  const seen=new Set()

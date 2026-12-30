@@ -5,13 +5,13 @@ const Models=(()=>{
  const iron='#394350',ebony='#171d29',gold='#dc943b',silver='#98abb2',leather='#773723',ivory='#fff0ba',hot='#ff5b15',blue='#58eaff'
  const tones={
    fish:'#ff8592',flail:'#ffa844',hammer:'#55ddff',elephant:'#ffc25d',crossbow:'#ff6753',minigun:'#f8ba46',
-   staff:'#8afaff',wand:'#ff78ec',scroll:'#66f1bc',microwave:'#a1ff4e',blower:'#51e8ff',pistol:'#ffd570',shotgun:'#ff8b40',gravity:blue,rocket:'#ff3c29',sword:'#99ffbb',fists:ivory,
+   bloom:'#39ff78',staff:'#8afaff',wand:'#ff78ec',scroll:'#66f1bc',microwave:'#a1ff4e',blower:'#51e8ff',pistol:'#ffd570',shotgun:'#ff8b40',gravity:blue,rocket:'#ff3c29',sword:'#99ffbb',fists:ivory,
    bomb:'#ff7327',tome:'#d693ff',axe:'#ff384d',knife:'#74ffbb',smg:'#eeff57',rifle:'#36cfff',sniper:'#ff669a',
    chrono:'#cc8dff',storm:'#ffea4e',mortar:'#ff7526',spring:'#ff63c9',tow:'#38ffca',tar:'#cdd155',
    orbit:'#6efaff',disc:'#beff42',flask:'#ff7634'}
  const names={
    fish:'Holy Mackerel',flail:'Iron Comet',hammer:'Rail Hammer',elephant:'Elephant Gun',crossbow:'Fusebow',minigun:'Minigun',
-   staff:'Winter Staff',wand:'Chaos Wand',scroll:'Swap Scroll',microwave:'Microwave',blower:'Leaf Blower',pistol:'Magnum',shotgun:'Double Barrel',gravity:'Gravity Well',rocket:'Hellfire',sword:'Bellblade',fists:'Empty hands',
+   bloom:'Abracadabra',staff:'Winter Staff',wand:'Chaos Wand',scroll:'Swap Scroll',microwave:'Microwave',blower:'Leaf Blower',pistol:'Magnum',shotgun:'Double Barrel',gravity:'Gravity Well',rocket:'Hellfire',sword:'Bellblade',fists:'Empty hands',
    bomb:'Cluster Bomb',tome:'Rift Tome',axe:'War Axe',knife:'Throwing Knives',smg:'Viper SMG',rifle:'Overload AR',sniper:'Longshot',
    chrono:'Hourglass',storm:'Tesla Fork',mortar:'Siege Drum',spring:'Jackbox',tow:'Anchorline',tar:'Pitch Pump',
    orbit:'Drift Coil',disc:'Ripsaw',flask:'Firewater'}
@@ -471,6 +471,43 @@ const Models=(()=>{
    g.cyl(0,.114,.711,.04,.004,.129,5,tones.crossbow,4,Math.PI/2)
    for(const a of [-1,1])g.box(.026*a,.114,-.029,.012,.041,.108,'#e44130',2,a*.41)
  }
+ // Twisted blackthorn with brass ferrules and a suspended green seed.
+ // Break the shaft from the crown down, keeping every shard in grip space.
+ function gravebloom(g,ash=0){
+   const {sin,cos}=Math,c=tones.bloom
+   for(let i=0;i<12;i++){
+     const z=-.11+i*.064,r=.038-i*.0018,a=i*1.43
+     const fall=Math.max(0,ash*1.65-(11-i)*.06)
+     if(fall>=.87)continue
+     g.group([sin(a)*(.009+fall*.21),cos(a)*(.009+fall*.13)-fall*fall*.46,z],
+       fall*4*sin(a),fall*6*cos(a),a,1-fall,()=>{
+       g.cyl(0,0,0,r,r*.92,.082,7,i<4?leather:'#332034',0,Math.PI/2)
+       barrel(g,0,0,.024,r*1.11,.013,i%3?gold:c,i%3?2:4)
+       g.bar([r,0,-.036],[0,r,.041],.011,.013,ash?c:ivory,ash?4:0)
+       if(i===11)for(let j=0;j<3;j++)g.group([0,0,0],0,0,j*2.094,1,()=>{
+         g.bar([0,0,0],[.077,0,.067],.028,.028,gold,2)
+         g.bar([.077,0,.067],[.044,0,.16],.019,.016,ivory)
+       })
+     })
+   }
+   if(!ash){
+     for(const s of [-1,1])g.cyl(0,0,.696+s*.042,.043,0,.084,5,c,4,s*Math.PI/2)
+   }
+ }
+ function bloomPose(g,p,t){
+   const age=p.bloom?.age||0,{windup,stream,cd}=Sim.stats.bloom
+   const ash=Math.max(0,(age-windup-stream)/(cd-windup-stream))
+   if(ash){gravebloom(g,ash);return}
+   weapon(g,'bloom')
+   if(!p.bloom)return
+   const power=ease(age/windup)
+   for(let i=0;i<16;i++){
+     const u=(t*1.6+i/16)%1,a=i*2.4+t*7,r=(1-u)*(.12+.19*power)
+     g.box(Math.cos(a)*r,Math.sin(a)*r,.76-.44*(1-u),.016,.019,.06,i%4?tones.bloom:ivory,4,a)
+   }
+   const size=.025+.087*power+.009*Math.sin(47*t)
+   g.box(0,0,.75,size,size,size,tones.bloom,4,t*4,t*7)
+ }
  function relic(g,w){
    const c=tones[w],b=g.box.bind(g)
    if(w==='scroll'){
@@ -539,6 +576,7 @@ const Models=(()=>{
    }
  }
  function makeWeapon(g,type){
+   if(type==='bloom')return gravebloom(g)
    if(workshop.includes(type))return workshopGun(g,type)
    if(['wand','staff','scroll'].includes(type))return relic(g,type)
    if(type==='fish')return fish(g)
@@ -986,7 +1024,7 @@ const Models=(()=>{
    if(w==='rifle'||w==='sniper'||w==='shotgun'||w==='crossbow'||w==='elephant')return carry.long
    if(Sim.stats[w].blade||w==='fists')return carry.blade
    if(w==='bomb'||w==='flask'||w==='knife')return carry.thrown
-   if(w==='tome'||w==='wand'||w==='staff'||w==='scroll')return carry.magic
+   if(w==='bloom'||w==='tome'||w==='wand'||w==='staff'||w==='scroll')return carry.magic
    return carry.heavy
  }
  function carryPose(w,phase,switching,motion,swing){
@@ -1050,6 +1088,18 @@ const Models=(()=>{
      cast(g,motion.clock||0,dx,dy,tilt,age,heavy)
    }else if(w==='knife'||w==='bomb'||w==='flask'){
      throwing(g,p,motion.clock||0,dx,dy,tilt,age,heavy)
+   }else if(w==='bloom'){
+     const now=motion.clock||0,age=p.bloom?.age||0,{windup,stream}=Sim.stats.bloom
+     const snap=ease((age-windup+.16)/.16),load=ease(age/(windup-.16))*(1-snap)
+     const fire=snap*(1-ease((age-windup-stream)/.48))
+     const grip=[dx+.29-.094*fire,dy-.24+.065*load+.045*fire,.56+carry.z-.13*load+.21*fire]
+     g.group(grip,-.14+carry.yaw-.1*load,-.21+carry.pitch-.64*load+.15*fire,
+       tilt-.17-.52*load+.023*fire*Math.sin(now*53),1,()=>{
+       bloomPose(g,p,now)
+       g.emitter=g.transform([0,0,.76])
+     })
+     wrist(g,grip,[.43,-.5,.175],tilt-.3)
+     hand(g,[dx-.25+.13*load,dy-.31+.19*load+.12*fire,.52+.12*fire],-1,.4,load,.52,tilt+.32)
    }else if(['wand','staff','scroll'].includes(w)){
      const clock=motion.clock||0,scroll=w==='scroll',wand=w==='wand'
      const cast=ease(age/.067)*(1-ease((age-.067)/(scroll?.63:wand?.26:.39)))
@@ -1360,7 +1410,10 @@ const Models=(()=>{
          const {hold,yaw,rx,rz,age}=ranged
          const k=Math.max(0,1-age*7)
          g.group(hold,yaw,rx,rz,1,()=>{
-            if(p.weapon==='tome')g.group([0,0,.051],0,-.51,0,1,()=>{weapon(g,'tome');g.group([0,.213,0],0,0,0,.69,()=>wisp(g,t,tones.tome))})
+            if(p.weapon==='bloom'){
+              bloomPose(g,p,t)
+              if(p.bloom)(g.bloomTips??={})[p.id]=g.transform([0,0,.76])
+            }else if(p.weapon==='tome')g.group([0,0,.051],0,-.51,0,1,()=>{weapon(g,'tome');g.group([0,.213,0],0,0,0,.69,()=>wisp(g,t,tones.tome))})
             else if(handling(p.weapon)===carry.thrown){
               if(age>Sim.stats[p.weapon].cd*.54&&p.ammo!==0)g.group([.025,0,0],0,p.weapon==='knife'?-.733:0,0,1,()=>weapon(g,p.weapon))
             }
@@ -1369,7 +1422,7 @@ const Models=(()=>{
               g.group([0,0,0],0,0,p.spin?t*22:0,1,()=>g.instance('spindle',spindle))
             }
             else weapon(g,p.weapon,p.mod)
-            if(k>.64&&p.weapon!=='fists')flashCone(g,p.weapon,k,p.mod)
+            if(k>.64&&p.weapon!=='fists'&&p.weapon!=='bloom')flashCone(g,p.weapon,k,p.mod)
          })
        }
      })
@@ -1382,11 +1435,15 @@ const Models=(()=>{
        m.cyl(0,.028,0,.53,.48,.05,12,color,4)
        m.cyl(0,.057,0,.433,.433,.023,12,iron,2)
      }))
-     g.group([q.x,q.y+.72+.08*Math.sin(t*2.5+q.z),q.z],a,['sword','axe','knife','tome','staff','wand','fish','flail','hammer'].includes(q.type)?-.64:-.17,.16,['pistol','bomb','knife','tome','flask'].includes(q.type)?1.65:1.1,()=>{
+     g.group([q.x,q.y+.72+.08*Math.sin(t*2.5+q.z),q.z],a,['sword','axe','knife','tome','staff','wand','bloom','fish','flail','hammer'].includes(q.type)?-.64:-.17,.16,['pistol','bomb','knife','tome','flask'].includes(q.type)?1.65:1.1,()=>{
        g.group([0,0,q.type==='tome'||q.type==='bomb'?0:-.2],0,0,0,1,()=>weapon(g,q.type,q.mod))
        if(q.type==='bomb')fuse(g,t)
        if(q.type==='tome')g.group([0,.17,0],0,0,0,.65,()=>wisp(g,t,color))
      })
+     if(q.type==='bloom')for(let j=0;j<12;j++){
+       const u=(t*.6+j/12)%1,b=j*2.4+a,r=.61-.32*u
+       g.box(q.x+r*Math.sin(b),q.y+.14+1.7*u,q.z+r*Math.cos(b),.032,.115,.032,j%3?color:gold,4,b,.54)
+     }
      for(let i=0;i<3;i++){
        let r=a+2.094*i
        g.box(q.x+.39*Math.sin(r),q.y+.17+(i+1)*.066,q.z+.39*Math.cos(r),.13,.035,.06,color,4,r)

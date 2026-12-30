@@ -490,7 +490,7 @@ function home(){
 }
 let dislodged=false,range=false,mode=0,respawn=0,rangeKills=0,chosen='pistol',confirmation=null,flashes=[]
 let targetSpawn,targetBorn=0
-const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand']
+const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand','bloom']
 $('rangeGun').innerHTML=loadout.map(key=>'<option value="'+key+'">'+Wild.name(key)+'</option>').join('')
 $('rangeGun').onchange=()=>{if(range)equipRange($('rangeGun').value)}
 $('rangeKit').onchange=()=>{
@@ -558,6 +558,7 @@ function equipRange(type){
  const p=state.players[0]
  const previous=p.weapon!==type?{weapon:p.weapon,mod:p.mod,ammo:p.ammo}:null
  chosen=type
+ delete p.bloom
  Object.assign(p,{weapon:type,burst:0,mod:'',backupMod:'',ammo:Sim.stats[type].ammo,backup:'fists',backupAmmo:-1,swing:null,cd:.13,buffer:0,combo:0,aim:0,guard:false,counter:0})
  motion=reaction();motion.previous=previous;motion.swapping=!!previous;kick=0;switching=1;impact=0;contact=null;SFX.play('draw',type,.6)
 }
@@ -605,7 +606,7 @@ function practice(input){
     if(!q.ammo)q.ammo=6
  }
  state.time=90
- if(p.ammo===0)p.ammo=Sim.stats[p.weapon].ammo
+ if(!p.bloom&&p.ammo===0)p.ammo=Sim.stats[p.weapon].ammo
  const ev=Sim.step(state,[input,u])
  if(p.tether||ev.some(e=>e.type==='magic'&&e.mod==='warp'||e.type==='deploy'&&['orbit','spring','tar'].includes(e.weapon)||e.target===1&&(e.type==='pressure'||e.type==='field'||e.type==='hit'&&(e.mod||['shotgun','tow','mortar','fish','hammer','blower','scroll','elephant'].includes(e.weapon)))))dislodged=true
  events(ev)
@@ -1108,7 +1109,8 @@ function events(list){
    if(type==='start'){resetCamera();clearInput();if(state.phase!=='countdown')toast(Arena.maps[state.map].name,1.35);continue}
    if(type==='shoot'){
      const melee=blade||weapon==='fists'
-     if(!melee&&weapon!=='knife'&&weapon!=='bomb')flash=[x,y,z,weapon==='tome'?-3:weapon==='smg'?.66:weapon==='sniper'?3.3:weapon==='shotgun'?2.2:weapon==='gravity'?-2:weapon==='rocket'?3:1.3]
+     if(weapon==='bloom')flash=[x,y,z,-2]
+     else if(!melee&&weapon!=='knife'&&weapon!=='bomb')flash=[x,y,z,weapon==='tome'?-3:weapon==='smg'?.66:weapon==='sniper'?3.3:weapon==='shotgun'?2.2:weapon==='gravity'?-2:weapon==='rocket'?3:1.3]
      const a=react[id]??={};a.shot=clock
      if(local){
        motion.age=0;motion.heavy=!!e.alt;motion.roll=(Math.random()-.5)*1.35
@@ -1122,6 +1124,7 @@ function events(list){
            dip=max(dip,min(.085,e.recoil*.005))
            shakeRoll+=.012*power*(motion.roll>0?1:-1)
          }
+         if(weapon==='bloom')shock=4
          if(weapon==='shotgun')shock=6
          if(weapon==='rocket')shock=5.4
          if(weapon==='mortar'){shock=7;shakeRoll+=.04;dip=.083}
@@ -1131,7 +1134,7 @@ function events(list){
          if(weapon==='tome'){chill=.42;shock=e.alt?-6:-2}
          if(weapon==='gravity')shock=e.alt?-3:4
          kick=e.recoil?1+min(.16,e.recoil*.012):1
-         if(p.ammo===0)SFX.play('empty',weapon,.45)
+         if(p.ammo===0&&weapon!=='bloom')SFX.play('empty',weapon,.45)
        }
      }
    }
@@ -1345,7 +1348,7 @@ function effects(g,cam,dt){
  }
  for(const pad of state.restock||[]){
    if(hypot(cam.x-pad.x,cam.z-pad.z)>17)continue
-   const n=12*(1-pad.left/(Sim.stats[pad.type].damage>=70?22:16))
+   const n=12*(1-pad.left/Sim.restockTime(pad.type))
    for(let i=0;i<12;i++){
      const a=i*PI/6
      g.box(pad.x+.56*sin(a),pad.y+.034,pad.z+.56*cos(a),.226,.02,.047,i>=n?'#343e51':pad.left?'#ffb34b':'#8b8097',i>=n?0:4,a)
@@ -1617,12 +1620,17 @@ function inventory(p,W,H){
    }
    ctx.globalAlpha=1
    // Swap key sits beside the stowed weapon whenever there is one to swap to.
-   if(carry)hint('[Q]',-60,-104,13,cream,'right')
+   if(carry&&!p.bloom)hint('[Q]',-60,-104,13,cream,'right')
  }
  if(glyphs[type])icon(type,-277,-67,1.12,c)
  const armed=type!=='fists'
  txt(name,-16,armed?-27:-44,clamp(Math.floor(330/name.length),12,20),cream,'right','impact')
- if(armed)txt(p.ammo<0?'∞':p.ammo,-16,-60,32,c,'right','impact')
+ if(p.bloom){
+   const {windup,stream}=Sim.stats.bloom,t=p.bloom.age
+   const fraction=t<windup?t/windup:max(0,1-(t-windup)/stream)
+   rect(-174,-65,150,8,'#213f34')
+   rect(-174,-65,150*fraction,8,c)
+ }else if(armed)txt(p.ammo<0?'∞':p.ammo,-16,-60,32,c,'right','impact')
  if(hintsOn()){
    const classic={pistol:'[RMB] aim',rocket:'[RMB] aim',shotgun:'[RMB] aim',sword:'[RMB] guard',gravity:'[RMB] pull / return',fists:'[LMB] punch   [RMB] shove'}
    hint((classic[type]||Sim.hints[type]).toUpperCase(),-4,10,12,cream,'right')
@@ -2004,7 +2012,7 @@ function display(p,vp,viewAngle){
  combatCues(p,X,Y)
  const near=state.pickups.filter(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1.55&&Sim.visible({x:p.x,y:p.y+p.eye,z:p.z},{...q,y:q.y+.55})).sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
  if(p.hp&&state.phase==='live'){
-    if(!p.counter&&near&&p.weapon!=='fists'&&!lastHit?.kill)pickupPrompt(p,near,X,Y+80)
+    if(!p.bloom&&!p.counter&&near&&p.weapon!=='fists'&&!lastHit?.kill)pickupPrompt(p,near,X,Y+80)
     else if(!p.counter&&noticeTime>0&&!lastHit?.kill&&!p.bind)hint(notice.toUpperCase(),X,Y+72,16,gold)
     if(hintsOn()&&!range&&p.weapon==='fists'&&warmup<=0&&clock-visibleSince<7)hint('[WASD] RUN OVER A WEAPON',X,H-74,16,cream)
     if(hintsOn()&&p.swing?.weapon==='axe'){
