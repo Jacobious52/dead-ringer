@@ -362,7 +362,7 @@ let playing=false,paused=false,locked=false,freeAim=false,muted=false
 let practiceCamera=null
 let keys={},press={},yaw=0,pitch=0,look=0,acc=0,last=performance.now(),clock=0
 let damage=0,shake=0,dip=0,ring=-1,kick=0,switching=0,impact=0,stepPhase=0,shieldRaised=null
-let flash=[0,0,0,0],particles=[],beams=[],glint=[],feed=[],notice='',noticeTime=0
+let flash=[0,0,0,0],particles=[],beams=[],glint=[],feed=[],roundKills=[],notice='',noticeTime=0
 let portals=[],recallCue=null,guardCue=null
 let healedAt=-10,healing=0,controlled=null
 let endTime=0,visibleSince=0,uiMessage='',warmup=0,spectating=-1,showStats=false,fps=60
@@ -502,7 +502,7 @@ function resetCamera(){
  practiceCamera=null
  prevPose=null;yaw=p.yaw;pitch=p.pitch;look=0;stepPhase=0;visibleSince=clock;spectating=-1
  kick=shake=damage=switching=dip=impact=noticeTime=0
- flash=[0,0,0,0];particles=[];beams=[];glint=[];feed=[];ring=-1
+ flash=[0,0,0,0];particles=[];beams=[];glint=[];feed=[];roundKills=[];ring=-1
 }
 function start(training=false,resume=null){
  range=training===true;mode=0;rangeKills=0;chosen='pistol';respawn=0
@@ -1173,7 +1173,8 @@ function events(list){
        const attacker=state.players[id]
        fall[target].attacker={...attacker,swing:attacker.swing&&{...attacker.swing}}
      }
-     feed.unshift({...feedEntry(id,target,weapon,e.mod,head),time:clock+feedLife})
+     const entry=feedEntry(id,target,weapon,e.mod,head)
+     feed.unshift({...entry,time:clock+feedLife});roundKills.push(entry)
      if(local&&target!==me){
        const h=hits.get(target)
        if(h)h.kill=true
@@ -1511,7 +1512,8 @@ const icon=(weapon,x,y,size,tint)=>{
    ctx.fillStyle=tint;ctx.shadowColor='#030610';ctx.shadowBlur=5;ctx.shadowOffsetY=2
    ctx.fill(glyphs[weapon],'evenodd');ctx.restore()
  }
-// Kill feed, newest on top in the top-right corner. Each row reads killer,
+// Kill feed, newest on top in the top-right corner. The results card lists
+// every kill of the round, oldest first, in roundKills. Each row reads killer,
 // weapon silhouette, a skull for a headshot, then victim. A self-inflicted
 // death drops the killer. Your kills are green and your deaths red. In 2 vs 2
 // a teammate's kills and deaths use duller shades. The rest are grey.
@@ -2034,7 +2036,9 @@ function display(p,vp,viewAngle){
    if(!vp.grunt)txt((p.waiting?'JOINING NEXT ROUND    /    ':'SPECTATING    ')+humanName(vp.id),X,H-83,17,gold)
    if(!net&&!state.solo&&!vp.grunt&&hintsOn())hint('HOLD [SPACE] FAST FORWARD',X,H-57,13)
  }
- killFeed(W)
+ // The results card shows the whole round's feed in place of the corner.
+ const recap=!range&&!state.solo&&(state.phase==='end'||state.phase==='over')&&!finishing&&!watching
+ if(!recap)killFeed(W)
  if(!p.hp&&!vp.grunt&&state.phase==='live'&&state.gruntsEnabled&&!p.waiting&&state.grunts.some(g=>g.hp&&g.owner==null)){
    const y=watching?H-45:H-137
    rect(X-157,y-25,314,50,'#06191cf2');rect(X-157,y+23,314,3,'#71fbc6')
@@ -2044,7 +2048,7 @@ function display(p,vp,viewAngle){
    }
  }
  if(state.solo&&state.phase==='end'){txt('RESPAWNING…',X,Y+55,18,gold)}
- else if(!range&&(state.phase==='end'||state.phase==='over')&&!finishing&&!watching)results(W,H,X,Y,seconds)
+ else if(recap)results(W,H,X,Y,seconds)
  if(!range&&!state.solo)roundStart(X,Y,W,H)
  if(state.waitingForPlayers&&state.phase==='live'){
    rect(X-220,Y-27,440,54,dark);txt('WAITING FOR AN OPPONENT',X,Y,21,gold)
@@ -2059,13 +2063,20 @@ function sides(){
  return roster().map(a=>({id:a.id,name:state.names?.[a.id]||humanName(a.id),score:a.score,kills:a.kills||0,mine:a.id===me}))
 }
 // Round and match results: a colour band that says won, lost or draw at a
-// glance, who took it, and every side's progress to five. Nothing else.
+// glance, who took it, every side's progress to five and the round's kills.
+// A card too tall for the window shrinks to fit, as the scoreboard does.
 function results(W,H,X,Y,seconds){
  const over=state.phase==='over',win=won(state.winner),draw=state.winner<0
  const age=clamp(clock-endTime,0,9),pop=smooth(clamp(age/.24,0,1))
  const tone=draw?{band:'#26303ee8',edge:'#9fb0c4',text:cream}:win?{band:'#6b4a08ec',edge:gold,text:'#fff4d6'}:{band:'#5a1414ec',edge:'#ff5a4a',text:'#ffe7e2'}
  rect(0,0,W,H,'#040917b0')
- const tall=over?150:124,top=Y-60-tall/2,span=W*pop
+ const rows=sides().sort((a,b)=>b.score-a.score||b.kills-a.kills||a.id-b.id)
+ const tall=over?150:124,top=Y-60-tall/2,listed=top+tall+74+rows.length*30+18
+ const bottom=listed+(roundKills.length?30+roundKills.length*28+10:0)+12
+ const fit=min(1,(H-20)/(bottom-top))
+ ctx.save()
+ if(fit<1){ctx.translate(X,10);ctx.scale(fit,fit);ctx.translate(-X,-top)}
+ const span=W*pop/fit
  rect(X-span/2,top,span,tall,tone.band)
  rect(X-span/2,top,span,4,tone.edge);rect(X-span/2,top+tall-4,span,4,tone.edge)
  const headline=draw?'DRAW':win?(over?'VICTORY':'ROUND WON'):(over?'DEFEAT':'ROUND LOST')
@@ -2079,7 +2090,6 @@ function results(W,H,X,Y,seconds){
  const claim=draw?'NO POINT AWARDED':who+(plural?' WIN':' WINS')+(over?' THE MATCH':' THE ROUND')
  txt(claim,X,top+tall+30,24,draw?cream:win?gold:'#ff8a7a','center','impact')
  // Progress to five. The point just earned flashes in.
- const rows=sides().sort((a,b)=>b.score-a.score||b.kills-a.kills||a.id-b.id)
  const winnerSide=draw?-1:state.teams?state.winner%2:state.winner
  rows.forEach((r,i)=>{
    const y=top+tall+74+i*30,fresh=r.id===winnerSide,c=teams[r.id]
@@ -2091,8 +2101,15 @@ function results(W,H,X,Y,seconds){
    }
    txt(r.score+' / 5',X+202,y,13,r.score>=5?gold:'#8a99aa','right')
  })
- const foot=top+tall+74+rows.length*30+18
+ // Every kill of the round, oldest first.
+ let foot=listed
+ if(roundKills.length){
+   txt('ROUND KILLS',X,foot+4,12,'#8a99aa')
+   roundKills.forEach((f,i)=>feedRow(f,X,foot+18+i*28,'center'))
+   foot+=30+roundKills.length*28+10
+ }
  txt(over?(net?'NEXT MATCH SOON':'ENTER   /   REMATCH      •      ESC   /   MENU'):(state.builds?'DRAFT IN  ':'NEXT ROUND IN  ')+seconds,X,foot,14,'#c3cfdc')
+ ctx.restore()
 }
 // 3, 2, 1 while the round is frozen, then GO as play opens.
 let countAt=-9,countShown=0,goAt=-9,phaseSeen=''
