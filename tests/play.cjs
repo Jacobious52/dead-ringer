@@ -607,7 +607,7 @@ test('stamina is visible while winded and clears on a full refill, even with hin
  Object.assign(api.s.players[0],{winded:true,stamina:0,sprintDelay:.55})
  run(3);assert.ok(labels.includes('WINDED'));assert.match(api.label,/Winded/)
  labels.length=0;run(95);assert.match(api.label,/Stamina/)
- run(93);labels.length=0;run(2)
+ run(115);labels.length=0;run(2)
  assert.doesNotMatch(api.label,/Stamina/)
 })
 test('both carried weapons are visible and switch places with Q',()=>{

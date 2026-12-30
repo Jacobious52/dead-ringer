@@ -54,6 +54,30 @@ test('a late slide jump restores speed along either wall and carries into a stro
     assert.ok(!p.chainWall&&!p.slideCarry&&p.skid>0)
   }
 })
+test('wall runs drain stamina, looking up climbs at the top rate and an empty bar drops the run',()=>{
+  const trial=(pitch,stamina=1)=>{
+    const s=Sim.create(1),p=s.players[0],local={}
+    s.pickups=[]
+    Object.assign(p,{x:17.45,y:3,z:-7,yaw:0,vz:9,vy:4,ground:false,airTime:.3,stamina})
+    Object.assign(local,snapshot(p))
+    let ticks=0,peak=0
+    const tiers=new Set()
+    for(let i=0;i<120&&!(p.ground&&i>5);i++){
+      const input={forward:1,pitch}
+      Sim.step(s,[input]);Sim.predict(local,input)
+      for(const k of ['y','vy','wall','stamina','climb'])assert.equal(local[k],p[k],k+' tick '+i)
+      if(p.wall){ticks++;tiers.add(p.drain)}
+      peak=Math.max(peak,p.y)
+    }
+    return {p,ticks,peak,tiers:[...tiers]}
+  }
+  const level=trial(0),climb=trial(.6),low=trial(.6,.3)
+  assert.deepEqual(level.tiers,[2]);assert.deepEqual(climb.tiers,[3])
+  assert.ok(level.ticks>48&&level.p.stamina<1&&level.p.stamina>.6)
+  // Looking up climbs well above a level run and lasts longer than the old 0.96 s cap.
+  assert.ok(climb.ticks>.96*60&&climb.peak>level.peak+3)
+  assert.ok(low.ticks<climb.ticks/2&&low.p.winded)
+})
 function encounter(){
   const s=Sim.create(2),[p,q]=s.players
   s.pickups=[]

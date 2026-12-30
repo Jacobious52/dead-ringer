@@ -1276,20 +1276,12 @@ function motionHud(p,W,H,X,Y){
  if(wall){
    ctx.globalAlpha=1
    const x=X+wall*83
-   for(let i=0;i<7;i++){
-     const live=1-p.wallTime/(p.chainWall?1.2:.96)>i/7
-     rect(x-2,Y+29-i*10,5,7,live?color:'#101827bb')
-   }
    if(hintsOn())txt('WALL RUN',x+wall*15,Y-7,14,color,wall>0?'left':'right')
    if(hintsOn())txt('SPACE  /  KICK',x+wall*15,Y+12,11,cream,wall>0?'left':'right')
  }else if(moving&&hintsOn()){
    ctx.globalAlpha=clamp((.39-elapsed)*10,0,1)
    const call=p.evade==='slide'?'SLIDE':p.evade==='back'?'BACKSTEP':side<0?'‹‹  DASH':'DASH  ››'
    txt(call,X+side*93,Y+47,14,color)
- }
- if(p.skid>0){
-   ctx.globalAlpha=.86
-   rect(32,panelTop(H)-5,208,4,'#0e131bcc');rect(32,panelTop(H)-5,208*elapsed/.72,4,gold)
  }
  ctx.restore()
 }
@@ -1380,12 +1372,15 @@ function pickupPrompt(p,q,X,y){
  keycap('E',x+key,y+22,10)
  txt(action,x+key+6,y+22,10,cream,'left')
 }
-// Permanent stamina strip. Chevrons in their own slot past the bar's end show
-// whether it is draining or refilling; the pause after sprinting shows none.
+// Permanent stamina strip. Chevrons past the bar's end show what it is doing:
+// one to three solid left chevrons for the drain rate (sprint, wall run, wall
+// climb or an evasion's chunk), a sweeping trio while refilling, and none
+// during the pause after spending.
 function staminaBar(p,x,y,width){
  const amount=clamp(p.stamina??1,0,1),bar=width-24
- const dir=amount<1?p.sprinting?-1:p.sprintDelay>0?0:1:0
- const color=p.winded?'#ff8862':dir<0?'#59f1ff':'#99f4c8'
+ const tier=Math.max(p.drain||0,p.strain>0?3:0)
+ const dir=tier?-1:amount<1&&!(p.sprintDelay>0)?1:0
+ const color=p.winded?'#ff8862':tier>2?'#3fd8ff':dir<0?'#59f1ff':'#99f4c8'
  rect(x,y,bar,6,'#43495299')
  ctx.save()
  if(p.winded)ctx.globalAlpha=.65+.35*sin(clock*10)
@@ -1396,12 +1391,13 @@ function staminaBar(p,x,y,width){
    txt('WINDED',x+width,y-50,11,color,'right')
  }
  if(!dir)return
- // Three chevrons light in sequence along the direction of travel.
  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.lineJoin=ctx.lineCap='round'
  const mid=y+3,step=Math.floor(clock*7)%3
  for(let i=0;i<3;i++){
-   const at=x+bar+7+i*7,lit=(dir>0?i:2-i)===step
-   ctx.globalAlpha=lit?1:.35
+   const at=x+bar+7+i*7
+   // Draining lights one chevron per tier from the bar outward; refilling sweeps.
+   ctx.globalAlpha=dir<0?(i<tier?1:0):i===step?1:.35
+   if(!ctx.globalAlpha)continue
    ctx.beginPath();ctx.moveTo(at-dir*3,mid-5);ctx.lineTo(at+dir*3,mid);ctx.lineTo(at-dir*3,mid+5);ctx.stroke()
  }
  ctx.restore()

@@ -46,7 +46,7 @@ test('a sustained sprint runs out, recovers without stutter and auto-resumes on 
      assert.ok(p.stamina>=0&&p.stamina<=1)
    }
  }
- run(149);assert.ok(p.sprinting&&p.stamina>0)
+ run(359);assert.ok(p.sprinting&&p.stamina>0)
  run(1);assert.equal(p.stamina,0);assert.ok(p.winded)
  run(30);assert.equal(p.vz,8.5);assert.equal(p.stamina,0)
  run(50);assert.ok(p.stamina>.25&&p.winded&&!p.sprinting)
@@ -54,7 +54,7 @@ test('a sustained sprint runs out, recovers without stutter and auto-resumes on 
  run(200,false);assert.equal(p.stamina,1)
  run(12);Sim.reset(s);assert.equal(s.players[0].stamina,1)
 })
-test('guarding costs no stamina and exhaustion never disables evasions',()=>{
+test('guarding costs no stamina and each evasion takes a chunk it must afford',()=>{
  for(const weapon of ['sword','hammer','fish','flail']){
    const {s,p}=runner()
    p.weapon=weapon
@@ -63,9 +63,13 @@ test('guarding costs no stamina and exhaustion never disables evasions',()=>{
  }
  for(const direction of [{forward:1},{strafe:-1},{forward:-1}]){
    const {s,p}=runner()
-   Object.assign(p,{stamina:0,winded:true,sprintDelay:.3})
+   Object.assign(p,{stamina:.1,winded:true,sprintDelay:.3})
    Sim.step(s,[{...direction,sprint:true,slide:true}])
-   assert.ok(p.dash||p.slide);assert.ok(!p.sprinting)
+   assert.ok(!p.dash&&!p.slideTime&&!p.skid);assert.ok(!p.sprinting)
+   const cost=direction.forward>0?Sim.sprint.cost.slide:Sim.sprint.cost.dash
+   Object.assign(p,{stamina:.5,winded:false,slideHeld:false,slideQueue:0})
+   Sim.step(s,[{...direction,slide:true}])
+   assert.ok(p.dash||p.slideTime);assert.ok(Math.abs(p.stamina-(.5-cost))<1e-9);assert.ok(p.strain>0)
  }
 })
 test('an early slide is buffered through landing and a slide jump keeps momentum',()=>{
@@ -165,4 +169,12 @@ test('wall entries have a side and regularly spaced wall footfalls, with an audi
  assert.equal(events.filter(e=>e.type==='wall'&&e.side===-1).length,1)
  assert.ok(events.filter(e=>e.type==='wallStep'&&e.side===-1).length>=2)
  assert.ok(Sim.step(s,[{forward:1,jump:true}]).some(e=>e.type==='jump'&&e.kick&&e.side===-1))
+})
+test('Overdrive keeps stamina full through sprints and evasions',()=>{
+ const {s,p}=runner()
+ p.mutation='haste'
+ for(let i=0;i<400;i++){p.z=-11;Sim.step(s,[{forward:1,sprint:true}])}
+ assert.equal(p.stamina,1);assert.ok(p.sprinting&&!p.winded)
+ Sim.step(s,[{strafe:1,slide:true}])
+ assert.ok(p.dash);assert.equal(p.stamina,1)
 })

@@ -21,7 +21,7 @@ Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game
 The host sets **Twist** before joining a new room. The invite carries the selection. Local bot matches have the same options.
 
 - **Standard** keeps the usual first-to-five rules without perks or mutations.
-- **Round mutations** applies one shared rule each round. Moonwalk halves gravity, Big Heads enlarges head hitboxes, Last Laugh makes fallen fighters explode, Pinball bounces hitscan shots once, Rubber Bones doubles knockback and Overdrive gives unlimited faster sprinting. Each rule appears once per shuffle. Melee-only and magic-only games skip Pinball.
+- **Round mutations** applies one shared rule each round. Moonwalk halves gravity, Big Heads enlarges head hitboxes, Last Laugh makes fallen fighters explode, Pinball bounces hitscan shots once, Rubber Bones doubles knockback and Overdrive gives unlimited stamina and faster sprinting. Each rule appears once per shuffle. Melee-only and magic-only games skip Pinball.
 - **Roguelike draft** offers up to three perks between rounds. Press **1**, **2** or **3**, or click a card when the pointer is free. The first card locks in automatically after eight seconds. The next round starts early once everyone picks. Each perk lasts until the match ends. A rematch resets all builds.
 - **Draft + mutations** combines both. In a players-only duel, losing an opponent pauses the draft timer and preserves locked picks until play can resume.
 
@@ -122,11 +122,11 @@ Aim with your feet planted to brace a heavy shot. Firing in midair pushes you ba
 | Action | Input |
 | --- | --- |
 | Move and look | WASD and mouse |
-| Jump, wall kick | Space. Jump alongside a wall while moving forward to wall-run, then jump again to kick off. |
+| Jump, wall kick | Space. Jump alongside a wall while moving forward to wall-run, then jump again to kick off. Look up while wall running to climb, level to hold your line, or down to drop. A wall run lasts up to 2.8 seconds (3.3 after a slide) or until stamina runs out. |
 | Mantle, rebound | Hold forward and Space at a reachable ledge to pull up. Tap Space again near a rival in midair to kick off them. Steer with the movement keys. |
-| Sprint | Hold Shift while moving forward for 50% extra ground speed (12.75 m/s) for up to 2.5 seconds. Stamina begins refilling after 0.55 seconds of rest and takes 2.5 seconds to refill from empty. If you run out, keep holding Shift to resume at the white mark (35%). Slides, dashes and wall runs use no stamina. |
+| Sprint, stamina | Hold Shift while moving forward for 50% extra ground speed (12.75 m/s) for up to 6 seconds. Sprinting, wall running and evading share the stamina bar. Chevrons beside the bar show the drain rate: one for sprinting, two for wall running, three for climbing a wall or the chunk an evade takes. A slide costs 20% and a dash or backstep 24%, and you cannot evade without enough stamina. Stamina begins refilling after 0.55 seconds of rest and takes 3 seconds to refill from empty. If you run out, keep holding Shift to resume at the white mark (30%). |
 | Slide | W + C, double-tap W or double-tap ↑. Steer with movement keys and jump to carry speed. |
-| Side dash / backstep | A, D or S + C, or double-tap A, D, S or the matching arrow. Release and tap again after the bar above health refills. |
+| Side dash / backstep | A, D or S + C, or double-tap A, D, S or the matching arrow. Moves share a short hidden cooldown. |
 | Attack | Left mouse or F |
 | Aim down sights | Hold right mouse or X with the Magnum, Double Barrel, Hellfire, SMG, rifle or Longshot |
 | Guard, pull or shove | Hold right mouse or X to guard with the Bellblade, Rail Hammer, Iron Comet or Holy Mackerel. Gravity Well pulls, gauntlets shove and the War Axe leaps. |
@@ -149,7 +149,7 @@ If the browser denies mouse capture, click inside the arena again or hold the ar
 
 ## Movement and knockback
 
-Double-tap the same direction within 235 ms to evade. To disable this shortcut, open **P → Quick options → Double-tap to slide / dash**. C works either way. Forward diagonals start a turning slide. Backward diagonals give a backstep. Dashes leave you standing and able to shoot. All four moves share a 720 ms cooldown. Tap slide up to 155 ms before landing to slide on contact. Steer while sliding, jump out of the slide, then run along a wall with forward held. The cyan meter shows which side the wall is on and how much run time remains. You can kick off for 115 ms after leaving a wall run. A slide preserves a stronger existing shotgun or rocket launch. The backtick speed readout helps compare routes.
+Double-tap the same direction within 235 ms to evade. To disable this shortcut, open **P → Quick options → Double-tap to slide / dash**. C works either way. Forward diagonals start a turning slide. Backward diagonals give a backstep. Dashes leave you standing and able to shoot. All four moves share a 720 ms cooldown. Tap slide up to 155 ms before landing to slide on contact. Steer while sliding, jump out of the slide, then run along a wall with forward held. You can kick off for 115 ms after leaving a wall run. A slide preserves a stronger existing shotgun or rocket launch. The backtick speed readout helps compare routes.
 
 Lethal hits launch the victim based on their velocity and the weapon. A brief third-person view follows your fall before the scoreboard or spectating. Everyone receives the same starting impulse. Each browser simulates the limbs locally, so their motion cannot change hits, scores or movement.
 

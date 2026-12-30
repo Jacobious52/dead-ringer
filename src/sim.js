@@ -2,7 +2,11 @@
 // The only external dependency is Arena. State and commands are plain JSON values.
 const Sim = (() => {
   const R=.36, H=1.8, STEP=.47, SPEED=8.5, EPS=.00001, TICK=1/60;
-  const sprint={base:SPEED,boost:1.5,duration:2.5,delay:.55,refill:2.5,resume:.35};
+  // One stamina reserve feeds every move. `drain` is seconds to empty a full bar
+  // per tier, matching the HUD chevrons: 1 sprint, 2 wall run, 3 wall climb.
+  // Evasions take a fixed chunk up front. `wall` caps one wall run (chained).
+  const sprint={base:SPEED,boost:1.5,duration:6,delay:.55,refill:3,resume:.3,
+    drain:[0,6,3.4,1.6],cost:{slide:.2,dash:.24},wall:[2.8,3.3]};
   const stats = {
     flail:   { blade:true, ammo:-1, cd:.55, range:4.7, damage:51 },
     fish:    { blade:true, ammo:-1, cd:.31, range:2.95, damage:38 },
@@ -203,7 +207,7 @@ const Sim = (() => {
     volatile:['Last laugh','Fallen fighters explode'],
     pinball:['Pinball','Hitscan rounds bounce once'],
     rubber:['Rubber bones','Double knockback on impact'],
-    haste:['Overdrive','Unlimited sprint at extra speed']
+    haste:['Overdrive','Unlimited stamina and faster sprint']
   };
   // Separate rules RNG so a draft never consumes a spread or loot roll.
   function deal(s,bag){
@@ -270,7 +274,7 @@ const Sim = (() => {
       const b=Arena.spawns[index];
       s.players[i]={id:i,team:s.teams?i%2:null,...point(b),yaw:b.yaw,pitch:0,hp:100,score:s.players[i].score,kills:s.players[i].kills||0,deaths:s.players[i].deaths||0,
         vx:0,vy:0,vz:0,weapon:'fists',backup:'fists',ammo:-1,backupAmmo:-1,
-        wall:0,ground:true,slide:false,sprinting:false,stamina:1,sprintDelay:0,winded:false,
+        wall:0,ground:true,slide:false,sprinting:false,stamina:1,sprintDelay:0,winded:false,drain:0,strain:0,climb:false,
         eye:1.55,guard:false,cd:0,stun:0,
         jumpHeld:false,slideHeld:false,swapHeld:false,useConsumed:false,airTime:0,wallTime:0,wallDelay:0,wallGrace:0,wallX:0,wallZ:0,
         slideQueue:0,slideF:0,slideR:0,slideTime:0,dash:0,evade:"",wallBeat:0,death:null,
@@ -626,10 +630,13 @@ const Sim = (() => {
   }
   // Called after collision so running into a wall doesn't burn the reserve.
   // Use a separate restart threshold to avoid toggling every tick at zero.
+  // Overdrive keeps the bar full. Endurance only waives the sprint drain.
   function endurance(p,dt){
-    if(p.spring||p.mutation==='haste')return;
-    if(p.sprinting){
-      p.stamina=max(0,p.stamina-dt/sprint.duration);
+    if(p.mutation==='haste'){p.stamina=1;p.drain=p.sprintDelay=0;p.winded=false;return;}
+    const free=p.spring;
+    p.drain=p.wall?(p.climb?3:2):p.sprinting&&!free?1:0;
+    if(p.drain){
+      p.stamina=max(0,p.stamina-dt/sprint.drain[p.drain]);
       p.sprintDelay=sprint.delay;
       if(p.stamina<EPS){p.stamina=0;p.winded=true;p.sprinting=false;}
     }else if(p.stamina<1){
@@ -639,6 +646,15 @@ const Sim = (() => {
       if(p.stamina>1-EPS)p.stamina=1;
       if(p.stamina>=sprint.resume-EPS)p.winded=false;
     }
+  }
+  // Grunts carry no reserve and Overdrive is unlimited, so their evasions stay free.
+  const unlimited=p=>p.stamina===undefined||p.mutation==='haste';
+  const afford=(p,cost)=>unlimited(p)||p.stamina>=cost-EPS;
+  function spend(p,cost){
+    if(unlimited(p))return;
+    p.stamina=max(0,p.stamina-cost);
+    p.sprintDelay=sprint.delay;p.strain=.4;
+    if(p.stamina<EPS){p.stamina=0;p.winded=true;}
   }
   // Catch a reachable lip near the jump crest. Give the player a lift,
   // never a position change: ceilings, corners and overhangs still collide.
@@ -702,7 +718,7 @@ const Sim = (() => {
     const aim=!p.shieldUp&&!!input.aim&&stats[p.weapon].ads&&p.stun<=0;
     p.aim=clamp(p.aim+(aim?dt/.15:-dt/.11),0,1);
     for(const k of ['impulse','wallDelay','stun','jumpQueue','slideQueue','wallGrace','skid','dash','slideTime']) p[k]=max(0,p[k]-dt);
-    for(const k of ['mantle','kickTime','slideCarry'])if(p[k])p[k]=max(0,p[k]-dt);
+    for(const k of ['mantle','kickTime','slideCarry','strain'])if(p[k])p[k]=max(0,p[k]-dt);
     if(input.jump&&!p.jumpHeld) p.jumpQueue=.12;
     p.jumpHeld=!!input.jump;
     let speed=hypot(p.vx,p.vz);
@@ -731,7 +747,9 @@ const Sim = (() => {
     }
     if(p.slideQueue&&!p.slideF&&!p.slideR){p.slideF=f;p.slideR=r;}
     const sf=p.slideF,sr=p.slideR;
-    if(p.slideQueue&&p.ground&&!p.skid&&!p.stun&&!p.impulse&&(sf||sr)){
+    const evadeCost=sf>0&&sf>=abs(sr)?sprint.cost.slide:sprint.cost.dash;
+    if(p.slideQueue&&p.ground&&!p.skid&&!p.stun&&!p.impulse&&(sf||sr)&&afford(p,evadeCost)){
+      spend(p,evadeCost);
       const forward=sf>0&&sf>=abs(sr),back=sf<0&&-sf>=abs(sr);
       const side=forward||back?0:Math.sign(sr);
       const direction=forward?'slide':back?'back':side<0?'left':'right';
@@ -754,8 +772,9 @@ const Sim = (() => {
     p.eye+=((p.grunt?gruntEye:(p.slide?.98:1.55)*(p.scale||1))-p.eye)*min(1,dt*(p.slide?30:19));
     const wall= !floating&&!p.ground&&p.wallDelay<=0 ? wallNormal(p) : null;
     const blocking=input.alt&&stats[p.weapon].blade&&p.weapon!=='axe';
-    const wasWall=p.wall; p.wall=0;
-    if(wall&&p.wallTime<(p.chainWall?1.2:.96)&&!p.slide&&f>.2&&speed>3&&abs(wall.x*sy+wall.z*cy)<.72){
+    const wasWall=p.wall; p.wall=0; p.climb=false;
+    const fresh=p.stamina===undefined||!p.winded&&p.stamina>0;
+    if(wall&&fresh&&p.wallTime<sprint.wall[p.chainWall?1:0]&&!p.slide&&f>.2&&speed>3&&abs(wall.x*sy+wall.z*cy)<.72){
       p.wall=Math.sign(wall.z*sy-wall.x*cy);
       p.wallTime+=dt;
       p.wallX=wall.x;p.wallZ=wall.z;p.wallGrace=.115;
@@ -839,7 +858,13 @@ const Sim = (() => {
           const carry=max(14.5,speed);
           p.vx=dx*carry;p.vz=dz*carry;
         }
-        if(!wasWall)p.vy=clamp(p.vy,-1.1,5.3);
+        if(!wasWall)p.vy=clamp(p.vy,-.6,6);
+        // Pitch steers height: look up the wall to climb, level to hold a
+        // gentle line, down to drop sooner. Climbing drains the most stamina.
+        const tilt=p.pitch>.1?min(1,(p.pitch-.1)/.45):p.pitch<-.25?max(-1,(p.pitch+.25)/.5):0;
+        if(tilt>0&&p.vy<3.2)p.vy=min(3.2,p.vy+tilt*17*dt);
+        else if(tilt<0)p.vy+=tilt*8*dt;
+        p.climb=tilt>.25;
         p.wallBeat-=dt;
         if(p.wall!==wasWall||p.wallBeat<=0){
           fx(events,p.wall!==wasWall?'wall':'wallStep',p,p,{side:p.wall,nx:wall.x,nz:wall.z,chain:!!p.chainWall&&p.wall!==wasWall});
@@ -911,7 +936,7 @@ const Sim = (() => {
     }
     if(!p.zeroG&&!p.thrust){
       if(p.glide)p.vy+=clamp(-5.2-p.vy,-15*dt,28*dt);
-      else p.vy=clamp(p.vy-(p.wall?11:p.vy>0?42:57)*dt*(p.mutation==='moon'?.5:1),p.wall?-2.8:-39,21);
+      else p.vy=clamp(p.vy-(p.wall?9.5:p.vy>0?42:57)*dt*(p.mutation==='moon'?.5:1),p.wall?-2.4:-39,21);
     }
     const wasGround=p.ground;
     p.ground=false;

@@ -425,7 +425,7 @@ const Bots = (() => {
     }
     // Close open ground, but save a reserve for the next chase.
     out.sprint=out.forward>.8&&!out.slide&&!out.jump&&!out.alt&&!out.fire&&
-      (len>4||d>8&&d<Infinity&&b.clear)&&p.stamina>(p.sprinting?.18:.65);
+      (len>4||d>8&&d<Infinity&&b.clear)&&p.stamina>(p.sprinting?.3:.65);
     return out;
   }
   const timers=['scan','memory','attackTime','strafeTime','patrolTime','evadeTime','slideTime','grabTime','noiseTime','swapTime','escape','regroup','retreat','flankTime','peek'];
