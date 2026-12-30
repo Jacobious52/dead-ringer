@@ -229,7 +229,7 @@ test('HTTPS lobbies isolate rules, transfer host and start together with mixed t
  assert.deepEqual(b.packet.state.names,['SNOW','ASH','',''])
  assert.equal(b.packet.state.level,2)
  assert.equal(b.packet.state.map,1)
- assert.equal(b.packet.state.gear.length,6)
+ assert.equal(b.packet.state.gear.length,2) // Last Train's themed gear
  assert.equal(c.packet.state.map,18)
  assert.equal(c.packet.state.loot,'melee')
  assert.equal(c.packet.state.pickups.length,5)

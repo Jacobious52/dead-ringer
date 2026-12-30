@@ -14,16 +14,27 @@ function advance(s,n=1,inputs=[]){
   for(let i=0;i<n;i++)events.push(...Sim.step(s,inputs))
   return events
 }
-test('gear rotates across maps, never repeats in a single round and keeps six or fewer pads',()=>{
+test('gear is rare and themed: one or two items per arena, one pad each, every item on some arena',()=>{
   const seen=new Set()
   for(let map=0;map<Arena.maps.length;map++)for(let seed=0;seed<5;seed++){
     const s=Sim.create(4,{wild:true,map,seed})
     const items=new Set(s.gear.map(g=>g.type))
     assert.equal(items.size,s.gear.length)
-    assert.ok(items.size>=5&&items.size<=6)
+    assert.ok(items.size>=1&&items.size<=2)
+    assert.deepEqual([...items].sort(),Sim.gearThemes[map].slice().sort())
     for(const key of items)seen.add(key)
   }
-  for(const key of ['grow','shrink','shield','spikes','stealth','leash'])assert.ok(seen.has(key),key)
+  for(const key of ['jet','armor','bubble','mirror','recall','grow','shrink','boots','shield','spikes','stealth','leash','ember','dynamo'])assert.ok(seen.has(key),key)
+})
+test('leash, mirror and cinder pickups expire after 40 seconds; draft perks do not',()=>{
+  const s=arena(),p=s.players[0]
+  for(const key of ['leash','mirror','ember'])Sim.grantGear(p,key)
+  Sim.grantGear(s.players[1],'mirror',s.players[1],true)
+  advance(s,60*39)
+  for(const key of ['leash','mirror','ember'])assert.ok(p[key]>0,key)
+  advance(s,60*1.2)
+  for(const key of ['leash','mirror','ember'])assert.ok(!p[key],key)
+  assert.equal(s.players[1].mirror,true)
 })
 test('growth and shrink change eye height, shot zones, melee damage and wear off',()=>{
   for(const key of ['grow','shrink']){

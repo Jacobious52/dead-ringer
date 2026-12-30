@@ -253,12 +253,30 @@ function panel(){
  if(range){$('rangeGun').value=chosen;$('rangeKit').value=''}
  clearInput();paused=true
  $('help').hidden=false;$('quit').hidden=!playing
- $('panelTitle').textContent=playing?(net?'Live match':'Paused'):'Field guide'
+ panelTitle=playing?(net?'Live match':'Paused'):'Field guide'
  $('panelMap').textContent=state?Arena.maps[state.map].name+(range?'  /  Range':state.solo?'  /  Solo':'  /  Round '+state.round)+(net?'  •  Match continues':''):'Dead Ringer'
  $('back').textContent=playing?'Resume':'Back'
+ gearGuide()
  if(document.pointerLockElement)document.exitPointerLock()
 }
 $('controls').onclick=panel
+// The gear guide is a sub-menu of the pause panel with its own Back button.
+let panelTitle='Field guide'
+function showGuide(on){
+ $('guide').hidden=!on;$('settingsColumns').hidden=on;$('brief').hidden=on
+ $('back').hidden=on;$('quit').hidden=on||!playing
+ $('panelTitle').textContent=on?'Gear guide':panelTitle
+ $('guideToggle').textContent=on?'← Back':'Gear guide'
+}
+const guideOpen=()=>!$('guide').hidden
+$('guideToggle').onclick=()=>showGuide(!guideOpen())
+// Brief gear descriptions. In a match, highlight what this arena offers.
+function gearGuide(){
+ const here=state?.wild&&!range?Sim.gearThemes[state.map]||[]:[]
+ $('gearHere').textContent=here.length?'/ highlighted on this arena':''
+ showGuide(false)
+ $('gearGuide').innerHTML=Wild.guide.map(g=>'<div'+(here.includes(g.key)?' class="here"':'')+'><b style="color:'+g.color+'">'+g.name+'</b><span>'+g.desc+'</span></div>').join('')
+}
 $('back').onclick=()=>{paused=false;$('help').hidden=true;clearInput();if(playing){if(state?.phase!=='lobby')mouseLock();SFX.init();settings()}}
 $('quit').onclick=home
 function home(){
@@ -454,7 +472,7 @@ function logMapSnapshot(){
 addEventListener('keydown',e=>{
  if(e.code==='Escape'||e.code==='KeyP'&&playing){
    if(e.repeat)return
-   if(!$('help').hidden){e.preventDefault();$('back').onclick()}
+   if(!$('help').hidden){e.preventDefault();if(guideOpen())showGuide(false);else $('back').onclick()}
    else if(playing&&(!locked||e.code==='KeyP'))panel()
    return
  }
@@ -1659,6 +1677,7 @@ function display(p,vp,viewAngle){
  if(!vp.grunt){
    staminaBar(vp,49,top+67,174)
    inventory(vp,W,H)
+   Wild.ability(vp,W-322,panelTop(H)-6)
    stack=Wild.gear(vp,stack)
    if(state.builds?.[me]?.length&&p.hp&&state.phase==='live'){
      state.builds[me].forEach((k,i)=>perkIcon(k,45+i*24,stack-11,21))

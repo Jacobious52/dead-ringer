@@ -339,12 +339,12 @@ test('Jackbox banks a low shell up while retaining its owner and live fuse',()=>
   assert.ok(events.some(e=>e.type==='impact'&&e.pad))
   assert.ok(missile.vy>12&&missile.life<.23&&missile.id===1)
 })
-test('each arena offers rotating gear bonuses and caps total gear at six',()=>{
+test('each arena offers its own gear bonuses and caps total gear at two',()=>{
   const rolls=new Set()
   for(let map=0;map<Arena.maps.length;map++){
     for(let seed=1;seed<=8;seed++){
       const s=Sim.create(4,{wild:true,map,seed})
-      assert.equal(s.gear.length,6)
+      assert.ok(s.gear.length>=1&&s.gear.length<=2)
       const bonus=s.gear.filter(g=>['mirror','ember','dynamo'].includes(g.type))
       assert.equal(new Set(bonus.map(g=>g.type)).size,bonus.length)
       for(const b of bonus)rolls.add(b.type)

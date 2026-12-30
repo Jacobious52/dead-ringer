@@ -75,7 +75,7 @@ Open **P** in the firing range to choose any weapon or new item. Try these combi
 - Redirect rockets or move fire with the Leaf Blower. Right click reverses its flow. The Microwave heats a target, then right click detonates the heat.
 - The Swap Scroll exchanges positions or blinks on right click. The Winter Staff shatters frozen targets. The Chaos Wand converts enemy missiles to friendly wisps.
 - Grow and Shrink change speed and hitboxes for 12 seconds. Cloak hides your body for up to seven seconds, leaving glints at close range. Firing or taking damage ends it.
-- Hold **R** to raise a 90-durability shield. It blocks from the front and prevents firing. With spike traps equipped instead, tap **R** on solid ground. Traps arm after 0.55 seconds.
+- Hold **R** to raise a 90-durability shield. It blocks from the front and prevents firing. With spike traps equipped instead, tap **R** on solid ground. Traps arm after 0.55 seconds. Either item shows an **R** tile above the top-left of the weapon panel that says what the key does.
 
 ### Weapon combinations
 
@@ -105,13 +105,13 @@ Scroll through every weapon in the firing range or use these keys. For a moving 
 
 Try catching a volley in an Hourglass, then shooting the field with the Tesla Fork to release the volley early. Lay a slick under a Drift Coil, then pull someone into the trap with Anchorline. Adjacent slicks can ignite each other.
 
-Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear. Mirror reflects one projectile. Cinder Boots protect against fire and lava, and give a burst of speed in flames. Dynamo increases firing speed in the air. Each non-Classic round has six gear pickups.
+Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear. Mirror reflects one projectile. Cinder Boots protect against fire and lava, and give a burst of speed in flames. Dynamo increases firing speed in the air. Mirror, Cinder Boots and Leash pickups expire after 40 seconds if unused. Gear is rare: in non-Classic rounds each arena offers one or two themed items with one pickup each. Press **P** and choose **Gear guide** for a one-line summary of each item. It highlights the current arena's items.
 
 ### Grunts and healing
 
-Set **Grunts** separately from rival bots. They start off. Grunts have 25 HP, telegraph a four-damage swipe and cannot land the killing blow. A grunt kill restores up to 20 HP and never scores a round. While eliminated, press **G** to take over an available grunt or release it. Move with WASD and left-click to swipe. Piloted grunts alternate claws, strike after 150 ms and recover for 550 ms. With grunts off, look for respawning health packs worth up to 25 HP.
+Set **Grunts** separately from rival bots. They start off. Grunts have 25 HP, telegraph a four-damage swipe and cannot land the killing blow. A grunt kill restores up to 20 HP and never scores a round. While eliminated, press **G** to take over an available grunt or release it. Move with WASD and left-click to swipe. Piloted grunts alternate claws, strike after 150 ms and recover for 550 ms. With grunts off, look for two health packs worth up to 25 HP. Each respawns after 30 seconds.
 
-Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots boost running speed and jetpacks burn fuel while holding Space in midair. Land to refuel. The bubble absorbs one enemy hit including simultaneous pellets. The recall charm returns you to the pickup spot with 25 HP once on lethal damage. Gear resets each round.
+Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots boost running speed and jetpacks burn one tank of fuel, about 3 seconds of thrust, while holding Space in midair. The tank never refills. An empty pack still slows your fall. Walking over another jetpack refills it. The bubble absorbs one enemy hit including simultaneous pellets. The recall charm returns you to the pickup spot with 25 HP once on lethal damage. Gear resets each round.
 
 ## Heavy weapons and melee
 
@@ -146,7 +146,7 @@ Gameplay hints start off and dismemberment starts on. Change either in Quick opt
 
 If the browser denies mouse capture, click inside the arena again or hold the arrow keys to look around.
 
-**Leash** attaches on your next damaging hit against a visible opponent within 22 metres. It reels them towards you for up to 3.6 seconds and tugs you slightly towards them. Get behind cover or move over 23 metres apart to break it.
+**Leash** lasts 40 seconds after pickup. It attaches on your next damaging hit against a visible opponent within 22 metres. It reels them towards you for up to 3.6 seconds and tugs you slightly towards them. Get behind cover or move over 23 metres apart to break it.
 
 ## Movement and knockback
 

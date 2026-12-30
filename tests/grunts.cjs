@@ -27,14 +27,15 @@ test('each map alternates between safe healing sites and weak hostiles, with no 
       assert.deepEqual(s.pickups,Sim.create(4,opts).pickups)
       assert.equal((grunts?s.packs:s.grunts).length,0)
       const sites=grunts?s.grunts:s.packs
-      assert.ok(sites.length>=3)
+      // Grunt dens fill each sector; medkits are rare.
+      assert.ok(grunts?sites.length>=3:sites.length===2)
       for(const q of sites){
         assert.ok(Arena.maps[map].spawns.every(p=>dist(p,q)>=6))
         assert.ok([...s.pickups,...s.gear].every(a=>dist(a,q)>=2))
         assert.ok(Arena.maps[map].hazards.every(a=>dist(a,q)>a.r+1))
       }
       s.round++;Sim.reset(s)
-      assert.ok((grunts?s.grunts:s.packs).length>=3)
+      assert.equal((grunts?s.grunts:s.packs).length>=3,grunts)
     }
   }
 })

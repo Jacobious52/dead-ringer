@@ -48,7 +48,7 @@ const Wild=(()=>{
    }
    if(e.type==='gear'&&equipment[e.gear]){
      burst(point,15,equipment[e.gear].color,4)
-     if(local&&hintsOn())toast(equipment[e.gear].hint,1.7)
+     if(local)toast(equipment[e.gear].hint,2.2)
    }
    if(e.type==='shield'||e.type==='recall'){
      const warp=e.type==='recall',mirror=e.gear==='mirror',c=equipment[warp?'recall':mirror?'mirror':'bubble'].color
@@ -588,7 +588,7 @@ const Wild=(()=>{
    for(const a of state.packs||[]){
      g.group([a.x,a.y,a.z],0,0,0,1,()=>{
        g.instance('kit-pad',m=>m.cyl(0,.029,0,.462,.462,.056,12,iron,2))
-       const lit=12*(1-a.respawn/18)
+       const lit=12*(1-a.respawn/30)
        for(let j=0;j<12;j++){
          const t=j*PI/6
          g.box(.379*sin(t),.065,.379*cos(t),.154,.023,.052,j<lit?'#62ffa9':'#31493e',4,t)
@@ -606,52 +606,89 @@ const Wild=(()=>{
      })
    }
  }
+ // Timed pickups hold seconds left; perks and range gear hold `true`.
+ const timeLeft=v=>v===true?1:v/(Sim.gearTimers?.leash||40)
  // Owned gear, as [glyph, fraction left, colour, active, short label].
  function gearList(p){
    const list=[],add=(glyph,amount,c,active=false,label=glyph)=>list.push([glyph,clamp(amount??1,0,1),c,active,label])
    if(p.jet)add('JET',p.fuel??1,p.glide?'#b9e5ff':equipment.jet.color,!!(p.thrust||p.glide),p.glide?'GLIDE':'JET')
-   if(p.shield)add('SHIELD',p.shield/90,equipment.shield.color,!!p.shieldUp,p.shieldUp?'BLOCK':'SHIELD')
    if(p.armor>0)add('ARMOUR',p.armor/40,equipment.armor.color)
-   if(p.spikes)add('SPIKES',p.spikes/2,equipment.spikes.color,false,'SPIKE×'+p.spikes)
    if(p.tether)add('LEASH',p.tether.life/3.6,equipment.leash.color,true,'REEL')
-   else if(p.leash)add('LEASH',1,equipment.leash.color)
+   else if(p.leash)add('LEASH',timeLeft(p.leash),equipment.leash.color)
    if(p.grow)add(equipment.grow.name,p.grow/12,equipment.grow.color)
    if(p.shrink)add(equipment.shrink.name,p.shrink/12,equipment.shrink.color)
    if(p.stealth)add(equipment.stealth.name,p.stealth/7,equipment.stealth.color)
    if(p.boots)add('SPRINT',1,equipment.boots.color,false,'BOOTS')
    for(const key of ['bubble','recall'])if(p[key])add(key.toUpperCase(),1,equipment[key].color)
-   if(p.mirror)add('MIRROR',1,equipment.mirror.color)
-   if(p.ember)add('EMBER',p.hotStride>0?p.hotStride/1.7:1,equipment.ember.color,p.hotStride>0,'CINDER')
+   if(p.mirror)add('MIRROR',timeLeft(p.mirror),equipment.mirror.color)
+   if(p.ember)add('EMBER',p.hotStride>0?p.hotStride/1.7:timeLeft(p.ember),equipment.ember.color,p.hotStride>0,'CINDER')
    if(p.dynamo)add('DYNAMO',1,equipment.dynamo.color,!p.ground)
    return list
  }
  const glass='#090f1973'
- // Gear tiles above the health panel, each with a tiny name underneath.
- // The lit part of each glyph rises from the bottom with what's left; the
- // rest stays faint. Returns the y above the row so callers can keep stacking.
+ // One square gear glyph. The lit part rises from the bottom with what's
+ // left; the rest stays faint.
+ function tile(key,amount,c,active,x,top,size){
+   const level=top+size*(1-amount)
+   rect(x,top,size,size,glass)
+   rect(x,level,size,size*amount,c+'2e')
+   if(typeof ctx==='undefined')return
+   const glyph=statusIcons[key]
+   ctx.save();ctx.lineWidth=2;ctx.strokeStyle=c
+   if(active){ctx.globalAlpha=.6+.4*sin(clock*9);ctx.strokeRect(x+1,top+1,size-2,size-2)}
+   ctx.translate(x+size/2,top+size/2);ctx.scale(.95,.95)
+   if(amount<1){
+     ctx.globalAlpha=.28;ctx.stroke(glyph)
+     ctx.beginPath();ctx.rect(-size,(level-top-size/2)/.95,size*2,size*2);ctx.clip()
+   }
+   ctx.globalAlpha=1;ctx.stroke(glyph)
+   ctx.restore()
+ }
+ // Passive gear tiles above the health panel, each with a tiny name underneath.
+ // Returns the y above the row so callers can keep stacking.
  function gear(p,bottom){
    if(!p.hp||p.grunt)return bottom
    const list=gearList(p),size=26,top=bottom-12-size
    if(!list.length)return bottom
    list.forEach(([key,amount,c,active,label],i)=>{
-     const x=32+i*(size+12),level=top+size*(1-amount)
-     rect(x,top,size,size,glass)
-     rect(x,level,size,size*amount,c+'2e')
+     const x=32+i*(size+12)
+     tile(key,amount,c,active,x,top,size)
      txt(label,x+size/2,bottom-4,9,c)
-     if(typeof ctx==='undefined')return
-     const glyph=statusIcons[key]
-     ctx.save();ctx.lineWidth=2;ctx.strokeStyle=c
-     if(active){ctx.globalAlpha=.6+.4*sin(clock*9);ctx.strokeRect(x+1,top+1,size-2,size-2)}
-     ctx.translate(x+size/2,top+size/2);ctx.scale(.95,.95)
-     if(amount<1){
-       ctx.globalAlpha=.28;ctx.stroke(glyph)
-       ctx.beginPath();ctx.rect(-size,(level-top-size/2)/.95,size*2,size*2);ctx.clip()
-     }
-     ctx.globalAlpha=1;ctx.stroke(glyph)
-     ctx.restore()
    })
    return top-6
  }
+ // Gear used with R sits above the top-left of the weapon panel, with its key
+ // and what it does spelled out, whether or not hints are on.
+ function ability(p,x,bottom){
+   if(!p.hp||p.grunt||!(p.spikes||p.shield))return
+   const size=26,top=bottom-size,spikes=!!p.spikes
+   const c=equipment[spikes?'spikes':'shield'].color
+   const amount=spikes?p.spikes/2:p.shield/90
+   const action=spikes?'DROP SPIKE TRAP   ×'+p.spikes:p.shieldUp?'BLOCKING':'HOLD TO BLOCK'
+   tile(spikes?'SPIKES':'SHIELD',amount,c,!!p.shieldUp,x,top,size)
+   const key=x+size+6,width=38+action.length*6.9
+   rect(key,top,width,size,glass)
+   rect(key+4,top+4,18,18,'#fff3da')
+   txt('R',key+13,top+14,13,'#090f19')
+   txt(action,key+30,top+13,11,c,'left')
+ }
+ // Brief descriptions for the field guide, in the order shown there.
+ const guide=[
+   ['jet','Jetpack','Hold Space in the air. No refuel; glides when empty.'],
+   ['armor','Armour','Absorbs 40 damage.'],
+   ['bubble','Bubble','Blocks the next hit.'],
+   ['recall','Recall','On death, revive here with 25 HP.'],
+   ['shield','Shield','Hold R to block from the front.'],
+   ['spikes','Spikes','Tap R to drop a trap. Two uses.'],
+   ['boots','Sprint boots','Run 32% faster.'],
+   ['grow','Giant','Bigger, slower, harder melee. 12 s.'],
+   ['shrink','Mini','Smaller and faster. 12 s.'],
+   ['stealth','Cloak','Invisible for 7 s. Attacking breaks it.'],
+   ['leash','Leash','Your next hit reels the rival in. 40 s.'],
+   ['mirror','Mirror','Reflects the next projectile. 40 s.'],
+   ['ember','Cinder boots','Fireproof. Speed burst in flames. 40 s.'],
+   ['dynamo','Dynamo','Faster firing while airborne.']
+ ].map(([key,name,desc])=>({key,name,desc,color:equipment[key]?.color||'#ffffff'}))
  function hud(p,W,H,X,Y,hints=true,top=H-150){
    if(!p.hp)return
    const mod=Sim.modInfo[p.mod]
@@ -689,5 +726,5 @@ const Wild=(()=>{
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
    if(p.burn>0)status('BURNING',p.burn/2,'#ff7b47')
  }
- return {shieldView,event,encounters,fallenGrunt,draw,indicators,hud,gear,glass,rangeMod,reset,name,color}
+ return {shieldView,event,encounters,fallenGrunt,draw,indicators,hud,gear,ability,guide,glass,rangeMod,reset,name,color}
 })()

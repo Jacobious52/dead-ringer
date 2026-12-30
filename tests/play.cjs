@@ -637,7 +637,7 @@ test('hints default to off, firing range equips all new tools, jetpack coasts on
  assert.ok(api.s.players[1].y>.1)
  tap('KeyR');tap('KeyJ');press('Space');run(45)
  assert.ok(api.s.players[0].thrust)
- run(66)
+ run(200)
  assert.equal(api.s.players[0].fuel,0);assert.ok(api.s.players[0].glide)
  run(21);assert.ok(api.s.players[0].vy>=-5.21)
  assert.ok(!labels.some(s=>/WALL RUN|RMB|SCROLL/.test(s)))

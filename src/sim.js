@@ -185,7 +185,7 @@ const Sim = (() => {
     air:{name:'Double jump',desc:'Tap jump again in midair.',color:'#83eeff'},
     siphon:{name:'Blood pact',desc:'Heal 15% of damage dealt to rivals.',color:'#ff7c90'},
     spring:{name:'Endurance',desc:'Sprint without draining stamina.',color:'#bbf56d'},
-    jet:{name:'Thrusters',desc:'Start with a rechargeable jetpack.',color:'#ffb257'},
+    jet:{name:'Thrusters',desc:'Start each round with a full jetpack.',color:'#ffb257'},
     armor:{name:'Plating',desc:'Start with 40 armour every round.',color:'#a7bdff'},
     bubble:{name:'First ward',desc:'Ignore the first incoming hit.',color:'#8beaff'},
     mirror:{name:'Mirror',desc:'Return the first incoming projectile.',color:'#d49bff'},
@@ -224,7 +224,7 @@ const Sim = (() => {
       if(s.mutation)p.mutation=s.mutation;
       for(const k of s.builds?.[p.id]||[]){
         if(['air','spring','siphon'].includes(k))p[k]=true;
-        else grantGear(p,k);
+        else grantGear(p,k,p,true);
       }
     }
   }
@@ -369,16 +369,39 @@ const Sim = (() => {
       const i=first?(index+s.round-1)%pool.length:Math.floor((noise(s)+.5)*bag.length);
       item.mod=bag.splice(i,1)[0];
     }
-    // Select one from each role so a round gets six distinct pickups.
-    const gear=['jet',draw(['armor','bubble','mirror','recall']),draw(['grow','shrink','boots']),
-      draw(['shield','spikes']),draw(['leash','stealth']),
-      pool.includes('tar')||pool.includes('flask')?'ember':draw(['ember','dynamo'])];
-    for(const type of gear){
+    // Gear is rare: each arena has one or two themed items, one pad each.
+    for(const type of gearThemes[index]||[]){
       if(!free.length)break;
       s.gear.push({...floor(),type});
     }
   }
-  function grantGear(p,type,at=p){
+  // Gear offered on each arena, by map index. Every item appears somewhere.
+  const gearThemes=[
+    ['armor'],                // Bell Foundry
+    ['boots','leash'],        // Last Train
+    ['shield','armor'],       // Crownfall
+    ['jet','ember'],          // Afterburn
+    ['boots','spikes'],       // Frostline
+    ['stealth','jet'],        // Night Market
+    ['mirror','bubble'],      // Sunken Choir
+    ['jet','recall'],         // Switchback
+    ['dynamo','shrink'],      // Parallax
+    ['jet','dynamo'],         // Sky Temple
+    ['ember','recall'],       // Tomb of the Sun
+    ['mirror','stealth'],     // Hollow House
+    ['jet','shield'],         // Starliner
+    ['grow','shrink'],        // Open Wide
+    ['armor','boots'],        // Cold Storage
+    ['ember','grow'],         // Inferno
+    ['spikes','shield'],      // The Pit
+    ['leash','bubble'],       // Hexspire
+    ['stealth','spikes']      // Mirewood
+  ];
+  // Pickups that expire if unused. Draft perks stay for the whole round.
+  const gearTimers={leash:40,mirror:40,ember:40};
+  const JET_DRAIN=.3; // A full tank gives about 3.3 seconds of thrust and never refills.
+  function grantGear(p,type,at=p,perk=false){
+    if(gearTimers[type]&&!perk){p[type]=gearTimers[type];return;}
     switch(type){
       case 'jet':p.jet=true;p.fuel=1;p.dry=false;break;
       case 'armor':p.armor=40;break;
@@ -462,7 +485,7 @@ const Sim = (() => {
       }
       if(!p.hp||!s.gear||p.grunt)continue;
       const i=s.gear.findIndex(g=>distance(p,g)<1.28&&visible(eye(p),point(g,.42))&&
-        (g.type==='armor'?(p.armor||0)<40:!p[g.type]));
+        (g.type==='armor'?(p.armor||0)<40:g.type==='jet'?!p.jet||p.fuel<1:!p[g.type]));
       if(i<0)continue;
       const [g]=s.gear.splice(i,1);
       grantGear(p,g.type,g);
@@ -662,6 +685,8 @@ const Sim = (() => {
     if(p.hp<=0) return;
     resize(p,dt);
     if(p.stealth)p.stealth=max(0,p.stealth-dt);
+    // Timed pickups count down; draft perks hold `true` and never expire.
+    for(const k in gearTimers)if(typeof p[k]==='number')p[k]=max(0,p[k]-dt);
     if(p.shield||p.shieldUp)p.shieldUp=!!(p.shield&&input.gear&&!p.stun&&!p.swing);
     // The boundary absorbs some initial motion and lifts standing occupants
     // off the ground. Once inside, momentum persists until a collision or shot.
@@ -783,13 +808,13 @@ const Sim = (() => {
       p.frost=max(0,p.frost-dt);
     }
     if(p.jet){
-      if(p.ground){p.fuel=min(1,p.fuel+dt*.61);p.dry=false}
+      if(p.ground)p.dry=false;
       // Ease from jump velocity into powered lift. Aim for a climb speed
       // instead of snapping the vertical speed or building infinite thrust.
       const active=!!input.jump&&!p.ground&&p.airTime>.26&&p.fuel>0&&!p.stun&&!p.zeroG;
       if(active){
         if(!p.thrust)fx(events,'jet',p);
-        p.fuel=max(0,p.fuel-dt*.68);
+        p.fuel=max(0,p.fuel-dt*JET_DRAIN);
         if(!p.fuel)p.dry=true;
         p.wall=0;
         if(p.vy<8.6)p.vy+=min(52,(8.6-p.vy)*7.2)*dt;
@@ -2321,7 +2346,8 @@ const Sim = (() => {
   }
   function encounters(s){
     const map=Arena.maps[s.map],limit=(map.extent||18)-1;
-    const n=s.map===0?3:4;
+    // Grunt dens fill each sector. Medkits are rarer: two per arena.
+    const n=s.gruntsEnabled?(s.map===0?3:4):2;
     const pads=[],floor=map.boxes.filter(b=>b.y<0);
     // Fit the same capsule to legal floor positions on every map. Keep one
     // source per sector, away from starting guns, jump pads and hazards.
@@ -2415,7 +2441,7 @@ const Sim = (() => {
         if(pack.respawn)continue;
         for(const p of s.players){
           if(!p.hp||p.hp>=100||distance(pack,p)>1.22||!visible(eye(p),point(pack,.5)))continue;
-          supply(p,25,'pack',events);pack.respawn=18;break;
+          supply(p,25,'pack',events);pack.respawn=30;break;
         }
       }
       return;
@@ -2560,5 +2586,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay};
+  return {gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay};
 })();

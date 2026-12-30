@@ -21,7 +21,7 @@ test('all maps roll repeatable loot, with gear on clear floor and no duplicate w
   for(let map=0;map<Arena.maps.length;map++){
     const s=Sim.create(4,{wild:true,map,seed:104})
     assert.deepEqual(s,Sim.create(4,{wild:true,map,seed:104}))
-    assert.equal(s.gear.length,6)
+    assert.equal(s.gear.length,Sim.gearThemes[map].length)
     assert.equal(new Set(s.pickups.map(q=>q.type)).size,s.pickups.length)
     assert.ok(s.pickups.length<=14)
     for(const q of s.gear)assert.ok(s.pickups.every(p=>Math.hypot(q.x-p.x,q.z-p.z,p.y)>=3.5))
@@ -94,6 +94,12 @@ test('armor absorbs damage, thrust consumes fuel, and predictive jet motion matc
     assert.equal(predicted.y,p.y)
   }
   assert.ok(p.thrust&&p.fuel<1)
+  // Fuel never refills on landing. Once empty, the pack only glides.
+  const left=p.fuel
+  for(let i=0;i<240&&!p.ground;i++)run(s,1)
+  run(s,60);assert.ok(p.ground);assert.equal(p.fuel,left)
+  p.fuel=0;p.vy=6;p.y+=3;p.ground=false;run(s,40,{jump:true})
+  assert.ok(!p.thrust&&p.glide)
 })
 test('a warp stops before solid cover, a web slows enemies, and a nova hits behind',()=>{
   const s=duel('warp'),[p,q]=s.players
