@@ -846,7 +846,7 @@ const SFX=(()=>{
       }
       current=null
     }
-    if(map!=='menu'&&(!Number.isInteger(map)||map<0||map>3))return
+    if(map!=='menu'&&(!Number.isInteger(map)||map<0||map>=20))return
     const level=clamp(Number(amount)||0,0,1)
     if(current){
       if(current.level!==level){

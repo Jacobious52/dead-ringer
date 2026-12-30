@@ -1431,13 +1431,14 @@ const Arena = (() => {
       ['Inferno','#4b373a','#452934','#251522','#9b4934','#ff5121',-9,6.33,-18,.28,.078],
       ['The Pit','#d99a5e','#a75436','#572625','#be8742','#ffcd72',-9,5.9,-15,.38,.08],
       ['Hexspire','#6d648f','#51457c','#271b3c','#bb834f','#fc72ff',-10,5.5,-15,.42,.08],
-      ['Mirewood','#36544c','#755644','#302e26','#96835a','#dfff66',-8,4.18,-10,.47,.04]
+      ['Mirewood','#36544c','#755644','#302e26','#96835a','#dfff66',-8,4.18,-10,.47,.04],
+      ['The Press','#475466','#23616a','#17212f','#f08236','#8fffe5',-5,6.9,-18,.25,-.18]
     ]
     const [name,floor,wall,dark,trim,glow,x,y,z,yaw,pitch]=themes[id-9]
     // Footprint and headroom differ per arena: cramped tombs and server
     // aisles, open trays and courts, and tall keeps and temples.
-    const indoor=[10,11,12,13,14].includes(id)
-    const E=[36,30,32,36,40,32,40,38,36,38][id-9],H=[22,9,12,15,14,12,20,20,22,18][id-9]
+    const indoor=[10,11,12,13,14,19].includes(id)
+    const E=[36,30,32,36,40,32,40,38,36,38,34][id-9],H=[22,9,12,15,14,12,20,20,22,18,14][id-9]
     const map={name,preview:{x,y,z,yaw,pitch},extent:E,ceiling:H,boxes:[],pickups:[],spawns:[],lights:[],hazards:[],draw,animate}
     const A=(x,z,w,d,h,k='wall',base=0)=>map.boxes.push({x,z,w,d,h,y:base+h/2,kind:k})
     // Upright drums give round towers, columns and platforms.
@@ -1832,6 +1833,38 @@ const Arena = (() => {
         lamp(s*12,s*12,3.5,12)
         lamp(0,s*24,3.5,12)
       }
+    }else if(id===19){
+      // Two print lines bracket the loading floor. Cross above the paper
+      // feed or ride the belts in opposite directions along the outside.
+      for(const {u,v,at,wall} of turns){
+        spawn(...at(30,8),v,-u)
+        wall(26,5,1.5,14,6,'screen')
+        wall(30,12,8,1.5,6,'screen')
+        wall(30,-8,8,1.5,6,'screen')
+        D(...at(21,19),2.3,3,'roll')
+        D(...at(17,23),1.7,1.7,'roll')
+        lamp(...at(24,0),4)
+      }
+      for(const s of sides){
+        bridge(14*s,0,5,32)
+        bridge(0,14*s,23,4)
+        stair(14*s,-24*s,0,s)
+        stair(14*s,24*s,0,-s)
+        hazard('boost',21*s,10*s,1.5,0,{dx:0,dz:-s})
+        for(const j of sides){
+          A(8*s,6*j,6,8,6.6,'press')
+          D(14*s,10*j,.65,4.22,'column')
+          lamp(5*s,12*j,6)
+          pad('shotgun',14*s,7*j,4.8)
+          pad('sword',21*s,-8*j)
+        }
+        A(0,22*s,9,2,3,'screen')
+        D(2*s,4*s,1.45,2,'roll')
+        pad('rocket',0,14*s,4.8)
+        pad('gravity',-6*s,17*s)
+        pad('shotgun',-9*s,24*s)
+      }
+      pad('gravity',0,0)
     }else{
       // A curved boardwalk winds between cypresses to two tree houses.
       // The bog keeps slide momentum and leaves the runner exposed.
@@ -1915,7 +1948,22 @@ const Arena = (() => {
     }
     return map
     function animate(g,t){
-      // Small emissive markers are the only geometry rebuilt every frame.
+      // Rollers turn inside the machine housing. The paper travels over
+      // the top so the animated print never changes the collision volume.
+      if(id===19)for(const s of sides)for(const j of sides){
+        const x=8*s,z=6*j
+        for(let i=0;i<4;i++){
+          const u=(i+t*1.6+4)%4
+          g.box(x,6.63,z+j*(u-2)*1.7,3.2,.035,1.5,'#fff3d1',2)
+          g.box(x-.55,6.66,z+j*(u-2)*1.7,1.55,.025,.82,'#273541',2)
+        }
+        for(const side of sides)g.group([x+side*3.04,3.35,z],0,0,PI/2,1,()=>{
+          for(let i=0;i<3;i++){
+            const a=t*j*2+i*PI/3
+            g.bar([-1.52*cos(a),0,-1.52*sin(a)],[1.52*cos(a),0,1.52*sin(a)],.18,.14,trim,2)
+          }
+        })
+      }
       for(const h of map.hazards)for(let i=0;i<6;i++){
         const a=i*PI/3+t,u=(i/6+t*(h.type==='stream'?1.18:.62))%1
         const l=h.r*.76,x=h.x+l*cos(a),z=h.z+l*sin(a)
@@ -2027,6 +2075,20 @@ const Arena = (() => {
           const deck=k==='bridge'
           B(x,top-(deck?.25:.084),z,w+.037,deck?.15:.066,d+.037,deck?glow:trim,deck?4:2)
           if(deck)B(x,top-.476,z,w+.13,.14,d+.13,dark,2)
+          continue
+        }
+        if(k==='press'){
+          B(x,y,z,w,h,d,wall,9)
+          for(const s of sides){
+            B(x,1.1,z+s*3.99,5.9,2,.12,dark,2)
+            B(x,5.9,z+s*3.99,5.9,.25,.12,glow,4)
+            for(let i=0;i<4;i++)B(x-1.8+i*1.2,3.7,z+s*4,.96,2.4,.08,['#26d6e7','#fb5393','#ffdb43',black][i],2)
+            g.group([x+s*3,y,z],0,0,PI/2,1,()=>{
+              C(0,0,0,1.74,1.74,.06,16,dark,2)
+              halo(g,1.65,.13,trim,2)
+            })
+            B(x+s*2.5,top,z,.68,.1,d,trim,2)
+          }
           continue
         }
         if(k==='stand'||k==='engine'){
@@ -2248,7 +2310,7 @@ const Arena = (() => {
     }
   }
   maps.push(metro(),fort(),works(),district(false),district(true),expedition(6),expedition(7),expedition(8));
-  for(let id=9;id<=18;id++)maps.push(atlas(id))
+  for(let id=9;id<=19;id++)maps.push(atlas(id))
 
   // Collision templates are immutable. Only the remaining hit points travel on the wire.
   // [kind, x, z, quarter turn, width]. Doors and panes are cut to the doorway
@@ -2273,6 +2335,11 @@ const Arena = (() => {
     [['crate',-20.27,-9,0],['barrel',15.75,-14.495,0],['stack',-15.505,-33.75,0],['box',2.25,20.52,0],['crate',-2,-20.27,0],['barrel',-30.505,8.5,0],['box',21.25,11.48,0],['crate',15.48,33.5,0],['stack',-16.75,21.755,0],['barrel',30.505,-5.5,0],['crate',-30.25,35,0],['barrel',-6.25,4,0],['stack',34,25.75,0],['box',28.75,-34.75,0],['crate',-34.25,-28.75,0],['barrel',-20.495,2,0]], // The Pit
     [['crate',-8.75,20.23,0],['barrel',9.25,-20.005,0],['stack',-18.75,-1.745,0],['box',19.98,5.25,0],['crate',9,22.52,0],['barrel',-10.25,-20.005,0],['box',28,-19.25,0],['crate',-31,-15.5,0],['stack',-31.25,18.5,0],['barrel',29.25,21.75,0],['crate',20.23,-8.25,0],['barrel',4.755,-32,0],['stack',-21.5,-32.75,0],['box',-18.5,33,0],['crate',-4.98,33,0],['barrel',32.5,4.755,0]], // Hexspire
     [['crate',17.77,-0.5,0],['barrel',-19,2.005,0],['stack',-32.25,17.25,0],['box',-17.75,-30.5,0],['crate',23.5,-32,0],['barrel',17,32.75,0],['box',-1.25,-17,0],['crate',-2.25,17.75,0],['stack',-34.25,-23.75,0],['barrel',35,-19,0],['crate',-22.75,33,0],['barrel',33,34.75,0],['stack',19.25,15,0],['box',-22.5,-15,0],['crate',-14.75,23.75,0],['barrel',32.5,23,0]], // Mirewood
+    [
+      ['stack',18,0,0],['barrel',-18,0,0],['box',0,9,0],['box',0,-9,0],
+      ['crate',8,16,0],['crate',-8,-16,0],['barrel',8,-16,0],['barrel',-8,16,0],
+      ['stack',20,-16,0],['stack',-20,16,0]
+    ], // The Press
   ];
   const profile={glass:[2,2.3,.12,9,'glass'],door:[1.93,2.48,.22,54,'wood'],
     barrel:[1,1.33,1,22,'metal'],crate:[1.45,1.42,1.45,65,'wood'],

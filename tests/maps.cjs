@@ -18,7 +18,7 @@ test('map snapshots identify the first active collider under the crosshair',()=>
 })
 
 test('each arena has four unobstructed openings, accessible pads and a complete finite mesh',()=>{
-  assert.equal(Arena.maps.length,19)
+  assert.equal(Arena.maps.length,20)
   const layouts=new Set()
   for(const [map,world] of Arena.maps.entries()){
     const s=Sim.create(4,{map})
@@ -41,7 +41,7 @@ test('each arena has four unobstructed openings, accessible pads and a complete 
       assert.ok(Math.hypot(spawn.x-p.x,spawn.z-p.z)>7.8)
     }
   }
-  assert.equal(layouts.size,19)
+  assert.equal(layouts.size,20)
 })
 
 test('Afterburn launch pads carry fighters onto upper decks',()=>{
@@ -195,7 +195,7 @@ test('large arena previews have clearance, open space and a bounded static mesh'
 })
 
 test('each new arena has a working local mechanic and a safe first weapon',()=>{
-  for(let map=9;map<=18;map++){
+  for(let map=9;map<Arena.maps.length;map++){
     const w=Arena.maps[map]
     assert.equal(w.pickups.filter(p=>p.type==='pistol').length,4)
     for(const h of w.hazards){
@@ -221,4 +221,22 @@ test('each new arena has a working local mechanic and a safe first weapon',()=>{
       }
     }
   }
+})
+
+test('The Press has four walkable catwalk approaches and animated print lines',()=>{
+  const map=Arena.maps.findIndex(m=>m.name==='The Press')
+  for(const x of [-14,14])for(const side of [-1,1]){
+    const s=Sim.create(2,{map}),p=s.players[0]
+    Object.assign(p,{x,y:0,z:side*24.6,yaw:side===1?Math.PI:0})
+    for(let i=0;i<80;i++)Sim.step(s,[{forward:1}])
+    assert.ok(p.ground&&Math.abs(p.y-4.8)<.01&&Math.abs(p.z)<16)
+  }
+  const frame=t=>{
+    const g=new Graphics.Mesh()
+    Arena.maps[map].animate(g,t)
+    const data=g.packed()
+    assert.ok(data.length&&data.every(Number.isFinite))
+    return data
+  }
+  assert.notDeepEqual(frame(0),frame(.33))
 })

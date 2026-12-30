@@ -824,7 +824,7 @@ test('the map grid toggles maps, selects all or none and rotates only the chosen
  assert.equal(elements.mapSummary.textContent,'Bell Foundry')
  elements.mapsAll.onclick()
  assert.equal(elements.arena.value,'shuffle')
- assert.equal(elements.mapSummary.textContent,'All 19 · Shuffle')
+ assert.equal(elements.mapSummary.textContent,'All 20 · Shuffle')
  elements.mapOrder.children[1].onclick()
  assert.equal(elements.arena.value,'rotate')
  elements.mapsNone.onclick()

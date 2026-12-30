@@ -310,7 +310,7 @@ function handler(room){
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
       return res.end(JSON.stringify({humans:room.humans}));
     }
-    const track=/^\/music\/([0-3]|menu)\.ogg$/.exec(path);
+    const track=/^\/music\/([0-9]|1[0-9]|menu)\.ogg$/.exec(path);
     if(req.method==='GET'&&track){
       const {readFile}=require('node:fs');
       return readFile(join(__dirname,'music',track[1]+'.ogg'),(err,data)=>{

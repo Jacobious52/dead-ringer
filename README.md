@@ -36,11 +36,11 @@ Select **Maps** at the top of the Practice or Host setup to open the map grid on
 - **Last Train** — Watch for the track signal and jump just before the train reaches you. Board through the carriage doors, take the elevated crossing or flank through ticketing, maintenance and service tunnels.
 - **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. The chapel, prison, buttery and armoury connect the two levels.
 - **Afterburn** — Ride a launch vent to the catwalk, mantle from the north gantry up to the inspection perch on the stack, fight around the reactor or slip into the loading bays and side ducts.
-- **Frostline** — Cross the viaduct above the ice, slip through the cloisters to a launch pad, or climb wall, plinth and roof to the weapons on the four shrine roofs. Uses the Crownfall soundtrack.
-- **Night Market** — Jump between canopy roofs, step across the awnings to the water-tank rooftops and ambush opponents from the stalls below. Uses the Last Train soundtrack.
-- **Sunken Choir** — The tide puts out fires and reverses direction. Use updrafts to reach the dry organ galleries, then take the stairs past the round piers to the triforium under the windows. Uses the Crownfall soundtrack.
-- **Switchback** — Cut along the dry riverbed, use directional speed strips, cross the canyon on the high walk or hop the rock arch onto the long mesa. Uses the Bell Foundry soundtrack.
-- **Parallax** — Match the coloured gates to move between heights while keeping momentum. Mantle the low blocks to reach the lookout walls. The orrery marks the centre. Uses the Afterburn soundtrack.
+- **Frostline** — Cross the viaduct above the ice, slip through the cloisters to a launch pad, or climb wall, plinth and roof to the weapons on the four shrine roofs.
+- **Night Market** — Jump between canopy roofs, step across the awnings to the water-tank rooftops and ambush opponents from the stalls below.
+- **Sunken Choir** — The tide puts out fires and reverses direction. Use updrafts to reach the dry organ galleries, then take the stairs past the round piers to the triforium under the windows.
+- **Switchback** — Cut along the dry riverbed, use directional speed strips, cross the canyon on the high walk or hop the rock arch onto the long mesa.
+- **Parallax** — Match the coloured gates to move between heights while keeping momentum. Mantle the low blocks to reach the lookout walls. The orrery marks the centre.
 - **Sky Temple** — A three-tier ziggurat. Rise on updrafts or climb the terraces to contest the summit.
 - **Tomb of the Sun** — Low, tight and winding. Doglegged galleries ring a round burial chamber and its lava moat.
 - **Hollow House** — Use the mirrors to flank through the rooms, ballroom balcony and mezzanines of the haunted mansion.
@@ -51,6 +51,7 @@ Select **Maps** at the top of the Practice or Host setup to open the map grid on
 - **The Pit** — Launch from the round fighting floor onto the circuit and three tiers of stands.
 - **Hexspire** — The tallest map. Round towers and a keep joined by a curtain wall-walk, with castle gates to change elevation.
 - **Mirewood** — Follow the winding boardwalk between tree houses or slide across the bogs under a low green mist.
+- **The Press** — Race down the conveyor lanes, climb to the catwalks for rockets, or cut between print lines on the factory floor.
 - **Bell Foundry** — The compact close-quarters arena. Shoot the hanging bell to launch nearby rivals.
 
 Hold left click with the War Axe to chain a sweep, rising backhand and grounded overhead chop. Right click leaps and slams. Use **9** in the firing range to equip the axe.
@@ -199,7 +200,7 @@ Your second pickup stores the previous weapon as backup. With both slots occupie
 
 ## Soundtrack
 
-The main menu theme starts after a click or keypress. Press **P** during play to adjust Music and Master volume. Set Music to zero to keep effects only. During a match the cue follows the arena and dips at round end. The firing range stays quiet. The menu theme was generated with Sound. The four arena tracks were created with Suno for this personal, noncommercial playtest. Some tracks were generated on the free plan. Replace or clear them before commercial use. See [Suno’s licensing guidance](https://help.suno.com/en/articles/2425729).
+The main menu theme starts after a click or keypress. Press **P** during play to adjust Music and Master volume. Set Music to zero to keep effects only. During a match the cue follows the arena and dips at round end. The firing range stays quiet. The menu theme was generated with Sound. The 20 arena tracks were created with Suno for this personal, noncommercial playtest. Some tracks were generated on the free plan. Replace or clear them before commercial use. See [Suno’s licensing guidance](https://help.suno.com/en/articles/2425729).
 
 | Arena | Suno cue | Sound |
 | --- | --- | --- |
@@ -207,6 +208,22 @@ The main menu theme starts after a click or keypress. Press **P** during play to
 | Last Train | [Signal Lost](https://suno.com/song/133bb8d2-454d-4959-b5af-4cde2eb84a6e) | Piano and drum and bass |
 | Crownfall | [Siege Engine](https://suno.com/song/641b62a5-3e74-47c4-bb45-fd843ca495db) | Hurdy-gurdy and Celtic percussion |
 | Afterburn | [Pressure Vessel](https://suno.com/song/76137ca2-81c6-4765-bfb5-a4c3b3c2e972) | Industrial breakbeat |
+| Frostline | [Thin Ice](https://suno.com/song/c606ab7a-e974-412c-ae13-a43e7372a7a9) | Icy microfunk drum and bass |
+| Night Market | [Neon Canopy](https://suno.com/song/a4d763c5-4857-41d9-9bf5-02a219d5f229) | Neon city electro funk |
+| Sunken Choir | [High Water](https://suno.com/song/ae6e0366-d131-4ae0-8849-904489920603) | Flooded gothic cathedral |
+| Switchback | [Dry Gulch](https://suno.com/song/06af1567-e598-4c91-8676-b0af5fc0e98d) | Dusty desert surf rock chase |
+| Parallax | [Phase Shift](https://suno.com/song/8b57cbd5-e4f9-4980-9c9b-ded030e6a4d2) | Elastic psychedelic techno |
+| Sky Temple | [Updraft](https://suno.com/song/7cdfc572-aeac-4e34-9aed-a91a0f0fafd1) | Sunlit high altitude jungle breaks |
+| Tomb of the Sun | [Solar Seal](https://suno.com/song/04202aed-5ddc-46bc-9d7a-d429c94bf853) | Claustrophobic desert trap |
+| Hollow House | [Looking Glass](https://suno.com/song/fc9e8131-b30e-4952-ba94-bcf646dd231b) | Haunted ballroom electro swing |
+| Starliner | [Escape Velocity](https://suno.com/song/f017c247-36ce-47d6-be54-f5542c6be90e) | Propulsive space disco synthwave |
+| Open Wide | [Sugar Rush](https://suno.com/song/e81d1b8f-9d8d-4e1e-832d-879ca50ba873) | Cheeky arcade ska punk |
+| Cold Storage | [Zero Degrees](https://suno.com/song/0c4a0a71-3de4-4ff0-8e4e-931210c4d328) | Industrial warehouse breakbeat |
+| Inferno | [Basalt](https://suno.com/song/e59d46e1-ed77-40e7-aa91-11ef7ec799a9) | Volcanic sludge metal with double kick |
+| The Pit | [Ringside](https://suno.com/song/45fa6470-4aaa-42a2-add3-3bebc0d34146) | Arena brawl big beat |
+| Hexspire | [Witchfire](https://suno.com/song/1ccf9083-b9db-47fc-81a5-7cc9a0815559) | Arcane castle folk metal |
+| Mirewood | [Bog Runner](https://suno.com/song/b381d01e-c9f5-456e-84ee-d1266cab3c83) | Murky swamp blues breakbeat |
+| The Press | [Hot Type](https://suno.com/song/4bf6311e-791c-45ee-be08-96c2999317e2) | Mechanical printing press rhythm |
 
 ## Development
 

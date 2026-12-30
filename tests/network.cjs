@@ -456,7 +456,7 @@ test('an online shuffle is owned by the host, independent of the arsenal and sha
  assert.ok(a.state.shuffle&&b.state.rotate)
  assert.equal(a.state.loot,'classic')
  assert.deepEqual(a.state.route,b.state.route)
- assert.equal(new Set(a.state.route).size,19)
+ assert.equal(new Set(a.state.route).size,20)
  assert.equal(b.state.map,a.state.route[0])
 })
 

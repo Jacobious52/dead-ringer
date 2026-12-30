@@ -293,7 +293,7 @@ test('ordered and shuffled arenas continue through first-to-five rematches witho
    const opts={rotate:true,map:1,shuffle,seed:1095,loot:'wild'}
    let s=Sim.create(2,opts)
    const visited=[]
-   for(let i=0;i<39;i++){
+   for(let i=0;i<41;i++){
      assert.equal(s.stop,i%Arena.maps.length)
      if(!shuffle)assert.equal(s.map,(i+1)%Arena.maps.length)
      if(i)assert.notEqual(s.map,visited.at(-1))
@@ -305,6 +305,6 @@ test('ordered and shuffled arenas continue through first-to-five rematches witho
      if(s.phase==='over')s=Sim.create(2,{...opts,resume:s})
      else {s.time=0;Sim.step(s,[]);s.time=0;Sim.step(s,[])}
    }
-   for(const i of [0,19])assert.equal(new Set(visited.slice(i,i+19)).size,19)
+   for(const i of [0,20])assert.equal(new Set(visited.slice(i,i+20)).size,20)
  }
 })

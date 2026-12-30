@@ -93,7 +93,8 @@ const Sim = (() => {
     'flail bomb mortar flask tar wand minigun hammer',
     'hammer flail axe knife elephant spring tow fish',
     'wand staff scroll tome storm crossbow orbit flail',
-    'fish blower staff elephant tar flask crossbow tow'
+    'fish blower staff elephant tar flask crossbow tow',
+    'disc hammer rifle smg bomb tow spring scroll'
   ].map(line=>line.split(' '));
   const decks={
     all:Object.keys(stats).filter(w=>w!=='fists'),
@@ -429,7 +430,8 @@ const Sim = (() => {
     ['ember','grow'],         // Inferno
     ['spikes','shield'],      // The Pit
     ['leash','air'],          // Hexspire
-    ['stealth','spikes']      // Mirewood
+    ['stealth','spikes'],     // Mirewood
+    ['boots','air']           // The Press
   ];
   // Pickups that expire, in seconds. Leash, mirror and cinder boots last until
   // used or timed out; double jump works for its whole duration. Draft perks

@@ -319,6 +319,7 @@ const Graphics=(()=>{
      if(theme==15){light*=vec3(1.120,0.760,0.646);lamp=vec3(1.000,0.220,0.063);}
      if(theme==16){light*=vec3(1.120,1.001,0.808);lamp=vec3(1.000,0.706,0.231);}
      if(theme==17){light*=vec3(1.015,0.865,1.120);lamp=vec3(0.976,0.294,1.000);}
+     if(theme==19){light*=vec3(.94,.98,1.);lamp=vec3(.57,1.,.91);}
      if(theme==18){light*=vec3(0.795,0.957,0.817);lamp=vec3(0.851,1.000,0.255);}
      if(theme==15)glow+=lamp*(1.-smoothstep(0.,4.,P.y))*(.22+.036*sin(P.x*1.6+time*4.));
      if(theme==14)glow+=lamp*.16*(1.-smoothstep(.0,.09,abs(fract(P.z*.055-time*.13)-.5)));
@@ -367,6 +368,7 @@ const Graphics=(()=>{
    if(theme==15)fog=vec3(0.765,0.204,0.075);
    if(theme==16)fog=vec3(1.000,0.671,0.384);
    if(theme==17)fog=vec3(0.667,0.373,0.871);
+   if(theme==19)fog=vec3(.23,.33,.4);
    if(theme==18)fog=vec3(0.314,0.545,0.404);
    if(theme==18)color=mix(color,fog,.21*smoothstep(6.,27.,dist)*(1.-smoothstep(.2,3.7,P.y)));
    color=mix(color,fog,pass==2?0.:min(.85,1.-exp(-(extent>18.?.00013:.00022)*dist*dist)));

@@ -52,7 +52,7 @@ function backdrop(dressing=false){
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
-    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172','92,255,221','255,184,94','192,156,255','255,220,154','255,160,63','133,255,209','137,220,255','255,166,195','165,255,65','255,89,31','255,188,94','249,159,255','231,255,118'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
+    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172','92,255,221','255,184,94','192,156,255','255,220,154','255,160,63','133,255,209','137,220,255','255,166,195','165,255,65','255,89,31','255,188,94','249,159,255','231,255,118','143,255,229'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
     ctx.fillRect(x,y,1+i%3,1+i%4)
  }
 }
@@ -927,7 +927,7 @@ function stepMaterial(a){
  if(map.name==='Mirewood'||map.name==='Switchback')return a.y>.1?'wood':map.name==='Switchback'?'earth':'water'
  if(Arena.inFlood(state,a))return 'water'
  if(map.name==='The Pit'&&a.y<.1)return 'earth'
- if(map.name==='Afterburn'||map.name==='Starliner'||map.name==='Cold Storage'||
+ if(map.name==='Afterburn'||map.name==='Starliner'||map.name==='Cold Storage'||map.name==='The Press'||
     map.name==='Last Train'&&kind!=='floor'||map.name==='Bell Foundry'&&a.y>.1)return 'metal'
  return 'stone'
 }
@@ -2481,7 +2481,7 @@ function loop(now){
  SFX.flight?.(flying?(pilot.thrust?2:pilot.glide?1:0):0,pilot?.vy)
  const match=playing&&!range&&state&&(state.phase==='live'||state.phase==='end'||state.phase==='countdown')
  const mix=paused ? .15 : state?.phase==='end'||state?.phase==='countdown' ? .32 : 1
- const cue=!playing ? 'menu' : match ? [0,1,2,3,2,1,2,0,3,2,0,2,1,3,1,3,0,2,0][state.map] : null
+ const cue=!playing ? 'menu' : match ? state.map : null
  SFX.music(cue,+$('music').value/100*mix)
  requestAnimationFrame(loop)
 }
