@@ -83,19 +83,25 @@ const Ragdoll=(()=>{
    if(breakup&&player.death){
      // Break the joint on a finishing blow. Keep the distal bones connected
      // to one another but release their braces to the torso and other limbs.
+     function release(parts,out){
+       const free=new Set(parts)
+       body.links=body.links.filter(l=>free.has(l.a)===free.has(l.b))
+       for(const part of parts){
+         part.free=true;part.vx+=out*c*5;part.vy+=4;part.vz-=out*s*5
+       }
+       body.broken=true
+     }
      const {weapon,zone,heavy}=player.death
      const side=player.death.side<0?0:1
      const blast=weapon==='rocket'||weapon==='bomb'||weapon==='mortar'
      const cut=weapon==='axe'||weapon==='sword'&&heavy
-     if(zone==='head'||blast||cut||zone==='arm'||zone==='leg'){
-       function release(parts,out){
-         const free=new Set(parts)
-         body.links=body.links.filter(l=>free.has(l.a)===free.has(l.b))
-         for(const part of parts){
-           part.free=true;part.vx+=out*c*5;part.vy+=4;part.vz-=out*s*5
-         }
-         body.broken=true
-       }
+     // Gory deaths: the head and every limb fly free.
+     if(player.death.gib){
+       for(const [i,arm] of arms.entries()){arm.detached=true;release([arm.elbow,arm.hand],i?1:-1)}
+       for(const [i,leg] of legs.entries()){leg.detached=true;release([leg.knee,leg.foot],i?1:-1)}
+       body.helmetOff=true
+       release([head],side?1:-1)
+     }else if(zone==='head'||blast||cut||zone==='arm'||zone==='leg'){
        if(zone==='head'){
          body.helmetOff=true
          release([head],side?1:-1)

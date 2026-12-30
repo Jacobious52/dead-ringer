@@ -136,7 +136,6 @@ input{accent-color:var(--gold)}
   #hordeBrief .route span{white-space:normal}
   .modeBanner p{display:none}
 }
-#gruntHint{margin:0 0 6px;color:#eee5d3;font:clamp(11px,1.5vh,14px)/1.35 Arial,sans-serif}
 #tools{z-index:1}
 @media(max-height:700px){#logo{width:60%}#rooms p{display:none}}
 
@@ -183,10 +182,10 @@ input{accent-color:var(--gold)}
 #home:has(#rooms:not([hidden])) #setup .row{height:clamp(26px,4.3vh,46px)}
 @media(max-height:630px){#menu{overflow-y:auto}#home{top:1em;padding-bottom:1em}}
 /* Pickers: the map and weapon grids open on the right of the menu and share one layout. */
-#mapPick,#weaponPick{width:61%;height:82%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;border:1px solid var(--line);background:#121c26ed;font:700 clamp(12px,1.55vh,15px) var(--mono);text-align:left}
-#mapPick[aria-expanded="true"],#weaponPick[aria-expanded="true"]{border-color:var(--gold);color:var(--gold)}
-#mapSummary,#weaponSummary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#mapPick svg,#weaponPick svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
+#mapPick,#weaponPick,#mutatorPick{width:61%;height:82%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;border:1px solid var(--line);background:#121c26ed;font:700 clamp(12px,1.55vh,15px) var(--mono);text-align:left}
+#mapPick[aria-expanded="true"],#weaponPick[aria-expanded="true"],#mutatorPick[aria-expanded="true"]{border-color:var(--gold);color:var(--gold)}
+#mapSummary,#weaponSummary,#mutatorSummary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mapPick svg,#weaponPick svg,#mutatorPick svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
 .picker{position:absolute;top:calc(4.4vh + 58px);bottom:6.5vh;right:3.3vw;left:calc(7% + min(44vw,67vh,650px) + 3vw);max-width:1040px;margin-left:auto;display:flex;flex-direction:column;gap:12px;padding:clamp(14px,2vh,24px) clamp(14px,1.6vw,26px);background:linear-gradient(130deg,#162130f2,#0c121bee);border-top:3px solid var(--gold);box-shadow:0 12px 32px #0008;backdrop-filter:blur(6px);z-index:2}
 .picker header{display:flex;align-items:center;gap:14px}
 .picker h2{margin:0;text-transform:uppercase;font:italic 900 clamp(26px,4vh,40px) var(--impact);letter-spacing:.03em}
@@ -239,6 +238,19 @@ input{accent-color:var(--gold)}
 .pickFooter .choices{flex:none;width:auto;height:32px}
 .pickFooter .choices button{padding:0 12px;white-space:nowrap}
 .pickFooter .choices[aria-disabled="true"]{opacity:.45}
+.tweakList{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(260px,22vw,330px),1fr));grid-auto-rows:max-content;align-content:start;gap:10px;padding:3px;scrollbar-width:thin}
+.tweakList h3{grid-column:1/-1;margin:8px 0 -2px;color:var(--gold)}
+.tweakList h3:first-child{margin-top:0}
+.tweak{display:flex;flex-direction:column;gap:8px;padding:11px 12px;background:#0b111acc;border:1px solid #ffffff1c;border-left:3px solid #ffffff2a}
+.tweak.changed{border-left-color:var(--gold)}
+.tweak.wide{grid-column:1/-1}
+.tweak:has(.choices[aria-disabled="true"]){opacity:.5}
+.tweak b{font:italic 900 clamp(17px,2.3vh,22px) var(--impact);letter-spacing:.03em;text-transform:uppercase}
+.tweak.changed b{color:var(--gold)}
+.tweak>small{margin-top:-6px;color:#b1becc;font:12px/1.35 Arial,sans-serif}
+.tweak .choices{width:100%;height:30px}
+.tweak .choices button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tweak p{margin:0;min-height:2.7em;color:#e1e1df;font:13px/1.35 Arial,sans-serif}
 .pickHint{flex:1;margin:0;color:#c7ccd4;font:13px/1.4 Arial,sans-serif}
 .mapCard:not(.encoreMap)+.encoreMap,.mapCard:not(.newMap)+.newMap{grid-column-start:1}
 .mapCard:not(.miniMap)+.miniMap{grid-column-start:1}
@@ -383,9 +395,8 @@ input{accent-color:var(--gold)}
 <div class="row"><span>Weapons</span><button type="button" id="weaponPick" aria-controls="weapons" aria-expanded="false"><span id="weaponSummary">Map weapons</span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button><input type="hidden" id="loot" value="wild"></div>
 <div class="row"><span>Bots</span><div class="choices" id="level" role="group" aria-label="Bots"><button value="off">Off</button><button value="0">Easy</button><button value="1">Normal</button><button value="2">Hard</button></div></div>
 <div class="row" id="countRow"><span>Lobby size</span><div class="choices" id="count" role="group" aria-label="Lobby size"><button value="2">2</button><button value="3">3</button><button value="4">4</button></div></div>
-<div class="row"><span>Grunts</span><div class="choices" id="grunts" role="group" aria-label="Grunts" aria-describedby="gruntHint"><button value="off">Off</button><button value="on">On</button></div></div>
-<p id="gruntHint">Grunts, Imps and rare Gimps. Kill one to heal. Off for health packs.</p>
-<label class="row"><span>Mutators</span><select id="extras"><option value="standard">Standard</option><option value="mutations">Round mutations</option><option value="draft">Roguelike draft</option><option value="chaos">Draft + mutations</option></select></label>
+<div class="row"><span>Grunts</span><div class="choices" id="gruntToggle" role="group" aria-label="Grunts"><button value="off">Off</button><button value="on">On</button></div></div>
+<div class="row"><span>Mutators</span><button type="button" id="mutatorPick" aria-controls="mutators" aria-expanded="false"><span id="mutatorSummary">Standard</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button><input type="hidden" id="extras" value="standard"><input type="hidden" id="speed" value="normal"><input type="hidden" id="gravity" value="normal"><input type="hidden" id="wallrun" value="on"><input type="hidden" id="stamina" value="normal"><input type="hidden" id="damage" value="normal"><input type="hidden" id="knockback" value="normal"><input type="hidden" id="headshots" value="off"><input type="hidden" id="deaths" value="normal"><input type="hidden" id="friendly" value="off"><input type="hidden" id="regen" value="off"><input type="hidden" id="grunts" value="normal"></div>
 <div class="row"><span>Round time</span><div class="choices" id="time" role="group" aria-label="Round time"><button value="60" title="1:00 rounds">Fast</button><button value="90" title="1:30 rounds">Mid</button><button value="180" title="3:00 rounds">Slow</button><button value="unlimited" title="No time limit">Unlimited</button></div></div>
 </div></div></div>
 <div id="rooms" hidden>
@@ -407,6 +418,10 @@ input{accent-color:var(--gold)}
 <div class="pickFilterRow"><div class="choices" id="weaponFilter" role="group" aria-label="Show weapons"><button value="all">All</button><button value="legendary">Legendary</button><button value="melee">Melee</button><button value="gun">Guns</button><button value="tech">Tech</button><button value="magic">Magic</button><button value="thrown">Thrown</button><button value="gadget">Gadgets</button><button value="gear">Gear</button></div><div class="pickSelect"><button class="small" id="weaponsAll">Select all</button><button class="small" id="weaponsNone">Clear</button><button class="small" id="weaponsOnly">Only</button></div></div>
 <div class="pickGrid" id="weaponGrid" role="group" aria-label="Weapons and gear in play"></div>
 <div class="pickFooter"><p class="pickHint" id="weaponsHint" role="status"></p><span class="micro">Deal</span><div class="choices" id="lootMode" role="group" aria-label="How weapons are dealt"><button value="all" title="Deal only the weapons and gear ticked above">Chosen</button><button value="wild" title="Each arena's own weapons plus a visitor or two">Map weapons</button><button value="classic" title="Each arena's original weapons with no modifiers">Classic</button></div></div>
+</aside>
+<aside id="mutators" class="picker" hidden aria-labelledby="mutatorsTitle">
+<header><h2 id="mutatorsTitle">Mutators</h2><span class="micro pickCount" id="mutatorsCount"></span><button class="small" id="mutatorsReset">Reset all</button><button class="small" id="mutatorsDone">Done</button></header>
+<div class="tweakList" id="tweakList"></div>
 </aside>
 <aside id="codex" hidden aria-labelledby="codexTitle">
 <header><h2 id="codexTitle">Codex</h2><span class="micro" id="codexCount"></span><button class="small" id="codexBack">← Back</button></header>

@@ -51,7 +51,7 @@ function botMatch(input){
  const client=session(input)
  client.elements.practice.onclick()
  client.elements.level.children[1].onclick()
- client.elements.grunts.children[0].onclick()
+ client.elements.grunts.value='none';client.elements.grunts.onchange()
  return client
 }
 test('Practice starts solo by default and lobby size counts the player',()=>{
@@ -222,12 +222,13 @@ test('Create room makes a fresh room with the chosen settings and links only its
  assert.equal(elements.codeRow.hidden,true)
  assert.equal(host.link,'https://game.example/')
  elements.rules.children[1].onclick()
- elements.grunts.children[1].onclick()
+ elements.grunts.value='normal';elements.grunts.onchange()
  elements.level.children[3].onclick()
  assert.equal(host.link,'https://game.example/')
  elements.play.onclick()
  assert.match(host.code,/^[A-Z2-9]{6}$/)
- assert.deepEqual({mode:host.opts.mode,grunts:host.opts.grunts,skill:host.opts.skill,lobby:host.opts.lobby},{mode:'teams',grunts:'on',skill:2,lobby:1})
+ assert.deepEqual({mode:host.opts.mode,grunts:host.opts.grunts,skill:host.opts.skill,lobby:host.opts.lobby},{mode:'teams',grunts:'normal',skill:2,lobby:1})
+ assert.deepEqual({speed:host.opts.speed,gravity:host.opts.gravity,wallrun:host.opts.wallrun},{speed:'normal',gravity:'normal',wallrun:'on'})
  assert.equal(host.link,'https://game.example/?room='+host.code)
  // Leaving clears the address bar and the next room gets a new code.
  const first=host.code
@@ -242,7 +243,7 @@ test('old invite links drop their settings and keep your own',()=>{
  assert.equal(elements.code.value,'TEST')
  assert.equal(elements.rules.value,'ffa')
  assert.equal(elements.level.value,'off')
- assert.equal(elements.grunts.value,'off')
+ assert.equal(elements.grunts.value,'none')
  assert.equal(elements.loot.value,'classic')
  assert.equal(host.link,'https://game.example/?room=TEST')
 })
@@ -276,12 +277,12 @@ test('guests see the room settings, hear about changes and get their own back on
  run(2)
  assert.equal(elements.rules.value,'teams')
  assert.equal(elements.level.value,'off')
- assert.equal(elements.grunts.value,'on')
+ assert.equal(elements.grunts.value,'normal')
  assert.ok(labels.includes('HOST CHANGED THE ROOM SETTINGS'))
  elements.quit.onclick()
  assert.equal(elements.rules.value,'ffa')
  assert.equal(elements.level.value,'off')
- assert.equal(elements.grunts.value,'off')
+ assert.equal(elements.grunts.value,'none')
  assert.equal(host.link,'https://game.example/')
 })
 test('the host edits room settings from the lobby and each change applies at once',()=>{
@@ -301,10 +302,10 @@ test('the host edits room settings from the lobby and each change applies at onc
  assert.equal(elements.matchSettings.hidden,false)
  assert.equal(elements.rooms.hidden,true)
  assert.equal(elements.lobbyActions.hidden,true)
- elements.grunts.children[1].onclick()
+ elements.grunts.value='normal';elements.grunts.onchange()
  elements.rules.children[1].onclick()
  assert.equal(host.sent.length,2)
- assert.deepEqual({grunts:host.sent[1].grunts,mode:host.sent[1].mode,skill:host.sent[1].skill},{grunts:'on',mode:'teams',skill:1})
+ assert.deepEqual({grunts:host.sent[1].grunts,mode:host.sent[1].mode,skill:host.sent[1].skill},{grunts:'normal',mode:'teams',skill:1})
  // A snapshot sent before the server applied the edit does not undo it.
  host.receive(lobbyState(host),[],0,[0],true)
  assert.equal(elements.rules.value,'teams')
@@ -390,12 +391,29 @@ test('practice uses the same settings menu between matches and plays again with 
  assert.equal(elements.matchActions.hidden,false)
  elements.lobbyMatch.onclick()
  elements.count.children[0].onclick()
- elements.grunts.children[1].onclick()
+ elements.grunts.value='normal';elements.grunts.onchange()
+ assert.equal(elements.mutatorSummary.textContent,'Grunts')
+ // The Grunts toggle and the Grunts card share one value, and On restores the last count.
+ assert.equal(elements.gruntToggle.children[1]['aria-pressed'],true)
+ elements.grunts.value='more';elements.grunts.onchange()
+ elements.gruntToggle.children[0].onclick()
+ assert.equal(elements.grunts.value,'none')
+ assert.equal(elements.gruntToggle.children[0]['aria-pressed'],true)
+ elements.gruntToggle.children[1].onclick()
+ assert.equal(elements.grunts.value,'more')
+ elements.grunts.value='normal';elements.grunts.onchange()
+ // Mutator values live in hidden inputs and reach the next match.
+ for(const [k,v] of [['gravity','crushing'],['wallrun','off'],['extras','mutations']]){elements[k].value=v;elements[k].onchange()}
+ assert.equal(elements.mutatorSummary.textContent,'Round mutations · Crushing gravity +2')
+ assert.equal(elements.mutatorsCount.textContent,'4 changed')
  elements.play.onclick()
  assert.equal(elements.menu.hidden,true)
  assert.notEqual(api.s,finished)
  assert.equal(api.s.players.length,2)
  assert.equal(api.s.gruntsEnabled,true)
+ assert.deepEqual(api.s.tweaks,{gravity:'crushing',wallrun:'off'})
+ assert.equal(api.s.extras,'mutations')
+ assert.ok(api.s.players.every(p=>p.weight===2.2&&p.noWallRun))
  // Leaving the match returns to the practice setup.
  tap('KeyP');elements.quit.onclick()
  assert.equal(elements.setupTitle.textContent,'Practice')
@@ -1087,7 +1105,7 @@ test('hints default to off, firing range equips all new tools, empty jetpack gli
 })
 test('the local camera can possess and release a living grunt during a fight',()=>{
  const {api,run,tap,press,elements}=botMatch(()=>({}))
- elements.grunts.children[1].onclick();elements.count.children[2].onclick();elements.play.onclick();run(186)
+ elements.grunts.value='normal';elements.grunts.onchange();elements.count.children[2].onclick();elements.play.onclick();run(186)
  api.s.players[0].hp=0;tap('KeyG');run(4)
  const p=api.s.players[0],g=api.s.grunts.find(g=>g.id===p.possessing)
  assert.equal(g.owner,0);assert.match(api.label,/Possessing grunt/)
@@ -1132,7 +1150,7 @@ test('death camera can be skipped without delaying the round',()=>{
 test('new biome previews and solo play draw finite geometry with animated traversal cues',()=>{
  for(const map of [6,7,8]){
    const {api,run,elements,draws}=session()
-   elements.arena.value=String(map);elements.grunts.children[1].onclick();elements.loot.value='wild'
+   elements.arena.value=String(map);elements.grunts.value='normal';elements.grunts.onchange();elements.loot.value='wild'
    elements.level.children[0].onclick();run(4);elements.play.onclick();run(85)
    assert.equal(api.s.map,map)
    assert.ok(api.s.grunts.length>0)

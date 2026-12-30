@@ -445,11 +445,11 @@ function versionMismatch(params,version){
 // validates the arsenal, twist and maps.
 function matchSettings(get){
   if(get('mode')==='horde')return {horde:true,noBots:true};
-  const loot=get('loot');
+  const loot=get('loot'),grunts=Sim.gruntLevel(get('grunts'));
   return {
     teams:get('mode')==='teams',props:true,extras:get('extras'),time:Sim.roundLimit(get('time')),loot,
     wild:![null,'classic'].includes(Sim.lootChoice(loot).loot),...Sim.mapChoice(get('map')),
-    noBots:get('skill')==='off',grunts:get('grunts')==='on',
+    noBots:get('skill')==='off',grunts:!!grunts&&grunts!=='none',gruntCount:grunts,tweaks:Sim.tweakChoice(get),
     level:['0','1','2'].includes(get('skill'))?Number(get('skill')):1
   };
 }

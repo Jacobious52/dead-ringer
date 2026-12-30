@@ -24,7 +24,7 @@ Between waves you have eight seconds to move, collect weapons and set traps. Bot
 
 ## Play with friends
 
-1. Open [the Sydney server](https://dead-ringer-ontrp.ondigitalocean.app/?online) and select **Host**. Enter a callsign and, if you like, pick Free for all or 2 vs 2, the maps, bot difficulty, an arsenal, a Twist and the round time. The menu remembers your last choices.
+1. Open [the Sydney server](https://dead-ringer-ontrp.ondigitalocean.app/?online) and select **Host**. Enter a callsign and, if you like, pick Free for all or 2 vs 2, the maps, bot difficulty, an arsenal, the Mutators and the round time. The menu remembers your last choices.
 2. Select **Create room**. The room opens straight away with a fresh code and you hold the host seat, so nobody can claim it first. Select **Invite** or press **I** in the lobby to copy the link. The address bar shows it too. The link carries only the room code. Friends enter their own names and click **Join room**.
 3. The host can select **Settings** or press **S** in the lobby to change any rule while friends wait. Each change applies at once for everyone, nobody loses their seat, and ready flags reset. Guests see the new rules on the lobby card. In 2 vs 2, the first and third seats are Frost, the second and fourth Ember. Teammates share points and are immune to friendly fire, except from Claymores and Remote TNT. Join in the preferred order.
 4. Each player clicks **Ready** or presses **R** to show they are set. The lobby lists who is ready. The host clicks **Start match** or presses **Enter** to start a three-second countdown. If anyone is not ready yet, the first press warns the host, and a second press within four seconds starts anyway. With bots enabled, a late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
@@ -38,12 +38,22 @@ Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game
 
 ## Versus match rules
 
-The host sets **Twist** when creating the room or from lobby **Settings**. Local bot matches have the same options.
+The host sets **Mutators** when creating the room or from lobby **Settings**. Local bot matches have the same options. Select **Mutators** under the game options to open the panel on the right. Each card has a short description of the chosen value, changed cards are marked in gold, and **Reset all** returns to the standard rules. The button and the lobby card list what is changed. Horde keeps its own rules.
 
-- **Standard** keeps the usual first-to-five rules without perks or mutations.
-- **Round mutations** applies one shared rule each round. Moonwalk halves gravity, Big Heads enlarges head hitboxes, Last Laugh makes fallen fighters explode, Pinball bounces hitscan shots once, Rubber Bones doubles knockback and Overdrive gives unlimited stamina and faster sprinting. Each rule appears once per shuffle. Melee-only and magic-only games skip Pinball.
-- **Roguelike draft** offers up to three perks between rounds. Press **1**, **2** or **3**, or click a card when the pointer is free. The first card locks in automatically after eight seconds. The next round starts early once everyone picks. Each perk lasts until the match ends. A rematch resets all builds.
-- **Draft + mutations** combines both. In a players-only duel, losing an opponent pauses the draft timer and preserves locked picks until play can resume.
+- **Round mutations** (off by default) applies one shared rule each round. Moonwalk halves gravity, Big Heads enlarges head hitboxes, Last Laugh makes fallen fighters explode, Pinball bounces hitscan shots once, Rubber Bones doubles knockback and Overdrive gives unlimited stamina and faster sprinting. Each rule appears once per shuffle. Melee-only and magic-only games skip Pinball.
+- **Roguelike draft** (off by default) offers up to three perks between rounds. Press **1**, **2** or **3**, or click a card when the pointer is free. The first card locks in automatically after eight seconds. The next round starts early once everyone picks. Each perk lasts until the match ends. A rematch resets all builds.
+- **Damage** is Low (60%), Normal, High (150%) or Brutal (300%) for every hit.
+- **Stamina** is Normal or Endless. Endless never drains the bar for sprints, wall runs, slides or dashes.
+- **Gravity** is None, Low, Normal, High or Crushing. Without gravity, air drag lets a jump drift up a few metres and settle slowly. Under High and Crushing, jump pads launch harder, so every route on a map stays reachable. Grunts share the gravity.
+- **Move speed** is Slow (75%), Normal or Fast (130%).
+- **Wall running** is On by default. Off stops wall runs. A wall kick still works.
+- **Grunts** is None, Less (two dens), Normal (a den in each quarter), More (six dens) or Overwhelming (six dens of two). None places two health packs instead. The **Grunts** On/Off toggle in the game options sets the same value. Turning it back on restores the last count.
+- **Knockback** is Light (50%), Normal, Heavy (200%) or Extreme (300%) for every push, including recoil.
+- **Headshots only** makes aimed hits (bullets, projectiles and blades) count only on the head. Blasts, fire, traps and other area damage deal 35%. Self-inflicted damage and hazards are unchanged.
+- **Friendly fire** applies in Teams only: Off, Reduced (35%) or Full. Teamkills never count as kills.
+- **Health regen** is Off, Slow (3 HP a second after 5 seconds unhurt) or Fast (8 HP a second after 2.5 seconds unhurt).
+- **Deaths** is Normal or Gory. Gory deaths explode like Last Laugh, spray blood and, with Dismemberment on, throw the head and every limb free.
+- Turn on both to combine them. In a players-only duel, losing an opponent pauses the draft timer and preserves locked picks until play can resume.
 
 ## Codex
 
@@ -219,7 +229,7 @@ Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear
 
 Grunt hides, helmets, horns and eyes take their colours from each arena. The same palette carries through to fallen grunts and the claws you see when piloting one. A bright yellow windup warns of a swipe, a mint halo marks a possessed grunt and a white flash confirms a hit.
 
-Turn **Grunts** on separately from rival bots. All three types have 25 HP and cannot land a killing blow. Killing one restores up to 20 HP and never scores a round.
+Turn **Grunts** on in the game options, separately from rival bots, and set how many in the Mutators panel. All three types have 25 HP and cannot land a killing blow. Killing one restores up to 20 HP and never scores a round.
 
 - **Grunts** swipe for four damage. Watch for the yellow windup.
 - **Imps** are less common. They hover above the fight and throw small fireballs for up to six damage. Dodge sideways, block or wear Cinder Boots.

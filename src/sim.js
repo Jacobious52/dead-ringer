@@ -236,7 +236,10 @@ const Sim = (() => {
     events.push(event);
     return event;
   }
-  const sameTeam=(p,q)=>p&&q&&p!==q&&p.team!=null&&p.team===q.team;
+  const teammate=(p,q)=>p&&q&&p!==q&&p.team!=null&&p.team===q.team;
+  // With friendly fire on, an attacker's hits and traps treat teammates like
+  // rivals. hurt() scales the damage, and scoring and homing still use teammate().
+  const sameTeam=(p,q)=>teammate(p,q)&&!p.ff;
   // The host owns the tour. Consume a stop only when a new round begins,
   // including the first round of a rematch. Rejoins keep the same stop.
   // A tour visits s.pool, or every map, in menu order from the current map.
@@ -353,6 +356,78 @@ const Sim = (() => {
     rubber:['Rubber bones','Double knockback on impact'],
     haste:['Overdrive','Unlimited stamina and faster sprint']
   };
+  // Match tweaks. Each setting lists its values in menu order as
+  // [value, label, description]. `normal` (or the listed default) changes
+  // nothing and is never stored, so a standard match carries no tweak state.
+  // Values ride on each fighter (see stampTweaks) so client prediction runs
+  // the same physics as the server.
+  const tweaks={
+    speed:{name:'Move speed',desc:'How fast everyone runs.',def:'normal',values:[
+      ['slow','Slow','Everyone runs at 75% speed.'],['normal','Normal','Standard running speed.'],['fast','Fast','Everyone runs 30% faster.']]},
+    gravity:{name:'Gravity',desc:'How hard everyone falls.',def:'normal',values:[
+      ['none','None','Float free. Jumps drift up and slowly settle.'],['low','Low','Floaty jumps and long falls.'],
+      ['normal','Normal','Standard gravity.'],['high','High','Short hops and fast drops.'],['crushing','Crushing','You barely leave the ground.']]},
+    wallrun:{name:'Wall running',desc:'Run along walls in the air.',def:'on',values:[
+      ['off','Off','No wall runs. Wall kicks from a wall still work.'],['on','On','Run along walls by jumping at them.']]},
+    stamina:{name:'Stamina',desc:'Sprints, wall runs, slides and dashes.',def:'normal',values:[
+      ['normal','Normal','Moves drain the stamina bar.'],['endless','Endless','The bar never drains.']]},
+    damage:{name:'Damage',desc:'How hard every hit lands.',def:'normal',values:[
+      ['low','Low','Hits deal 60% damage. Longer fights.'],['normal','Normal','Standard damage.'],
+      ['high','High','Hits deal 150% damage.'],['brutal','Brutal','Triple damage. Most hits kill.']]},
+    knockback:{name:'Knockback',desc:'How far hits, blasts and recoil throw fighters.',def:'normal',values:[
+      ['light','Light','Half the push from every hit.'],['normal','Normal','Standard knockback.'],
+      ['heavy','Heavy','Double knockback.'],['extreme','Extreme','Triple knockback. Mind the edges.']]},
+    headshots:{name:'Headshots only',desc:'Only hits to the head do damage.',def:'off',values:[
+      ['off','Off','Every hit counts.'],['on','On','Body shots deal nothing. Blasts, fire and traps deal less.']]},
+    deaths:{name:'Deaths',desc:'What happens when a fighter falls.',def:'normal',values:[
+      ['normal','Normal','Fighters drop where they fall.'],['gory','Gory','Fallen fighters explode and burst apart.']]},
+    friendly:{name:'Friendly fire',desc:'Teams only. Whether you can hurt teammates.',def:'off',values:[
+      ['off','Off','Your attacks pass teammates by.'],['reduced','Reduced','Teammates take 35% damage.'],['full','Full','Teammates take full damage.']]},
+    regen:{name:'Health regen',desc:'Heal after a spell without damage.',def:'off',values:[
+      ['off','Off','Heal only from pickups and grunts.'],['slow','Slow','3 HP a second after 5 seconds unhurt.'],
+      ['fast','Fast','8 HP a second after 2.5 seconds unhurt.']]},
+    grunts:{name:'Grunts',desc:'Grunts, Imps and rare Gimps. Kill one to heal.',def:'none',values:[
+      ['none','None','No grunts. Two health packs instead.'],['less','Less','Two dens.'],['normal','Normal','A den in each quarter.'],
+      ['more','More','Six dens.'],['overwhelming','Overwhelming','Six dens of two. Bring friends.']]}
+  };
+  const HEADSHOT_SPLASH=.35;
+  const tweakScale={speed:{slow:.75,fast:1.3},gravity:{none:.05,low:.45,high:1.5,crushing:2.2},
+damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
+    friendly:{reduced:.35,full:1},regen:{slow:[5,3],fast:[2.5,8]},grunts:{less:[2,1],more:[6,1],overwhelming:[6,2]}};
+  // Validate tweaks from any source: an object or a getter. Keeps only known,
+  // non-default values. Grunts are switched by their own setting.
+  function tweakChoice(src){
+    const get=typeof src==='function'?src:k=>src?.[k],out={};
+    for(const [k,t] of Object.entries(tweaks)){
+      if(k==='grunts')continue;
+      const v=get(k);
+      if(v!==t.def&&t.values.some(([value])=>value===v))out[k]=v;
+    }
+    return out;
+  }
+  // Grunts have one menu row but two pieces of state: on or off, and how many.
+  // 'on' and 'off' are the values older links and clients send.
+  const gruntLevel=v=>v==='on'?'normal':v==='off'?'none':tweaks.grunts.values.some(([value])=>value===v)?v:null;
+  const gruntValue=s=>s.gruntsEnabled?s.gruntCount||'normal':'none';
+  function stampTweaks(s,p){
+    const t=s.tweaks;
+    if(!t)return;
+    if(t.speed)p.pace=tweakScale.speed[t.speed];
+    if(t.gravity)p.weight=tweakScale.gravity[t.gravity];
+    if(t.wallrun==='off')p.noWallRun=true;
+    if(t.stamina==='endless')p.endless=true;
+    if(t.damage)p.harm=tweakScale.damage[t.damage];
+    if(t.knockback)p.knock=tweakScale.knockback[t.knockback];
+    if(t.headshots==='on')p.headsOnly=true;
+    if(t.deaths==='gory')p.gore=true;
+    if(t.friendly&&s.teams)p.ff=tweakScale.friendly[t.friendly];
+    if(t.regen)p.regen=tweakScale.regen[t.regen];
+  }
+  // Grunts share the arena's gravity but keep their own pace and damage.
+  function stampGrunt(s,g){
+    if(s.tweaks?.gravity)g.weight=tweakScale.gravity[s.tweaks.gravity];
+    return g;
+  }
   // Separate rules RNG so a draft never consumes a spread or loot roll.
   function deal(s,bag){
     s.ruleSeed=(Math.imul(s.ruleSeed,1664525)+1013904223)>>>0;
@@ -436,6 +511,7 @@ const Sim = (() => {
       const index=n===2?[0,1,2,3,1,0,3,2][(2*(s.round-1)+i)%8]:(i+s.round-1)%4;
       const b=Arena.spawns[index];
       s.players[i]=freshPlayer(i,b,s.teams,s.players[i]);
+      if(!s.horde&&!s.training)stampTweaks(s,s.players[i]);
     }
     if(s.extras&&!s.horde)setRules(s);
     s.fields=[];s.mines=[];s.nextProjectile=0;
@@ -511,9 +587,14 @@ const Sim = (() => {
     }
     if(opts.solo&&s.players.length===1)s.solo=true;
     if(typeof opts.grunts==='boolean')s.gruntsEnabled=opts.grunts;
+    else if(typeof opts.grunts==='string'&&gruntLevel(opts.grunts))s.gruntsEnabled=gruntLevel(opts.grunts)!=='none';
+    const level=gruntLevel(opts.gruntCount)??(typeof opts.grunts==='string'?gruntLevel(opts.grunts):null);
+    if(s.gruntsEnabled&&level&&level!=='normal'&&level!=='none')s.gruntCount=level;
+    const t=tweakChoice(opts.tweaks);
+    if(Object.keys(t).length)s.tweaks=t;
     // Online Classic keeps a fixed spread seed. Vary its encounters per
     // match using the separate roster seed, preserving deterministic replay.
-    if(opts.grunts&&opts.botSeed!=null)s.denSeed=opts.botSeed^0x76564321;
+    if(s.gruntsEnabled&&opts.botSeed!=null)s.denSeed=opts.botSeed^0x76564321;
     if(opts.horde){
       s.horde={wave:1,cleared:0,serial:0,kills:0,combos:0};
       s.builds=s.players.map(()=>[]);
@@ -1198,7 +1279,7 @@ const Sim = (() => {
   // Use a separate restart threshold to avoid toggling every tick at zero.
   // Overdrive keeps the bar full. Endurance only waives the sprint drain.
   function endurance(p,dt){
-    if(p.mutation==='haste'){p.stamina=1;p.drain=p.sprintDelay=0;p.winded=false;return;}
+    if(p.mutation==='haste'||p.endless){p.stamina=1;p.drain=p.sprintDelay=0;p.winded=false;return;}
     const free=p.spring;
     p.drain=p.wall?(p.climb?3:2):p.sprinting&&!free?1:0;
     if(p.drain){
@@ -1214,7 +1295,7 @@ const Sim = (() => {
     }
   }
   // Grunts carry no reserve and Overdrive is unlimited, so their evasions stay free.
-  const unlimited=p=>p.stamina===undefined||p.mutation==='haste';
+  const unlimited=p=>p.stamina===undefined||p.mutation==='haste'||p.endless;
   const afford=(p,cost)=>unlimited(p)||p.stamina>=cost-EPS;
   function spend(p,cost){
     if(unlimited(p))return;
@@ -1357,14 +1438,16 @@ const Sim = (() => {
     const floorField=w=>fields?.some(b=>b.weapon===w&&b.life>0&&abs(p.y-b.y)<.45&&
       distance(b,p)<b.radius&&visible(b,point(p,.28)));
     const ice=!p.socks&&(pad?.type==='ice'||p.ground&&floorField('tar'));
+    // Heavy gravity scales launch pads so every route on a map stays reachable.
+    const heavy=Math.sqrt(max(1,p.weight??1));
     if(p.ground&&floorField('spring')){
-      p.vy=21;p.ground=false;p.airTime=.18;p.impulse=.21;p.jumpQueue=0;
+      p.vy=21*heavy;p.ground=false;p.airTime=.18;p.impulse=.21;p.jumpQueue=0;
       fx(events,'jump',p,p,{pad:true});
     }
     if(p.ember&&floorField('flask'))p.hotStride=1.7;
     if(p.hotStride>0)p.hotStride=max(0,p.hotStride-dt);
     if(pad?.type==='jump'){
-      p.ground=false;p.vy=20;p.airTime=.15;p.impulse=.18;
+      p.ground=false;p.vy=20*heavy;p.airTime=.15;p.impulse=.18;
       fx(events,'jump',p,p,{pad:true});
     }
     const f=clamp(input.forward||0,-1,1),r=clamp(input.strafe||0,-1,1);
@@ -1408,7 +1491,7 @@ const Sim = (() => {
     const blocking=input.alt&&stats[p.weapon].blade&&!stats[p.weapon].special;
     const wasWall=p.wall; p.wall=0; p.climb=false;
     const fresh=p.stamina===undefined||!p.winded&&p.stamina>0;
-    if(wall&&fresh&&!p.climbing&&p.wallTime<sprint.wall[p.chainWall?1:0]&&!p.slide&&f>.2&&speed>3&&abs(wall.x*sy+wall.z*cy)<.72){
+    if(wall&&fresh&&!p.noWallRun&&!p.climbing&&p.wallTime<sprint.wall[p.chainWall?1:0]&&!p.slide&&f>.2&&speed>3&&abs(wall.x*sy+wall.z*cy)<.72){
       p.wall=Math.sign(wall.z*sy-wall.x*cy);
       p.wallTime+=dt;
       p.wallX=wall.x;p.wallZ=wall.z;p.wallGrace=.115;
@@ -1448,7 +1531,7 @@ const Sim = (() => {
         }
       }
     }
-    let target=(p.slide?4.6:SPEED)*(p.guard?.78:1)*(p.stun>0?.3:1)*(1-.2*p.aim)*(p.windup?stats.knife.windSpeed:1);
+    let target=(p.slide?4.6:SPEED)*(p.pace||1)*(p.guard?.78:1)*(p.stun>0?.3:1)*(1-.2*p.aim)*(p.windup?stats.knife.windSpeed:1);
     // Boost only forward ground movement. Jumping keeps the takeoff velocity
     // without adding another multiplier to wall runs, dashes or knockback.
     p.sprinting=!!input.sprint&&f>0&&p.ground&&!p.slide&&!p.dash&&!p.impulse&&
@@ -1582,7 +1665,11 @@ const Sim = (() => {
       if(p.glide)p.vy+=clamp(-5.2-p.vy,-15*dt,28*dt);
       else{
         const bubbles=Arena.index===27&&p.x*p.x+p.z*p.z<56.25&&p.y<6.2;
-        p.vy=clamp(p.vy-(p.wall?9.5:p.vy>0?42:57)*dt*(p.mutation==='moon'?.5:1)*(bubbles?.34:1),p.wall?-2.4:-39,21);
+        const weight=p.weight??1;
+        p.vy=clamp(p.vy-(p.wall?9.5:p.vy>0?42:57)*dt*(p.mutation==='moon'?.5:1)*(bubbles?.34:1)*weight,p.wall?-2.4:-39,21*Math.sqrt(max(1,weight)));
+        // Without gravity, air drag bleeds vertical speed so a jump drifts
+        // up a few metres and settles instead of leaving the arena.
+        if(weight<.1)p.vy-=p.vy*min(1,1.6*dt);
       }
     }
     if(p.inflated&&!p.zeroG&&!p.climbing){
@@ -1872,9 +1959,10 @@ const Sim = (() => {
   // Only the nearest face has to be exposed. Secondary barrel blasts append
   // to the same bounded queue. Each prop can break only once in a round.
   function blastCover(s,events){
-    if(!s.integrity&&s.mutation!=='volatile')return;
+    const volatile=s.mutation==='volatile'||s.tweaks?.deaths==='gory';
+    if(!s.integrity&&!volatile)return;
     for(const e of events){
-      if(e.type==='death'&&s.mutation==='volatile'){
+      if(e.type==='death'&&volatile){
         const victim=s.players[e.target];
         cluster(s,victim,{child:true},point(victim,.85),{x:0,y:-1,z:0},null,events);
       }
@@ -1903,6 +1991,7 @@ const Sim = (() => {
   }
   function kick(p,d,power,lift=0){
     if(p.mutation==='rubber'){power*=2;lift*=2;}
+    if(p.knock){power*=p.knock;lift*=p.knock;}
     p.vx+=d.x*power;p.vz+=d.z*power;p.vy+=d.y*power+lift;
     p.impulse=max(p.impulse,min(.32,abs(power)*.025));
     if(p.vy>0){p.ground=false; p.airTime=.15;}
@@ -1929,6 +2018,9 @@ const Sim = (() => {
     }
   }
   function hurt(p,q,weapon,damage,events,at=point(q,q.eye*.72),zone='body',extra={}){
+    // `aimed` marks a traced hit (bullet, projectile or blade) for Headshots only.
+    const aimed=!!extra.aimed;
+    if(aimed){extra={...extra};delete extra.aimed;}
     if(!q.hp||sameTeam(p,q)&&!extra.friendly) return;
     if(q.survivor&&q.grace>0)return;
     if(q.ember&&(weapon==='lava'||weapon==='flask'||extra.burn)){
@@ -1944,7 +2036,17 @@ const Sim = (() => {
     if(fatal){
       damage=q.hp+(q.armor||0);
       delete q.recall;
+    }else{
+      // Headshots only: an aimed hit must land on the head. Blasts, fire and
+      // other area damage deal a fraction. Self and hazard damage is unchanged.
+      if(q.headsOnly&&p!==q&&!p.grunt&&zone!=='head'){
+        if(aimed)return;
+        damage*=HEADSHOT_SPLASH;
+      }
+      if(q.harm)damage*=q.harm;
+      if(p.ff&&teammate(p,q)){damage*=p.ff;extra={...extra,friendly:true};}
     }
+    if(q.regen)q.calm=0;
     if(!fatal&&p!==q&&q.shieldUp&&q.shield&&!extra.burn&&weapon!=='spikes'&&
        dot(dir(q.yaw,0),unit(q,p))>.37){
       q.shield=max(0,q.shield-max(1,Math.round(damage)));
@@ -2017,7 +2119,7 @@ const Sim = (() => {
         // Defer the recall until all simultaneous contacts resolve.
         if(q.recall){q.recalling=p.id;return;}
         q.deaths++;
-        if(p!==q&&!q.survivor&&!sameTeam(p,q))p.kills++;
+        if(p!==q&&!q.survivor&&!teammate(p,q))p.kills++;
       }
       // The server chooses the impulse once. Physical limbs are cosmetic
       // and never get a vote in hit tests or player movement.
@@ -2034,9 +2136,18 @@ const Sim = (() => {
       // Tally is the victim's death count, stamped once here so every client
       // in a room seeds the same kill feed line from the same number.
       const tally=q.deaths|0;
-      q.death={impulse,killer:p.id,weapon,zone,side,heavy:!!extra.heavy,tally,...(extra.stoneShatter?{stoneShatter:true}:{}),...(mod?{mod}:{})};
-      fx(events,q.grunt?'gruntDeath':'death',p,at,{...impact,impulse,tally,...(q.grunt?{kind:q.kind}:{})});
+      q.death={impulse,killer:p.id,weapon,zone,side,heavy:!!extra.heavy,tally,...(extra.stoneShatter?{stoneShatter:true}:{}),...(mod?{mod}:{}),...(q.gore?{gib:true}:{})};
+      fx(events,q.grunt?'gruntDeath':'death',p,at,{...impact,impulse,tally,...(q.grunt?{kind:q.kind}:{}),...(q.gore?{gib:true}:{})});
     }
+  }
+  // Health regen: after `delay` seconds unhurt, heal `rate` HP a second in
+  // whole points up to 100.
+  function regenerate(p,dt){
+    const [delay,rate]=p.regen;
+    p.calm=(p.calm||0)+dt;
+    if(p.calm<delay||p.hp>=100){p.mend=0;return;}
+    p.mend=(p.mend||0)+rate*dt;
+    if(p.mend>=1){const n=Math.floor(p.mend);p.mend-=n;p.hp=min(100,p.hp+n);}
   }
   function recall(p,events){
     const from=point(p,1),attacker=p.recalling;
@@ -2137,7 +2248,7 @@ const Sim = (() => {
       }
       skip|=1<<q.id;
       const hp=q.hp;
-      hurt(p,q,'pistol',ray.zone==='head'?33:18,events,ray.at,ray.zone,{mod:'rime'});
+      hurt(p,q,'pistol',ray.zone==='head'?33:18,events,ray.at,ray.zone,{aimed:true,mod:'rime'});
       if(q.hp&&q.hp<hp){
         q.frost=q.grunt?2.4:.85;
         if(q.grunt){
@@ -2205,7 +2316,7 @@ const Sim = (() => {
     }
     if(mod==='dragon'){q.burn=2;q.burner=p.id;}
     const prev=q.hp;
-    hurt(p,q,w,damage*stats[w].zones[ray.zone],events,ray.at,ray.zone,{bounce});
+    hurt(p,q,w,damage*stats[w].zones[ray.zone],events,ray.at,ray.zone,{aimed:true,bounce});
     if(mod==='knell'&&prev>q.hp){
       const center=point(q,q.eye*.7);
       fx(events,'flare',p,center,{radius:3.6});
@@ -2228,7 +2339,7 @@ const Sim = (() => {
     }
     if(mod==='arc'){
       const center=point(q,1);
-      const nearby=actors(s).filter(a=>a!==q&&a!==p&&a.hp&&!sameTeam(p,a)&&distance(q,a)<7&&visible(center,point(a,1)));
+      const nearby=actors(s).filter(a=>a!==q&&a!==p&&a.hp&&!teammate(p,a)&&distance(q,a)<7&&visible(center,point(a,1)));
       const victim=nearby.sort((a,b)=>distance(q,a)-distance(q,b))[0];
       if(victim){
         magic(p,events,center,point(victim,1));
@@ -2291,7 +2402,7 @@ const Sim = (() => {
             magic(p,events,eye(p),bolt.at,p.mod,a.weapon,1);
             if(bolt.victim&&!bolt.victim.guard&&!struck.has(bolt.victim)){
               struck.add(bolt.victim);
-              hurt(p,bolt.victim,'sword',a.heavy?43:27,events,bolt.at,bolt.zone);
+              hurt(p,bolt.victim,'sword',a.heavy?43:27,events,bolt.at,bolt.zone,{aimed:true});
             }
           }
         }
@@ -2357,7 +2468,7 @@ const Sim = (() => {
         if(perfect){p.stun=.3;p.cd=max(p.cd,.46);}
         else if(a.heavy&&!clash){
           q.guard=false;q.stun=.27;
-          hurt(p,q,a.weapon,20,events,ray.at,ray.zone,{heavy:true});
+          hurt(p,q,a.weapon,20,events,ray.at,ray.zone,{aimed:true,heavy:true});
         }
         return;
       }
@@ -2379,7 +2490,7 @@ const Sim = (() => {
       if(a.weapon==='whip')magic(p,events,o,ray.at,'web','whip',1);
       if(tip)kick(q,d,9,6);
       const bleed=p.mod==='blood'?Math.round((100-p.hp)*.33):0;
-      hurt(p,q,a.weapon,a.shove?15:a.damage+bleed+(tip?38:a.weapon==='trident'&&ray.t>3.18?27:0),events,ray.at,ray.zone,{heavy:a.heavy||tip,counter:a.counter});
+      hurt(p,q,a.weapon,a.shove?15:a.damage+bleed+(tip?38:a.weapon==='trident'&&ray.t>3.18?27:0),events,ray.at,ray.zone,{aimed:true,heavy:a.heavy||tip,counter:a.counter});
       if(p.mod==='blood'&&prev>q.hp){
         magic(p,events,ray.at,point(p,1));
         heal(p,Math.ceil((prev-q.hp)*.58),events);
@@ -2806,7 +2917,7 @@ const Sim = (() => {
       q.cooked=min(8,(q.cookUntil>s.elapsed?q.cooked:0)+1);
       q.cookUntil=s.elapsed+1.6;
     }
-    hurt(p,q,w,info.damage,events,ray.at,ray.zone,{direct:true});
+    hurt(p,q,w,info.damage,events,ray.at,ray.zone,{aimed:true,direct:true});
   }
   // A cast is one committed action, independent of trigger release and
   // fire-rate perks. Resolve once at release. The trailing arc is cosmetic.
@@ -2834,7 +2945,7 @@ const Sim = (() => {
     fx(events,'shoot',p,o);
     const ray=trace(s,o,d,p.id,range,.13);
     b.at=ray.at;
-    if(ray.victim)hurt(p,ray.victim,'bloom',damage,events,ray.at,ray.zone,{direct:true});
+    if(ray.victim)hurt(p,ray.victim,'bloom',damage,events,ray.at,ray.zone,{aimed:true,direct:true});
   }
   // Even with a shoulder touching a thin wall, start on this side of cover.
   function muzzle(p,hand){
@@ -2895,7 +3006,7 @@ const Sim = (() => {
       if(q.guard&&defends(q,d)){guard(p,q,false,ray.at,events);return;}
       const axis=unit(q,p);
       kick(q,axis,min(28,3*ray.t),5);
-      hurt(p,q,'whip',18,events,ray.at,ray.zone,{pull:true});
+      hurt(p,q,'whip',18,events,ray.at,ray.zone,{aimed:true,pull:true});
     }else if((ray.wall||ray.bell)&&ray.t>2){
       p.grapple=true;p.drawTime=.46;p.anchor=add(ray.at,d,-.05);
       kick(p,d,13,8);fx(events,'grapple',p,p.anchor);
@@ -2921,7 +3032,7 @@ const Sim = (() => {
     if(ray.bell)ring(s,p,events);
     if(!q||q.guard&&defends(q,d))return;
     const hp=q.hp;
-    hurt(p,q,'camera',stats.camera.damage,events,ray.at,ray.zone);
+    hurt(p,q,'camera',stats.camera.damage,events,ray.at,ray.zone,{aimed:true});
     if(q.hp&&q.hp<hp&&q.y>=0&&!q.grunt)p.photo={...point(q),id:q.id,life:4,...(q.recalled?{recalled:true}:{})};
   }
   // Throw along the sightline, with a shallow arc that fits the hit
@@ -2980,7 +3091,7 @@ const Sim = (() => {
     fx(events,'trace',p,o,{tx:chosen.x,ty:chosen.y,tz:chosen.z});
     const charge=min(1,chosen.travel/18);
     if(shockwave(s,p,chosen,'coin',5.4+charge*2.6,112+charge*28,17,9,events))return true;
-    const q=actors(s).filter(a=>a.hp&&a!==p&&!a.stealth&&!sameTeam(p,a)&&
+    const q=actors(s).filter(a=>a.hp&&a!==p&&!a.stealth&&!teammate(p,a)&&
       distance(chosen,a)<24&&visible(chosen,point(a,a.eye*.76)))
       .sort((a,b)=>Number(!!a.grunt)-Number(!!b.grunt)||distance(a,chosen)-distance(b,chosen))[0];
     if(q){
@@ -3003,7 +3114,7 @@ const Sim = (() => {
     if(!q)return;
     if(q.guard&&defends(q,d)){guard(p,q,false,ray.at,events);return;}
     const hp=q.hp;
-    hurt(p,q,w,info.damage,events,ray.at,ray.zone);
+    hurt(p,q,w,info.damage,events,ray.at,ray.zone,{aimed:true});
     if(!q.hp||q.hp===hp)return;
     if(w==='balloon'){
       q.balloons=q.inflated&&q.inflator===p.id?min(q.balloons+1,3):1;
@@ -3355,7 +3466,7 @@ const Sim = (() => {
           q.vx=q.vz=q.vy=0;
           kick(q,d,-clamp(ray.t*3.4,8,33),5);
           q.grapple=false;q.anchor=o;q.drawTime=.8;q.slamTime=0;
-          hurt(p,q,w,info.damage,events,ray.at,ray.zone,{pull:true});
+          hurt(p,q,w,info.damage,events,ray.at,ray.zone,{aimed:true,pull:true});
         }
         break;
       }
@@ -3576,7 +3687,7 @@ const Sim = (() => {
             guard(p,q,false,r,events);s.rockets.splice(i,1);continue;
           }
           r.cuts=(r.cuts||0)|(1<<q.id);
-          hurt(p,q,w,r.inbound?49:stats.star.damage,events,r,ray.zone,{direct:true,mod:'',reflected:!!r.returned,heavy:!!r.inbound});
+          hurt(p,q,w,r.inbound?49:stats.star.damage,events,r,ray.zone,{aimed:true,direct:true,mod:'',reflected:!!r.returned,heavy:!!r.inbound});
           // One contact per victim in each direction.
           if(r.life>0)continue;
         }
@@ -3589,7 +3700,7 @@ const Sim = (() => {
       if(w==='pearl'||w==='hive'){
         s.rockets.splice(i,1);
         if(q&&q.guard&&defends(q,d)){guard(p,q,false,r,events);continue;}
-        if(q)hurt(p,q,w,w==='hive'?14:stats[w].damage,events,r,ray.zone,{direct:true,mod:'',reflected:!!r.returned});
+        if(q)hurt(p,q,w,w==='hive'?14:stats[w].damage,events,r,ray.zone,{aimed:true,direct:true,mod:'',reflected:!!r.returned});
         if(w==='pearl')flare(p,r,w,1.4,events);
         else fx(events,'impact',p,r,{weapon:w});
         continue;
@@ -3609,7 +3720,7 @@ const Sim = (() => {
         if(q&&q.guard&&defends(q,d)){guard(p,q,false,r,events);continue;}
         if(s.fields.length>=24)s.fields.shift();
         s.fields.push({...origin,id:p.id,weapon:w,target:q?.id??-1,life:.75,radius:.2});
-        if(q)hurt(p,q,w,stats[w].damage*stats[w].zones[ray.zone],events,r,ray.zone,{direct:true,reflected:!!r.returned});
+        if(q)hurt(p,q,w,stats[w].damage*stats[w].zones[ray.zone],events,r,ray.zone,{aimed:true,direct:true,reflected:!!r.returned});
         else fx(events,'impact',p,origin,{weapon:w});
         continue;
       }
@@ -3618,7 +3729,7 @@ const Sim = (() => {
           if(q.guard&&defends(q,d)){guard(p,q,false,r,events);continue;}
           kick(q,d,5+r.bounces*2);
           hurt(p,q,w,stats.disc.damage+r.bounces*18,events,r,ray.zone,
-            {direct:true,mod:'',reflected:!!r.returned,bounces:r.bounces,heavy:r.bounces>0});
+            {aimed:true,direct:true,mod:'',reflected:!!r.returned,bounces:r.bounces,heavy:r.bounces>0});
         }else fx(events,'impact',p,origin,{weapon:w});
         continue;
       }
@@ -3639,7 +3750,7 @@ const Sim = (() => {
           kick(q,d,spell||w==='shuriken'?1:4);
           const zone=spell?'body':ray.zone;
           hurt(p,q,w,stats[w].damage*(spell?1:stats[w].zones[zone]),events,r,zone,
-            {direct:true,mod:'',reflected:!!r.returned});
+            {aimed:true,direct:true,mod:'',reflected:!!r.returned});
         }
         continue;
       }
@@ -3978,7 +4089,8 @@ const Sim = (() => {
   function encounters(s){
     const map=Arena.at(s.map),limit=(map.extent||18)-1;
     // Grunt dens fill each sector. Medkits are rarer: two per arena.
-    const n=s.gruntsEnabled?(s.map===0?3:4):2;
+    const [dens,per]=tweakScale.grunts[s.gruntCount]||[s.map===0?3:4,1];
+    const n=s.gruntsEnabled?dens:2;
     const pads=[],floor=map.boxes.filter(b=>b.y<0);
     // Fit the same capsule to legal floor positions on every map. Keep one
     // source per sector, away from starting guns, jump pads and hazards.
@@ -4003,7 +4115,11 @@ const Sim = (() => {
     }
     if(s.gruntsEnabled){
       s.grunts=[];
-      for(const at of pads)s.grunts.push(gruntAt(at,4+s.grunts.length,denKind(s)));
+      for(let k=0;k<per;k++)for(const den of pads){
+        // A doubled den starts its next grunt on the nearest free floor spot.
+        const at=k?candidates.filter(a=>s.grunts.every(g=>distance(a,g)>1.8)).sort((a,b)=>distance(a,den)-distance(b,den))[0]:den;
+        if(at)s.grunts.push(stampGrunt(s,gruntAt(at,4+s.grunts.length,denKind(s))));
+      }
       s.packs=[];
       s.dens=pads;
     }else{
@@ -4158,7 +4274,7 @@ const Sim = (() => {
             at=site;break;
           }
         }
-        if(at)s.grunts[i]=gruntAt(at,g.id,denKind(s));
+        if(at)s.grunts[i]=stampGrunt(s,gruntAt(at,g.id,denKind(s)));
         else g.respawn=1;
         continue;
       }
@@ -4190,7 +4306,7 @@ const Sim = (() => {
     const limit=Arena.at(s.map).voidY;
     if(limit==null||p.y>limit)return false;
     const killer=p.creditTime?s.players[p.lastRival]:null;
-    hurt(killer&&!sameTeam(killer,p)?killer:p,p,'void',p.hp,events,point(p),'body',{mod:''});
+    hurt(killer&&!teammate(killer,p)?killer:p,p,'void',p.hp,events,point(p),'body',{mod:''});
     return true;
   }
   function step(s,inputs,dt=TICK){
@@ -4239,6 +4355,7 @@ const Sim = (() => {
       const p=s.players[(offset+i)%n],input=inputs[p.id]||{};
       if(p.hp<=0) continue;
       move(p,input,dt,events,s.fields,contactsAtStart,s.cycleTime);
+      if(p.regen)regenerate(p,dt);
       useGear(s,p,input,events,dt);
       if(outOfBounds(s,p,events))continue;
       if(s.map===31&&s.cycleTime){
@@ -4335,5 +4452,5 @@ const Sim = (() => {
     point,eye,unit,distance,fx,visible,room,move,hurt,kick,supply,floorAt,cancelAttack,
     freshPlayer,gruntAt,steerGrunt,steerImp,throwEmber,embers,stats,openDraft,deal,boxRay,ignite,chip,trace,dir
   });
-  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,floorAt,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue,decks,weaponOrder,weaponKinds,weaponKind,gearKinds,gearKind,gearOrder,relicOrder,lootOrder,lootGroups,lootFilters,lootChoice,lootValue};
+  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,gearThemes,perks,choose,extras,mutations,tweaks,tweakChoice,gruntLevel,gruntValue,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,floorAt,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue,decks,weaponOrder,weaponKinds,weaponKind,gearKinds,gearKind,gearOrder,relicOrder,lootOrder,lootGroups,lootFilters,lootChoice,lootValue};
 })();

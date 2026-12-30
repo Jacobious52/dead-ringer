@@ -231,14 +231,18 @@ let screen=null,netMode=false,editing=false
 // defaults. Your last choices are kept in
 // local storage. A room holds its own settings, so invite links carry only
 // the room code.
-const fields=['level','rules','count','arena','grunts','loot','extras','time']
+// Mutators: every Sim.tweaks setting is a field named by its key. Grunts is
+// one of them and keeps its old field name.
+const tweakKeys=Object.keys(Sim.tweaks)
+const fields=['level','rules','count','arena','loot','extras','time',...tweakKeys]
 // Defaults other than a control's first option.
-const defaults={time:'90'}
+const defaults={time:'90',...Object.fromEntries(tweakKeys.map(k=>[k,Sim.tweaks[k].def]))}
 // Older invite links also carried the settings. Drop them on arrival.
 const legacyKeys=['skill','mode','map','grunts','loot','extras','time']
-const choices=id=>id==='arena'?['shuffle']:id==='loot'?['wild']:Array.from($(id).children,option=>option.value)
+const choices=id=>id==='arena'?['shuffle']:id==='loot'?['wild']:id==='extras'?Object.keys(Sim.extras):
+ Sim.tweaks[id]?Sim.tweaks[id].values.map(v=>v[0]):Array.from($(id).children,option=>option.value)
 // Maps and weapons are free-form values. Read them back in their tidy form.
-const tidy={arena:v=>Sim.mapValue(Sim.mapChoice(v)),loot:v=>{const c=Sim.lootChoice(v);return c.loot&&Sim.lootValue(c)}}
+const tidy={arena:v=>Sim.mapValue(Sim.mapChoice(v)),loot:v=>{const c=Sim.lootChoice(v);return c.loot&&Sim.lootValue(c)},grunts:v=>Sim.gruntLevel(v)}
 function renderChoices(group,disabled=false,value=group.value){
  group.setAttribute('aria-disabled',disabled)
  for(const button of group.children){
@@ -250,7 +254,7 @@ function renderChoices(group,disabled=false,value=group.value){
 }
 function options(){
  const extras=$('extras').value,skill=$('level').value
- return {...(Object.hasOwn(Sim.extras,extras)?{extras}:{}),mode:$('rules').value,time:$('time').value,map:$('arena').value,loot:$('loot').value,grunts:$('grunts').value,skill:skill==='off'?'off':Number(skill)}
+ return {...(Object.hasOwn(Sim.extras,extras)?{extras}:{}),mode:$('rules').value,time:$('time').value,map:$('arena').value,loot:$('loot').value,skill:skill==='off'?'off':Number(skill),...Object.fromEntries(tweakKeys.map(k=>[k,$(k).value]))}
 }
 const stageTips=[
  'Lead a pack onto the striped rails. Shoot the amber target to drop the crusher.',
@@ -306,7 +310,8 @@ function renderMenu(){
    ['PvP · 2–4','First to 5 rounds','Free for all','Every fighter for themselves. Last one standing takes the round.']
  for(const [i,id] of ['pvpSize','pvpGoal','pvpTitle','pvpPitch'].entries())$(id).textContent=banner[i]
  renderChoices($('level'))
- renderChoices($('grunts'))
+ renderChoices($('gruntToggle'),false,$('grunts').value==='none'?'off':'on')
+ renderMutators()
  renderChoices($('time'))
  renderChoices($('rules'),false,solo&&!horde?null:$('rules').value)
  if(solo)for(const b of $('rules').children)b.disabled=b.value==='teams'||!horde&&b.value==='ffa'
@@ -563,9 +568,130 @@ for(const button of $('lootMode').children)button.onclick=()=>{
  else{$('loot').value=button.value;menuChanged()}
  SFX.play('click',null,.3)
 }
+// Mutators. The match tweaks and the two round rules open in a panel on the
+// right of the menu, one card each with a line on the chosen value. Round
+// mutations and the draft share the hidden #extras field.
+const ruleCards={
+ mutations:{name:'Round mutations',desc:'One random twist each round.',values:[['off','Off','Every round plays straight.'],
+   ['on','On','Each round deals one: '+Object.values(Sim.mutations).map(m=>m[0]).join(', ')+'.']]},
+ draft:{name:'Roguelike draft',desc:'Perks that stack across the match.',values:[['off','Off','Fighters start every round bare.'],
+   ['on','On','Pick one of three perks before each round. Builds grow all match.']]}
+}
+const extrasOf={standard:[0,0],mutations:[1,0],draft:[0,1],chaos:[1,1]}
+const ruleValue=k=>(extrasOf[$('extras').value]||[0,0])[k==='mutations'?0:1]?'on':'off'
+function setRule(k,v){
+ const [m,d]=extrasOf[$('extras').value]||[0,0],next=k==='mutations'?[+(v==='on'),d]:[m,+(v==='on')]
+ $('extras').value=Object.keys(extrasOf).find(e=>extrasOf[e][0]===next[0]&&extrasOf[e][1]===next[1])
+}
+const mutatorSections=[['Rules',['mutations','draft','headshots','friendly']],['Combat',['damage','knockback','regen','deaths']],
+ ['Movement',['gravity','speed','wallrun','stamina']],['Arena',['grunts']]]
+// Any tweak not placed above still gets a card.
+mutatorSections.at(-1)[1].push(...tweakKeys.filter(k=>!mutatorSections.some(([,keys])=>keys.includes(k))))
+const mutatorCard=k=>Sim.tweaks[k]||ruleCards[k]
+const mutatorDefault=k=>Sim.tweaks[k]?.def??'off'
+const mutatorValue=k=>ruleCards[k]?ruleValue(k):$(k).value
+// Each setting keeps its value in a hidden input, like Maps and Weapons. The
+// cards are built the first time the panel opens.
+const mutatorGroups=new Map()
+function buildMutators(){
+ for(const [title,keys] of mutatorSections){
+   const head=document.createElement('h3')
+   head.className='micro';head.textContent=title
+   $('tweakList').append(head)
+   for(const k of keys){
+     const t=mutatorCard(k),card=document.createElement('div'),name=document.createElement('b'),blurb=document.createElement('small')
+     const group=document.createElement('div'),note=document.createElement('p')
+     // Five choices need the full width to keep their labels whole.
+     card.className=t.values.length>4?'tweak wide':'tweak';card.id=k+'Card'
+     name.id=k+'Name';name.textContent=t.name
+     blurb.textContent=t.desc
+     note.id=k+'Note'
+     group.className='choices';group.setAttribute('role','group')
+     group.setAttribute('aria-labelledby',k+'Name');group.setAttribute('aria-describedby',k+'Note')
+     for(const [value,label,desc] of t.values){
+       const button=document.createElement('button')
+       button.type='button';button.value=value;button.textContent=label;button.title=desc
+       button.onclick=()=>setMutator(k,value)
+       group.append(button)
+     }
+     card.append(name,blurb,group,note)
+     $('tweakList').append(card)
+     mutatorGroups.set(k,{group,card,note})
+   }
+ }
+}
+function setMutator(k,value){
+ if(ruleCards[k])setRule(k,value)
+ else $(k).value=value
+ if(k==='grunts'&&value!=='none')gruntMemory=value
+ menuChanged()
+ SFX.play('click',null,.3)
+}
+// The rules a match runs beyond the standard ones, for the lobby card.
+function matchTwists(s){
+ if(s.horde)return []
+ const [m,d]=extrasOf[s.extras]||[0,0]
+ return [...m?['Round mutations']:[],...d?['Roguelike draft']:[],
+   ...Object.entries(s.tweaks||{}).filter(([k])=>k!=='friendly'||s.teams).map(([k,v])=>mutatorLabel(k,v))]
+}
+// "Low gravity", "No wall running", "Round mutations".
+function mutatorLabel(k,value){
+ const t=mutatorCard(k),label=t.values.find(v=>v[0]===value)?.[1]||value
+ return value==='on'||value==='normal'?t.name:value==='off'||value==='none'?'No '+t.name.toLowerCase():label+' '+t.name.toLowerCase()
+}
+function renderMutators(){
+ const changed=[],teams=$('rules').value==='teams'
+ for(const [,keys] of mutatorSections)for(const k of keys){
+   // Friendly fire only applies to Teams.
+   const value=mutatorValue(k),idle=k==='friendly'&&!teams,on=value!==mutatorDefault(k),built=mutatorGroups.get(k)
+   if(on&&!idle)changed.push(mutatorLabel(k,value))
+   if(!built)continue
+   renderChoices(built.group,idle,value)
+   built.note.textContent=mutatorCard(k).values.find(v=>v[0]===value)?.[2]||''
+   built.card.classList.toggle('changed',on)
+ }
+ $('mutatorSummary').textContent=!changed.length?'Standard':changed.length>2?changed.slice(0,2).join(' · ')+' +'+(changed.length-2):changed.join(' · ')
+ $('mutatorPick').title=changed.join(', ')
+ $('mutatorsCount').textContent=changed.length?changed.length+' changed':'All standard'
+ $('mutatorsReset').disabled=!changed.length
+}
+const mutatorPicker={
+ open:()=>!$('mutators').hidden,
+ photograph(){},
+ show(open){
+   if($('mutators').hidden===!open)return
+   if(open){
+     for(const other of pickers)if(other!==mutatorPicker)other.show(false)
+     if(!mutatorGroups.size)buildMutators()
+   }
+   $('mutators').hidden=!open
+   $('mutatorPick').setAttribute('aria-expanded',open)
+   if(open){renderMutators();$('tweakList').querySelector('button')?.focus?.()}
+   else if($('mutators').contains?.(document.activeElement))$('mutatorPick').focus?.()
+ }
+}
+pickers.push(mutatorPicker)
+$('mutatorPick').onclick=()=>mutatorPicker.show(!mutatorPicker.open())
+// The Grunts toggle in the game options and the Grunts card share one value.
+// Turning grunts back on restores the last count you picked.
+let gruntMemory='normal'
+for(const button of $('gruntToggle').children)button.onclick=()=>{
+ const now=$('grunts').value
+ if(button.value==='off'&&now!=='none'){gruntMemory=now;$('grunts').value='none'}
+ if(button.value==='on'&&now==='none')$('grunts').value=gruntMemory
+ menuChanged()
+ SFX.play('click',null,.3)
+}
+$('mutatorsDone').onclick=()=>{mutatorPicker.show(false);renderMenu()}
+$('mutatorsReset').onclick=()=>{
+ for(const k of tweakKeys)$(k).value=Sim.tweaks[k].def
+ $('extras').value='standard'
+ menuChanged()
+ SFX.play('click',null,.3)
+}
 applyPrefs()
 for(const id of fields)$(id).onchange=menuChanged
-for(const id of ['level','rules','count','grunts','time'])for(const button of $(id).children)button.onclick=()=>{
+for(const id of ['level','rules','count','time'])for(const button of $(id).children)button.onclick=()=>{
  $(id).value=button.value
  menuChanged()
  SFX.play('click',null,.3)
@@ -862,7 +988,8 @@ function start(training=false,resume=null){
       if(s.phase==='lobby'&&locked&&(reset||s.waitingForPlayers||s.host!==me))document.exitPointerLock()
       // Mirror the room's settings in the menu, except while the host edits.
       const room=s.phase==='lobby'&&s.loot&&Object.entries(s.horde?{rules:'horde'}:{arena:Sim.mapValue(s),loot:Sim.lootValue(s),extras:s.extras||'standard',
-        level:s.noBots?'off':String(s.level??1),rules:s.teams?'teams':'ffa',grunts:s.gruntsEnabled?'on':'off',time:Sim.timeValue(s)})
+        level:s.noBots?'off':String(s.level??1),rules:s.teams?'teams':'ffa',time:Sim.timeValue(s),
+        ...Object.fromEntries(tweakKeys.map(k=>[k,k==='grunts'?Sim.gruntValue(s):s.tweaks?.[k]??Sim.tweaks[k].def]))})
       const changed=room&&!editing&&room.some(([id,value])=>$(id).value!==value)
       if(changed){
         for(const [id,value] of room)$(id).value=value
@@ -877,7 +1004,7 @@ function start(training=false,resume=null){
     if(range){resetRange();return}
     const opts=options()
     const horde=opts.mode==='horde',solo=horde||opts.skill==='off'
-    state=Sim.create(solo?1:Number($('count').value),{horde,props:true,extras:opts.extras,time:opts.time,solo,teams:!solo&&opts.mode==='teams',...Sim.mapChoice(opts.map),resume,loot:opts.loot,grunts:opts.grunts==='on',seed:Math.random()*4294967296>>>0})
+    state=Sim.create(solo?1:Number($('count').value),{horde,props:true,extras:opts.extras,time:opts.time,solo,teams:!solo&&opts.mode==='teams',...Sim.mapChoice(opts.map),resume,loot:opts.loot,grunts:opts.grunts,tweaks:opts,seed:Math.random()*4294967296>>>0})
     brains=solo?[null]:state.players.map(()=>Bots.create(opts.skill))
     // Matches open on the 3, 2, 1. Solo exploration only needs a title card.
     Sim.countdown(state);warmup=state.solo?1.2:0;resetCamera()
@@ -1015,7 +1142,7 @@ function logMapSnapshot(){
  const snapshot={
    build:$('buildInfo').textContent.trim(),
    arena:{name:map.name,id:state.map},
-   practice:{round:state.round,cycleTime:state.cycleTime,solo:state.solo,grunts:state.gruntsEnabled,arsenal:Sim.lootValue(state),twist:state.extras,time:Sim.timeValue(state)},
+   practice:{round:state.round,cycleTime:state.cycleTime,solo:state.solo,grunts:Sim.gruntValue(state),tweaks:state.tweaks,arsenal:Sim.lootValue(state),twist:state.extras,time:Sim.timeValue(state)},
    units:'Metres and radians. Player position is at the feet. Box coordinates are centres; w/h/d are full dimensions.',
    player:{
      position:{x:player.x,y:player.y,z:player.z},
@@ -1621,6 +1748,8 @@ function events(list){
    }
    if(type==='death'){
      burst([x,y,z],33,teams[target],7)
+     // Gory deaths spray blood and scraps on top of the usual burst.
+     if(e.gib){burst([x,y+.5,z],70,'#c2141c',12);burst([x,y+.5,z],30,'#6e0a10',8)}
      const body=state.players[target]
      fall[target]={at:clock,body:Ragdoll.create(body,e.impulse||body.death?.impulse,$('breakup').checked)}
      if(target===me&&id!==me&&state.players[id]?.hp){
@@ -3110,8 +3239,9 @@ function lobbyScreen(){
  if(lastLabel!==label){hud.setAttribute('aria-label',label);lastLabel=label}
  txt('DEAD RINGER    /    '+(state.horde?'HORDE · LAST BELL':state.teams?'2 VS 2':'FREE FOR ALL')+'    /    '+humans.length+' OF 4',X,Y-203,16,gold)
  txt(room,X,Y-151,51,cream,'center','impact')
- if(state.extras)txt(Sim.extras[state.extras].toUpperCase(),X,Y-226,15,'#83f5ea')
- txt(state.horde?'9 WAVES   /   3 AREAS   /   FRIENDLY FIRE 35%   /   HOLD E TO REVIVE':arenaLabel()+'    /    '+lootLabel()+(state.gruntsEnabled?'  /  GRUNTS':'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS')+'    /    '+(state.limit?Sim.roundTimes[state.limit]+' ROUNDS':'NO TIME LIMIT'),X,Y-106,12,cream)
+ const twists=matchTwists(state).join('   /   ').toUpperCase()
+ if(twists)txt(twists,X,Y-226,twists.length>70?11:twists.length>50?13:15,'#83f5ea')
+ txt(state.horde?'9 WAVES   /   3 AREAS   /   FRIENDLY FIRE 35%   /   HOLD E TO REVIVE':arenaLabel()+'    /    '+lootLabel()+(state.gruntsEnabled?'  /  '+(state.gruntCount?mutatorLabel('grunts',state.gruntCount).toUpperCase():'GRUNTS'):'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS')+'    /    '+(state.limit?Sim.roundTimes[state.limit]+' ROUNDS':'NO TIME LIMIT'),X,Y-106,12,cream)
  state.players.forEach((a,i)=>{
    const y=Y-59+i*48,c=teams[i],human=humans.includes(i)
    rect(X-270,y-21,540,42,i===me?'#2c3b4d':'#182331')

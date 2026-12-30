@@ -371,6 +371,18 @@ test('the lobby host edits the room rules in place and guests keep their seats',
  assert.equal(a.packet.state.map,1)
  assert.equal(a.packet.state.teams,false)
  assert.equal(a.packet.state.extras,undefined)
+ // Mutator tweaks reach every seat on each fighter. Unknown values drop out.
+ assert.equal(post(a,{settings:{map:'1',grunts:'overwhelming',gravity:'low',speed:'fast',wallrun:'off',damage:'huge'}}),204)
+ for(const res of [a,b]){
+   const s=res.packet.state
+   assert.deepEqual(s.tweaks,{speed:'fast',gravity:'low',wallrun:'off'})
+   assert.equal(s.gruntCount,'overwhelming')
+   assert.ok(s.grunts.length>6)
+   assert.ok(s.players.every(p=>p.pace===1.3&&p.weight===.45&&p.noWallRun&&p.harm===undefined))
+ }
+ assert.equal(post(a,{settings:{map:'1'}}),204)
+ assert.equal(a.packet.state.tweaks,undefined)
+ assert.equal(a.packet.state.gruntsEnabled,false)
  assert.equal(post(a,{settings:null}),400)
  // Once the match starts the rules are locked.
  assert.equal(post(a,{begin:true}),204);play(6)
