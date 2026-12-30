@@ -76,7 +76,7 @@ class Reference {
     this.part++;this.open=true
     try{fn()}finally{this.open=false}
   }
-  quad(a,b,c,d,col,m){this.shape(()=>{this.tri(a,b,c,col,m);this.tri(a,c,d,col,m)})}
+  quad(a,b,c,d,col,m){this.shape(()=>{this.tri(a,b,c,col,m);this.tri(d,a,c,col,m)})}
   box(x,y,z,w,h,d,col,m=0,ry=0,rz=0,rx=0){this.shape(()=>{
     const p=[]
     for(let i=0;i<8;i++)p.push(add([x,y,z],rotate([(i&1?.5:-.5)*w,(i&2?.5:-.5)*h,(i&4?.5:-.5)*d],ry,rx,rz)))
@@ -87,7 +87,7 @@ class Reference {
     for(let i=0;i<N;i++){
       const a=pt(i,r,-h/2),b=pt(i+1,r,-h/2),c=pt(i+1,s,h/2),d=pt(i,s,h/2)
       this.quad(a,d,c,b,col,m)
-      if(i>0&&i<N-1){if(r)this.tri(pt(0,r,-h/2),a,b,col,m);if(s)this.tri(pt(0,s,h/2),c,d,col,m)}
+      if(i>0&&i<N-1){if(r)this.tri(a,b,pt(0,r,-h/2),col,m);if(s)this.tri(c,d,pt(0,s,h/2),col,m)}
     }
   })}
   bar(a,b,w,d,c,m=0){
@@ -122,6 +122,19 @@ function scenes(E,mesh){
 test('the typed-array Mesh packs the same vertices as the original array Mesh',()=>{
   const want=scenes(slow),got=scenes(fast),reused=scenes(fast,new Graphics.Mesh())
   want.forEach(([label,d],i)=>{same(got[i][1],d,label);same(reused[i][1],d,label+' after reset')})
+})
+
+// The shader anchors a moving surface's texture to each triangle's last
+// vertex, so both halves of a face must end on the same corner.
+test('both triangles of every box face, and every cap triangle, end on one corner',()=>{
+  const g=new Graphics.Mesh()
+  g.box(.3,1,-2,1,2,.5,'#ff0000',0,.4,.2,.1);g.quad([0,0,0],[1,0,0],[1,1,0],[0,1,0],'#00ff00')
+  const last=(d,t)=>[...d.subarray(t*30+20,t*30+23)].join()
+  for(let t=0;t<g.data.length/30;t+=2)assert.equal(last(g.data,t),last(g.data,t+1),'triangle pair '+t/2)
+  const c=new Graphics.Mesh();c.cyl(0,0,0,1,.5,2,8,'#0000ff')
+  const caps=[],d=c.data
+  for(let t=0;t<d.length/30;t++)if(Math.abs(d[t*30+4])>.99)caps.push([d[t*30+4]>0,last(d,t)])
+  for(const up of [true,false])assert.equal(new Set(caps.filter(x=>x[0]===up).map(x=>x[1])).size,1,up?'top cap':'bottom cap')
 })
 
 test('a reset mesh keeps its storage and starts empty',()=>{

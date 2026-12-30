@@ -203,10 +203,13 @@ const Graphics=(()=>{
     this.part++;this.open=true
     try{fn()}finally{this.open=false}
   }
+  // Both triangles of a quad, and every triangle of a cylinder cap, end on
+  // the same corner. The shader anchors moving surfaces' textures to a
+  // triangle's last vertex, so this keeps each face's pattern seamless.
   quad(a,b,c,d,col,m){
     const outer=!this.open
     if(outer){this.part++;this.open=true}
-    try{this.tri(a,b,c,col,m);this.tri(a,c,d,col,m)}finally{if(outer)this.open=false}
+    try{this.tri(a,b,c,col,m);this.tri(d,a,c,col,m)}finally{if(outer)this.open=false}
   }
   // Z-fighting guard for static geometry. Two faces that look the same way,
   // overlap and lie within `near` of one plane cannot be ordered by the depth
@@ -284,7 +287,7 @@ const Graphics=(()=>{
     if(outer){this.part++;this.open=true}
     for(let f=0;f<24;f+=4){
       const a=faces[f]*3,b=faces[f+1]*3,c=faces[f+2]*3,e=faces[f+3]*3
-      this.putAt(corners,a,b,c,r[0],r[1],r[2],m);this.putAt(corners,a,c,e,r[0],r[1],r[2],m)
+      this.putAt(corners,a,b,c,r[0],r[1],r[2],m);this.putAt(corners,e,a,c,r[0],r[1],r[2],m)
     }
     if(outer)this.open=false
   }
@@ -306,8 +309,8 @@ const Graphics=(()=>{
     const R=tint[0],G=tint[1],B=tint[2]
     for(let i=0;i<N;i++){
       const a=i*3,b=a+3,c=top+a+3,d=top+a
-      this.putAt(p,a,d,c,R,G,B,m);this.putAt(p,a,c,b,R,G,B,m)
-      if(i>0&&i<N-1){if(r)this.putAt(p,0,a,b,R,G,B,m);if(s)this.putAt(p,top,c,d,R,G,B,m)}
+      this.putAt(p,a,d,c,R,G,B,m);this.putAt(p,b,a,c,R,G,B,m)
+      if(i>0&&i<N-1){if(r)this.putAt(p,a,b,0,R,G,B,m);if(s)this.putAt(p,c,d,top,R,G,B,m)}
     }
     if(outer)this.open=false
   }
@@ -328,9 +331,10 @@ const Graphics=(()=>{
  uniform highp int pass;
  out vec3 P,N,K,L;
  flat out float M;
+ flat out vec3 O;
  const vec3 sun=normalize(vec3(-.62,.88,.45));
  void main(){
-  P=pos;N=norm;K=tint;M=mat;
+  P=pos;N=norm;K=tint;M=mat;O=pos;
   vec3 sx=normalize(cross(sun,vec3(0,1,0)));
   L=vec3(dot(sx,P),dot(cross(sun,sx),P),-dot(sun,P)*.55)/max(32.,extent*1.56);
   if(pass==1){gl_Position=vec4(L,1.);return;}
@@ -360,18 +364,22 @@ const Graphics=(()=>{
     vec3 split=c*vec3(.94,1.,1.09)+vec3(.014,.007,.022);
     c=mix(c,split,shade*.69);
     c=mix(vec3(lum),c,1.09);
-    // Stipple anchored to the surface, not the screen. Fade to its mean
-    // once a dot cell shrinks toward a pixel, before it aliases.
-    vec2 grid=mat2(.8,.6,-.6,.8)*uv*9.;
-    float cells=max(fwidth(grid.x),fwidth(grid.y));
-    float dotSize=mix(smoothstep(.15,.39,length(fract(grid)-.5)),.75,smoothstep(.3,.6,cells));
+    // Stipple anchored to the surface but about 4 px across at any
+    // distance: pick the two power-of-two cell sizes either side of 4.2 px
+    // and blend, so dots split or merge smoothly instead of swimming.
+    vec2 grid=mat2(.8,.6,-.6,.8)*uv;
+    float lod=log2(max(4.2*max(length(dFdx(grid)),length(dFdy(grid))),1e-7));
+    float level=floor(lod),blend=lod-level,fine=exp2(-level);
+    float dotSize=mix(smoothstep(.15,.39,length(fract(grid*fine)-.5)),
+                      smoothstep(.15,.39,length(fract(grid*fine*.5)-.5)),blend);
     c+=(dotSize-.75)*shade*.032;
     return clamp((c-.36)*1.045+.36,0.,1.);
  }`
  const frag=`#version 300 es
  precision highp float;
- in vec3 P,N,K,L;flat in float M;
+ in vec3 P,N,K,L;flat in float M;flat in vec3 O;
  uniform vec3 eye;
+ uniform bool anchored;
  uniform highp sampler2DShadow shadow;
  uniform vec4 lights[12],flash,feet[4];
  uniform float time,extent,contact;
@@ -388,9 +396,12 @@ const Graphics=(()=>{
    vec3 an=abs(n);
    // Texture coordinates in the face's own plane, in metres, so ramps and
    // rotated props are not stretched. Floors match P.xz, walls run along
-   // the wall with v pointing up the face.
+   // the wall with v pointing up the face. The static arena uses world
+   // position. Fighters, props and the overlay move every frame, so their
+   // patterns start at a corner of each triangle and travel with it.
    vec3 tu=an.y>max(an.x,an.z)?normalize(cross(n,vec3(0,0,1))):normalize(vec3(-n.z,0.,n.x));
-   vec2 uv=vec2(dot(P,tu),dot(P,cross(tu,n)));
+   vec3 Q=anchored?P-O:P;
+   vec2 uv=vec2(dot(Q,tu),dot(Q,cross(tu,n)));
    // Fade subpixel texture detail as the projected footprint widens.
    vec2 footprint=fwidth(uv);
    // Screen-door transmission lets the scene show through thin safety glass.
@@ -800,7 +811,9 @@ const Graphics=(()=>{
        feet[4*i]=q?q.x:0;feet[4*i+1]=q?q.y:0;feet[4*i+2]=q?q.z:0;feet[4*i+3]=q?1:0
      }
      gl.uniform4fv(loc(main,'feet[0]'),feet)
-     arena.draw();actors.load(entities);actors.draw()
+     const anchored=loc(main,'anchored')
+     gl.uniform1i(anchored,0);arena.draw()
+     gl.uniform1i(anchored,1);actors.load(entities);actors.draw()
      if(cam.bloom)halo()
      if(weapon){
        gl.clear(gl.DEPTH_BUFFER_BIT);camera(main,viewCam,adsFov??weaponFov,true)
