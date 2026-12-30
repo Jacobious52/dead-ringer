@@ -335,6 +335,17 @@ const Sim = (() => {
     if(s.training||s.solo)return;
     s.phase='countdown';s.time=COUNTDOWN;
   }
+  // Bots draw a fresh crew from this roster every match. The pick rides in
+  // the match state, so every client in a room sees the same names.
+  const botRoster=['SLAG','CINDER','ANVIL','HEX','GRISTLE','SCAB','RUST','MAGGOT'];
+  function crew(seed){
+    const names=botRoster.slice();let x=(seed^0x9e3779b9)>>>0;
+    for(let i=names.length-1;i>0;i--){
+      x=(Math.imul(x,1664525)+1013904223)>>>0;
+      const j=x%(i+1);[names[i],names[j]]=[names[j],names[i]];
+    }
+    return names.slice(0,4);
+  }
   function create(count=2,opts={}){
     if(opts.teams)count=4;
     const s={players:Array.from({length:clamp(count|0,1,4)},()=>({score:0})),round:1,elapsed:0,seed:12345,limit:roundLimit(opts.time)};
@@ -357,6 +368,7 @@ const Sim = (() => {
     s.wild=s.loot!=='classic';
     if(opts.solo&&s.players.length===1)s.solo=true;
     if(typeof opts.grunts==='boolean')s.gruntsEnabled=opts.grunts;
+    s.bots=crew(opts.botSeed??s.seed);
     reset(s); return s;
   }
   // Advance only on the host for deterministic pellet spread.
@@ -1489,8 +1501,11 @@ const Sim = (() => {
       const side=(at.x-q.x)*cos(q.yaw)-(at.z-q.z)*sin(q.yaw)<0?-1:1;
       // Keep the variant the death event reports, so the death screen names it too.
       const mod='mod' in extra?extra.mod:p.mod;
-      q.death={impulse,killer:p.id,weapon,zone,side,heavy:!!extra.heavy,...(mod?{mod}:{})};
-      fx(events,q.grunt?'gruntDeath':'death',p,at,{...impact,impulse});
+      // Tally is the victim's death count, stamped once here so every client
+      // in a room seeds the same kill feed line from the same number.
+      const tally=q.deaths|0;
+      q.death={impulse,killer:p.id,weapon,zone,side,heavy:!!extra.heavy,tally,...(mod?{mod}:{})};
+      fx(events,q.grunt?'gruntDeath':'death',p,at,{...impact,impulse,tally});
     }
   }
   function recall(p,events){
@@ -2881,5 +2896,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {BEAT,COUNTDOWN,RESULTS,ROUND_TIME,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue};
+  return {botRoster,BEAT,COUNTDOWN,RESULTS,ROUND_TIME,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue};
 })();

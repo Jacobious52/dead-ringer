@@ -399,7 +399,7 @@ let portals=[],recallCue=null,guardCue=null
 let healedAt=-10,healing=0,controlled=null
 let endTime=0,visibleSince=0,uiMessage='',warmup=0,spectating=-1,showStats=false,fps=60
 function roster(){return state.noBots?state.players.filter(a=>humans.includes(a.id)):state.players}
-function humanName(id){return state?.noBots&&!humans.includes(id)?'OPEN':range&&id!==me?'TARGET':id===me?'YOU':humans.includes(id)?state?.names?.[id]||'PLAYER '+(id+1):['SLAG','CINDER','ANVIL','HEX'][id]}
+function humanName(id){return state?.noBots&&!humans.includes(id)?'OPEN':range&&id!==me?'TARGET':id===me?'YOU':humans.includes(id)?state?.names?.[id]||'PLAYER '+(id+1):state?.bots?.[id]||['SLAG','CINDER','ANVIL','HEX'][id]}
 function toast(msg,duration=1.5){notice=msg;noticeTime=duration}
 const directions={KeyW:[1,0],KeyS:[-1,0],KeyA:[0,-1],KeyD:[0,1],
   ArrowUp:[1,0],ArrowDown:[-1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}
@@ -1229,7 +1229,7 @@ function events(list){
        const attacker=state.players[id]
        fall[target].attacker={...attacker,swing:attacker.swing&&{...attacker.swing}}
      }
-     const entry=feedEntry(id,target,weapon,e.mod,head)
+     const entry=feedEntry(id,target,weapon,e.mod,head,e.tally)
      feed.unshift({...entry,time:clock+feedLife});roundKills.push(entry)
      if(local&&target!==me){
        const h=hits.get(target)
@@ -1582,36 +1582,82 @@ const icon=(weapon,x,y,size,tint)=>{
  }
 // Kill feed, newest on top in the top-right corner. The results card lists
 // every kill of the round, oldest first, in roundKills. Each row reads killer,
-// weapon silhouette, a skull for a headshot, then victim. A self-inflicted
-// death drops the killer. Your kills are green and your deaths red. In 2 vs 2
-// a teammate's kills and deaths use duller shades. The rest are grey.
+// a gory verb, victim, weapon silhouette, then a skull for a headshot. A
+// self-inflicted death drops the killer and the verb follows the victim. Your
+// kills are green and your deaths red. In 2 vs 2 a teammate's kills and deaths
+// use duller shades. The rest are grey.
 const feedLife=5,feedRows=5
 const feedTint={kill:'#1f8a4ae0',allyKill:'#3d6b50d0',death:'#a32828e0',allyDeath:'#7d4444d0',other:'#3a404ccc'}
 function feedTone(killer,victim){
  const ally=id=>state.teams&&id!==me&&state.players[id]?.team===state.players[me]?.team
  return victim===me?'death':killer===me?'kill':ally(victim)?'allyDeath':ally(killer)&&killer!==victim?'allyKill':'other'
 }
-function feedEntry(killer,victim,weapon,mod,head){
- return {killer:humanName(killer),victim:humanName(victim),weapon,label:Wild.name(weapon,mod).toUpperCase(),
-   head,self:killer===victim,tone:feedTone(killer,victim)}
+// Verbs by how the kill landed. A headshot outranks the weapon. Hazards keep
+// their own lines for a push (by) and a misstep (self). A ~ marks where the
+// victim's name goes mid-line; without one the victim follows the verb.
+// Self-inflicted lines follow the victim's name.
+const gore={
+ head:['SKULLFUCKED',"POPPED ~'S MELON",'LOBOTOMISED',"EVICTED ~'S BRAIN","DELETED ~'S FACE",
+   "SPLATTERED ~'S THOUGHTS",'UNBRAINED',"BLEW ~'S MIND"],
+ blade:['GUTTED','UNZIPPED','FILLETED','CIRCUMCISED','PEELED','DEBONED','GELDED','MADE ~ LEAK'],
+ blunt:['FISTED','TENDERISED','PULPED','FOLDED','LIQUEFIED',"REARRANGED ~'S FACE",'MADE ~ SHIT TEETH','BEAT ~ MOIST'],
+ blast:['AEROSOLISED','REDISTRIBUTED','CONFETTIED','SCATTERED','FERTILISED WITH','ATOMISED','MISTED','MADE ~ EVERYWHERE'],
+ spray:['MINCED','MULCHED','HOLLOWED OUT','SHREDDED','PERFORATED','PURÉED','UNLOADED INTO','MADE ~ POROUS'],
+ burn:['CREMATED','FLAMBÉED','RENDERED','BLISTERED','SPIT-ROASTED','CRISPED','CARAMELISED','MADE ~ SIZZLE'],
+ shot:['PENETRATED','DRILLED','VENTILATED','PLUGGED','PUMPED ~ FULL','PUNCTURED','GAVE ~ HOLES',"POPPED ~'S CHERRY"],
+ self:['SELF-DELETED','FUCKED UP',"DARWIN'D THEMSELVES",'EXPIRED PREMATURELY','FAILED BIOLOGY','BECAME EVIDENCE',
+   'MISCALCULATED','VOIDED THEIR WARRANTY'],
+ lava:{by:['MADE ~ SOUP','BOILED ~ ALIVE','MELTED','MADE GRAVY OF','SLOW-COOKED','FONDUED','MADE SLUDGE OF','STOPPED ~ BUBBLING'],
+   self:['BECAME SOUP','BOILED ALIVE','MELTED','BECAME GRAVY','SLOW-COOKED','WENT FONDUE','BECAME SLUDGE','STOPPED BUBBLING']},
+ spikes:{by:['MOUNTED','MADE ~ TAKE IT DEEP','KEBABBED','SHAFTED','SPLIT ~ VERTICALLY','SEATED','SPIT-ROASTED','BOTTOMED ~ OUT'],
+   self:['GOT MOUNTED','TOOK IT DEEP','BECAME A KEBAB','GOT SHAFTED','SPLIT VERTICALLY','FOUND A SEAT','GOT SPIT-ROASTED','BOTTOMED OUT']}
+}
+const goreKind={
+ sword:'blade',axe:'blade',knife:'blade',scroll:'blade',disc:'blade',
+ fists:'blunt',hammer:'blunt',flail:'blunt',fish:'blunt',elephant:'blunt',staff:'blunt',spring:'blunt',tow:'blunt',
+ rocket:'blast',bomb:'blast',mortar:'blast',orbit:'blast',storm:'blast',gravity:'blast',
+ shotgun:'spray',smg:'spray',minigun:'spray',blower:'spray',
+ microwave:'burn',flask:'burn',tar:'burn',bloom:'burn'
+}
+// Seeded only by facts the server stamps on the kill (killer, victim, weapon
+// and the victim's death tally), so the corner feed, death screen and recap
+// agree, and every client in a room reads the same line for the same kill.
+function goreVerb(killer,victim,weapon,head,tally){
+ const hazard=gore[weapon]&&!Array.isArray(gore[weapon])?gore[weapon]:null
+ const pool=hazard?hazard[killer===victim?'self':'by']:killer===victim?gore.self:head?gore.head:gore[goreKind[weapon]]||gore.shot
+ let h=2166136261
+ for(const c of [killer,victim,weapon,tally|0].join('|'))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0
+ return pool[h%pool.length]
+}
+function feedEntry(killer,victim,weapon,mod,head,tally){
+ return {killer:humanName(killer),victim:humanName(victim),verb:goreVerb(killer,victim,weapon,head,tally),weapon,
+   label:Wild.name(weapon,mod).toUpperCase(),head,self:killer===victim,tone:feedTone(killer,victim)}
 }
 // Draws one row with its top edge at y. Align 'right' anchors x to the right
 // edge, 'center' to the middle. Scale enlarges the whole row.
+// Blood red verbs, paled on the red rows so they still read.
+const blood=tone=>tone==='death'||tone==='allyDeath'?'#ffc4b4':'#ff6a5a'
 function feedRow(f,x,y,align='right',scale=1){
- const size=13,gap=8,pad=10,h=24,art=72*.42,mark=40*.42,glyph=!!glyphs[f.weapon]
- const kw=f.self?0:textWidth(f.killer,size),vw=textWidth(f.victim,size)
+ const size=13,verbSize=11,gap=8,pad=10,h=24,art=72*.42,mark=40*.42,glyph=!!glyphs[f.weapon]
+ // The verb splits around ~ so the victim can sit mid-line.
+ // A possessive right after ~ ("~'S MELON") sticks to the victim's name.
+ let [pre,post='']=(f.verb||'').split('~').map(t=>t.trim()),victim=f.victim
+ const own=post.match(/^'\S*/)?.[0]
+ if(own){victim=victim==='YOU'&&own==="'S"?'YOUR':victim+own;post=post.slice(own.length).trim()}
+ const name=t=>[t,textWidth(t,size),size,cream]
+ const gory=t=>t&&[t,textWidth(t,verbSize),verbSize,blood(f.tone)]
+ const words=(f.self?[name(f.victim),gory(pre)]:[name(f.killer),gory(pre),name(victim),gory(post)]).filter(Boolean)
  const aw=glyph?art:textWidth(f.label,11)
- const width=pad+(f.self?0:kw+gap)+aw+(f.head?gap+mark:0)+gap+vw+pad,mid=h/2
+ const width=pad+words.reduce((sum,w)=>sum+w[1]+gap,0)+aw+(f.head?gap+mark:0)+pad,mid=h/2
  ctx.save()
  ctx.translate(x,y);ctx.scale(scale,scale);ctx.translate(align==='center'?-width/2:-width,0)
  rect(0,0,width,h,feedTint[f.tone])
  let at=pad
- if(!f.self){txt(f.killer,at,mid,size,cream,'left');at+=kw+gap}
+ for(const [text,w,px,tint] of words){txt(text,at,mid,px,tint,'left');at+=w+gap}
  if(glyph)icon(f.weapon,at,mid-20*.42,.42,cream)
  else txt(f.label,at,mid,11,cream,'left')
  at+=aw
- if(f.head){at+=gap;icon('skull',at,mid-20*.42,.42,gold);at+=mark}
- txt(f.victim,at+gap,mid,size,cream,'left')
+ if(f.head){at+=gap;icon('skull',at,mid-20*.42,.42,gold)}
  ctx.restore()
 }
 function killFeed(W){
@@ -2143,7 +2189,7 @@ function display(p,vp,viewAngle){
    // The lethal hit, as its kill feed row.
    const d=p.death
    if(state.phase==='end')txt((state.builds?'DRAFT IN  ':'NEXT ROUND IN  ')+seconds,X,H-25,15,cream)
-   feedRow(feedEntry(d.killer,me,d.weapon,d.mod,d.zone==='head'),X,Y+H*.29-21,'center',1.75)
+   feedRow(feedEntry(d.killer,me,d.weapon,d.mod,d.zone==='head',d.tally),X,Y+H*.29-21,'center',1.75)
  }else if(p.hp<=0&&state.phase==='live'){
    if(vp.grunt)hint('GRUNT   [G] RELEASE',X,H-83,15,'#81ffac')
 

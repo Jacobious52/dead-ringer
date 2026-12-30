@@ -320,3 +320,28 @@ test('ordered and shuffled arenas continue through first-to-five rematches witho
    for(const i of [0,20])assert.equal(new Set(visited.slice(i,i+20)).size,20)
  }
 })
+
+test('each match draws four distinct bot names from an eight-name roster and keeps them all match',()=>{
+  assert.equal(Sim.botRoster.length,8);
+  const crews=new Set();
+  for(let seed=1;seed<=40;seed++){
+    const s=Sim.create(4,{botSeed:seed});
+    assert.equal(s.bots.length,4);
+    assert.equal(new Set(s.bots).size,4);
+    assert.ok(s.bots.every(n=>Sim.botRoster.includes(n)));
+    crews.add(s.bots.join());
+    const before=s.bots.join();Sim.reset(s);assert.equal(s.bots.join(),before);
+  }
+  assert.ok(crews.size>20,'different seeds draw different crews');
+  assert.deepEqual(Sim.create(4,{botSeed:7}).bots,Sim.create(4,{botSeed:7}).bots);
+});
+
+test('a death stamps the victim tally on the event and the death record',()=>{
+  const s=duel();
+  const q=s.players[1];q.hp=1;
+  const events=ticks(s,1,[{fire:true}]);
+  const death=events.find(e=>e.type==='death');
+  assert.ok(death,'the shot kills');
+  assert.equal(death.tally,q.deaths);
+  assert.equal(q.death.tally,q.deaths);
+});

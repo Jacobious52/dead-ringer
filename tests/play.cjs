@@ -37,7 +37,7 @@ function session(botInput,host){
    draws.push({cam,fov,gun:gun&&{emitter:!!gun.emitter,size:gun.packed().length}})
  }
  `+src('game')+`
- return {loop,events,get feed(){return feed},get roundKills(){return roundKills},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
+ return {loop,events,get gore(){return gore},get feed(){return feed},get roundKills(){return roundKills},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
  let i=0
  const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host','time',code)(doc,on,tones,draws,assert.ok,botInput,host,()=>i*1000/60)
@@ -294,7 +294,7 @@ test('a lethal bot hit renders the countdown and starts the next round',()=>{
  assert.equal(api.s.phase,'end')
  // The death screen repeats the lethal kill feed row under the corner feed.
  labels.length=0;run(1)
- for(const name of ['CINDER','YOU'])assert.equal(labels.filter(l=>l===name).length,2)
+ for(const name of [api.s.bots[1],'YOU'])assert.equal(labels.filter(l=>l===name||name==='YOU'&&l==='YOUR').length,2)
  assert.ok(!labels.some(l=>String(l).startsWith('ELIMINATED BY')))
  assert.ok(!labels.includes('ROUND LOST'))
  run(71)
@@ -304,7 +304,7 @@ test('a lethal bot hit renders the countdown and starts the next round',()=>{
  assert.ok(!labels.includes('ROUND LOST'))
  run(31)
  assert.ok(labels.includes('ROUND LOST'))
- assert.ok(labels.includes('CINDER WINS THE ROUND'))
+ assert.ok(labels.includes(api.s.bots[1]+' WINS THE ROUND'))
  // Round over stays lean: no reason line or next-arena line.
  assert.ok(!labels.includes('LAST ONE STANDING'))
  assert.ok(labels.includes('1 / 5')&&labels.includes('0 / 5'))
@@ -317,7 +317,7 @@ test('a lethal bot hit renders the countdown and starts the next round',()=>{
  assert.equal(api.s.phase,'countdown')
  labels.length=0;run(10)
  assert.ok(labels.includes('ROUND  2')&&labels.includes('3'))
- assert.ok(labels.includes('YOU  0      CINDER  1'))
+ assert.ok(labels.includes('YOU  0      '+api.s.bots[1]+'  1'))
  run(180)
  assert.equal(api.s.phase,'live')
  assert.equal(api.s.players[0].hp,100)
@@ -340,7 +340,7 @@ test('confirmed damage follows the player’s shots, including the winning shot 
  assert.match(api.label,/HEADSHOT 50/)
  run(21);labels.length=0;fire()
  assert.equal(api.s.phase,'end')
- assert.ok(labels.includes('ELIMINATED  CINDER'))
+ assert.ok(labels.includes('ELIMINATED  '+api.s.bots[1]))
  assert.equal(cues().length,2)
  assert.ok(cues()[1][4].kill)
  assert.ok(!labels.includes('ROUND WON'))
@@ -415,16 +415,52 @@ test('kill feed shows killer, weapon, headshot skull and victim, tinted by your 
  const fire=()=>{click(0);run(2);click(0,false)}
  fire();run(21);labels.length=0;fire()
  assert.equal(q.hp,0)
- assert.deepEqual({...api.feed[0],time:0},{killer:'YOU',victim:'CINDER',weapon:'pistol',label:'MAGNUM',head:true,self:false,tone:'kill',time:0})
- for(const name of ['YOU','CINDER'])assert.ok(labels.includes(name))
+ const [,cinder,anvil]=api.s.bots
+ const {verb,...row}=api.feed[0]
+ assert.deepEqual({...row,time:0},{killer:'YOU',victim:cinder,weapon:'pistol',label:'MAGNUM',head:true,self:false,tone:'kill',time:0})
+ assert.ok(api.gore.head.includes(verb),'a headshot reads as one')
+ const [pre,post='']=verb.split('~').map(t=>t.trim()),own=post.match(/^'\S*/)?.[0]||''
+ for(const name of ['YOU',cinder+own,pre,post.slice(own.length).trim()].filter(Boolean))assert.ok(labels.includes(name),name+' in '+labels.join('|'))
  const death=(id,target,weapon,zone='body')=>api.events([{type:'death',id,target,weapon,zone,x:0,y:1,z:0}])
  death(2,0,'rocket');death(2,1,'smg');death(2,2,'lava')
  assert.deepEqual(api.feed.slice(0,3).map(f=>[f.tone,f.head,f.self]),[['other',false,true],['other',false,false],['death',false,false]])
+ assert.ok(api.gore.lava.self.includes(api.feed[0].verb),'lava has its own self-inflicted lines')
+ assert.ok(api.gore.blast.includes(api.feed[2].verb),'rockets gib')
  labels.length=0;run(1)
- assert.ok(labels.includes('ANVIL'),'self-inflicted rows still name the victim')
- assert.equal(labels.filter(l=>l==='ANVIL').length,3,'ANVIL kills twice, then the lava row names ANVIL once as victim only')
+ assert.ok(labels.includes(anvil),'self-inflicted rows still name the victim')
+ assert.equal(labels.filter(l=>l===anvil).length,3,'the third bot kills twice, then the lava row names it once as victim only')
+ for(const f of api.feed.slice(0,3))for(const part of f.verb.split('~').map(t=>t.trim().replace(/^'\S*\s*/,'')).filter(Boolean))assert.ok(labels.includes(part),'every row prints its verb')
  run(60*5+30)
  assert.equal(api.feed.length,0,'rows expire')
+})
+test('every client in a room reads the same kill line, even with different local state',()=>{
+ const clients=[botMatch(()=>({})),botMatch(()=>({}))]
+ for(const c of clients){c.elements.count.children[2].onclick();c.elements.play.onclick();c.run(183)}
+ // One client lags a round behind and has a stale death count for everyone.
+ Object.assign(clients[1].api.s,{round:clients[0].api.s.round+3})
+ for(const p of clients[1].api.s.players)p.deaths=(p.deaths|0)+5
+ const kills=[]
+ for(const weapon of ['pistol','sword','hammer','rocket','shotgun','microwave','sniper','lava','spikes'])
+   for(const [id,target] of [[1,2],[2,1],[2,2]])for(const zone of ['head','body'])for(const tally of [0,1,4])
+     kills.push({type:'death',id,target,weapon,zone,tally,x:0,y:1,z:0})
+ const lines=clients.map(c=>kills.map(k=>{c.api.events([k]);return c.api.feed[0].verb}))
+ assert.deepEqual(lines[0],lines[1])
+ assert.ok(new Set(lines[0]).size>20,'kills draw a spread of lines')
+})
+test('every gore line fits the feed and places the victim at most once',()=>{
+ const {api}=session()
+ const pools=Object.entries(api.gore).flatMap(([k,v])=>Array.isArray(v)?[[k,v]]:[[k+'.by',v.by],[k+'.self',v.self]])
+ for(const [kind,lines] of pools){
+   assert.ok(lines.length>=5,kind+' has variety')
+   assert.equal(new Set(lines).size,lines.length,kind+' has no repeats')
+   for(const line of lines){
+     assert.match(line,/^[A-ZÉ0-9 '~-]+$/,line)
+     assert.ok(line.length<=26,line+' is too long for the feed')
+     const marks=line.split('~').length-1
+     assert.ok(kind.endsWith('self')?marks===0:marks<=1,line)
+     if(marks)assert.ok(!line.startsWith('~'),line)
+   }
+ }
 })
 test('the round results card lists every kill of that round and clears for the next',()=>{
  const {api,run,click,elements,labels,move}=botMatch(()=>({yaw:Math.PI}))
@@ -436,7 +472,7 @@ test('the round results card lists every kill of that round and clears for the n
  const fire=()=>{click(0);run(2);click(0,false)}
  fire();run(21);fire()
  assert.equal(api.s.phase,'end')
- assert.deepEqual(api.roundKills.map(f=>[f.killer,f.victim,f.head,f.tone]),[['YOU','CINDER',true,'kill']])
+ assert.deepEqual(api.roundKills.map(f=>[f.killer,f.victim,f.head,f.tone]),[['YOU',api.s.bots[1],true,'kill']])
  run(60);labels.length=0;run(1)
  assert.ok(labels.includes('ROUND KILLS'))
  assert.equal(labels.filter(l=>l==='YOU').length,2,'the score row and the recap row; no corner feed underneath')
@@ -670,8 +706,9 @@ test('Off is included in the share URL and the room request and hides vacant sea
  host.receive(s,[],0,[0,1],true)
  press('Tab');run(2)
  assert.ok(labels.includes('SCOREBOARD'))
- assert.ok(!labels.some(x=>['BOT','ANVIL','HEX','OPEN'].includes(x)))
- assert.doesNotMatch(api.label,/ANVIL|HEX|OPEN/)
+ const crew=[...s.bots.slice(2),'ANVIL','HEX']
+ assert.ok(!labels.some(x=>['BOT','OPEN',...crew].includes(x)))
+ for(const name of ['OPEN',...crew])assert.ok(!api.label.includes(name))
 })
 test('Off in local play allows untimed solo exploration with respawn',()=>{
  const {elements,api,run}=session(()=>assert.fail('bot should never act'))
@@ -726,7 +763,7 @@ test('both carried weapons are visible and switch places with Q',()=>{
  labels.length=0;tap('KeyQ');run(3);assert.equal(p.weapon,'knife');assert.equal(p.backup,'rifle')
  assert.ok(labels.includes('THROWING KNIVES'))
  api.s.time=.01;p.hp=99;run(3)
- assert.ok(labels.includes('ROUND LOST')&&labels.includes('CINDER WINS THE ROUND'))
+ assert.ok(labels.includes('ROUND LOST')&&labels.includes(api.s.bots[1]+' WINS THE ROUND'))
 })
 test('hints default to off, firing range equips all new tools, empty jetpack glides then disappears',()=>{
  const {api,run,click,press,tap,labels,elements}=session()

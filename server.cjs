@@ -97,7 +97,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     if(state.waitingForPlayers&&state.phase==='countdown'&&state.kickoff){state.phase='lobby';delete state.kickoff;}
   }
   function restart(resume){
-    state=Sim.create(4,{...settings,resume,seed:settings.wild||settings.shuffle||settings.extras?randomBytes(4).readUInt32LE():12345});
+    state=Sim.create(4,{...settings,resume,seed:settings.wild||settings.shuffle||settings.extras?randomBytes(4).readUInt32LE():12345,botSeed:randomBytes(4).readUInt32LE()});
     if(settings.lobby)state.phase='lobby';
     state.level=settings.level??1;
     state.noBots=noBots;
