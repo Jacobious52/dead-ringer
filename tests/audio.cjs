@@ -25,6 +25,8 @@ const cues=[['breakGuard','hammer'],['gather','bloom'],['shoot','bloom'],['crumb
 for(const material of ['wood','metal','glass'])cues.push(['breakProp',null,{material}])
 for(const material of ['stone','metal','wood','water','earth','ice'])cues.push(['step',null,{material}])
 cues.push(['danger',null],['jump',null,{mantle:true}])
+for(const key of ['cuff','uncuff','swell','cinder','spit','relicPickup','relicSwap','relicBreak','summon','thunder','heave','roof','unlit','glare','gaze','castStar','collapse','petrify','shatter'])cues.push([key,null])
+for(const w of ['coin','godhammer','eclipse'])cues.push(['boom',w])
 for(const w of 'elephant microwave crossbow minigun blower flail fish hammer scroll wand staff'.split(' '))cues.push(['shoot',w])
 for(const w of ['bass','guitar','whip','rapier','rings','camera','storm','chrono','spring','tar','mortar','tow'])cues.push(['shoot',w])
 for(const w of 'coin balloon trident pearl fan star pan hive drill duo rod prism'.split(' '))cues.push(['shoot',w])

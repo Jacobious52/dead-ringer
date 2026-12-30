@@ -37,6 +37,26 @@ const Wild=(()=>{
  }
  function event(e,pan=0,distance=0){
    const local=e.id===me,point=[e.x,e.y,e.z],tint=color(e.weapon,e.mod)
+   if(e.type==='relicPickup'||e.type==='relicSwap'||e.type==='relicBreak'){
+     if(e.type!=='relicSwap')burst(point,25,tint,6)
+     if(local){
+       switching=0;motion.age=3
+       if(e.type!=='relicSwap')toast(e.type==='relicPickup'?name(e.weapon).toUpperCase():name(e.weapon).toUpperCase()+' BROKE',1.2)
+     }
+     return
+   }
+   if(e.type==='roof'||e.type==='unlit'){
+     if(local)toast(e.type==='roof'?'MOVE UNDER OPEN SKY':'HOLD [RMB] TO CHARGE',.96)
+     return
+   }
+   if(e.type==='thunder'||e.type==='gaze'||e.type==='petrify'||e.type==='shatter'){
+     const bolt=e.type==='thunder'
+     if(bolt){flash=[e.x,e.y+1,e.z,-6];if(local){shock=-5;shake=.029}}
+     if(e.type==='gaze')spells.push({point,end:point,area:true,tint,mod:'flare',radius:13,at:clock,life:.43})
+     // Keep near-eye particles off the lens during the skyward shot.
+     if(!local||e.type==='petrify'||e.type==='shatter')burst(point,e.type==='petrify'?11:23,tint,bolt?9:5)
+     return
+   }
    if(e.type==='catch'){
      burst(point,5,tint,2)
      return
@@ -442,8 +462,98 @@ const Wild=(()=>{
      }
    }
  }
+ // A live bolt is anchored to the raised hammer in both lenses. Forks
+ // grow off the main channel and decay before the last white-hot pulse.
+ function lightning(g,start,life,p){
+   const seed=p.id,sy=sin(p.yaw),cy=cos(p.yaw)
+   const beat=Math.floor(clock*24)+seed
+   const flash=life>.24?1:life/.24
+   const at=(h,x,z)=>[start[0]+cy*x+sy*z,start[1]+h,start[2]-sy*x+cy*z]
+   let from=start
+   for(let i=1;i<=22;i++){
+     const u=i/22,h=26*u*u,a=beat*.87+2.47*i
+     const jag=(.046+.064*h)*sin(a*1.83)-h*.076
+     const forward=h*(-.31+.036*cos(a))
+     const to=at(h,jag,forward)
+     const w=(.042+.016*h)*flash
+     g.bar(from,to,w,w,'#50cfff',4)
+     g.bar(from,to,w*.52,w*1.23,'#f1ffff',4)
+     if(i%3===0&&life>.106){
+       let branch=to
+       for(let k=1;k<=9;k++){
+         const reach=k*(.2+h*.183),side=i%2?1:-1
+         const end=at(h+.56*reach,jag+side*reach*(.69+.21*sin(a+2*k)),forward+reach*(.09+.23*cos(a+3*k)))
+         g.bar(branch,end,w*(10-k)*.063,w*(10-k)*.054,'#91e9ff',4);branch=end
+       }
+     }
+     from=to
+   }
+ }
+ function relicEffects(g,cam){
+   const q=state.relic
+   if(q){
+     const c=color(q.type),t=clock*1.47
+     g.group([q.x,q.y,q.z],t,0,0,1,()=>{
+       g.cyl(0,.073,0,.68,.56,.14,8,'#222336',2)
+       g.cyl(0,.139,0,.575,.575,.028,8,c,4)
+       g.cyl(0,.187,0,.53,.434,.08,8,'#aa6e36',2)
+       for(let i=0;i<8;i++){
+         const a=i*PI/4,u=(.56*clock+i*.3125)%1
+         g.box(.61*sin(a),.167,.61*cos(a),.083,.095,.083,'#ffde83',4,a,.785,.785)
+         g.box(.536*cos(a),.16+u*1.84,.536*sin(a),.027,.193,.027,c,4,a,0,.14)
+       }
+       const hammer=q.type==='godhammer'
+       g.group([0,hammer?.79:1.13+.069*sin(t*2),0],.08,hammer?-1.23:0,.27*sin(t),hammer?1.18:1.69,()=>{
+         Models.relicMesh(g,q.type,clock,{charged:true})
+       })
+     })
+   }
+   for(const p of state.players){
+     const r=p.relic
+     if(!p.hp||!r?.drawn)continue
+     if(r.type==='godhammer'&&(r.charge||r.flash)){
+       const tip=cam.shooter===p.id&&cam.emitter||g.hammerTips?.[p.id]||[p.x,p.y+p.eye+.62,p.z]
+       if(r.flash)lightning(g,tip,r.flash,p)
+       const energy=r.flash||r.charge
+       for(let i=0;i<19;i++){
+         const a=clock*6+i*2.4,u=(i/19+clock*.93)%1,rad=(.12+u*u*1.6)*energy
+         g.box(tip[0]+sin(a)*rad,tip[1]+2.6*u,tip[2]+cos(a)*rad,.036,.13,.039,Models.tones.godhammer,4,a,.18,.28)
+       }
+     }else if(r.type==='gorgon'&&r.wind&&p.id!==me){
+       const at=[p.x+.52*sin(p.yaw),p.y+p.eye,p.z+.52*cos(p.yaw)]
+       for(let j=0;j<12;j++){
+         const a=j*PI/6+clock,radius=.18+.96*r.wind
+         g.box(at[0]+sin(a)*radius,at[1]+cos(a)*radius,at[2],.044,.19,.037,Models.tones.gorgon,4,0,0,-a)
+       }
+     }
+   }
+   for(const b of state.eclipses||[]){
+     const n=b.flight?.19:.72+.18*sin(b.life*4)
+     g.group([b.x,b.y,b.z],0,0,0,n,()=>{
+       for(let j=0;j<6;j++){
+         const a=(j-3)*PI/6,f=a+PI/6
+         g.cyl(0,(sin(a)+sin(f))*.5,0,cos(a),cos(f),sin(f)-sin(a),14,'#090417')
+       }
+       for(let i=0;i<4;i++)g.group([0,0,0],clock*(i%2?-.76:.52),i*.4,.39+sin(i)*.8,1,()=>{
+         const at=j=>{
+           const a=j*.26+clock*5+i*1.91,r=1.05+j*.021
+           return [r*cos(a),0,r*sin(a)]
+         }
+         for(let j=0;j<19;j++){
+           const width=.11-j*.0048
+           g.bar(at(j),at(j+1),width,width,i%2?'#ae5aff':'#ffc1ff',4)
+         }
+       })
+     })
+     if(!b.flight)for(let i=0;i<44;i++){
+       const u=(i*.61+clock*1.09)%1,a=clock*3+i*2.4,r=.69+(1-u)**2*5
+       g.box(b.x+r*sin(a),b.y+r*.41*sin(7*i+clock),b.z+r*cos(a),.068,.081,.291,i%3?'#bc73ff':'#ffb8f7',4,a,.65*sin(i),i)
+     }
+   }
+ }
  function draw(g,cam){
    fields(g)
+   relicEffects(g,cam)
    // Follow the rendered tip but terminate exactly at the server's contact.
    for(const p of state.players){
      const hit=p.bloom?.at
@@ -747,6 +857,7 @@ const Wild=(()=>{
      helmetOff:body.helmetOff,kind:body.kind,size:body.size},creatureSkin(body.map??state.map,body.kind,true),orient)
  }
  function grunt(g,q,flash){
+   if(q.stone)return Models.statue(g,q,m=>grunt(m,{...q,stone:0},false))
    Models.marks(g,q,clock)
    const wind=q.wind>0,owned=q.owner!=null
    const skin=creatureSkin(state.map,q.kind),hide=flash?'#fff5d5':skin.hide,shell=flash?'#fffdf2':skin.shell
@@ -872,7 +983,7 @@ const Wild=(()=>{
  // Gear used with R sits above the top-left of the weapon panel, with its key
  // and what it does spelled out, whether or not hints are on.
  function ability(p,x,bottom){
-   if(!p.hp||p.grunt||!(p.spikes||p.shield))return
+   if(!p.hp||p.grunt||p.relic?.drawn||!(p.spikes||p.shield))return
    const size=26,top=bottom-size,spikes=!!p.spikes
    const c=equipment[spikes?'spikes':'shield'].color
    const amount=spikes?p.spikes/2:p.shield/90
@@ -884,6 +995,9 @@ const Wild=(()=>{
  }
  // Brief descriptions for the field guide, in the order shown there.
  const guide=[
+   ['godhammer','God Hammer · Legendary','Hold [RMB] under open sky, then smash with [LMB]. Three strikes.'],
+   ['eclipse','Pocket Eclipse · Legendary','Throw with [LMB]. Pull in rivals and rockets, then explode. [RMB] detonates early. Two uses.'],
+   ['gorgon',"Gorgon’s Eye · Legendary",'[LMB] petrifies enemies who look at you. Shatter them with your next hit. One use.'],
    ['arms','Four Arms · General Kenobi','Hold fire to cycle four hands at 4× speed for 9 s. Each has its own ammo.'],
    ['plug','Magic Plug','Rescues one fall. Or crouch and jump with [C] + [Space] to blast off.'],
    ['socks','Socks','Silent steps, longer slides and grip on ice, oil, jam, conveyors and the spin drum for 35 s.'],
@@ -902,7 +1016,7 @@ const Wild=(()=>{
    ['mirror','Mirror','Reflects the next projectile. 40 s.'],
    ['ember','Cinder boots','Fireproof. Speed burst in flames. 40 s.'],
    ['dynamo','Dynamo','Faster firing while airborne.']
- ].map(([key,name,desc])=>({key,name,desc,color:equipment[key]?.color||'#ffffff'}))
+ ].map(([key,name,desc])=>({key,name,desc,color:equipment[key]?.color||(typeof Sim!=='undefined'&&Sim.relics?.[key]?.color)||'#ffffff'}))
  function hud(p,W,H,X,Y,hints=true,top=H-150){
    if(!p.hp)return
    const mod=Sim.modInfo[p.mod]
@@ -936,7 +1050,8 @@ const Wild=(()=>{
    if(p.honey)status('HONEY MARK',p.honey/3.6,Models.tones.hive,'TAR')
    if(p.fanned&&!p.ground&&p.weapon==='fan')status('GLIDE',null,Models.tones.fan,'ORBIT')
    if(p.cuffed)status('CUFFED   '+p.cuffed.toFixed(1)+'s',p.cuffed/5,'#ff7994','CUFFS')
-   if(p.stun>0)status('STUNNED',p.stun/.68,'#ffe58b','STUN')
+   if(p.stone)status('PETRIFIED   '+p.stone.toFixed(1)+'s',p.stone/2.8,Models.tones.gorgon,'STUN')
+   else if(p.stun>0)status('STUNNED',p.stun/.68,'#ffe58b','STUN')
    if(p.cookUntil>state.elapsed)status('HEAT   ×'+p.cooked,(p.cookUntil-state.elapsed)/1.6,'#cbff38','HEAT')
    if(p.zeroG)status(hints?'SHOOT TO MOVE':'ZERO GRAVITY',null,'#79ecff','ORBIT')
    if(p.drawTime>0)status(p.grapple?'GRAPPLING':'PULLED',null,'#c59bff','PULL')

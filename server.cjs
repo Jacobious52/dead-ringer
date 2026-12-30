@@ -13,16 +13,16 @@ const DT=1/60;
 const empty=p=>({yaw:p.yaw,pitch:p.pitch});
 const clamp=(v,k=1)=>Number.isFinite(v)?Math.min(k,Math.max(-k,v)):0;
 function command(packet,p){
-  const {forward,strafe,yaw,pitch,jump,slide,sprint,fire,aim,alt,use,swap,possess,gear}=packet;
+  const {forward,strafe,yaw,pitch,jump,slide,sprint,fire,aim,alt,use,swap,possess,gear,relic}=packet;
   return {
     forward:clamp(forward),strafe:clamp(strafe),
     yaw:Number.isFinite(yaw)?yaw%(2*Math.PI):p.yaw,
     pitch:Number.isFinite(pitch)?clamp(pitch,1.56):p.pitch,
-    jump:!!jump,slide:!!slide,sprint:!!sprint,fire:!!fire,aim:!!aim,alt:!!alt,use:!!use,swap:!!swap,possess:!!possess,gear:!!gear
+    jump:!!jump,slide:!!slide,sprint:!!sprint,fire:!!fire,aim:!!aim,alt:!!alt,use:!!use,swap:!!swap,possess:!!possess,gear:!!gear,relic:!!relic
   };
 }
 
-const buttons=['fire','alt','jump','slide','use','swap','possess','gear'];
+const buttons=['fire','alt','jump','slide','use','swap','possess','gear','relic'];
 // At most 15 ticks (250ms) of target history, scoped to one room and round.
 // Rewind only hitscan targets. Damage, parries, ammunition and motion stay live.
 function poseBuffer(){

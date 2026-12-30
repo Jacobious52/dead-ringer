@@ -603,7 +603,7 @@ const guideOpen=()=>!$('guide').hidden
 $('guideToggle').onclick=()=>showGuide(!guideOpen())
 // Brief gear descriptions. In a match, highlight what this arena offers.
 function gearGuide(){
- const here=state?.wild&&!range?Sim.gearThemes[state.map]||[]:[]
+ const here=state?.wild&&!range?[...(Sim.gearThemes[state.map]||[]),state.relic?.type].filter(Boolean):[]
  $('gearHere').textContent=here.length?'/ highlighted on this arena':''
  showGuide(false)
  $('gearGuide').innerHTML=Wild.guide.map(g=>'<div'+(here.includes(g.key)?' class="here"':'')+'><b style="color:'+g.color+'">'+g.name+'</b><span>'+g.desc.replace(/\[([^\]]+)\]/g,'<kbd>$1</kbd>')+'</span></div>').join('')
@@ -710,6 +710,7 @@ $('play').onclick=()=>{
 $('range').onclick=()=>start(true)
 function equipRange(type){
  const p=state.players[0]
+ if(p.relic)p.relic.drawn=false
  const previous=p.weapon!==type?{weapon:p.weapon,mod:p.mod,ammo:p.ammo}:null
  chosen=type
  delete p.bloom;delete p.hands;delete p.backupHands;delete p.windup
@@ -963,9 +964,9 @@ function commands(){
  // the network's existing input-edge recovery preserve a one-tick flick.
  const tap=evadeTap
  evadeTap=null
- const firearm=!!Sim.stats[state.players[me].weapon].ads,right=k('right')||k('KeyX')
+ const local=state.players[me],firearm=!local.relic?.drawn&&!!Sim.stats[local.weapon].ads,right=k('right')||k('KeyX')
  const packet={forward:tap?tap[0]:k('KeyW')-k('KeyS'),strafe:tap?tap[1]:k('KeyD')-k('KeyA'),yaw:yaw+sideKick,pitch:clamp(pitch+punch,-1.55,1.55),aim:firearm&&right,
-  fire:k('fire')||k('KeyF'),alt:!firearm&&right,jump:k('Space'),sprint:k('ShiftLeft')||k('ShiftRight')||k('modifier'),slide:!!tap||k('KeyC'),swap:k('KeyQ'),use:k('KeyE'),gear:k('KeyR'),possess:!range&&k('KeyG')}
+  fire:k('fire')||k('KeyF'),alt:!firearm&&right,jump:k('Space'),sprint:k('ShiftLeft')||k('ShiftRight')||k('modifier'),slide:!!tap||k('KeyC'),swap:k('KeyQ'),use:k('KeyE'),gear:k('KeyR'),relic:k('KeyV'),possess:!range&&k('KeyG')}
  press={}
  return packet
 }
@@ -1382,7 +1383,10 @@ function events(list){
      waves.push({...e,at:clock,life:e.child?.35:.57})
      burst([x,y,z],e.child?9:39,weapon==='coin'?'#ffbd21':'#ff7626',e.child?6:10);burst([x,y,z],e.child?4:16,'#fff09e',7)
      if(weapon==='coin'&&r<12){shake=max(shake,.026);shock=4}
-     flash=[x,y,z,5.5]
+     if((weapon==='godhammer'||weapon==='eclipse')&&r<16){
+       shake=max(shake,.043);shock=weapon==='godhammer'?11:-6;dip=.088
+     }
+     flash=[x,y,z,weapon==='godhammer'?-8:5.5]
    }
    if(type==='hit'){
      glint[target]=clock+(head?.077:.044)
@@ -1514,7 +1518,8 @@ function drawWaves(g,cam){
        for(let i=0;i<40;i++){
          if(t>.48&&i%4===1)continue
          const thick=(1-t)*.145
-         g.bar(point(i,radius),point(i+1,radius),thick,thick*.49,i%3?'#ffb03a':'#ffe789',4)
+         const color=Sim.relics[w.weapon]?.color
+         g.bar(point(i,radius),point(i+1,radius),thick,thick*.49,color||(i%3?'#ffb03a':'#ffe789'),4)
        }
      }
      if(w.weapon==='coin'){
@@ -1525,6 +1530,19 @@ function drawWaves(g,cam){
            g.cyl(0,0,0,.158,.158,.05,8,'#ffd242',4)
            g.cyl(0,0,0,.121,.121,.064,8,'#d57a14',2)
          })
+       }
+       continue
+     }
+     if(Sim.relics[w.weapon]){
+       const hammer=w.weapon==='godhammer',c=Wild.color(w.weapon)
+       for(let i=0;i<28;i++){
+         const a=i*2.4,dist=radius*(.62+.38*sin(7*i)),v=1-u
+         const point=(r,h)=>[x+cos(a)*r,y+h,z+sin(a)*r]
+         const high=(3+sin(i*3.7)*2)*Math.sin(PI*u)
+         const mid=point(.64*dist,.36+high*.29)
+         g.bar(point(dist*.21,0),mid,.08*v,.096*v,hammer?'#e6fcff':'#ffb2fc',4)
+         g.bar(mid,point(dist,high),.067*v,.104*v,c,4)
+         g.box(...point(dist,high),.153*v,.393*v,.22*v,i%4?c:'#403355',i%4?4:2,a,clock*6,a)
        }
        continue
      }
@@ -1755,6 +1773,9 @@ function motionHud(p,W,H,X,Y){
 // Silhouettes share a 72 x 40 view box. Keep their alpha independent of the scene.
 const glyphs=Object.fromEntries(Object.entries({
  ...Kit.glyphs,
+ godhammer:'M9 7H24V3H48V7H63V25H39V37H43V40H29V37H33V25H9ZM3 5H7V27H3ZM65 5H69V27H65ZM39 6L29 16H35L32 23L43 12H37Z',
+ eclipse:'M15 20A21 18 0 1 0 57 20A21 18 0 1 0 15 20ZM21 20A15 13 0 1 0 51 20A15 13 0 1 0 21 20ZM3 30L67 7L69 12L5 35Z',
+ gorgon:'M2 20Q35-16 70 20Q35 56 2 20ZM10 20Q35-5 62 20Q35 45 10 20ZM24 20A12 12 0 1 0 48 20A12 12 0 1 0 24 20ZM36 10L40 20L36 30L32 20Z',
  orbit:'M5 16L18 6H39L49 12H26V25H49L39 31H29L25 39H14L16 30L5 23ZM42 19L53 8L64 19L53 30ZM47 19L53 25L59 19L53 13Z',
  disc:'M4 15H25L32 8L35 1L42 6L51 3L54 10L64 13L60 20L64 28L54 29L50 37L41 32L33 37L30 29L23 24H18L13 35H6L9 24H4ZM36 19A7 7 0 1 0 50 19A7 7 0 1 0 36 19Z',
  flask:'M17 30L25 14L28 12V4H43V12L47 14L55 30L52 36H20ZM24 27H48L43 18H29ZM48 9L57 1L54 10L62 14L52 13Z',
@@ -1911,6 +1932,32 @@ function inventory(p,W,H){
  ctx.save()
  ctx.translate(W-32,panelTop(H)+panelHeight+2)
  rect(-290,-87,290,panelHeight,glass)
+ if(p.relic){
+   const r=p.relic,info=Sim.relics[r.type]
+   if(r.drawn){
+     const sky=r.type==='godhammer',active=state.eclipses?.some(b=>b.id===p.id)
+     const open=!sky||r.charged||Sim.openSky(p)
+     const tint=open?info.color:'#ff9780'
+     icon(r.type,-276,-71,.95,tint)
+     txt(info.name.toUpperCase(),-14,-58,22,cream,'right','impact')
+     const size=254/info.uses
+     for(let i=0;i<info.uses;i++){
+       rect(-272+i*size,-29,size-4,7,i<r.uses?tint:'#393854')
+       if(i===r.uses-1&&sky&&!r.charged){
+         rect(-272+i*size,-29,(size-4)*min(1,r.charge/.92),7,'#fff')
+       }
+     }
+     const action=sky?r.charged?'[LMB] THUNDER SMASH':open?'HOLD [RMB] CHARGE':'FIND OPEN SKY':
+       r.type==='gorgon'?'[LMB] PETRIFY':active?'[RMB] COLLAPSE':'[LMB] THROW'
+     if(p.cuffed||p.stone)ctx.globalAlpha=.39
+     hint(action,-284,9,12,tint,'left')
+     hint('[V] STOW',-5,9,12,cream,'right')
+     ctx.restore();return
+   }
+   const y=p.spikes||p.shield?-143:-104
+   rect(-290,y-14,171,27,glass)
+   hint('[V] '+info.name.toUpperCase()+'  ×'+r.uses,-283,y,11,info.color,'left')
+ }
  if(!range){
    ctx.globalAlpha=carry?.55:.3
    if(carry){if(glyphs[backup])icon(backup,-52,-117,.62,'#9aa3b1')}
@@ -2291,6 +2338,18 @@ function display(p,vp,viewAngle,cam){
  if(!watching&&vp.hp&&(state.phase==='live'||range)){
    ctx.save();ctx.translate(X,Y)
    drawBearings(vp)
+   if(vp.relic?.drawn&&vp.relic.type==='godhammer'&&vp.relic.charge){
+     ctx.strokeStyle='#87fbff';ctx.lineWidth=3
+     ctx.beginPath();ctx.arc(0,0,33,-PI*.5,2*PI*min(1,vp.relic.charge/.92)-PI*.5);ctx.stroke()
+   }
+   if(vp.stone||vp.relic?.flash>.39){
+     ctx.globalAlpha=vp.stone?.46:.23*clamp((vp.relic.flash-.39)*5,0,1)
+     rect(-X,-Y,W,H,vp.stone?'#526576':'#a3f9ff')
+     ctx.globalAlpha=1
+   }
+   if(state.players.some(a=>a.relic?.type==='gorgon'&&a.relic.wind&&Sim.meetsGaze(a,vp))){
+     rect(-94,-88,188,34,glass);txt('LOOK AWAY',0,-71,23,Models.tones.gorgon,'center','impact')
+   }
    if(vp.weapon==='sniper'&&motion.ads>.72){
      const radius=min(X,Y)*.87
      ctx.save()
@@ -2391,7 +2450,12 @@ function display(p,vp,viewAngle,cam){
  combatCues(p,X,Y)
  const near=state.pickups.filter(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1.55&&Sim.visible({x:p.x,y:p.y+p.eye,z:p.z},{...q,y:q.y+.55})).sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
  if(p.hp&&state.phase==='live'){
-    if(!p.bloom&&!p.counter&&near&&p.weapon!=='fists'&&!lastHit?.kill)pickupPrompt(p,near,X,Y+80)
+    if(Sim.nearRelic(state,p)&&!p.bloom){
+      const r=Sim.relics[state.relic.type]
+      rect(X-127,Y+63,254,52,glass)
+      txt(r.name.toUpperCase(),X,Y+79,19,r.color,'center','impact')
+      hint('[E] TAKE LEGENDARY   ×'+r.uses,X,Y+101,11,gold)
+    }else if(!p.bloom&&!p.relic?.drawn&&!p.counter&&near&&p.weapon!=='fists'&&!lastHit?.kill)pickupPrompt(p,near,X,Y+80)
     else if(!p.counter&&noticeTime>0&&!lastHit?.kill&&!p.bind)hint(notice.toUpperCase(),X,Y+72,16,gold)
     if(hintsOn()&&!range&&p.weapon==='fists'&&warmup<=0&&clock-visibleSince<7)hint('[WASD] RUN OVER A WEAPON',X,H-74,16,cream)
     if(hintsOn()&&p.swing?.weapon==='axe'){
@@ -2881,6 +2945,7 @@ function frame(dt){
  if(!vp.grunt)advanceSwing(vp,dt)
  const cam={x:cameraPose.x,y:cameraPose.y+cameraPose.eye+(.018*walk*sin(stepPhase*2)*(1-aimed)-dip+wallPulse*.046+glide*.008*sin(clock*96)-back*.065)*force-stair,z:cameraPose.z,
    yaw:(vp===p||vp.grunt?yaw+sideKick:vp.yaw),pitch:(vp===p||vp.grunt?pitch+punch:vp.pitch),roll:force*(lean+shakeRoll+shake*sin(clock*155))}
+ if(vp.relic?.raise&&!watching)cam.pitch+=(1.168-cam.pitch)*smooth(vp.relic.raise)
  if(watching)deathCamera(cam,p,replay.body)
  practiceCamera=!net&&!range&&live&&p.hp&&vp===p?cam:null
  const g=meshes.world.reset()
@@ -2948,7 +3013,7 @@ function frame(dt){
    const [x,y,z]=gun.emitter
    const scale=Math.tan(viewAngle*PI/360)/Math.tan((64-4*aimed)*PI/360)
    cam.emitter=Graphics.add([cam.x,cam.y,cam.z],Graphics.rotate([x*scale,y*scale,z],cam.yaw,-cam.pitch,cam.roll))
-   cam.shooter=vp.id;cam.weapon=vp.weapon
+   cam.shooter=vp.id;cam.weapon=vp.relic?.drawn?vp.relic.type:vp.weapon
  }
  effects(g,cam,fxStep)
  cam.bloom=$('bloom').checked

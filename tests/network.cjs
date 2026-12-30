@@ -704,3 +704,38 @@ test('without everyone ready the break between rounds lasts fifteen seconds',t=>
   while(a.packet.state.phase==='end'&&ended<20*60){lobby.advance();ended++}
   assert.ok(Math.abs(ended-15*60)<=6,'break lasted '+ended+' ticks')
 })
+
+test('the host controls hand magazines and charges, and the new relic key survives a tap between snapshots',async t=>{
+  const {add,play}=harness(t)
+  const users=await Promise.all(Array.from({length:4},()=>add('TEMPEST')))
+  const [owner]=users
+  const step=Sim.step
+  let seeded=false
+  t.mock.method(Sim,'step',(s,...rest)=>{
+    if(!seeded){
+      seeded=true
+      const p=s.players[0]
+      Object.assign(p,{x:0,y:0,z:-11,yaw:0,pitch:0,weapon:'pistol',ammo:6})
+      Sim.grantGear(p,'arms')
+      s.relic={x:0,y:0,z:-10.3,type:'godhammer'}
+    }
+    return step(s,...rest)
+  })
+  await play(6,(c,i)=>c===owner?{use:i===0,yaw:0}:{})
+  await play(86,c=>c===owner?{alt:true,yaw:0}:{})
+  for(const c of users){
+    const p=c.state.players[0]
+    assert.equal(p.relic.uses,3)
+    assert.ok(p.relic.charged&&p.relic.drawn)
+    assert.ok(c.events.some(e=>e.type==='thunder'&&e.id===0))
+  }
+  await play(26,(c,i)=>c===owner?{relic:i===0,yaw:0}:{})
+  await play(18,(c,i)=>c===owner?{fire:i<17,yaw:.6}:{})
+  await play(6,()=>({}))
+  for(const c of users){
+    const p=c.state.players[0]
+    assert.ok(!p.relic.drawn&&p.relic.charged)
+    assert.deepEqual(p.hands.ammo,[5,5,5,5])
+    assert.deepEqual(c.events.filter(e=>e.type==='shoot'&&!e.id).map(e=>e.hand),[0,1,2,3])
+  }
+})

@@ -22,6 +22,9 @@ const Models=(()=>{
    chrono:'Hourglass',storm:'Tesla Fork',mortar:'Siege Drum',spring:'Jackbox',tow:'Anchorline',tar:'Pitch Pump',
    orbit:'Drift Coil',disc:'Ripsaw',flask:'Firewater'}
  const teams=['#36e1fa','#ff4234','#b189ff','#fbbb28']
+ if(typeof Sim!=='undefined')for(const [key,r] of Object.entries(Sim.relics||{})){
+   names[key]=r.name;tones[key]=r.color
+ }
  const barrel=(g,x,y,z,r,l,c,m=2)=>g.cyl(x,y,z,r,r,l,10,c,m,Math.PI/2)
  // Runes are machined into the same attachment points on carried and dropped weapons.
  function weapon(g,type,mod){
@@ -685,6 +688,146 @@ const Models=(()=>{
      g.cyl(.14,.145,0,.046,.046,.046,10,'#fa4337',2)
      for(let i=0;i<5;i++)tube(.212+i*.044,.128,.04,i%2?iron:ebony)
      tube(.417,.111,.027,c,4);tube(.435,.093,.024,'#195784')
+   }
+ }
+ // The relic pad, first-person grip and remote pose all use the same model.
+ function hammerHead(g,charged){
+   const c=charged?tones.godhammer:'#466588',light=charged?'#efffff':'#77909e',m=charged?4:2
+   const dark='#172038',rim='#ffbf58'
+   barrel(g,0,0,.21,.04,.98,dark)
+   for(let j=0;j<12;j++)barrel(g,0,0,j*.051-.22,.049,.037,j%2?'#602736':'#8a4148')
+   for(const z of [-.265,-.19,.321,.391,.482])barrel(g,0,0,z,.059,.037,rim)
+   barrel(g,0,0,-.302,.072,.064,iron)
+   barrel(g,0,0,-.341,.055,.033,c,m)
+   g.box(0,0,.666,.594,.282,.313,dark,2)
+   for(const s of [-1,1]){
+     g.box(.321*s,0,.666,.169,.315,.347,iron,2)
+     g.box(.416*s,0,.666,.044,.327,.357,silver,2)
+     for(const j of [.269,.377])g.box(j*s,0,.666,.031,.341,.37,rim,2)
+     for(const j of [.238,.348])g.box(j*s,0,.666,.021,.327,.355,c,m)
+     for(const f of [-1,1]){
+       g.box(.306*s,.145*f,.672,.062,.042,.246,dark,2)
+       for(const k of [-1,1]){
+         g.box(.317*s,.17*f,.666+.09*k,.03,.023,.031,rim,2)
+         g.bar([.118*s,.142*f,.661],[.224*s,.146*f,.663+.111*k],.026,.021,rim,2)
+       }
+     }
+     g.box(0,.137*s,.666,.251,.041,.251,gold,2,.785)
+     g.box(0,.163*s,.666,.212,.04,.212,dark,2,.785)
+     g.box(0,.19*s,.666,.164,.022,.164,c,m,.785)
+     const bolt=[[.047,.114],[-.049,.013],[.035,.013],[-.047,-.109]]
+     for(let k=1;k<bolt.length;k++){
+       const end=i=>[bolt[i][0],.213*s,.666+bolt[i][1]]
+       g.bar(end(k-1),end(k),.031,.024,charged?'#ffffff':ivory,4)
+     }
+     for(const j of [-1,1])g.box(.19*s,0,.666+j*.147,.093,.277,.025,gold,2)
+   }
+   barrel(g,0,0,.846,.087,.066,gold)
+   barrel(g,0,0,.89,.054,.036,light,m)
+ }
+ function relicMesh(g,type,t,r={}){
+   const {PI,sin,cos}=Math
+   if(type==='godhammer'){
+     g.instance(r.charged?'charged-hammer':'storm-hammer',m=>hammerHead(m,!!r.charged))
+     const power=r.charged?1:r.charge||0
+     if(power>.08){
+       for(const side of [-1,1]){
+         const arc=i=>[side*i*.05,.152*side+power*.052*sin(i*38+t*47),.69+.171*cos(i*6.87+t*19)+power*.07*sin(i*48+t*53)]
+         for(let j=0;j<9;j++)g.bar(arc(j),arc(j+1),.017*power,.012*power,j%2?'#ddffff':'#53d7ff',4)
+       }
+     }
+     return
+   }
+   const eye=type==='gorgon',c=tones[type],iris=eye?'#ffe367':'#ff7ae3'
+   g.group([0,0,.22],0,0,0,1,()=>{
+     if(eye){
+       // A snake-headed bronze mirror with a living, slit pupil.
+       g.instance('gorgon-shell',m=>{
+         m.cyl(0,-.243,0,.043,.042,.447,8,leather,2)
+         for(let i=0;i<6;i++)m.cyl(0,-.401+i*.048,0,.051,.051,.016,8,gold,2)
+         m.cyl(0,-.446,0,.066,.053,.057,8,gold,2)
+         barrel(m,0,0,0,.251,.082,'#155450')
+         for(const side of [-1,1]){
+           for(let k=0;k<3;k++){
+             const root=[side*(.126+k*.033),-.143+k*.084,.007]
+             const neck=[side*(.354-.034*k),-.193+k*.127,.013]
+             const crown=[side*(.376-.109*k),-.056+k*.175,.013]
+             m.bar(root,neck,.052,.053,'#289c76',2)
+             m.bar(neck,crown,.057,.064,'#145650',2)
+             m.box(...crown,.092,.096,.103,gold,2,0,0,side*.44)
+             for(const face of [-1,1])m.box(crown[0],crown[1],.013+face*.054,.043,.029,.018,c,4)
+           }
+         }
+         for(let i=0;i<18;i++){
+           const a=i*PI/9
+           m.box(.242*cos(a),.242*sin(a),0,.053,.095,.091,i%3?gold:ivory,2,0,0,a)
+         }
+       })
+       for(const f of [-1,1]){
+         barrel(g,0,0,f*.049,.207,.039,ivory)
+         barrel(g,0,0,f*.077,.159,.034,c,4)
+         const shift=.024*sin(2*t)*(r.wind?0:1)
+         barrel(g,shift,0,f*.092,.114,.031,iris,4)
+         g.box(shift,0,f*.111,.043+(r.wind?.031:0),.193,.019,ebony)
+         g.box(shift-.044,.053,f*.127,.033,.033,.011,'#ffffff',4)
+         const blink=r.wind?0:(1-ease(Math.abs((t%4.2)-.13)/.11))
+         for(const s of [-1,1])g.box(0,s*(.219-.123*blink),f*.138,.337,.141+.057*blink,.023,'#19534b',2)
+       }
+     }else{
+       // A black star hangs in a freely precessing brass armillary.
+       bauble(g,0,0,0,.153,'#0c051b',0)
+       for(let j=0;j<3;j++)g.group([0,0,0],t*(.55+.27*j)+j*1.2,.42*sin(t*2+j),t+j,.92+j*.16,()=>{
+         const at=k=>[cos(k*PI/12)*.231,sin(k*PI/12)*.231,0]
+         for(let k=0;k<24;k++)g.bar(at(k),at(k+1),j?.016:.029,.019,k%4?j?gold:c:iris,k%4&&j?2:4)
+         for(const k of [0,12])g.box(...at(k),.052,.052,.052,c,4,t*4,k)
+       })
+       for(let j=0;j<13;j++){
+         const a=t*3+j*2.4
+         g.box(cos(a)*.18,.02*sin(2*a),sin(a)*.18,.041,.034,.046,j%3?c:ivory,4,a)
+       }
+     }
+   })
+ }
+ function holdRelic(g,p,t,local,walk,style){
+   const r=p.relic,type=r.type,hammer=type==='godhammer',star=type==='eclipse'
+   const rise=ease(r.raise),wind=hammer?1-ease((r.wind||0)/.24):0
+   const release=1-ease(r.age/.47),smash=hammer?(r.wind?ease((wind-.39)/.61):release):0
+   const back=hammer&&r.wind?Math.sin(wind*Math.PI):0
+   const lift=star?0:hammer?rise:r.wind?ease(1-r.wind/.52):release
+   const cast=star?Math.sin(Math.PI*ease(r.age/.4)):0
+   const grip=hammer?[.411-.358*lift-.337*smash,-.292+.044*lift+.232*back-.072*smash,.653+.11*lift+.215*smash-.14*back]:
+     [.351-.282*lift-.144*cast,(star?-.189:-.163)+.131*lift+.092*cast,.683+.174*cast+.052*lift]
+   grip[1]+=.018*walk+.008*Math.sin(t*3)
+   const anchor=local?grip:[grip[0],grip[1]+1.47+rise*.59,grip[2]-.119]
+   const yaw=hammer?.02-.26*smash:-.24+.24*lift
+   const pitch=hammer?-1.075+(local?.65:-.54)*rise-.91*back+1.35*smash:star?-.07:.067
+   const roll=hammer?-.25+.27*rise+.79*back+.28*smash:.056*Math.sin(t*4)-.11
+   const scale=local?hammer?.76:.73:1.13
+   g.group(anchor,yaw,pitch,roll,scale,()=>{
+     if(hammer){
+       const at=g.transform([0,0,.895])
+       if(local)g.emitter=at
+       else (g.hammerTips??=[])[p.id]=at
+     }
+     if(!star||r.age>.32&&r.uses)relicMesh(g,type,t,r)
+   })
+   for(const side of [-1,1]){
+     const off=side<0
+     let handPos=anchor
+     if(!hammer||off){
+       const point=hammer?[0,0,-.182]:star?[side*.174,-.187,.15]:[0,-.279,.218]
+       handPos=Graphics.add(anchor,Graphics.rotate(point.map(v=>v*scale),yaw,pitch,roll))
+       if(!star&&!hammer&&off)handPos=local?[-.27,-.402,.47]:[-.28,.96,.42]
+     }
+     if(local){
+       if(star||off&&!hammer)hand(g,handPos,side,.48,cast,.77,.46*side)
+       else wrist(g,handPos,[side*.383,-.521,.124],side*.23,side)
+     }else{
+       const elbow=[side*.362,1.08+lift*.28,.145]
+       g.bar([side*.298,1.301,0],elbow,.172,.159,style.sleeve,2)
+       g.bar(elbow,handPos,.146,.142,style.forearm,2)
+       g.box(...handPos,.172,.181,.158,style.glove,2)
+     }
    }
  }
  // Both wrists and the sagging chain share the same moving endpoints.
@@ -1469,6 +1612,10 @@ const Models=(()=>{
    bare=Looks.limbs(Looks.of(p),teams[p.id]||teams[0]).skin
    const g=into?into.reset():new Graphics.Mesh(),w=p.weapon
    if(p.cuffed){shackles(g,p,motion.clock||0,true);return g}
+   if(p.relic?.drawn){
+     holdRelic(g,p,motion.clock||0,true,bob*Math.sin(t))
+     return g
+   }
    const {age=2,roll=0,raise=0,ads=0,guard=0,clash=0,heavy=false,swing=p.swing}=motion
    if(!motion.holster){
      if(age<.3||swing||p.guard||p.bind)switching=0
@@ -1811,7 +1958,35 @@ const Models=(()=>{
      if(armor>26)g.box(.36*s,.215,0,.27,.075,.45,plate,2,0,0,-.28*s)
    }
  }
+ // Bake a petrified pose into one mineral palette. Keep the exact joints,
+ // helmet and silhouette under the crust, including an enlarged grunt.
+ let rock
+ function statue(g,p,draw){
+   rock??=new Graphics.Mesh()
+   draw(rock.reset())
+   const data=rock.packed()
+   const palette=['#403d53','#605f78','#838199','#989ca8','#b4bdc1']
+   const xyz=i=>[data[i],data[i+1],data[i+2]]
+   for(let i=0;i<data.length;i+=30){
+     const brightness=data[i+6]+data[i+7]+data[i+8]
+     const layer=Math.floor(data[i+1]*8+data[i]*.4+data[i+2]*.3)
+     const tone=Math.min(4,Math.floor(.55+brightness*1.18+(layer&1)*.76))
+     g.tri(xyz(i),xyz(i+10),xyz(i+20),palette[tone],0)
+   }
+   g.group([p.x,p.y,p.z],p.yaw,0,0,(p.scale||1)*(p.grunt?Sim.gruntScale:1),()=>{
+     for(let i=0;i<8;i++){
+       const a=i*Math.PI/4
+       g.cyl(.258*Math.sin(a),.145,.244*Math.cos(a),.131,.027,.28+i%3*.11,5,palette[1+i%3],0,.119,.23*Math.sin(a))
+       g.box(.33*Math.sin(a),.132,.31*Math.cos(a),.05,.147,.047,tones.gorgon,4,a,0,.45)
+     }
+     for(let j=0;j<4;j++){
+       const at=i=>[.084*Math.sin(i*3),.931+i*.1,.32-.009*i]
+       g.bar(at(j),at(j+1),.019,.019,tones.gorgon,4)
+     }
+   })
+ }
  function enemy(g,p,t,flinch,dead,reaction={}){
+   if(p.stone&&!dead)return statue(g,p,m=>enemy(m,{...p,stone:0,weapon:'fists',relic:null,arms:0},t,0,false))
    const c=flinch?'#fff9de':teams[p.id],b=g.box.bind(g),glow=flinch?4:0
    const move=Math.min(1,Math.hypot(p.vx,p.vz)/7),walk=p.walk??Math.sin(t*13+p.id)*move
    const brace=dead||p.swing||p.bind?0:reaction.brace??(p.guard?1:0)
@@ -1847,6 +2022,7 @@ const Models=(()=>{
        if(p.mutation==='heads')g.group([0,-1.46*.8,0],0,0,0,1.8,helmet)
        else helmet()
        if(p.cuffed&&!climbing)shackles(g,p,t,false,{sleeve,forearm,glove})
+       else if(p.relic?.drawn&&!climbing)holdRelic(g,p,t,false,walk,{sleeve,forearm,glove})
        else if(climbing||!p.arms)for(let s of [-1,1]){
          if(climbing){
            // Both hands grip the lip and press down as the body rises past it.
@@ -1906,7 +2082,7 @@ const Models=(()=>{
          }
        }
        // The weapon is slung while both hands are occupied.
-       if(climbing||p.cuffed){
+       if(climbing||p.cuffed||p.relic?.drawn){
        }else if(p.arms){
          fourArms(g,p,t,reaction.shotAge??2,false,{sleeve,forearm,glove})
        }else if(p.weapon!=='rings'&&Sim.stats[p.weapon]?.blade){
@@ -2101,5 +2277,5 @@ const Models=(()=>{
      })
    }
  }
- return {view,items,enemy,marks,tones,names,teams,weapon}
+ return {view,items,enemy,marks,tones,names,teams,weapon,relicMesh,statue}
 })()

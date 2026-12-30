@@ -323,6 +323,44 @@ const SFX=(()=>{
         level=.76;wet=.52
         air(0,.092,.8,672,9000);pressure(.009,.74,1.47);air(.08,1.03,.58,49,319,.18)
         break
+      case 'summon':
+        level=.54;wet=.59
+        air(0,.94,.72,53,1460,.78,4,2.6)
+        for(let j=0;j<13;j++)air(.061*j,.112,.15+.017*j,947,8300,.003,6,.43)
+        ring(.01,.893,.41,61,386,.65,.29)
+        break
+      case 'heave':
+        level=.59;air(0,.272,.83,290,3611,.104,3,.12);bolt(.043,.54,.58)
+        break
+      case 'thunderclap':
+        level=.84;wet=.55
+        metal(.001,.64,579,.67);pressure(.004,.93,.61);thud(.054,.69)
+        air(.026,.247,.78,409,7621,.005);air(.04,1.43,.69,37,287,.15,4,.48)
+        for(let i=0;i<8;i++)bolt(.071+.038*i,.42-i*.039,random(.5,1.69))
+        break
+      case 'castStar':
+        level=.48;ring(0,.5,.38,860,53,.027);air(.021,.41,.61,470,5778,.029,4,.18)
+        break
+      case 'collapse':
+        level=.58;wet=.51
+        ring(0,1.58,.58,108,36,.11,.012);air(.015,1.52,.78,124,2910,1.17,2,.11)
+        break
+      case 'implosion':
+        level=.79;wet=.48
+        ring(0,.71,.96,223,39,.018,.06);pressure(.002,.83,.58);air(.081,.476,.57,412,4879,.027)
+        break
+      case 'glare':
+        level=.46;air(0,.476,.83,2290,8910,.049,2,.72)
+        for(let i=0;i<6;i++)bolt(i*.058,.21,random(1.23,2.33))
+        break
+      case 'gaze':
+        level=.57;wet=.55;metal(0,.49,2748,.53);ring(.005,.52,.46,1553,189,.088,.28)
+        break
+      case 'petrify':
+      case 'shatter':
+        level=.59;thud(0,.66);debris(.012,.87,16);air(.004,.26,.72,330,5404)
+        if(key==='shatter')metal(.016,.54,1347,.35)
+        break
       case 'prism':
         level=.49;metal(0,.27,2189,.27)
         for(let j=-1;j<=1;j++)ring(.003,.27,.33,2187+j*181,220+j*24,.035)
@@ -920,6 +958,10 @@ const SFX=(()=>{
     const dist=opts.local&&kind!=='boom'?0:Math.max(0,opts.distance||0)
     let key=kind
     if(kind==='armorBreak')key='metalBreak'
+    else if(kind==='relicBreak')key='glassBreak'
+    else if(kind==='relicPickup')key='crystal'
+    else if(kind==='relicSwap')key='draw'
+    else if(kind==='roof'||kind==='unlit')key='empty'
     else if(kind==='breakProp')key=opts.material==='glass'?'glassBreak':opts.material==='wood'?'woodBreak':'metalBreak'
     else if(kind==='step')key=({metal:'stepMetal',wood:'stepWood',ice:'stepIce',earth:'stepEarth',water:'stepWater'})[opts.material]||'step'
     else if(kind==='jump'&&opts.mantle)key='mantle'
@@ -931,6 +973,8 @@ const SFX=(()=>{
     else if(kind==='magic'&&w==='tome'&&opts.mod==='frost')key='crystal'
     else if(kind==='magic')key=({storm:'spark',arc:'spark',blink:'portal',warp:'portal',void:'portal',
       web:'crystal',leech:'siphon',blood:'siphon',mine:'pickup',dragon:'impact'})[opts.mod]||'fissure'
+    else if(kind==='boom'&&w==='godhammer')key='thunderclap'
+    else if(kind==='boom'&&w==='eclipse')key='implosion'
     else if(kind==='boom'&&w==='coin')key='jackpot'
     else if(kind==='boom'&&(dist>11||opts.occluded))key='rumble'
     else if(kind==='boom'&&w==='bomb'&&opts.child)key='fragment'

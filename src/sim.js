@@ -348,6 +348,7 @@ const Sim = (() => {
     }
     Arena.select(s.map,s.integrity);
     delete s.sundaeUntil;delete s.coins;delete s.strikes;delete s.fireballs;
+    delete s.relic;delete s.eclipses;
     const puck=Arena.maps[s.map].puck;
     if(puck&&s.destructible)s.puck={...puck};
     else delete s.puck;
@@ -583,6 +584,35 @@ const Sim = (() => {
       if(!free.length)break;
       s.gear.push({...floor(),type});
     }
+    placeRelic(s,free);
+  }
+  // One separate, non-restocking prize every four eligible rounds. The
+  // offset follows a rematch without disturbing the shuffled weapon deck.
+  const relics={
+    godhammer:{name:'God Hammer',uses:3,color:'#7df5ff'},
+    eclipse:{name:'Pocket Eclipse',uses:2,color:'#dc91ff'},
+    gorgon:{name:"Gorgon's Eye",uses:1,color:'#9bff78'}
+  };
+  function openSky(p){
+    // Arena.ceiling is also the flight limit on outdoor maps. Only
+    // solid geometry above the wielder can intercept a lightning bolt.
+    const o=point(p,p.eye||1.55),up={x:0,y:1,z:0};
+    return walls(o,up,100,true)===100&&bellRay(o,up,0)===Infinity;
+  }
+  function placeRelic(s,free){
+    if(!free.length||s.loot==='guns')return;
+    const a=s.armory;
+    a.relicOffset??=(a.seed>>>12)%12;
+    const index=(a.turn-1+a.relicOffset)%12;
+    if(index%4)return;
+    let type=s.loot==='melee'?'godhammer':Object.keys(relics)[index/4];
+    let sites=type==='godhammer'?free.filter(openSky):free;
+    if(!sites.length){
+      if(s.loot==='melee')return;
+      type=s.round%2?'eclipse':'gorgon';sites=free;
+    }
+    const at=sites[(s.seed>>>8)%sites.length];
+    s.relic={...at,type};
   }
   // Gear offered on each arena, by map index. Every item appears somewhere.
   const gearThemes=[
@@ -667,6 +697,11 @@ const Sim = (() => {
     p.cd=max(0,delay);
   }
   function grantGear(p,type,at=p,perk=false){
+    if(Object.hasOwn(relics,type)){
+      cancelAttack(p);
+      p.relic={type,uses:relics[type].uses,drawn:true,delay:.18,charge:0,raise:0,flash:0,age:3};
+      return;
+    }
     if(gearTimers[type]&&!perk){
       p[type]=gearTimers[type];
       if(type==='arms')readyHands(p);
@@ -709,7 +744,7 @@ const Sim = (() => {
         hurt(p,q,'plug',22,events,point(q,q.eye*.72),'body',{mod:''});
       }
     }
-    if(p.spikes&&input.gear&&!p.gearHeld&&p.ground&&!p.bind&&!p.stun&&!p.cuffed){
+    if(p.spikes&&input.gear&&!p.gearHeld&&p.ground&&!p.bind&&!p.stun&&!p.cuffed&&!p.relic?.drawn){
       trap(s,p,point(p,.03),'spikes','spikes');
       const b=s.traps[s.traps.length-1];
       b.arm=.55;b.life=26;p.spikes--;
@@ -1060,6 +1095,10 @@ const Sim = (() => {
   }
   function move(p,input,dt=TICK,events,fields,players,cycleTime){
     if(p.cuffed&&(p.cuffed-=dt)<EPS){delete p.cuffed;fx(events,'uncuff',p,point(p,1));}
+    if(p.stone){
+      if((p.stone-=dt)<EPS)delete p.stone;
+      else input={};
+    }
     if(p.bind)return;
     if(p.hp<=0) return;
     // Prediction starts with a shallow copy of the last network snapshot.
@@ -1076,7 +1115,7 @@ const Sim = (() => {
     // Timed pickups count down; draft perks hold `true` and never expire.
     for(const k in gearTimers)if(typeof p[k]==='number')p[k]=max(0,p[k]-dt);
     if(!p.arms&&(p.hands||p.backupHands))foldHands(p);
-    if(p.shield||p.shieldUp)p.shieldUp=!!(p.shield&&!p.bloom&&input.gear&&!p.stun&&!p.swing);
+    if(p.shield||p.shieldUp)p.shieldUp=!!(p.shield&&!p.bloom&&!p.relic?.drawn&&input.gear&&!p.stun&&!p.swing);
     // The boundary absorbs some initial motion and lifts standing occupants
     // off the ground. Once inside, momentum persists until a collision or shot.
     const floating=inOrbit(fields,point(p,p.eye*.63));
@@ -1088,7 +1127,7 @@ const Sim = (() => {
     if(floating){p.ground=false;p.airTime=.2;}
     if(Number.isFinite(input.yaw)) p.yaw=input.yaw;
     if(Number.isFinite(input.pitch)) p.pitch=clamp(input.pitch,-1.56,1.56);
-    const aim=!p.cuffed&&!p.shieldUp&&!!input.aim&&stats[p.weapon].ads&&p.stun<=0;
+    const aim=!p.cuffed&&!p.relic?.drawn&&!p.shieldUp&&!!input.aim&&stats[p.weapon].ads&&p.stun<=0;
     p.aim=clamp(p.aim+(aim?dt/.15:-dt/.11),0,1);
     for(const k of ['impulse','wallDelay','stun','jumpQueue','slideQueue','wallGrace','skid','dash','slideTime']) p[k]=max(0,p[k]-dt);
     for(const k of ['mantle','kickTime','slideCarry','strain'])if(p[k])p[k]=max(0,p[k]-dt);
@@ -1704,6 +1743,11 @@ const Sim = (() => {
       q.burn=q.frost=0;
       return;
     }
+    // The first follow-up hit breaks the stone shell.
+    if(q.stone&&!fatal&&p!==q&&!extra.burn){
+      delete q.stone;q.stun=0;damage+=75;
+      fx(events,'shatter',p,at,{target:q.id,weapon:'gorgon',mod:''});
+    }
     // Spend a freeze only on a physical hit that made it past the shields.
     // Cold Front and the fish prime ice, never pop their own pellets or slap.
     if(q.frost>0&&p!==q&&!extra.burn&&weapon!=='fish'&&!(weapon==='shotgun'&&p.mod==='frost')&&
@@ -2165,7 +2209,7 @@ const Sim = (() => {
     if(!p.hp||p.bind)return;
     popPlug(p,input,events);
     coolWeapon(p,dt);
-    if(p.shieldUp||p.cuffed)return;
+    if(p.shieldUp||p.cuffed||p.relic?.drawn||p.stone)return;
     if(p.weapon==='minigun'){
       p.spin=clamp((p.spin||0)+dt*(input.alt||input.fire?3.25:-1.4),0,1);
       if(p.spin<1||!input.fire)return;
@@ -2803,7 +2847,8 @@ const Sim = (() => {
     }
   }
   function fire(s,p,input,events,dt){
-    if(p.cuffed)return;
+    if(p.cuffed||p.stone)return;
+    if(p.relic?.drawn){wield(s,p,input,dt,events);return;}
     if(p.bloom){castBloom(s,p,events,dt);return;}
     if(p.shieldUp){p.buffer=p.burst=0;return;}
     if(p.bind||!p.hp)return;
@@ -3385,6 +3430,149 @@ const Sim = (() => {
       delete p.bind;delete q.bind;
     }
   }
+  // Relics occupy a third slot. Stowing one preserves charges and both
+  // normal weapons, including magazines and the Four Arms firing order.
+  const nearRelic=(s,p)=>s.relic&&!p.relic&&distance(s.relic,p)<1.66&&visible(eye(p),point(s.relic,.7));
+  function equipRelic(s,p,input,dt,events,locked){
+    const canChange=!locked&&!p.stun&&!p.cuffed&&!p.shieldUp&&!p.bind;
+    if(canChange&&input.use&&!p.useConsumed&&nearRelic(s,p)){
+      const type=s.relic.type;
+      grantGear(p,type);
+      p.useConsumed=true;p.relic.held=!!input.fire;
+      fx(events,'relicPickup',p,s.relic,{weapon:type,mod:''});
+      delete s.relic;
+    }
+    const r=p.relic;
+    if(!r)return;
+    r.age=min(3,r.age+dt);
+    r.flash=max(0,r.flash-dt);r.delay=max(0,r.delay-dt);
+    if(!r.uses&&r.age>=.43&&!s.eclipses?.some(b=>b.id===p.id)){
+      delete p.relic;p.cd=max(p.cd,.16);
+      fx(events,'relicBreak',p,point(p,1.1),{weapon:r.type,mod:''});
+      return;
+    }
+    const toggle=input.relic&&!p.relicHeld||r.drawn&&input.swap&&!p.swapHeld;
+    p.relicHeld=!!input.relic;
+    if(r.drawn)p.swapHeld=!!input.swap;
+    if(!toggle||!canChange||r.wind||r.flash>.35||!r.uses)return;
+    cancelAttack(p);
+    r.drawn=!r.drawn;r.held=!!input.fire;
+    r.delay=max(.18,r.delay);p.cd=max(.15,p.cd);
+    fx(events,'relicSwap',p,eye(p),{weapon:r.type,mod:'',drawn:r.drawn});
+  }
+  function meetsGaze(p,q){
+    if(!q.hp||q===p||q.bind||sameTeam(p,q)||q.shieldUp||q.bubble||q.shieldTick||distance(q,p)>18)return false;
+    const o=eye(p),n=unit(o,eye(q));
+    return dot(dir(p.yaw,p.pitch),n)>=.32&&dot(dir(q.yaw,q.pitch),n)<=-.32&&visible(o,eye(q));
+  }
+  function gaze(s,p,events){
+    const o=eye(p);
+    fx(events,'gaze',p,o,{weapon:'gorgon',mod:''});
+    for(const q of actors(s)){
+      if(!meetsGaze(p,q))continue;
+      cancelAttack(q);
+      if(q.grunt)q.wind=0;
+      q.stun=q.stone=2.8;q.vx=q.vz=0;
+      fx(events,'petrify',p,eye(q),{target:q.id,weapon:'gorgon',mod:''});
+    }
+  }
+  function hammerBlow(s,p,events){
+    const o=eye(p),d=dir(p.yaw,min(-.13,p.pitch));
+    // Stop before the first solid face. Breaking it must not deliver a
+    // shockwave to the other side on the same tick.
+    const ray=trace(s,o,d,p.id,3.85,.14);
+    const head=add(o,d,max(0,ray.t-.19)),drop={x:0,y:-1,z:0};
+    const at=add(head,drop,max(0,min(.85,walls(head,drop,1.12,true)-.21)));
+    if(ray.bell)ring(s,p,events);
+    sundae(s,p,at,events);
+    shockwave(s,p,at,'godhammer',11,195,42,19,events);
+  }
+  function wield(s,p,input,dt,events){
+    if(!p.hp||p.stun||p.bind)return;
+    const r=p.relic,w=r.type;
+    const action=(type,extra)=>fx(events,type,p,eye(p),{weapon:w,mod:'',...extra});
+    const pressed=input.fire&&!r.held;
+    r.held=!!input.fire;
+    if(w==='eclipse'&&input.alt){
+      const active=s.eclipses?.find(b=>b.id===p.id);
+      if(active)active.pop=true;
+    }
+    if(r.wind){
+      r.wind=max(0,r.wind-dt);
+      if(r.wind>EPS)return;
+      r.wind=0;r.uses--;r.age=0;r.delay=.68;
+      if(w==='godhammer'){
+        r.charged=false;
+        hammerBlow(s,p,events);
+      }else gaze(s,p,events);
+      return;
+    }
+    if(w==='godhammer'){
+      const calling=input.alt&&r.uses&&!r.delay&&!r.charged;
+      const clear=calling&&openSky(p);
+      if(calling&&!clear&&!r.blocked)action('roof');
+      r.blocked=!!(calling&&!clear);
+      r.charge=clear?r.charge+dt:0;
+      r.raise=clamp(r.raise+dt*(clear?1.73:r.flash>.41?0:-3.6),0,1);
+      if(clear){
+        if(r.charge===dt){p.stealth=0;action('summon');}
+        if(r.charge>=.92-EPS){
+          r.charge=0;r.charged=true;r.flash=.66;
+          action('thunder');
+        }
+      }
+      if(!pressed||r.delay||!r.uses||r.raise>.1)return;
+      if(!r.charged){action(openSky(p)?'unlit':'roof');return;}
+      p.stealth=0;r.wind=.24;
+      action('heave');
+    }else if(pressed&&!r.delay&&r.uses){
+      if(w==='gorgon'){
+        p.stealth=0;r.wind=.52;
+        action('glare');
+      }else if(w==='eclipse'&&!s.eclipses?.some(b=>b.id===p.id)){
+        const d=dir(p.yaw,p.pitch),speed=26;
+        p.stealth=0;r.uses--;r.delay=.61;r.age=0;
+        (s.eclipses??=[]).push({...eye(p),id:p.id,uid:++s.nextProjectile,
+          vx:d.x*speed,vy:d.y*speed,vz:d.z*speed,flight:.92,life:1.56});
+        action('castStar');
+      }
+    }
+  }
+  function eclipseStep(s,dt,events){
+    for(let i=s.eclipses.length-1;i>=0;i--){
+      const b=s.eclipses[i],p=s.players[b.id];
+      if(b.flight&&!b.pop){
+        const d=unit({x:0,y:0,z:0},{x:b.vx,y:b.vy,z:b.vz}),travel=26*min(dt,b.flight);
+        const ray=trace(s,b,d,b.id,travel+.32,.2);
+        const step=max(0,ray.t-.32);
+        Object.assign(b,add(b,d,step));
+        b.flight=step<travel-EPS?0:max(0,b.flight-dt);
+        if(b.flight>EPS)continue;
+        b.vx=b.vy=b.vz=b.flight=0;
+        fx(events,'collapse',p,b,{weapon:'eclipse',mod:''});
+      }
+      if(b.pop||(b.life-=dt)<EPS){
+        shockwave(s,p,b,'eclipse',7.5,137,21,16,events);
+        s.eclipses.splice(i,1);continue;
+      }
+      for(const q of actors(s)){
+        if(!q.hp||q===p||sameTeam(p,q)||q.bind)continue;
+        const center=point(q,q.eye*.62),gap=distance(center,b);
+        if(gap>10||!visible(b,center))continue;
+        const n=unit(center,b),speed=clamp(gap*6,0,15);
+        // Converge near the centre without a slingshot through it.
+        const f=min(1,dt*(q.shieldUp?1.5:5));
+        q.vx+=(n.x*speed-q.vx)*f;q.vz+=(n.z*speed-q.vz)*f;
+        q.vy+=(n.y*speed+7-q.vy)*f;
+        q.impulse=max(.09,q.impulse);
+      }
+      for(const r of s.rockets){
+        if(r.suspended||distance(r,b)>9||!visible(b,r))continue;
+        const d=unit(r,b);
+        for(const k of ['x','y','z'])r['v'+k]+=dt*(d[k]*84-r['v'+k]*2.4);
+      }
+    }
+  }
   const restockTime=type=>stats[type].restock??(stats[type].damage>=70?22:16);
   function refill(p){
     if(p.ammo!==0)return;
@@ -3411,6 +3599,11 @@ const Sim = (() => {
     const locked=p.bloom||p.swing?.heavy&&p.swing.t<p.swing.windup+p.swing.active;
     const previous=p.weapon;
     p.pickDelay=max(0,p.pickDelay-dt);
+    if(!input.use)p.useConsumed=false;
+    if(s.relic||p.relic){
+      equipRelic(s,p,input,dt,events,locked);
+      if(p.relic?.drawn){p.guard=false;return;}
+    }
     if(!locked&&input.swap&&!p.swapHeld&&p.backup!=='fists'&&p.stun<=0){
       [p.weapon,p.backup]=[p.backup,p.weapon];
       [p.mod,p.backupMod]=[p.backupMod||'',p.mod||''];
@@ -3424,7 +3617,6 @@ const Sim = (() => {
       fx(events,'swap',p);
     }
     p.swapHeld=!!input.swap;
-    if(!input.use) p.useConsumed=false;
     if(!locked&&((input.use&&!p.useConsumed)||p.weapon==='fists'||p.ammo===0)&&!p.pickDelay){
       let which=-1,near=1.55;
       for(let i=0;i<s.pickups.length;i++){
@@ -3503,7 +3695,7 @@ const Sim = (() => {
       const a={x,y:0,z};
       if(!floor.some(b=>abs(x-b.x)<b.w/2&&abs(z-b.z)<b.d/2)||!room(a,0,H))continue;
       if(map.hazards.some(h=>distance(h,a)<h.r+1.5)||map.spawns.some(b=>distance(b,a)<6))continue;
-      if(s.pickups.some(b=>distance(b,a)<2)||s.gear?.some(b=>distance(b,a)<2))continue;
+      if(s.pickups.some(b=>distance(b,a)<2)||s.gear?.some(b=>distance(b,a)<2)||s.relic&&distance(s.relic,a)<2)continue;
       candidates.push(a);
     }
     for(let i=0;i<n;i++){
@@ -3618,11 +3810,14 @@ const Sim = (() => {
       s.fireballs.splice(i,1);
     }
   }
-  function handcuff(p){
-    p.cuffed=5;
+  function cancelAttack(p){
     p.buffer=p.burst=p.combo=p.counter=p.spin=p.aim=0;
     p.swing=null;p.slamAxe=p.guard=p.fireHeld=false;
     delete p.windup;delete p.bloom;
+    if(p.relic){
+      p.relic.charge=p.relic.raise=p.relic.wind=0;
+      p.relic.held=false;
+    }
   }
   function swipe(g,foes,events){
     const axis=dir(g.yaw,0);
@@ -3633,7 +3828,7 @@ const Sim = (() => {
       // recall charm and can be dodged by stepping out during the windup.
       const protectedHit=wardsClaws(p),damage=protectedHit?0:clamp(p.hp-1,0,4);
       p.hp-=damage;
-      if(g.kind==='gimp'&&!protectedHit&&!p.cuffed){handcuff(p);g.bound=true;}
+      if(g.kind==='gimp'&&!protectedHit&&!p.cuffed){cancelAttack(p);p.cuffed=5;g.bound=true;}
       fx(events,'gruntSwipe',p,eye(g),{grunt:g.id,weapon:'fists',damage,cuffed:!!g.bound});
       break;
     }
@@ -3786,6 +3981,7 @@ const Sim = (() => {
       fire(s,p,inputs[p.id]||{},events,dt);
     }
     for(const p of s.players) sweep(s,p,dt,events);
+    if(s.eclipses?.length)eclipseStep(s,dt,events);
     missiles(s,dt,events);
     stormStep(s,dt,events);
     if(s.puck)skate(s,events,dt);
@@ -3829,5 +4025,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {botRoster,BEAT,COUNTDOWN,RESULTS,ROUND_TIME,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,gruntCool,gruntAt,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue};
+  return {botRoster,BEAT,COUNTDOWN,RESULTS,ROUND_TIME,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue};
 })();

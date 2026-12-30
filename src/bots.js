@@ -254,6 +254,8 @@ const Bots = (() => {
     const upgrade = p.backup==='fists' || (p.ammo>0 && p.ammo<=2);
     const space = !foe || distance(p,foe)>6;
     b.gun = !p.bloom && gun && (needsGun || (upgrade && space && best<9 && b.favorite!==p.weapon)) ? gun : null;
+    if(s.relic&&!p.bloom&&!p.relic&&nav.range(s.relic)<(needsGun?best+3:space?12:4))b.gun=s.relic;
+    if(p.relic?.drawn)b.gun=null;
     if (!b.patrol || distance(p,b.patrol)<2 || b.patrolTime<=0) {
       const locations = [...Arena.pickups,...Arena.spawns].filter(q=>nav.range(q)<Infinity && distance(p,q)>6);
       b.patrol=locations[Math.floor(Math.random()*locations.length)] || Arena.spawns[0];
@@ -442,7 +444,7 @@ const Bots = (() => {
       duel(b,p,q,d,out,turn,s);
       // Circle strafe in lanes, route around walls or up stairs when needed.
       if (!b.gun && !b.cover && !b.flank && (b.clear || (d<14 && ['pistol','rocket','shotgun'].includes(p.weapon)))) {
-        const reach=spacing[p.weapon] || 4;
+        const reach=p.relic?.drawn?(p.relic.type==='godhammer'?5:10):spacing[p.weapon]||4;
         const push=clamp((d-reach)/Math.min(2,reach));
         let side=b.sign*b.skill.dodge*(Math.abs(push)>.8?.23:1);
         const x=(q.x-p.x)/Math.max(d,.01),z=(q.z-p.z)/Math.max(d,.01);
@@ -601,6 +603,37 @@ const Bots = (() => {
     const keep=!w.ready;
     return {...out,fire:w.alt?false:keep,alt:w.alt?keep:false};
   }
-  const drive=(b,s,id,dt)=>hold(s.players[id],think(b,s,id,dt));
+  function drive(b,s,id,dt=1/60){
+    const p=s.players[id],out=hold(p,think(b,s,id,dt)),r=p.relic;
+    if(s.phase!=='live'||!p.hp||p.bind||p.stone||p.cuffed)return out;
+    if(!r){
+      if(Sim.nearRelic(s,p))out.use=true;
+      return out;
+    }
+    const foe=s.players[b.target],hammer=r.type==='godhammer',eyeItem=r.type==='gorgon';
+    const seen=foe?.hp&&!foe.stealth&&Sim.visible(eye(p),eye(foe));
+    const gap=seen?distance(p,foe):Infinity;
+    const useNow=hammer?!r.charged?Sim.openSky(p):gap<13:
+      eyeItem?gap<18&&Sim.meetsGaze(p,foe):gap<25;
+    if(!r.drawn){
+      if(useNow&&!p.relicHeld&&!p.bloom&&!p.swing)out.relic=true;
+      return out;
+    }
+    out.fire=out.alt=out.aim=out.swap=out.use=false;
+    if(r.wind||r.delay||r.flash||!r.uses)return out;
+    const star=s.eclipses?.find(x=>x.id===id);
+    if(star){
+      if(gap<25&&distance(foe,star)<1.6)out.alt=true;
+      return out;
+    }
+    if(!useNow){out.relic=!p.relicHeld;return out;}
+    if(hammer&&!r.charged){out.alt=true;return out;}
+    const turn=b.skill.turn*dt,angle=Math.atan2(foe.x-p.x,foe.z-p.z);
+    const pitch=Math.atan2(foe.y+foe.eye*.65-p.y-p.eye,gap);
+    out.yaw=p.yaw+clamp(wrap(angle-p.yaw),turn);
+    out.pitch=p.pitch+clamp(pitch-p.pitch,turn);
+    out.fire=!r.held&&Math.abs(wrap(angle-out.yaw))<.16&&Math.abs(pitch-out.pitch)<.15;
+    return out;
+  }
   return {create,think:drive,waypoint,navigation};
 })();

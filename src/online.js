@@ -2,7 +2,7 @@
 // damage and the result of every round come from the authoritative server.
 const Online = (() => {
   const dt=1/60;
-  const actions=['jump','slide','sprint','fire','aim','alt','use','swap','possess','gear'];
+  const actions=['jump','slide','sprint','fire','aim','alt','use','swap','possess','gear','relic'];
   const lerp=(a,b,t)=>a+(b-a)*t;
   const zero=()=>({x:0,y:0,z:0});
   // build.cjs stamps the game version here. The server refuses a seat to
@@ -199,7 +199,7 @@ const Online = (() => {
         state.cycleTime+(at-frame.tick)*dt;
       if(state.grunts?.length)visual.grunts=state.grunts.map((g,i)=>remote(g,i,'grunts'));
       if(state.puck)visual.puck=sample(state.puck,left.state.puck,right.state.puck,t,0,true);
-      for(const group of ['rockets','fireballs','coins'])if(state[group]?.length)visual[group]=state[group].map(r=>{
+      for(const group of ['rockets','fireballs','coins','eclipses'])if(state[group]?.length)visual[group]=state[group].map(r=>{
         if(r.uid==null)return r;
         const match=q=>q.uid===r.uid&&q.id===r.id;
         const a=left.state[group]?.find(match),b=right.state[group]?.find(match);
