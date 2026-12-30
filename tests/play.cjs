@@ -34,7 +34,7 @@ function session(botInput,host){
      check(p.length%30===0&&p.every(Number.isFinite))
    }
    check([cam.x,cam.y,cam.z,cam.yaw,cam.pitch,fov].every(Number.isFinite))
-   draws.push({cam,fov})
+   draws.push({cam,fov,gun:gun&&{emitter:!!gun.emitter,size:gun.packed().length}})
  }
  `+src('game')+`
  return {loop,get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
@@ -711,6 +711,24 @@ test('range loadout opens from pause and R operates gear without restarting',()=
  press('KeyR','keyup');run(2)
  tap('KeyP');elements.rangeKit.value='spikes';elements.rangeKit.onchange()
  tap('KeyR');run(3);assert.equal(api.s.traps[0].mod,'spikes')
+})
+
+test('raising the held shield stows the current weapon until it drops',()=>{
+ const {elements,api,run,tap,press,draws}=session()
+ elements.range.onclick();run(3)
+ tap('KeyP');elements.rangeGun.value='gravity';elements.rangeGun.onchange()
+ elements.rangeKit.value='shield';elements.rangeKit.onchange()
+ tap('KeyR');run(30)
+ assert.ok(!api.paused&&!api.s.players[0].shieldUp)
+ const armed=draws.at(-1).gun
+ assert.ok(armed.emitter)
+ press('KeyR');run(4)
+ assert.ok(api.s.players[0].shieldUp)
+ assert.ok(!draws.at(-1).gun.emitter)
+ assert.ok(draws.at(-1).gun.size<armed.size)
+ press('KeyR','keyup');run(20)
+ assert.ok(!api.s.players[0].shieldUp)
+ assert.ok(draws.at(-1).gun.emitter)
 })
 
 test('two distinct taps use the C movement, including arrows and a held cross direction',()=>{

@@ -179,7 +179,7 @@ let state=null,brains=[],me=0,humans=[0],net=null
 let playing=false,paused=false,locked=false,freeAim=false,muted=false
 let practiceCamera=null
 let keys={},press={},yaw=0,pitch=0,look=0,acc=0,last=performance.now(),clock=0
-let damage=0,shake=0,dip=0,ring=-1,kick=0,switching=0,impact=0,stepPhase=0
+let damage=0,shake=0,dip=0,ring=-1,kick=0,switching=0,impact=0,stepPhase=0,shieldRaised=null
 let flash=[0,0,0,0],particles=[],beams=[],glint=[],feed=[],notice='',noticeTime=0
 let portals=[],recallCue=null,guardCue=null
 let healedAt=-10,healing=0,controlled=null
@@ -2165,8 +2165,13 @@ function frame(dt){
     }
     Models.enemy(g,live?pose(a):{...a,walk:0,wall:0},t,glint[a.id]>clock,!a.hp,sample)
  }
- const gun=vp.hp?vp.grunt?gruntHands(vp,walk):Models.view(vp,stepPhase,walk,kick,switching,look,motion):null
- if(gun&&vp.shieldUp)Wild.shieldView(gun,vp)
+ // A raised shield stows the weapon, which cannot fire behind it, and the
+ // weapon draws back up once the shield drops.
+ const shielded=!!vp.shieldUp&&!vp.grunt
+ if(shieldRaised===vp.id&&!shielded)switching=1
+ shieldRaised=shielded?vp.id:null
+ const gun=vp.hp?vp.grunt?gruntHands(vp,walk):shielded?new Graphics.Mesh():Models.view(vp,stepPhase,walk,kick,switching,look,motion):null
+ if(gun&&shielded)Wild.shieldView(gun,vp)
  const fov=baseFov+min(13,max(0,speed-8)*.65+burstFov)*force
  const viewAngle=watching?(cam.zoom||72):shock*force+fov+((adsFov[vp.weapon]||baseFov)-fov)*aimed
  // View models render with a narrower lens. Match the projected muzzle
