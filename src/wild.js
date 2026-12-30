@@ -805,27 +805,6 @@ const Wild=(()=>{
    rect(left,top,hintWidth(text,11)+12,size,glass)
    hint(text,left+6,top+size/2,11,c,'left')
  }
- // Brief descriptions for the field guide, in the order shown there.
- const guide=[
-   ['arms','Four Arms · General Kenobi','Four copies of your active weapon fire together for 9 s. One ammo cost.'],
-   ['plug','Magic Plug','Rescues one fall. Or crouch and jump with [C] + [Space] to blast off.'],
-   ['socks','Socks','Silent steps, longer slides and grip on ice, oil, jam, conveyors and the spin drum for 35 s.'],
-   ['jet','Jetpack','Hold [Space] in the air for 5 seconds of thrust. Empty, it glides you down, then it is gone.'],
-   ['armor','Armour','Absorbs 40 damage.'],
-   ['bubble','Bubble','Blocks the next hit.'],
-   ['recall','Recall','On death, revive here with 25 HP.'],
-   ['shield','Shield','Hold [R] to block from the front.'],
-   ['spikes','Spikes','Tap [R] to drop a trap. Two uses.'],
-   ['boots','Sprint boots','Run 32% faster.'],
-   ['air','Double jump','Tap [Space] again in the air for a second jump. 60 s.'],
-   ['grow','Giant','Bigger, slower, harder melee. 12 s.'],
-   ['shrink','Mini','Smaller and faster. 12 s.'],
-   ['stealth','Cloak','Invisible for 7 s. Attacking breaks it.'],
-   ['leash','Leash','Your next hit reels the rival in. 40 s.'],
-   ['mirror','Mirror','Reflects the next projectile. 40 s.'],
-   ['ember','Cinder boots','Fireproof. Speed burst in flames. 40 s.'],
-   ['dynamo','Dynamo','Faster firing while airborne.']
- ].map(([key,name,desc])=>({key,name,desc,color:equipment[key]?.color||'#ffffff'}))
  function hud(p,W,H,X,Y,hints=true,top=H-150){
    if(!p.hp)return
    const mod=Sim.modInfo[p.mod]
@@ -869,5 +848,5 @@ const Wild=(()=>{
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
    if(p.burn>0)status('BURNING',p.burn/2,'#ff7b47')
  }
- return {shieldView,event,encounters,fallenGrunt,gruntSkin,draw,indicators,hud,gear,ability,guide,glass,rangeMod,reset,name,color}
+ return {shieldView,event,encounters,fallenGrunt,gruntSkin,draw,indicators,hud,gear,ability,glass,rangeMod,reset,name,color,equipment,statusIcons}
 })()

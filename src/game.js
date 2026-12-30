@@ -86,7 +86,8 @@ function photograph(){
 // The menu fighter hides while the map grid covers the right of the menu.
 function backdrop(dressing=false){
  photograph()
- showcase(t,dressing&&$('maps').hidden?mannequin():null)
+ Codex.photograph(render,canvas,t)
+ showcase(t,dressing&&$('maps').hidden&&!Codex.isOpen()?mannequin():null)
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
@@ -584,30 +585,12 @@ function panel(){
  if(range){$('rangeGun').value=chosen;$('rangeKit').value=''}
  clearInput();paused=true
  $('help').hidden=false;$('quit').hidden=!playing
- panelTitle=playing?(net?'Live match':'Paused'):'Field guide'
+ $('panelTitle').textContent=playing?(net?'Live match':'Paused'):'Controls'
  $('panelMap').textContent=state?Arena.maps[state.map].name+(range?'  /  Range':state.solo?'  /  Solo':'  /  Round '+state.round)+(net?'  •  Match continues':''):'Dead Ringer'
  $('back').textContent=playing?'Resume':'Back'
- gearGuide()
  if(document.pointerLockElement)document.exitPointerLock()
 }
 $('controls').onclick=panel
-// The gear guide is a sub-menu of the pause panel with its own Back button.
-let panelTitle='Field guide'
-function showGuide(on){
- $('guide').hidden=!on;$('settingsColumns').hidden=on;$('brief').hidden=on
- $('back').hidden=on;$('quit').hidden=on||!playing
- $('panelTitle').textContent=on?'Gear guide':panelTitle
- $('guideToggle').textContent=on?'← Back':'Gear guide'
-}
-const guideOpen=()=>!$('guide').hidden
-$('guideToggle').onclick=()=>showGuide(!guideOpen())
-// Brief gear descriptions. In a match, highlight what this arena offers.
-function gearGuide(){
- const here=state?.wild&&!range?Sim.gearThemes[state.map]||[]:[]
- $('gearHere').textContent=here.length?'/ highlighted on this arena':''
- showGuide(false)
- $('gearGuide').innerHTML=Wild.guide.map(g=>'<div'+(here.includes(g.key)?' class="here"':'')+'><b style="color:'+g.color+'">'+g.name+'</b><span>'+g.desc.replace(/\[([^\]]+)\]/g,'<kbd>$1</kbd>')+'</span></div>').join('')
-}
 $('back').onclick=()=>{paused=false;$('help').hidden=true;clearInput();if(playing){if(state?.phase!=='lobby')mouseLock();SFX.init();settings()}}
 $('quit').onclick=home
 function home(){
@@ -616,7 +599,7 @@ function home(){
  if(net){applyPrefs();setLink()}
  SFX.music(null)
  previewFov=null
- range=false;playing=paused=false;warmup=0;renderMenu()
+ range=false;playing=paused=false;warmup=0;renderMenu();Codex.badge()
  hud.removeAttribute('aria-label');lastLabel='';net?.close();net=null;state=null;me=0;humans=[0];clearInput()
  $('menu').hidden=false;$('help').hidden=true
  if(document.pointerLockElement)document.exitPointerLock()
@@ -701,6 +684,11 @@ $('play').onclick=()=>{
  rematch()
 }
 $('range').onclick=()=>start(true)
+// The Codex covers the menu. The arena keeps turning behind it.
+function closeCodex(){Codex.close();$('home').hidden=$('tools').hidden=false;$('codexOpen').focus()}
+$('codexOpen').onclick=()=>{SFX.init();SFX.play('click');showMaps(false);$('home').hidden=$('tools').hidden=true;Codex.open();$('codexBack').focus()}
+$('codexBack').onclick=closeCodex
+Codex.badge()
 function equipRange(type){
  const p=state.players[0]
  const previous=p.weapon!==type?{weapon:p.weapon,mod:p.mod,ammo:p.ammo}:null
@@ -835,7 +823,8 @@ addEventListener('keydown',e=>{
  }
  if(e.code==='Escape'||e.code==='KeyP'&&playing){
    if(e.repeat)return
-   if(!$('help').hidden){e.preventDefault();if(guideOpen())showGuide(false);else $('back').onclick()}
+   if(!$('help').hidden){e.preventDefault();$('back').onclick()}
+   else if(!playing&&Codex.isOpen()){e.preventDefault();closeCodex()}
    else if(playing&&(!locked||e.code==='KeyP'))panel()
    else if(!playing&&$('maps').hidden===false){e.preventDefault();showMaps(false);renderMenu()}
    return
@@ -2736,6 +2725,7 @@ function frame(dt){
  if(!state){backdrop();txt(net?.status().phase==='reconnecting'?'RECONNECTING…':uiMessage,w/2,h/2,30);return}
  roundCues()
  const p=state.players[me]
+ if(!range)Codex.observe(p)
  let vp=p
  if(p.possessing!=null&&fall[p.id])fall[p.id].done=true
  const watching=watchDeath(p)
