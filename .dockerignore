@@ -10,3 +10,5 @@
 !Dockerfile
 !music/
 !music/*.ogg
+!sfx/
+!sfx/*.mp3

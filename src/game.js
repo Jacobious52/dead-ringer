@@ -1027,7 +1027,7 @@ function gruntWail(e){
  let h=Math.imul((e.target|0)+1,0x9e3779b1)
  for(const v of [e.x,e.y,e.z,e.id])h=Math.imul(h^Math.round((v||0)*1000),0x85ebca6b)^h>>>13
  h=Math.imul(h^h>>>16,0xc2b2ae35);h=(h^h>>>15)>>>0
- return h%30?null:h%60?'scream':'moan'
+ return h%30?null:{scream:h%60!==0,take:Math.floor(h/60)%3}
 }
 // Each local tick or server snapshot contains every pellet of a shot.
 // Count only damage the simulation awarded, including overkill clamping.
@@ -1187,7 +1187,7 @@ function events(list){
      if(kill){
        SFX.play('fragment',null,min(.62,6/(1+r)),pan)
        const wail=gruntWail(e)
-       if(wail)SFX.play('wail',null,min(1,11/(1+r)),pan,{distance:r,scream:wail==='scream'})
+       if(wail)SFX.play('wail',null,min(1,11/(1+r)),pan,{distance:r,...wail})
      }
      continue
    }

@@ -41,7 +41,7 @@ cues.push(['boom','rocket',{distance:19}],['boom','rocket',{distance:3,occluded:
 for(const mod of ['storm','arc','blink','warp','void','web','leech','blood','mine','dragon','quake','nova']){
   cues.push(['magic','sword',{mod}])
 }
-cues.push(['jet',null],['gear',null],['wail',null],['wail',null,{scream:true}])
+cues.push(['jet',null],['gear',null])
 for(const [kind,w,opts] of cues){
   const before=output.length
   SFX.play(kind,w,1,0,{distance:8,...opts})
@@ -100,6 +100,23 @@ SFX.volume(0);SFX.play('shoot','shotgun')
 assert.equal(output.length,before)
 console.log('Audio synthesis checks passed for '+cues.length+' cues and mute.')
 const test=require('node:test')
+test('grunt deaths play the selected moan or scream from all six recordings',async()=>{
+ const clips={moan:['a','b','c'],scream:['d','e','f']}
+ const embedded=JSON.stringify(clips,(k,v)=>typeof v==='string'?btoa(v):v)
+ const code=source.replace('/* embeddedVoices */{}',embedded)
+ class VoiceContext extends Context{
+   async decodeAudioData(bytes){return {id:Buffer.from(bytes).toString()}}
+ }
+ const mixer=new Function('window','setTimeout',code+'\nreturn SFX')({AudioContext:VoiceContext},()=>{})
+ mixer.init()
+ await new Promise(resolve=>setImmediate(resolve))
+ const start=output.length
+ for(const scream of [false,true])for(let take=0;take<3;take++){
+   mixer.play('wail',null,1,0,{scream,take})
+ }
+ assert.deepEqual(output.slice(start).map(b=>b.id),[...clips.moan,...clips.scream])
+ assert.ok(levels.slice(start).every(v=>v>0&&Number.isFinite(v)))
+})
 test('music skips muted starts, rejects stale decodes, loops and fades on map change',async()=>{
  const fetches=[],pending=[],started=[],stopped=[]
  class MusicContext extends Context{
