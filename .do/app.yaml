@@ -11,8 +11,8 @@ services:
   - name: game
     github:
       repo: OWNER/REPOSITORY
-      branch: main
-      deploy_on_push: false
+      branch: production
+      deploy_on_push: true
     source_dir: /
     dockerfile_path: Dockerfile
     envs:

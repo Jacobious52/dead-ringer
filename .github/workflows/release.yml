@@ -1,0 +1,77 @@
+name: Test and deploy
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: node --test tests/*.cjs
+      - run: node build.cjs
+      - run: node build.cjs --hosted
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency: sydney-production
+    environment:
+      name: production
+      url: https://dead-ringer-ontrp.ondigitalocean.app
+    permissions:
+      contents: write
+    env:
+      SITE: https://dead-ringer-ontrp.ondigitalocean.app
+    steps:
+      - name: Wait for an empty server and fast-forward production
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY/git"
+          for attempt in {1..60}; do
+            latest=$(gh api "$repo/ref/heads/main" --jq .object.sha)
+            if [[ "$latest" != "$GITHUB_SHA" ]]; then
+              echo "A newer main commit superseded this run."
+              exit 0
+            fi
+            if curl -fsS --max-time 10 "$SITE/healthz" | jq -e '.humans == 0'; then
+              gh api --method PATCH "$repo/refs/heads/production" -f sha="$GITHUB_SHA" -F force=false
+              echo "promoted=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Waiting for Sydney to be healthy and empty."
+            sleep 30
+          done
+          echo "::error::Sydney did not become available. Run this workflow again when empty."
+          exit 1
+        shell: bash
+      - name: Verify the live revision and server health
+        if: steps.release.outputs.promoted == 'true'
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            if curl -fsS --max-time 10 "$SITE/" -o game.html &&
+               grep -Fq "Commit ${GITHUB_SHA:0:7} · Built" game.html &&
+               curl -fsS --max-time 10 "$SITE/healthz" | jq -e '.humans >= 0 and (.humans | type == "number")'; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Could not verify the release on Sydney. Check App Platform activity."
+          exit 1

@@ -226,7 +226,9 @@ Each bot run exercises duels, three-player and four-player matches. Arguments se
 
 The standalone HTML plays locally. Online rooms need the Node server. Use Node 22 or newer. Run `npm ci --ignore-scripts` to enable WebSockets. Run `node build.cjs --hosted` to fetch music on demand, then `node server.cjs`. Open [multiplayer](http://127.0.0.1:8080/?online) in two windows. For a LAN, set HOST to your LAN address and use that address in both windows.
 
-The Sydney deployment template in `.do/app.yaml` targets DigitalOcean App Platform with one 512 MB service, manual GitHub deploys and a health check at `/healthz`. Substitute your public repository path for `OWNER/REPOSITORY`. Deploy between matches and keep the service at one instance.
+The Sydney deployment template in `.do/app.yaml` targets DigitalOcean App Platform with one 512 MB service, automatic deploys from the production branch and a health check at `/healthz`. Substitute your public repository path for `OWNER/REPOSITORY`. Deploy between matches and keep the service at one instance.
+
+GitHub Actions runs tests and builds both clients on pull requests and pushes to main. On main, it waits up to 30 minutes for an empty Sydney server, skips superseded commits, and fast-forwards `production`. App Platform watches that branch. Avoid pushing directly to it, which skips the checks. A player joining during the build could still be disconnected. The workflow checks the live commit and health after promotion. If the server stays busy, run **Test and deploy** again from main in Actions. If a build fails after promotion, check DigitalOcean activity and retry the deployment there.
 
 For Fly.io, set `FLY_APP` to a unique app name and `FLY_ORG` to your organisation slug in your local environment. Run `bash Launch-Fly.command` on macOS from the project directory. It installs the official Fly CLI if needed and deploys one shared CPU Machine in Singapore with HTTPS and idle stop. It verifies the service and opens a fresh invite. Running Machines and traffic can incur charges. Stop the Machine from the dashboard when finished or close every game tab and allow autostop to work.
 
