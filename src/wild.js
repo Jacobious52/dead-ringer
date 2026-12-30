@@ -803,7 +803,7 @@ const Wild=(()=>{
  const guide=[
    ['arms','Four Arms · General Kenobi','Four copies of your active weapon fire together for 9 s. One ammo cost.'],
    ['plug','Magic Plug','Rescues one fall. Or crouch and jump with [C] + [Space] to blast off.'],
-   ['socks','Socks','Silent steps, longer slides and grip on ice, oil and the spin drum for 35 s.'],
+   ['socks','Socks','Silent steps, longer slides and grip on ice, oil, jam, conveyors and the spin drum for 35 s.'],
    ['jet','Jetpack','Hold [Space] in the air for 5 seconds of thrust. Empty, it glides you down, then it is gone.'],
    ['armor','Armour','Absorbs 40 damage.'],
    ['bubble','Bubble','Blocks the next hit.'],

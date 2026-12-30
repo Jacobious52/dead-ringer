@@ -500,6 +500,16 @@ const Bots = (() => {
         else out.jump=true;
       }
     }
+    // Stay near the middle of a conveyor. Crossing against its direction
+    // works at walking speed if the bot gives up lateral strafing.
+    if(s.map===30&&Math.abs(p.z)<8.3&&Math.abs(p.x)>7&&Math.abs(p.x)<13){
+      // Aim past the seam, where the belt releases the fighter.
+      const end=Math.abs(b.goal.z)>=8?Math.sign(b.goal.z)*9.3:b.goal.z;
+      const side=Math.sign(p.x),cross=end-p.z;
+      dx=clamp((side*10-p.x)*.64-p.vx*.035,.82);
+      dz=Math.abs(cross)>.55?Math.sign(cross):clamp(cross-.68*side);
+      out.jump=false;b.slideTime=0;
+    }
     const len=Math.max(.5,hypot(dx,dz));
     const cos=Math.cos(out.yaw),sin=Math.sin(out.yaw);
     out.forward=(dx*sin+dz*cos)/len;
@@ -518,16 +528,39 @@ const Bots = (() => {
     // Close open ground, but save a reserve for the next chase.
     out.sprint=out.forward>.8&&!out.slide&&!out.jump&&!out.alt&&!out.fire&&
       (len>4||d>8&&d<Infinity&&b.clear)&&p.stamina>(p.sprinting?.3:.65);
-    if(Arena.maps[s.map].voidY!=null&&p.ground){
+    if(Arena.maps[s.map].voidY!=null){
       // Brake before an exposed edge. Leave forced movement to the sim.
       const ux=dx/len,uz=dz/len;
-      if(!nav.clear(p,ux*6,uz*6))out.slide=out.jump=out.sprint=false;
+      if(p.ground&&!nav.clear(p,ux*6,uz*6))out.slide=out.jump=out.sprint=false;
       // A blocked route can just be a stair or a prop. Brake only at a
       // real drop, and route around it instead of waiting at the lip.
       const supported=(x,z)=>Arena.boxes.some(v=>v.y+v.h/2<=p.y+.48&&
         Math.abs(x-v.x)<=v.w/2&&Math.abs(z-v.z)<=v.d/2);
+      // Momentum and a sideways dash can point somewhere other than the
+      // next waypoint. Check the actual takeoff and the likely landing.
+      if(!p.ground){
+        const t=clamp((p.vy+Math.sqrt(Math.max(0,p.vy*p.vy+64*p.y)))/32,.48);
+        if(t>.02&&!supported(p.x+p.vx*t,p.z+p.vz*t)){
+          const n=Math.max(1,hypot(p.vx,p.vz));
+          out.forward=-(p.vx*sin+p.vz*cos)/n;
+          out.strafe=-(p.vx*cos-p.vz*sin)/n;
+          out.sprint=out.slide=false;
+        }
+        return out;
+      }
+      if(out.jump&&(!supported(p.x+p.vx*.57,p.z+p.vz*.57)||
+          !supported(p.x+.28*p.vx+ux*3,p.z+.28*p.vz+uz*3)))out.jump=false;
+      if(out.slide){
+        const f=out.forward,r=out.strafe;
+        const a=out.yaw+(f>=Math.abs(r)?Math.atan2(r,f)*.45:-f>=Math.abs(r)?Math.PI:Math.sign(r)*Math.PI/2);
+        const range=f>=Math.abs(r)?p.socks?11:7.5:5.5;
+        if(!nav.clear(p,Math.sin(a)*range,Math.cos(a)*range))out.slide=false;
+      }
+      if(p.weapon==='axe'&&out.alt&&!nav.clear(p,sin*7,cos*7)){
+        out.alt=false;out.fire=d<3;
+      }
       const drifting=s.map===24&&Math.abs(p.x)<11&&s.cycleTime&&Arena.crosswind(s.cycleTime);
-      if(!supported(p.x+ux*1.1+p.vx*.06,p.z+uz*1.1+p.vz*.06+(drifting||0)*.13)){
+      if(!supported(p.x+ux*1.1+p.vx*.085,p.z+uz*1.1+p.vz*.085+(drifting||0)*.13)){
         b.scan=0;out.sprint=out.jump=out.slide=false;
         const ax=b.goal.x-p.x,az=b.goal.z-p.z,n=Math.max(.5,hypot(ax,az));
         const x=ax/n,z=az/n;
@@ -540,7 +573,10 @@ const Bots = (() => {
       if(out.fire&&['shotgun','sniper','elephant','rocket','bass','mortar'].includes(p.weapon)&&
           !supported(p.x-sin*2.5,p.z-cos*2.5)){
         if(Sim.stats[p.weapon].ads)out.aim=true;
-        if(out.forward<.5&&nav.clear(p,sin*1.3,cos*1.3))out.forward=.7;
+        if(nav.clear(p,sin*1.3,cos*1.3)){
+          out.forward=Math.max(.79,out.forward);
+          if(p.vx*sin+p.vz*cos<3&&!p.plug&&d>2.8)out.fire=false;
+        }
       }
     }
     return out;

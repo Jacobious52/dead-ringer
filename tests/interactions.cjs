@@ -127,13 +127,13 @@ test('combo signals render on the caster and victim HUD and clear automatically'
   }
 })
 test('an hourglass field stops spells and Stormcaller lightning but not hitscan',()=>{
-  const cases=[['wand',{fire:true}],['staff',{fire:true}],['scroll',{fire:true}],['sword',{fire:true}],['pistol',{fire:true}]]
+  const cases=[['wand',{fire:true}],['staff',{fire:true}],['scroll',{fire:true}],['sword',{fire:true}],['rod',{fire:true}],['trident',{alt:true}],['pistol',{fire:true}]]
   for(const [w,input] of cases){
     for(const held of [false,true]){
       const s=setup(w),[p,q]=s.players
       if(w==='sword'){p.mod='storm';q.z=-3}
       if(held)s.fields.push({weapon:'chrono',id:1,radius:1.2,x:0,y:1.4,z:(p.z+q.z)/2,life:3})
-      run(s,1,input);run(s,30)
+      run(s,1,input);run(s,w==='rod'?50:30)
       const hurt=q.hp<100||(w==='scroll'&&Math.abs(p.z+10)>1)
       assert.equal(hurt,w==='pistol'||!held,w+(held?' through':' without')+' the field')
     }

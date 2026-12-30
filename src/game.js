@@ -90,7 +90,7 @@ function backdrop(dressing=false){
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
-    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172','92,255,221','255,184,94','192,156,255','255,220,154','255,160,63','133,255,209','137,220,255','255,166,195','165,255,65','255,89,31','255,188,94','249,159,255','231,255,118','143,255,229','255,196,66','88,255,220','200,241,255','170,255,83','255,138,50','255,88,214'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
+    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172','92,255,221','255,184,94','192,156,255','255,220,154','255,160,63','133,255,209','137,220,255','255,166,195','165,255,65','255,89,31','255,188,94','249,159,255','231,255,118','143,255,229','255,196,66','88,255,220','200,241,255','170,255,83','255,138,50','255,88,214','255,84,183','92,255,228','255,166,187','255,214,98','255,195,61','124,252,255'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
     ctx.fillRect(x,y,1+i%3,1+i%4)
  }
 }
@@ -306,6 +306,8 @@ function buildMaps(){
    card.type='button';card.className=Arena.maps[i].features?'mapCard newMap':Arena.maps[i].encore?'mapCard encoreMap':'mapCard';card.value=i
    thumb.width=320;thumb.height=180;mapThumbs[i]=thumb
    name.className='mapLabel';name.textContent=Arena.maps[i].name
+   const pair=Arena.maps[i].features
+   if(pair)card.title='Map weapons · '+pair.map(k=>Models.names[k]).join(' + ')
    mark.className='mapMark';mark.setAttribute('aria-hidden','true')
    card.append(thumb,name,mark)
    if(Arena.maps[i].voidY!=null){

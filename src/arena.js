@@ -3533,7 +3533,7 @@ const Arena = (() => {
           block('ore',s*18,j*12,6,6,6)
           block('ore',s*6,j*18,3,6,5)
           block('minecart',s*11.8,j*13,2,4,2.7)
-          drum('post',s*3,j*9,.51,8)
+          drum('post',s*3,j*9.8,.51,8)
           pad('shotgun',s*25,j*15)
           pad('gravity',s*10,j*6)
           light(s*4,j*12,4)
@@ -3862,13 +3862,13 @@ const Arena = (() => {
         }
       }else if(mine){
         for(const s of sides){
-          B(0,7.86,s*9,8,.7,.66,wall,3)
+          B(0,7.86,s*9.8,8,.7,.66,wall,3)
           for(const j of sides){
-            L([j*3,5.38,s*9],[j*.8,7.81,s*9],.29,.36,wall,3)
-            L([3*j,7.4,s*9],[3*j,6.8,0],.14,.12,dark,2)
+            L([j*3,5.38,s*9.8],[j*.8,7.81,s*9.8],.29,.36,wall,3)
+            L([3*j,7.4,s*9.8],[3*j,6.8,0],.14,.12,dark,2)
             L([10*s-1.7*j,-.16,-8],[10*s-1.7*j,-.16,8],.21,.2,trim,2)
           }
-          lantern(0,6,s*9)
+          lantern(0,6,s*9.8)
         }
       }else if(storm){
         for(let i=0;i<5;i++)circle(g,0,.03,0,4+i*4.3,i%2?trim:dark,.072,2,48)

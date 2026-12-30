@@ -118,6 +118,31 @@ test('toast throws across to a board while golden crates award capped armour',()
   assert.ok(ev.some(a=>a.kind==='nugget'))
   assert.equal(q.armor,40);assert.equal(m.integrity[b.slot],0)
 })
+test('bots cross the conveyor seam against the flow before turning onto the bank',()=>{
+  for(const side of [-1,1]){
+    const s=Sim.create(2,{map:30,props:true}),p=s.players[0],b=Bots.create()
+    s.pickups=[]
+    // Isolate the seam from the bot's jump over low crates on the bank.
+    for(const b of Arena.maps[30].props)if(!b.floor)s.integrity[b.slot]=0
+    Object.assign(p,{x:10*side,z:-7.65*side,yaw:side>0?Math.PI:0})
+    Bots.think(b,s,0)
+    Object.assign(b,{target:-1,scan:2,gun:null,goal:{x:7*side,z:-8*side}})
+    for(let i=0;i<14;i++)Sim.step(s,[Bots.think(b,s,0)])
+    assert.ok(p.ground&&p.z*-side>8.35)
+  }
+})
+test('a pilot can fall off either new bottomless map and respawn with a fresh deck',()=>{
+  for(const map of tour.filter(i=>Arena.maps[i].voidY!=null)){
+    const s=Sim.create(1,{solo:true,map,props:true,loot:'all'}),p=s.players[0]
+    const opening=s.pickups.map(p=>p.type)
+    Object.assign(p,{x:28.5,z:19,yaw:Math.PI/2})
+    const down=run(s,78,{forward:1})
+    assert.equal(down.filter(e=>e.type==='death'&&e.weapon==='void').length,1)
+    run(s,114)
+    assert.equal(s.phase,'live');assert.equal(s.players[0].hp,100)
+    assert.ok(!s.pickups.some(p=>opening.includes(p.type)))
+  }
+})
 test('jumping the Thunderhead pulse clears it and one ring damages a grounded target once',()=>{
   const s=Sim.create(2,{map:31,props:true}),[p,q]=s.players
   s.cycleTime=7.36;s.pickups=[]

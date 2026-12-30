@@ -2195,6 +2195,14 @@ const Sim = (() => {
     }
     return best;
   }
+  function spellHeld(s,p,o,d,t,mod,w,events){
+    const held=stasis(s,o,d,t);
+    if(held===undefined)return false;
+    const at=add(o,d,held);
+    magic(p,events,o,at,mod,w,1);
+    magic(p,events,at,at,'void','chrono');
+    return true;
+  }
   function beamContact(o,d,t,b){
     const at=add(o,d,clamp((b.x-o.x)*d.x+(b.y-o.y)*d.y+(b.z-o.z)*d.z,0,t));
     if(distance(at,b)<b.radius&&visible(at,b))return at;
@@ -2386,13 +2394,7 @@ const Sim = (() => {
       return;
     }
     // The microwave is the counter: its rupture breaks the field instead.
-    const held=w==='microwave'?undefined:stasis(s,o,d,ray.t);
-    if(held!==undefined){
-      const at=add(o,d,held);
-      magic(p,events,o,at,mod,w,1);
-      magic(p,events,at,at,'void','chrono');
-      return;
-    }
+    if(w!=='microwave'&&spellHeld(s,p,o,d,ray.t,mod,w,events))return;
     if(ray.wall)chip(s,p,propAt(s,ray.at),info.damage,events);
     magic(p,events,o,ray.at,mod,w,1);
     if(w==='microwave'){
@@ -2618,6 +2620,7 @@ const Sim = (() => {
   }
   function stormCall(s,p,o,d,secondary,events){
     const ray=trace(s,o,d,p.id,stats.rod.range,.18),q=ray.victim;
+    if(!secondary&&spellHeld(s,p,o,d,ray.t,'arc','rod',events))return;
     const center=secondary?point(p,.1):q?point(q,.12):floorAt(add(ray.at,d,-.11));
     if(!center)return;
     s.strikes??=[];
@@ -2661,6 +2664,7 @@ const Sim = (() => {
   function bladePower(s,p,o,d,w,events){
     if(w==='trident'){
       const ray=trace(s,o,d,p.id,18,.25),q=ray.victim;
+      if(spellHeld(s,p,o,d,ray.t,'web',w,events))return;
       const at=q?point(q,.12):floorAt(add(ray.at,d,-.08));
       if(!at)return;
       flare(p,at,w,2.55,events);

@@ -125,11 +125,13 @@ test('socks extend slides, brake on ice and expire in prediction and simulation'
     Object.assign(p,{x:0,y:0,z:-6,yaw:0,vz:8})
     if(socks)Sim.grantGear(p,'socks')
     const pred={...p}
-    for(let i=0;i<25;i++){
+    // Sample after a plain slide (.46 s) ends but while a socked one (.72 s) still runs.
+    for(let i=0;i<40;i++){
       const cmd={forward:i===0?1:0,slide:i===0}
       Sim.predict(pred,cmd);run(s,1,cmd)
     }
     assert.equal(pred.z,p.z)
+    assert.equal(p.slideTime>0,socks)
     return p.z
   }
   assert.ok(slide(true)>slide(false)+1)

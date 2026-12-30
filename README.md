@@ -27,7 +27,18 @@ The host sets **Twist** when creating the room or from lobby **Settings**. Local
 
 ## Arenas and Wild arsenal
 
-Choose **Practice → Maps → New maps → Done** to play the six new arenas. Leave **Arsenal** on **Map weapons** for all the local specials. The host can choose the same rotation for an online room. Select **In order** to start on Etcher’s Staircase.
+Use **Practice → Maps → New maps → Done** for the latest six arenas. Select **In order** to open on Tilt City or **Last 12** to include the previous six, starting on Etcher’s Staircase. Hosts have the same choices in online rooms. All 32 arenas can rotate through a single playlist.
+
+| Arena | What to try | Map weapons to look for |
+| --- | --- | --- |
+| Tilt City | Hit a pinball bumper at a run and fire from above the flippers. | Dead Mint and Party Animal |
+| Pressure Dome | Ride a bubble jet above the moon pool. Drop into the water to put out fire, then get clear before lightning hits. | Riptide Trident and Slip Pearl |
+| Petal Shrine | Run through swirling petals for 3.5 seconds of cloak. Attack to reveal yourself. The glass crossing can drop out beneath you. | Petal Fan and Return Star |
+| Sunny Side Up | Time a jump with the rising toast to land on a serving board. Socks help on slippery jam. | Cast Iron and Hive Mind |
+| Gold Rush | Break a gold-banded crate for 15 armour, up to 40. Ride an ore conveyor over the pit or wear socks to resist the belt. | Rock Drill and High Noon |
+| Thunderhead | Watch the coils charge amber. Jump the electric ring or get onto higher ground to avoid 25 damage. | Storm Rod and Prism |
+
+**Last 12** also includes these arenas.
 
 - **Etcher’s Staircase** — Take the narrow stairs behind the towers or use the matching gold and blue portals to skip to the glass walkways. Both sides overlook the open clock court.
 - **Sugar Badlands** — Race between wrecked buses on the desert speed strips. Shoot the giant sundae when the sprinkles glow. Everyone exposed within nine metres, including you, gets frosted for 2.5 seconds. Teammates are safe. A physical hit shatters the frost. The sundae recharges in eight seconds.
@@ -42,9 +53,11 @@ Shoot through glass, break crates and doors to open routes, or detonate barrels 
 
 Look for buildings with doors, windows you can jump through and half-lowered shutters to crawl under, plus pipes, crawl ducts and low girders. Hold **C** while moving to crouch-walk under them. Grate catwalks carry you, but sight, shots and blasts pass straight through, so you can fight across levels. Glass floors carry you too and stop shots, but enough fire shatters them and drops whoever is standing on them. Every roof, catwalk and glass floor has stairs. A vault, ledge climb or wall run is a shortcut, never the only way up.
 
-Select **Maps** at the top of the Practice, Host or lobby Settings screen to open the map grid on the right. Each card shows the arena and its name. Click a card to turn that map on or off, or use **Select all** and **Deselect all**. With one map on, every round is played there. With two or more on, the match moves one map per round. **Shuffle** visits each chosen map once in random order before reshuffling. **In order** follows the grid order. Rotations continue through rematches in the same room or local session. A new room, or a settings change in the lobby, starts a new rotation.
+Select **Maps** at the top of the Practice, Host or lobby Settings screen to open the map grid on the right. Each card shows the arena and its name. Click a card to turn that map on or off, or use **Select all** and **Clear**. With one map on, every round is played there. With two or more on, the match moves one map per round. **Shuffle** visits each chosen map once in random order before reshuffling. **In order** follows the grid order. Rotations continue through rematches in the same room or local session. A new room, or a settings change in the lobby, starts a new rotation.
 
-**Arsenal** chooses weapons independently. **Map weapons** draws from the arena’s signature weapons plus modified classics. **All weapons · Random** draws from the full catalogue on every arena.
+For the widest variety, choose **Arsenal → All weapons · Shuffle**. The host deals 50 regular weapons without replacement and avoids repeating a weapon from the previous round. The deck continues across rematches, even on one map. Each player’s opening weapon also takes their last five starts into account. Abracadabra stays on its designated high pads.
+
+**Map weapons** keeps each arena’s signature weapons, rotates in one or two visiting weapons and adds modified classics. On the six newest maps, try the opening pads for the featured pair.
 
 - **Last Train** — Watch for the track signal and jump just before the train reaches you. Board through the carriage doors, take the elevated crossing out over the grate catwalks into ticketing and maintenance, or duck the turbine pipes through the service tunnels.
 - **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. Take the quartermaster's lodge in the armoury or climb to the choir loft under the rose window. The chapel, prison, buttery and armoury connect the two levels.
@@ -81,10 +94,22 @@ Hold left click with the War Axe to chain a sweep, rising backhand and grounded 
 
 ### New weapons and equipment
 
-Press **P** in the **Firing range**. Choose a **Range weapon**, then **Try equipment** to stack a pickup on top of it. The last six weapons in the picker are the new ones.
+Press **P** in the **Firing range**. Choose a **Range weapon**, then **Try equipment** to stack a pickup on top of it. The final twelve weapons run from Dead Mint through Prism.
 
 | Weapon | Left click | Right click |
 | --- | --- | --- |
+| Dead Mint | Shoot a floating coin for a 68-damage trick shot to a visible rival within 24 m | Flip a coin. Anyone can shoot it for the next 2.18 seconds |
+| Party Animal | Stick up to three balloons to a rival and lift them into the air | Pop your balloons for extra damage and slam the target down. Nearby enemies take splash damage |
+| Riptide Trident | At full reach, pull the target closer and deal 27 bonus damage | Erupt a geyser to launch fighters and put out fire |
+| Slip Pearl | Throw a damaging pearl | Blink to its position in flight if the path and destination are clear |
+| Petal Fan | Sweep a wide arc with the steel edge | Launch yourself and shove nearby rivals away. Hold to glide down |
+| Return Star | Cut for 37 on the way out and 49 on the way back. Catch it to recover one throw | Recall the blade early |
+| Cast Iron | Clobber an opponent with the frying pan | Guard to reflect 40% of incoming gun damage. A well-timed parry returns 150% |
+| Hive Mind | Tag and slow a target with honey | Spend three rounds to fire five bees that steer towards a marked enemy |
+| Rock Drill | Bore through cover with rapid thrusts | Rush forward with the auger spinning |
+| High Noon | Alternate pistols | Fan up to six remaining rounds in one burst |
+| Storm Rod | Place a delayed lightning strike. The ring closes as it charges | Call a fast, wider strike around yourself to push rivals away |
+| Prism | Reflect a cyan beam off a wall. The pink return deals 1.9× damage | Split the light into five rays |
 | Drop the Bass | Fire a sonic cone that shatters frost, smashes cover and reflects missiles | Blast nearby enemies away and launch yourself into the air |
 | Cracklash Whip | Strike out to 8.2 m. The tip deals 38 extra damage from 5.4 m | Hook a rival or grapple to a wall within 14 m |
 | Rapier | Lunge with a quick, narrow thrust | Parry at contact, then thrust within 620 ms for a 105-damage riposte |
@@ -94,7 +119,7 @@ Press **P** in the **Firing range**. Choose a **Range weapon**, then **Try equip
 
 - **Four Arms · General Kenobi** gives you four copies of your active weapon for nine seconds. Each hand fires from a different position. All four share one ammo cost. Swap weapons to change the whole set.
 - **Magic Plug** pulls you back to its pickup spot if you fall into the void. Hold **C** and tap **Space** to spend it on a blast jump instead. Either use knocks nearby rivals away.
-- **Socks** silence footsteps, extend slides and give you traction on ice, oil and the spin drum for 35 seconds.
+- **Socks** silence footsteps, extend slides and give you traction on ice, oil, jam, conveyor belts and the spin drum for 35 seconds.
 
 Try these combinations with the rest of the arsenal.
 
@@ -139,6 +164,8 @@ Try catching a volley in an Hourglass, then shooting the field with the Tesla Fo
 Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear. **Try equipment → Double jump** in the range pause menu grants the double jump pickup. Mirror reflects one projectile. Cinder Boots protect against fire and lava, and give a burst of speed in flames. Dynamo increases firing speed in the air. Mirror, Cinder Boots and Leash pickups expire after 40 seconds if unused. Gear is rare: in non-Classic rounds each arena offers one or two themed items with one pickup each. Press **P** and choose **Gear guide** for a one-line summary of each item. It highlights the current arena's items.
 
 ### Grunts and healing
+
+Grunt hides, helmets, horns and eyes take their colours from each arena. The same palette carries through to fallen grunts and the claws you see when piloting one. A bright yellow windup warns of a swipe, a mint halo marks a possessed grunt and a white flash confirms a hit.
 
 Set **Grunts** separately from rival bots. They start off. Grunts have 25 HP, telegraph a four-damage swipe and cannot land the killing blow. A grunt kill restores up to 20 HP and never scores a round. While eliminated, press **G** to take over an available grunt or release it. Move with WASD and left-click to swipe. Piloted grunts alternate claws, strike after 150 ms and recover for 550 ms. With grunts off, look for two health packs worth up to 25 HP. Each respawns after 30 seconds.
 
@@ -190,10 +217,10 @@ Choose **Firing Range** from the menu. You start facing the target at head heigh
 
 - Press **1–5** or use the wheel to equip the Magnum, Double Barrel, Hellfire, Gravity Well or Bellblade in that order. Press **6** to go unarmed. Ammunition replenishes.
 - Try **7** for a bouncing cluster bomb that splits into six bomblets, **8** for the Rift Tome’s seeking wisps, **9** for the War Axe or **0** for knives. Right-click to lob short, freeze nearby enemies, leap into a slam or throw three blades respectively.
-- Use **minus** for the full-auto SMG, **equals** for the three-round assault rifle and **backslash** for the scoped sniper. The scroll wheel cycles all 40 slots, including empty hands.
+- Use **minus** for the full-auto SMG, **equals** for the three-round assault rifle and **backslash** for the scoped sniper. The scroll wheel cycles all 52 slots, including empty hands.
 - **T** cycles between a stationary target, a strafing target, a sword opponent who attacks at regular intervals and a movement drill. Press **T** three times from the initial position to start on the left gallery. Run forward and jump to ride the wall. **Backspace** restarts the current drill. **R** also resets it if you have no shield or spike traps.
 - **G** starts the rocket return drill with the Gravity Well equipped. Face the incoming missile and right-click as it crosses the hall. Try sidestepping just after launch to hear it pass. Press **G** again to exit. In the stationary drill, use **R** to reposition a displaced target.
-- **L** toggles the guard drill. Equip a sword, rapier, fish, hammer or flail and the target mirrors your weapon. Cyan brackets mark the parry window and gold brackets indicate a held block.
+- **L** toggles the guard drill. Equip a sword, rapier, fish, hammer, pan or flail and the target mirrors your weapon. Cyan brackets mark the parry window and gold brackets indicate a held block.
 - In the sword drill, face the target and raise your guard as the opponent starts to swing. Attack immediately after a successful parry for an 84-damage riposte. You have 620 ms to respond. You can keep holding guard while pressing attack. A cyan meter shows how much time remains.
 
 ## Combat
@@ -230,7 +257,7 @@ Your second pickup stores the previous weapon as backup. With both slots occupie
 
 ## Soundtrack
 
-The six additional arenas reuse existing cues. Etcher’s Staircase plays Phase Shift, Sugar Badlands plays Dry Gulch, Powder Keg plays Thin Ice, Bird’s Nest plays Bog Runner, Knife Edge plays Updraft and Spin Cycle plays Escape Velocity.
+The twelve additional arenas reuse existing cues. Tilt City plays Neon Canopy, Pressure Dome plays High Water, Petal Shrine plays Witchfire, Sunny Side Up plays Sugar Rush, Gold Rush plays Solar Seal and Thunderhead plays Phase Shift. Etcher’s Staircase plays Phase Shift, Sugar Badlands plays Dry Gulch, Powder Keg plays Thin Ice, Bird’s Nest plays Bog Runner, Knife Edge plays Updraft and Spin Cycle plays Escape Velocity.
 
 The main menu theme starts after a click or keypress. Press **P** during play to adjust Music and Master volume. Set Music to zero to keep effects only. During a match the cue follows the arena and dips at round end. The firing range stays quiet. The menu theme was generated with Sound. The 20 arena tracks were created with Suno for this personal, noncommercial playtest. Some tracks were generated on the free plan. Replace or clear them before commercial use. See [Suno’s licensing guidance](https://help.suno.com/en/articles/2425729).
 
