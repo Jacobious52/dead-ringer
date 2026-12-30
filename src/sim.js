@@ -54,7 +54,7 @@ const Sim = (() => {
     blower:'Blow away   [RMB] vacuum',
     microwave:'Pop zero G   [RMB] detonate heat',
     scroll:'Swap places   [RMB] blink',
-    bloom:'One cast   /   Pierces cover',
+    bloom:'One cast   /   Bypasses guards',
     wand:'Hex   [RMB] steal missiles',
     staff:'Freeze   [RMB], melee or guns shatter',
     bomb:'Cluster bomb   [RMB] short toss',
@@ -1353,7 +1353,7 @@ const Sim = (() => {
       }
     }
   }
-  function trace(s,o,d,id,range,radius=0,poses,pierceCover=false){
+  function trace(s,o,d,id,range,radius=0,poses){
     let t=walls(o,d,range),victim=null,zone='body';
     const bellAt=bellRay(o,d,radius);
     let bell=bellAt<t;
@@ -1362,8 +1362,7 @@ const Sim = (() => {
       if(q.hp<=0||q.id===id||sameTeam(q,s.players[id]))continue;
       const pose=poses?.[q.id];
       const hit=fighterRay(pose?.hp>0&&pose.recalled===q.recalled?pose:q,o,d,radius);
-      // Piercing shots still anchor to the nearest solid surface on a miss.
-      if(hit.t<(pierceCover&&!victim?range:t)){victim=q;t=hit.t;zone=hit.zone;bell=false;}
+      if(hit.t<t){victim=q;t=hit.t;zone=hit.zone;bell=false;}
     }
     return {t,victim,bell,zone,at:add(o,d,t),wall:!victim&&!bell&&t<range};
   }
@@ -2087,7 +2086,7 @@ const Sim = (() => {
     if(b.at||b.age+EPS<windup||s.phase!=='live')return;
     const o=eye(p),d=dir(p.yaw,p.pitch);
     fx(events,'shoot',p,o);
-    const ray=trace(s,o,d,p.id,range,.13,undefined,true);
+    const ray=trace(s,o,d,p.id,range,.13);
     b.at=ray.at;
     if(ray.victim){
       hurt(p,ray.victim,'bloom',damage,events,ray.at,ray.zone,{direct:true});

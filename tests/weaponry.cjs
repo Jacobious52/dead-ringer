@@ -117,7 +117,16 @@ test('Abracadabra commits once, kills through wards, then crumbles and draws the
  assert.equal(p.bloom,undefined)
  assert.deepEqual([p.weapon,p.ammo,p.mod],['pistol',7,'arc'])
 })
-test('Abracadabra pierces solid cover and guard on release',()=>{
+test('Abracadabra defeats a raised sword guard and armour',()=>{
+ const s=duel('bloom'),[,q]=s.players
+ Object.assign(q,{weapon:'sword',ammo:-1,armor:80})
+ run(s,89,{fire:true})
+ Sim.step(s,[{},{alt:true}])
+ assert.ok(q.guard)
+ Sim.step(s,[{},{alt:true}])
+ assert.equal(q.hp,0)
+})
+test('Abracadabra anchors to the near face of solid cover and spares the player behind it',()=>{
  const s=duel('bloom'),[p,q]=s.players
  Object.assign(q,{weapon:'sword',ammo:-1})
  const wall={x:0,y:2,z:-8,w:4,h:4,d:1}
@@ -126,8 +135,8 @@ test('Abracadabra pierces solid cover and guard on release',()=>{
    run(s,90,{fire:true})
    assert.ok(Sim.mapRay({x:0,y:1.55,z:-11},0,0,6))
    Sim.step(s,[{},{alt:true}])
-   assert.equal(q.hp,0)
-   assert.ok(p.bloom.at.z>wall.z)
+   assert.equal(q.hp,100)
+   assert.equal(p.bloom.at.z,wall.z-wall.d/2)
  }finally{Arena.boxes.pop()}
 })
 test('a miss pins to cover, ignores teammates and cannot be steered onto an enemy',()=>{
