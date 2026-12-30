@@ -75,7 +75,7 @@ Hold left click with the War Axe to chain a sweep, rising backhand and grounded 
 | --- | --- |
 | Magnum | Arc Driver chains lightning, Trickshot ricochets, Dracula steals health, Trident fires a fan |
 | Double Barrel | Cold Front slows, Pile Driver launches a slug, Dragonfire ignites, Cyclone pulls |
-| Hellfire | Locust splits into three, Bloodhound homes in, Limpet lays mines, Black Hole leaves a vortex |
+| Hellfire | Locust splits into three, Bloodhound flies slowly and homes in hard for less damage, Limpet lays mines, Black Hole leaves a vortex |
 | Bellblade | Phase Dagger trades reach for quick, lighter stabs and blinks, Stormcaller throws lightning, Soul Eater heals, Quake Maul erupts on the finisher |
 | Gravity Well | Supernova pushes in all directions, Gossamer lays frost traps, Null Field draws enemies in, Riftwalker teleports |
 
@@ -127,7 +127,7 @@ Scroll through every weapon in the firing range or use these keys. For a moving 
 
 | Range key | Weapon | Primary | Secondary |
 | --- | --- | --- | --- |
-| Z | Hourglass | Suspend projectiles and their fuses for 3.6 seconds | Cast around yourself |
+| Z | Hourglass | Suspend projectiles and their fuses for 3.6 seconds. Spells and Stormcaller lightning stop at its edge. Hitscan, the Tesla Fork and the Microwave pass through | Cast around yourself |
 | N | Tesla Fork | Chain a bolt through overlapping fields | Emit a pulse around yourself |
 | B | Anchorline | Reel an opponent in | Grapple to a surface |
 | H | Siege Drum | Launch a heavy arcing shell | Airburst after a short fuse |
@@ -142,7 +142,7 @@ Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear
 
 Set **Grunts** separately from rival bots. They start off. Grunts have 25 HP, telegraph a four-damage swipe and cannot land the killing blow. A grunt kill restores up to 20 HP and never scores a round. While eliminated, press **G** to take over an available grunt or release it. Move with WASD and left-click to swipe. Piloted grunts alternate claws, strike after 150 ms and recover for 550 ms. With grunts off, look for two health packs worth up to 25 HP. Each respawns after 30 seconds.
 
-Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots boost running speed, double jump wings give one extra jump each time you leave the ground for 60 seconds (tap Space again in midair; the HUD tile drains as time runs out and pulses in midair while the extra jump is ready), and jetpacks burn one tank of fuel, about 5 seconds of thrust, while holding Space in midair. The tank never refills. When the tank runs dry, the pack glides you gently to the ground and disappears when you land. Walking over another jetpack refills it. The bubble absorbs one enemy hit including simultaneous pellets. The recall charm returns you to the pickup spot with 25 HP once on lethal damage. Gear resets each round.
+Walk over gear to equip it automatically. Armour absorbs up to 40 damage and shows as a steel vest that sheds plates as it drains and breaks off at zero, boots boost running speed, double jump wings give one extra jump each time you leave the ground for 60 seconds (tap Space again in midair; the HUD tile drains as time runs out and pulses in midair while the extra jump is ready), and jetpacks burn one tank of fuel, about 5 seconds of thrust, while holding Space in midair. The tank never refills. When the tank runs dry, the pack glides you gently to the ground and disappears when you land. Walking over another jetpack refills it. The bubble absorbs one enemy hit including simultaneous pellets. The recall charm returns you to the pickup spot with 25 HP once on lethal damage. Gear resets each round.
 
 ## Heavy weapons and melee
 
@@ -155,7 +155,7 @@ Aim with your feet planted to brace a heavy shot. Firing in midair pushes you ba
 | Move and look | WASD and mouse |
 | Jump, wall kick | Space. Jump alongside a wall while moving forward to wall-run, then jump again to kick off. Look up while wall running to climb, level to hold your line, or down to drop. A wall run lasts up to 2.8 seconds (3.3 after a slide) or until stamina runs out. |
 | Mantle, climb, rebound | Jump at a ledge and keep holding forward to get up it. You don't need to hold Space, and the catch allows a glancing angle or an early or late jump. A lip up to about waist height is a quick vault. A higher lip, up to arm's reach (about 2 m above your feet, so ledges near 4 m from a standing jump), makes you grab it and haul yourself up. A climb costs 14% stamina, keeps going if you let go of the keys, and knockback or a stun makes you drop. Tap Space again near a rival in midair to kick off them. Steer with the movement keys. |
-| Sprint, stamina | Hold Shift while moving forward for 50% extra ground speed (12.75 m/s) for up to 6 seconds. Sprinting, wall running and evading share the stamina bar. Chevrons beside the bar show the drain rate: one for sprinting, two for wall running, three for climbing a wall or the chunk an evade takes. A slide costs 20% and a dash or backstep 24%, and you cannot evade without enough stamina. Stamina begins refilling after 0.55 seconds of rest and takes 3 seconds to refill from empty. If you run out, keep holding Shift to resume at the white mark (30%). |
+| Sprint, stamina | Hold Shift while moving forward for 80% extra ground speed (14.2 m/s, against a 7.9 m/s walk) for up to 4 seconds. Sprinting, wall running and evading share the stamina bar. Chevrons beside the bar show the drain rate: one for sprinting, two for wall running, three for climbing a wall or the chunk an evade takes. A slide costs 20% and a dash or backstep 24%, and you cannot evade without enough stamina. Stamina begins refilling after 0.55 seconds of rest and takes 3 seconds to refill from empty. If you run out, keep holding Shift to resume at the white mark (30%). |
 | Slide | W + C, double-tap W or double-tap ↑. Steer with movement keys and jump to carry speed. |
 | Side dash / backstep | A, D or S + C, or double-tap A, D, S or the matching arrow. Moves share a short hidden cooldown. |
 | Attack | Left mouse or F |
@@ -219,7 +219,7 @@ Start by moving forward for the Magnum. The Bellblade and double barrel are on t
 
 - **Empty hands** deal 29 damage per punch or 15 per shove.
 - **War Axe** chains 76, 66 and 100 damage. The leap deals 100 on direct contact.
-- **Throwing Knives** carry six blades, travel at 58 metres per second and deal 65 damage to the body. Each throw winds up for a quarter second, and you walk at half speed and cannot sprint while wound. Right-click throws a fan of three.
+- **Throwing Knives** carry six blades, travel at 58 metres per second and deal 65 damage to the body. Each throw winds up for 1.5 seconds, as long as Abracadabra, and you walk at 40% speed and cannot sprint while wound. Right-click throws a fan of three.
 - **Magnum** fires rapidly with 18 rounds. Hold the trigger to keep firing.
 - **Double Barrel** fires a spread of pellets. Aim down and fire as you jump for extra height.
 - **Bellblade** chains two cuts and a heavy cleave for 53, 56 and 92 damage. Walls stop a cut and blades can clash. A held frontal guard reduces bullet damage and blocks light strikes. A heavy finisher breaks a held guard for 20 damage. Raise your guard within 220 ms of contact to parry melee attacks or return a rocket. The window for reflecting bullets is 200 ms.

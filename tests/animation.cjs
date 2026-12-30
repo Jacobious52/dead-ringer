@@ -103,3 +103,15 @@ test('a climbing fighter grips the ledge with both hands, slings the weapon and 
    assert.ok(top(hanging)>top(standing)+.1,w)
  }
 })
+test('Plating shows as a vest that sheds plates as armour drains and is gone at zero',()=>{
+ const p=fighter('rifle')
+ const size=armor=>{
+   const g=new Graphics.Mesh()
+   Models.enemy(g,{...p,look:[0,0,0,0],armor},0,false,false,{})
+   const data=g.packed()
+   assert.ok(data.every(Number.isFinite))
+   return data.length
+ }
+ const bare=size(0),full=size(40),worn=size(20),last=size(5)
+ assert.ok(full>worn&&worn>last&&last>bare,[full,worn,last,bare].join())
+})

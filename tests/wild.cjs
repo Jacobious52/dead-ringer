@@ -165,3 +165,16 @@ test('recall returns a fighter to the spent anchor exactly once and preserves th
   assert.equal(s.phase,'end')
   assert.equal(p.score,1)
 })
+test('Bloodhound flies slower than a Hellfire rocket and lands a lighter direct hit',()=>{
+  const plain=Sim.create(2,{wild:true})
+  Object.assign(plain.players[0],{x:0,z:-10,yaw:0,weapon:'rocket',ammo:6,mod:''})
+  Object.assign(plain.players[1],{x:0,z:0,yaw:Math.PI,weapon:'fists'})
+  plain.pickups=[];plain.gear=[]
+  const seeker=duel('seeker',10)
+  for(const s of [plain,seeker])run(s,1,{fire:true})
+  const speed=s=>Math.hypot(s.rockets[0].vx,s.rockets[0].vy,s.rockets[0].vz)
+  assert.ok(speed(seeker)<speed(plain)*.55,speed(seeker)+' vs '+speed(plain))
+  const hits=[plain,seeker].map(s=>run(s,60).find(e=>e.type==='hit'&&e.target===1))
+  assert.ok(hits[0]&&hits[1])
+  assert.ok(hits[1].damage<=75&&hits[1].damage<hits[0].damage*.8,hits.map(h=>h.damage).join(' vs '))
+})

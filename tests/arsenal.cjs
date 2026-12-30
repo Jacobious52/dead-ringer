@@ -117,7 +117,7 @@ test('throwing knives carry six blades and fire no faster than windup plus coold
   const s=duel('knife',30)
   s.players[1].x=20
   const ticks=[]
-  for(let i=0;i<120;i++)if(run(s,1,{fire:true}).some(e=>e.type==='shoot'))ticks.push(i)
+  for(let i=0,n=Math.round((Sim.stats.knife.windup*4+Sim.stats.knife.cd*3)*60)+10;i<n;i++)if(run(s,1,{fire:true}).some(e=>e.type==="shoot"))ticks.push(i)
   assert.equal(ticks[0],wind)
   const cycle=Math.round((Sim.stats.knife.windup+Sim.stats.knife.cd)*60)
   for(let i=1;i<ticks.length;i++)assert.ok(ticks[i]-ticks[i-1]>=cycle,ticks.join())
@@ -256,7 +256,8 @@ test('gun thrust inside a zero-g bubble matches predicted motion, with no repeat
     Object.assign(q,{weapon:type,ammo:Sim.stats[type].ammo})
     run(s,1,{fire:true})
     const copy=structuredClone(q)
-    for(let i=0;i<16;i++){
+    // Knives release after their windup, so watch until the blade is away.
+    for(let i=0,n=type==='knife'?wind+4:16;i<n;i++){
       const keys={fire:i===0,yaw:Math.PI/2,pitch:0}
       Sim.predict(copy,keys,1/60,undefined,s.fields)
       Sim.step(s,[{},keys])

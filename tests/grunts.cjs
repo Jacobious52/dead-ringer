@@ -59,6 +59,8 @@ test('health packs only heal wounded fighters, have cooldowns and cannot exceed 
 test('hitscan, thrown, melee, area and spell kills grant exactly one heal without affecting PvP counts',()=>{
   for(const weapon of ['pistol','fists','sword','axe','knife','rocket','tome','gravity','disc']){
     const {s,p,g}=fixed(weapon,['sword','axe','fists'].includes(weapon)?1.6:6)
+    // Thrown knives start wound. This checks the kill, not the windup.
+    if(weapon==='knife')p.windup={t:Sim.stats.knife.windup-1/60,alt:false}
     const events=run(s,1,[{fire:true}]).concat(run(s,45))
     assert.equal(g.hp,0,weapon)
     assert.ok(events.some(e=>e.type==='gruntHit'&&e.target===4&&e.id===0),weapon)

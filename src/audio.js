@@ -859,7 +859,8 @@ const SFX=(()=>{
     if(!ctx||!volumeSetting||!gain)return
     const dist=opts.local&&kind!=='boom'?0:Math.max(0,opts.distance||0)
     let key=kind
-    if(kind==='breakProp')key=opts.material==='glass'?'glassBreak':opts.material==='wood'?'woodBreak':'metalBreak'
+    if(kind==='armorBreak')key='metalBreak'
+    else if(kind==='breakProp')key=opts.material==='glass'?'glassBreak':opts.material==='wood'?'woodBreak':'metalBreak'
     else if(kind==='step')key=({metal:'stepMetal',wood:'stepWood',ice:'stepIce',earth:'stepEarth',water:'stepWater'})[opts.material]||'step'
     else if(kind==='jump'&&opts.mantle)key='mantle'
     else if(kind==='jump'&&opts.playerKick!=null)key='kick'
@@ -875,6 +876,8 @@ const SFX=(()=>{
     else if(kind==='dash'&&opts.direction==='back')key='backstep'
     else if(kind==='count')key='count'+clamp(opts.beat|0,1,3)
     else if(kind==='wail')key=opts.scream?'scream':'moan'
+    // The Last Train track signal is a small crossing bell, not the foundry bell.
+    else if(kind==='signal')key='bell'
     else if(kind==='confirm')key=opts.kill?opts.headshot?'finishHead':'finish':opts.headshot?'critical':'tag'
     else if(kind==='shoot'){
       if(w==='sword')key=opts.heavy?'windHeavy':'windup'
@@ -899,7 +902,7 @@ const SFX=(()=>{
     if(!voice)return
     const src=ctx.createBufferSource(), g=ctx.createGain(), pos=ctx.createStereoPanner(), send=ctx.createGain()
     src.buffer=voice.buffer
-    let pitch=key==='bell'||kind==='wail'||kind==='count'||kind==='go'?1:kind==='step'?random(.82,1.19):random(.946,1.061)
+    let pitch=kind==='signal'?2.4:key==='bell'||kind==='wail'||kind==='count'||kind==='go'?1:kind==='step'?random(.82,1.19):random(.946,1.061)
     if(kind==='step')pitch*=opts.grunt?1.42:opts.sprinting?.91:1
     if(opts.mod&&(kind==='shoot'||kind==='slash')){
       pitch*=({arc:1.24,bank:1.1,leech:.85,fan:1.32,slug:.76,frost:1.18,dragon:.92,cyclone:.81,

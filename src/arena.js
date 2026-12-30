@@ -2155,7 +2155,8 @@ const Arena = (() => {
         hazard('jump',18*s,10.6*s,1.2,6)
         pair(0,25*s,-18*s,18*s,s>0?'#ffc460':'#69edff',13.5)
         pad('rocket',18*s,18*s,10.5)
-        pad('shotgun',-18*s,18*s,13.5)
+        // Stand the tower-top shotgun at the parapet, clear of the gate's arrival point.
+        pad('shotgun',-20.2*s,20.2*s,13.5)
         pad('sword',18*s,-6*s,6)
         pad('sword',10*s,-8*s)
         pad('shotgun',27*s,3*s)

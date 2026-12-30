@@ -228,3 +228,14 @@ test('blink does not teleport through a parried opponent during a counter',()=>{
  run(s,14,{fire:true},{alt:true})
  assert.ok(run(s,14,{}, {fire:true,alt:true}).some(e=>e.type==='hit'&&e.counter))
 })
+test('draining the last armour point breaks the vest once',()=>{
+  const s=Sim.create(2),[p,q]=s.players
+  s.pickups=[]
+  Object.assign(p,{x:0,z:-10,yaw:0,pitch:0,weapon:'pistol',ammo:18})
+  Object.assign(q,{x:0,z:-4,yaw:Math.PI,armor:12})
+  const breaks=[]
+  for(let i=0;i<120&&q.hp>0;i++)breaks.push(...Sim.step(s,[{fire:i%20===0,pitch:-.03}]).filter(e=>e.type==='armorBreak'))
+  assert.equal(q.armor,0)
+  assert.equal(breaks.length,1)
+  assert.equal(breaks[0].target,1)
+})

@@ -1489,6 +1489,21 @@ const Models=(()=>{
    const left=cast||w==='pistol'?[-.21,1.155+.06*reach,.388+.12*reach]:point([-.083,-.11,.284-pump])
    return {hold,yaw,rx,rz,hand,left,age}
  }
+ // Plating is worn as a steel vest over any outfit. It sheds the belly
+ // plate and pauldrons as armour drains, then breaks off at zero.
+ function vest(g,armor){
+   const plate='#9fb3dd',edge='#4a5878'
+   for(const z of [1,-1]){
+     g.box(0,.02,.232*z,.6,.36,.05,plate,2)
+     g.box(0,.205,.236*z,.42,.05,.055,edge,2)
+     if(armor>13)g.box(0,-.245,.196*z,.5,.27,.05,plate,2)
+   }
+   for(const s of [-1,1]){
+     g.box(.302*s,-.06,0,.04,.5,.47,edge,2)
+     g.box(.2*s,.12,.26,.045,.045,.02,gold,2)
+     if(armor>26)g.box(.36*s,.215,0,.27,.075,.45,plate,2,0,0,-.28*s)
+   }
+ }
  function enemy(g,p,t,flinch,dead,reaction={}){
    const c=flinch?'#fff9de':teams[p.id],b=g.box.bind(g),glow=flinch?4:0
    const move=Math.min(1,Math.hypot(p.vx,p.vz)/7),walk=p.walk??Math.sin(t*13+p.id)*move
@@ -1519,6 +1534,7 @@ const Models=(()=>{
      let dy=.81*(h-1)+Math.abs(walk)*.035
      g.group([0,dy,0],0,-recoil*(head?.138:body?.088:.04),p.wall*.24+recoil*(reaction.side||1)*.039,1,()=>{
        g.group([0,1.24,0],0,0,0,1,()=>Looks.torso(g,look,c,glow))
+       if(p.armor>0)g.group([0,1.24,0],0,0,0,1,()=>vest(g,p.armor))
        const helmet=()=>g.group([0,1.65,0],0,0,0,1,()=>Looks.head(g,look,c,glow,head&&recoil>0?hot:ivory))
        if(p.mutation==='heads')g.group([0,-1.46*.8,0],0,0,0,1.8,helmet)
        else helmet()
