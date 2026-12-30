@@ -4,7 +4,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const code=['arena','sim','render','looks','models'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
 const {Graphics,Models,Sim}=new Function(code+';return {Graphics,Models,Sim}')()
-const arsenal=['coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','bass','rapier','whip','guitar','rings','camera','bloom','flail','hammer','fish','elephant','crossbow','minigun','blower','microwave','scroll','wand','staff','chrono','storm','mortar','tar','spring','tow','bomb','tome','axe','knife','smg','rifle','sniper','disc','orbit','flask']
+const arsenal=['coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','bass','rapier','whip','guitar','rings','camera','bloom','flail','hammer','fish','elephant','crossbow','minigun','blower','microwave','scroll','wand','staff','chrono','storm','mortar','tar','spring','tow','bomb','tome','axe','knife','shuriken','smg','rifle','sniper','disc','orbit','flask']
 function check(m){
   const data=m.packed()
   assert.ok(data.length&&data.length%30===0&&data.every(Number.isFinite))
@@ -50,7 +50,7 @@ test('Petal Fan opens on the draw, folds into a narrow grip, and stays open duri
 })
 test('new projectiles, bomblets and fully armed racks render with finite coordinates',()=>{
   const pickups=arsenal.map((type,x)=>({type,x,y:0,z:1}))
-  const rockets=['bomb','bomb','crossbow','mortar','knife','tome','flask','disc','star','pearl','hive'].map((weapon,x)=>({weapon,child:x===1,x,y:2,z:1,vx:4,vy:7,vz:11,life:.6}))
+  const rockets=['bomb','bomb','crossbow','mortar','knife','shuriken','tome','flask','disc','star','pearl','hive'].map((weapon,x)=>({weapon,child:x===1,x,y:2,z:1,vx:4,vy:7,vz:11,life:.6}))
   const g=new Graphics.Mesh()
   Models.items(g,{pickups,rockets,coins:[{x:0,y:1,z:3,life:2}],strikes:[{x:0,y:0,z:6,life:.3,r:4}]},.41)
   Models.marks(g,{x:1,y:1,z:1,eye:1,balloons:3,inflated:.7,honey:1},.41)

@@ -298,7 +298,7 @@ const Bots = (() => {
   }
 
   const spacing = {coin:12,balloon:8,trident:3.9,pearl:13,fan:2.6,star:11,pan:2.2,hive:12,drill:2,duo:7,rod:9,prism:11,
-    bass:8,whip:6.1,rapier:3,guitar:2.5,rings:1.8,camera:12,flail:3.6,hammer:3.1,fish:1.7,elephant:15,crossbow:13,blower:6,microwave:10,minigun:11,scroll:9,bloom:16,wand:10,staff:14,fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
+    bass:8,whip:6.1,rapier:3,guitar:2.5,rings:1.8,camera:12,flail:3.6,hammer:3.1,fish:1.7,elephant:15,crossbow:13,blower:6,microwave:10,minigun:11,scroll:9,bloom:16,wand:10,staff:14,fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,shuriken:10,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
   function suitability(weapon,range,foe,favorite) {
     const preferred=weapon===favorite;
     switch(weapon){
@@ -307,7 +307,7 @@ const Bots = (() => {
       case 'prism': case 'coin': return range>5?8:6;
       case 'hive': case 'balloon': return range<22?8:3;
       case 'duo': return range<12?9:range<22?6:4;
-      case 'star': case 'pearl': case 'rod': return range<18?8:range<27?6:2;
+      case 'shuriken': case 'star': case 'pearl': case 'rod': return range<18?8:range<27?6:2;
       case 'whip': case 'rapier': case 'guitar': case 'rings': case 'bass': case 'camera':
       case 'fish': case 'flail': case 'hammer': return range<Sim.stats[weapon].range?10:2;
       case 'elephant': case 'crossbow': return range>9?9:6;
@@ -346,7 +346,7 @@ const Bots = (() => {
     const dx=coin?coin.x-p.x:q.x-p.x+q.vx*lead,dz=coin?coin.z-p.z:q.z-p.z+q.vz*lead;
     // Skilled rivals occasionally line up a helmet shot. They still miss due
     // to turn limits, tracking lag and aim error, just as for a body shot.
-    const helmet=['pistol','knife','rifle','sniper'].includes(w)&&skill.lead>.8&&d<11&&b.sign>0;
+    const helmet=['pistol','knife','shuriken','rifle','sniper'].includes(w)&&skill.lead>.8&&d<11&&b.sign>0;
     const height=helmet?(q.slide?1.3:1.62)*(q.scale||1):q.eye*(w==='rocket'&&d>5?.19:.72);
     const dy=coin?coin.y-p.y-p.eye:q.y+height-p.y-p.eye-clamp(q.vy*skill.lag,.6);
     const precision=coin?.44:w==='sniper'?.32:w==='rifle'?.67:1;
@@ -406,7 +406,7 @@ const Bots = (() => {
         (w==='gravity' && d>9 && b.sign>0)) out.alt=true;
     else {out.alt=false; out.fire=true;}
     const rest=skill.rest*(.7+Math.random());
-    b.attackTime=w==='coin'&&out.alt?.2+skill.lag:['microwave','minigun','blower','drill'].includes(w)?0:!Sim.stats[w].damage&&canSwap?.21:w==='smg'&&b.burst%6!==0?0:Sim.stats[w].cd+(w==='sword' ? Math.min(.38,rest) : rest);
+    b.attackTime=w==='coin'&&out.alt?.2+skill.lag:['microwave','minigun','blower','drill'].includes(w)?0:!Sim.stats[w].damage&&canSwap?.21:(w==='smg'||w==='shuriken')&&b.burst%6!==0?0:Sim.stats[w].cd+(w==='sword' ? Math.min(.38,rest) : rest);
     if(p.arms)b.attackTime*=.25;
   }
 

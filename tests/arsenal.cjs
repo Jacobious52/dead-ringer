@@ -95,8 +95,34 @@ test('the overhead axe finisher can drop a fresh opponent without the leap wave'
   assert.ok(events.some(e=>e.type==='hit'&&e.heavy&&e.damage===100))
   assert.ok(!events.some(e=>e.type==='magic'))
 })
+test('Ninja Stars throw immediately, repeat every 12 ticks and hit once for 24 body damage',()=>{
+  const s=duel('shuriken'),[p,q]=s.players
+  const flick={fire:true,pitch:-.055}
+  const start=run(s,1,flick)
+  assert.ok(start.some(e=>e.type==='shoot'&&e.weapon==='shuriken'))
+  assert.equal(p.ammo,17)
+  assert.ok(!p.windup)
+  assert.equal(q.hp,100)
+  const impact=run(s,11,flick)
+  assert.deepEqual(impact.filter(e=>e.type==='hit').map(e=>[e.zone,e.damage]),[['body',24]])
+  assert.equal(s.rockets.length,0)
+  assert.equal(p.ammo,17)
+  assert.equal(run(s,48,flick).filter(e=>e.type==='shoot').length,4)
+  assert.equal(p.ammo,13)
+  assert.equal(q.hp,0)
+  assert.equal(q.death.weapon,'shuriken')
+})
+test('a fresh guard returns a Ninja Star to the thrower',()=>{
+  const s=duel('shuriken')
+  Object.assign(s.players[1],{weapon:'sword',ammo:-1})
+  const events=[]
+  for(let i=0;i<20;i++)events.push(...Sim.step(s,[{fire:i===0},{alt:true}]))
+  assert.ok(events.some(e=>e.type==='hit'&&e.reflected&&e.id===1&&e.target===0))
+  assert.equal(s.players[1].hp,100)
+})
 const wind=Math.round(Sim.stats.knife.windup*60)
 test('knives wind up while held, glint once drawn, then cover seven metres in eight ticks and a body hit deals 65',()=>{
+  assert.equal(wind,60)
   const s=duel('knife')
   const throwBlade={fire:true,pitch:-.055},letGo={pitch:-.055}
   const start=run(s,1,throwBlade)
@@ -276,7 +302,7 @@ test('Drift Coil suspends a target without damaging it, enables immediate swappi
   assert.ok(!q.zeroG&&q.ground&&q.hp===100)
 })
 test('gun thrust inside a zero-g bubble matches predicted motion, with no repeated loss of momentum',()=>{
-  for(const type of ['pistol','smg','rifle','shotgun','sniper','knife','disc','gravity']){
+  for(const type of ['pistol','smg','rifle','shotgun','sniper','knife','shuriken','disc','gravity']){
     const s=duel('orbit'),[p,q]=s.players
     Object.assign(q,{weapon:type,ammo:Sim.stats[type].ammo})
     run(s,1,{fire:true})

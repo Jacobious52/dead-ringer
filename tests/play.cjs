@@ -562,6 +562,28 @@ test('every client in a room reads the same kill line, even with different local
  assert.deepEqual(lines[0],lines[1])
  assert.ok(new Set(lines[0]).size>20,'kills draw a spread of lines')
 })
+test('Abracadabra and legendary kills keep their own lines even on headshots and stone finishers',()=>{
+ const {api,elements,run,labels}=botMatch(()=>({}))
+ elements.play.onclick();run(183)
+ const kill=(weapon,tally,stoneShatter=false)=>{
+   api.events([{type:'death',id:1,target:0,weapon,tally,stoneShatter,zone:'head',x:0,y:1,z:0}])
+   return api.feed[0]
+ }
+ const first=kill('bloom',1)
+ assert.equal(first.verb,'TURNED ~ INTO A HORCRUX')
+ labels.length=0;run(1)
+ const i=labels.indexOf('TURNED')
+ assert.deepEqual(labels.slice(i,i+3),['TURNED','YOU','INTO A HORCRUX'])
+ for(const kind of ['bloom',...Object.keys(api.Sim.relics)]){
+   const weapon=kind==='gorgon'?'pistol':kind
+   for(let tally=1;tally<=12;tally++){
+     const f=kill(weapon,tally,kind==='gorgon')
+     assert.equal(f.weapon,weapon)
+     assert.ok(api.gore[kind].includes(f.verb))
+     assert.equal(f.verb,api.roundKills.at(-1).verb)
+   }
+ }
+})
 test('every gore line fits the feed and places the victim at most once',()=>{
  const {api}=session()
  const pools=Object.entries(api.gore).flatMap(([k,v])=>Array.isArray(v)?[[k,v]]:[[k+'.by',v.by],[k+'.self',v.self]])

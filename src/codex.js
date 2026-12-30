@@ -56,6 +56,7 @@ const Codex=(()=>{
    ],
    tools:[
      ['bomb','A bouncing bomb that bursts into bomblets. Right click lobs it short.'],
+     ['shuriken','Hold fire to flick five stars a second. They fly straight and disappear on impact.'],
      ['knife','Hold to wind up a throw and release to let fly. Right click fans three blades.'],
      ['disc','A saw blade that banks off walls. Right click throws a triple fan.'],
      ['flask','Shatters into a burning pool. Right click tosses it short.'],
@@ -158,7 +159,7 @@ const Codex=(()=>{
  // Face the sun, as the menu fighter does, with the muzzle to the right.
  const SUN=2.2,FOV=24,DIST=2.4
  // Blades and discs lie flat in their models, so roll them to show the face.
- const flat=['sword','axe','rapier','knife','star','fan','drill','trident','guitar','pan']
+ const flat=['sword','axe','rapier','knife','shuriken','star','fan','drill','trident','guitar','pan']
  function pose(g,e){
    if(e.kind==='relic'){
      const hammer=e.key==='godhammer'

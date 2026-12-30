@@ -51,8 +51,9 @@ const Sim = (() => {
     rifle:   { ammo:30, cd:.32, range:100, damage:20, ads:true, zones:{head:1.8,body:1,arm:.85,leg:.72} },
     sniper:  { ammo:5, cd:1.23, range:130, damage:80, ads:true, zones:{head:2.1,body:1,arm:.75,leg:.68} },
     bomb:    { ammo:5, cd:.89, range:28, damage:72, speed:21 },
-    // A throw winds up before release and slows the thrower while wound.
-    knife:   { ammo:6, cd:.3, windup:1.2, windSpeed:.4, range:48, damage:65, speed:58, zones:{head:2.2,body:1,arm:.84,leg:.7} },
+    shuriken:{ ammo:18, cd:.2, range:36, damage:24, speed:66, zones:{head:1.8,body:1,arm:.85,leg:.75} },
+    // A knife winds up before release and slows the thrower while wound.
+    knife:   { ammo:6, cd:.3, windup:1, windSpeed:.4, range:48, damage:65, speed:58, zones:{head:2.2,body:1,arm:.84,leg:.7} },
     tome:    { ammo:18, cd:.71, range:35, damage:16, speed:20 },
     axe:     { blade:true, special:true, ammo:-1, cd:.67, range:3.85, damage:76 },
     orbit:   { ammo:3, cd:1.25, range:14, damage:0 },
@@ -99,6 +100,7 @@ const Sim = (() => {
     bomb:'Cluster bomb   [RMB] short toss',
     tome:'Seeking wisps   [RMB] ice nova',
     axe:'Hold for combo   [RMB] leap',
+    shuriken:'Hold to rapid-fire stars',
     knife:'Throw   [RMB] three-blade fan',
     smg:'Full auto / tap for accuracy',
     rifle:'Land a full burst to overload',
@@ -121,7 +123,7 @@ const Sim = (() => {
     'tome axe knife flask bomb tar tow flail',
     'disc bomb rifle smg flask orbit tar mortar minigun',
     'sniper axe tome knife flask orbit spring storm staff',
-    'flask disc smg knife tome orbit chrono storm microwave',
+    'flask disc smg knife tome orbit chrono storm microwave shuriken',
     'tome storm knife tow flask orbit tar chrono wand',
     'rifle mortar sniper tow bomb spring tar flask elephant',
     'disc storm mortar smg sniper chrono orbit spring scroll',
@@ -140,11 +142,11 @@ const Sim = (() => {
     'bass guitar whip elephant mortar bomb rifle flask',
     'staff bass camera crossbow rapier fish sniper rings',
     'whip rings guitar bass tow blower flail spring',
-    'rapier camera whip bass sniper hammer crossbow tow',
+    'rapier camera whip bass sniper hammer crossbow tow shuriken',
     'guitar rings camera bass disc microwave wand blower',
     'coin balloon prism bass spring rings disc minigun',
     'trident pearl storm staff whip orbit crossbow balloon',
-    'fan star rapier scroll knife guitar wand chrono',
+    'fan star rapier scroll knife guitar wand chrono shuriken',
     'pan hive fish microwave balloon flask hammer tar',
     'drill duo coin mortar elephant bomb tow axe',
     'rod prism storm pearl disc blower star sniper',
@@ -1752,6 +1754,7 @@ const Sim = (() => {
     // The first follow-up hit breaks the stone shell.
     if(q.stone&&!fatal&&p!==q&&!extra.burn){
       delete q.stone;q.stun=0;damage+=75;
+      extra={...extra,stoneShatter:true};
       fx(events,'shatter',p,at,{target:q.id,weapon:'gorgon',mod:''});
     }
     // Spend a freeze only on a physical hit that made it past the shields.
@@ -1811,7 +1814,7 @@ const Sim = (() => {
       // Tally is the victim's death count, stamped once here so every client
       // in a room seeds the same kill feed line from the same number.
       const tally=q.deaths|0;
-      q.death={impulse,killer:p.id,weapon,zone,side,heavy:!!extra.heavy,tally,...(mod?{mod}:{})};
+      q.death={impulse,killer:p.id,weapon,zone,side,heavy:!!extra.heavy,tally,...(extra.stoneShatter?{stoneShatter:true}:{}),...(mod?{mod}:{})};
       fx(events,q.grunt?'gruntDeath':'death',p,at,{...impact,impulse,tally,...(q.grunt?{kind:q.kind}:{})});
     }
   }
@@ -2202,7 +2205,7 @@ const Sim = (() => {
       }else field(ray.at,'miss');
     }
   }
-  const thrustPower={pistol:6.5,smg:1.6,rifle:2.4,disc:5.5,knife:2.7,tome:3.8,flask:3,crossbow:6,minigun:1.35,wand:3,staff:5,bomb:3.5,storm:3};
+  const thrustPower={pistol:6.5,smg:1.6,rifle:2.4,disc:5.5,shuriken:1.1,knife:2.7,tome:3.8,flask:3,crossbow:6,minigun:1.35,wand:3,staff:5,bomb:3.5,storm:3};
   function thrustShot(p,d,shot,secondary){
     const w=p.weapon;
     const push=thrustPower[w]*(secondary&&(w==='knife'||w==='disc')?2:1);
@@ -3013,6 +3016,9 @@ const Sim = (() => {
       case 'pearl':
         if(!secondary)launch(s,p,o,d,w,2.22);
         break;
+      case 'shuriken':
+        launch(s,p,o,d,w,info.range/info.speed);
+        break;
       case 'star':
         if(secondary){
           for(const r of s.rockets)if(r.weapon==='star'&&r.id===p.id&&!r.inbound)turnStar(r);
@@ -3259,9 +3265,9 @@ const Sim = (() => {
           Object.assign(d,next);r.vx=d.x*v;r.vy=d.y*v;r.vz=d.z*v;
         }
       }
-      const ray=trace(s,r,d,r.id,v*dt,w==='knife'?.036:.115,null,r.cuts);
+      const ray=trace(s,r,d,r.id,v*dt,w==='knife'||w==='shuriken'?.036:.115,null,r.cuts);
       sceneryHit(s,p,r,d,ray,events,26);
-      if(ray.wall&&['knife','tome','disc','crossbow','flask','pearl','star','hive'].includes(w))
+      if(ray.wall&&['knife','shuriken','tome','disc','crossbow','flask','pearl','star','hive'].includes(w))
         chip(s,p,propAt(s,ray.at),stats[w].damage||15,events);
       // One audible pass per listener, even when a projectile spans many ticks.
       if(w==='rocket'||w==='knife')for(const t of s.players){
@@ -3357,13 +3363,13 @@ const Sim = (() => {
         cluster(s,p,r,origin,d,q,events);
         continue;
       }
-      if(w==='knife'||w==='tome'){
+      if(w==='knife'||w==='shuriken'||w==='tome'){
         const spell=w==='tome';
         if(spell)magic(p,events,origin,origin,'arc',w);
         else if(ray.wall)fx(events,'impact',p,origin,{weapon:w});
         if(q){
           if(q.guard&&defends(q,d)){guard(p,q,false,r,events);continue;}
-          kick(q,d,spell?1:4);
+          kick(q,d,spell||w==='shuriken'?1:4);
           const zone=spell?'body':ray.zone;
           hurt(p,q,w,stats[w].damage*(spell?1:stats[w].zones[zone]),events,r,zone,
             {direct:true,mod:'',reflected:!!r.returned});

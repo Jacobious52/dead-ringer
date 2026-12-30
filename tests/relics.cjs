@@ -186,6 +186,16 @@ test('Gorgon gaze is telegraphed and can be dodged by turning away. Stone shatte
     assert.ok(!q.stone&&!q.stun)
   }
 })
+test('a lethal Gorgon shatter reaches the feed and death camera with the finishing weapon',()=>{
+  const {s,q}=duel('gorgon')
+  q.hp=100
+  run(s,1,fire);run(s,76)
+  const death=run(s,1,fire).find(e=>e.type==='death')
+  for(const d of [death,q.death]){
+    assert.equal(d.stoneShatter,true)
+    assert.equal(d.weapon,'pistol')
+  }
+})
 test('legendary models, transitions and stone opponents produce finite view and world geometry',()=>{
   for(const type of Object.keys(Sim.relics)){
     const {p,s}=duel(type)

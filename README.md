@@ -71,7 +71,7 @@ Look for buildings with doors, windows you can jump through and half-lowered shu
 
 Select **Maps** at the top of the Practice, Host or lobby Settings screen to open the map grid on the right. Each card shows the arena, its name and its tags: **MINI**, **↓ VOID** or **NEW**. Use **Show** to list only the maps with one tag. Click a card to turn that map on or off, or use **Select all** and **Clear**, which apply to the maps shown. With one map on, every round is played there. With two or more on, the match moves one map per round. **Shuffle** visits each chosen map once in random order before reshuffling. **In order** follows the grid order. Rotations continue through rematches in the same room or local session. A new room, or a settings change in the lobby, starts a new rotation.
 
-For the widest variety, choose **Arsenal → All weapons · Shuffle**. The host deals 50 regular weapons without replacement and avoids repeating a weapon from the previous round. The deck continues across rematches, even on one map. Each player’s opening weapon also takes their last five starts into account. Abracadabra stays on its designated high pads.
+For the widest variety, choose **Arsenal → All weapons · Shuffle**. The host deals 51 regular weapons without replacement and avoids repeating a weapon from the previous round. The deck continues across rematches, even on one map. Each player’s opening weapon also takes their last five starts into account. Abracadabra stays on its designated high pads.
 
 **Map weapons** keeps each arena’s signature weapons, rotates in one or two visiting weapons and adds modified classics. On a fresh tour of the six newest maps, the first two players can run straight ahead for the featured pair. The starting priority rotates on repeat visits.
 
@@ -278,7 +278,8 @@ Start by moving forward for the Magnum. The Bellblade and double barrel are on t
 
 - **Empty hands** deal 29 damage per punch or 15 per shove.
 - **War Axe** chains 76, 66 and 100 damage. The leap deals 100 on direct contact.
-- **Throwing Knives** carry six blades, travel at 58 metres per second and deal 65 damage to the body. Hold left click to wind up for 1.2 seconds. When the blade is fully drawn it glints with a ringing *shing*, and it throws when you let go. Letting go early drops the throw without spending a blade. You walk at 40% speed and cannot sprint while wound. Hold right click the same way to throw a fan of three.
+- **Ninja Stars** come in packs of 18. Hold left click to throw five per second with no wind-up. Each flies straight for 36 metres and deals 24 body damage. Find them on Petal Shrine, Knife Edge and Night Market, or select them in the firing range.
+- **Throwing Knives** carry six blades, travel at 58 metres per second and deal 65 damage to the body. Hold left click to wind up for 1 second. When the blade is fully drawn it glints with a ringing *shing*, and it throws when you let go. Letting go early drops the throw without spending a blade. You walk at 40% speed and cannot sprint while wound. Hold right click the same way to throw a fan of three.
 - **Magnum** fires rapidly with 18 rounds. Hold the trigger to keep firing.
 - **Double Barrel** fires a spread of pellets. Aim down and fire as you jump for extra height.
 - **Bellblade** chains two cuts and a heavy cleave for 53, 56 and 92 damage. Walls stop a cut and blades can clash. A held frontal guard reduces bullet damage and blocks light strikes. A heavy finisher breaks a held guard for 20 damage. Raise your guard within 220 ms of contact to parry melee attacks or return a rocket. The window for reflecting bullets is 200 ms.

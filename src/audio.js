@@ -69,7 +69,7 @@ const SFX=(()=>{
         clips.forEach((data,i)=>decodeWail(key,data,i))
       }
       // Avoid constructing every sound on the start-button gesture.
-      const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal','smg','rifle','sniper','knife','ready','bomb','tome','axe','chop','pin','fragment','nova']
+      const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal','smg','rifle','sniper','knife','shuriken','ready','bomb','tome','axe','chop','pin','fragment','nova']
       // Varied sounds pick one of three takes per play. Bake every take up front
       // so a first footstep or shot mid-match never synthesizes on the frame.
       const takes=['step','stepEarth','stepIce','stepMetal','stepWater','stepWood','wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment']
@@ -522,6 +522,11 @@ const SFX=(()=>{
         level=.69;wet=.41
         pressure(0,.95,.76);debris(.017,.42,7)
         air(.017,.277,.54,116,2201,.007,4,.28)
+        break
+      case 'shuriken':
+        level=.39;wet=.12
+        air(0,.072,.49,1630,8700,.006,4,.1)
+        metal(.004,.28,2460,.095)
         break
       case 'knife':
         level=.55;wet=.18
@@ -998,12 +1003,12 @@ const SFX=(()=>{
     else if(kind==='slash'&&opts.heavy)key='cleave'
     else if(kind==='guard'&&opts.clash)key='clash'
     else if(kind==='hit'||kind==='hurt'){
-      key=opts.incoming||kind==='hurt'?'hurt':opts.headshot||opts.zone==='head'?'headshot':['knife','sword','axe'].includes(w)?'cut':'hit'
+      key=opts.incoming||kind==='hurt'?'hurt':opts.headshot||opts.zone==='head'?'headshot':['shuriken','knife','sword','axe'].includes(w)?'cut':'hit'
       gain*=opts.damage?clamp(.73+opts.damage*.01,.79,1.22):1
     }else if(kind==='impact'&&w==='bomb')key='pin'
-    else if(kind==='impact'&&['sword','axe','knife'].includes(w))key='bladeWall'
+    else if(kind==='impact'&&['sword','axe','knife','shuriken'].includes(w))key='bladeWall'
     else if(kind==='impact'&&opts.material==='metal')key='metal'
-    else if((kind==='pickup'||kind==='swap')&&['axe','knife','sword'].includes(w))key='draw'
+    else if((kind==='pickup'||kind==='swap')&&['axe','knife','shuriken','sword'].includes(w))key='draw'
     else if(kind==='jump'&&opts.kick)key='kick'
     else if(kind==='land'&&opts.force)gain*=clamp(opts.force/12,.63,1.21)
     const varied=kind==='step'||['wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment'].includes(key)
