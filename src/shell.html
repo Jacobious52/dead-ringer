@@ -14,7 +14,8 @@ button:active{transform:translateY(1px)}
 svg{display:block}
 #overlay{pointer-events:none}
 #menu{background:linear-gradient(90deg,rgba(6,11,17,.96),rgba(8,12,17,.81) 23%,rgba(9,13,18,.32) 46%,transparent 66%),linear-gradient(0deg,#050913b5,transparent 27%)}
-#home{position:absolute;left:7%;top:49%;transform:translateY(-50%);width:min(44vw,67vh,650px)}
+/* Pinned to the top, not centred, so the logo never moves when the panel below it changes height. */
+#home{position:absolute;left:7%;top:4.4vh;width:min(44vw,67vh,650px)}
 #logo{width:100%;filter:drop-shadow(0 7px 1px #07090d90)}
 .micro{font:700 clamp(10px,1.53vh,15px) var(--mono);letter-spacing:.16em;text-transform:uppercase;display:flex;align-items:center;gap:12px}
 #setup{width:86%;max-width:450px;margin:1.6vh 0 0 .9%}
@@ -50,12 +51,16 @@ kbd{display:inline-block;min-width:1.75em;padding:1px 5px 2px;box-sizing:border-
 input{accent-color:var(--gold)}
 .panel p{color:#c7ccd4;font:14px/1.45 Arial,sans-serif;margin:1.6vh 0}
 #modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(7px,1vw,14px);margin:4vh 0 0 1%;width:95%}
-#modes button{display:flex;align-items:center;gap:10px;padding:0 8%;height:clamp(58px,9vh,90px);background:linear-gradient(115deg,#253345fa,#111a27ef);border:1px solid #ffffff45;font:italic 900 clamp(16px,min(2.05vw,3.1vh),30px) var(--impact);letter-spacing:.025em;box-shadow:0 5px 12px #0004}
+#modes button{position:relative;isolation:isolate;transition:color .16s,transform .16s;display:flex;align-items:center;gap:10px;padding:0 8%;height:clamp(58px,9vh,90px);background:linear-gradient(115deg,#253345fa,#111a27ef);border:1px solid #ffffff45;font:italic 900 clamp(16px,min(2.05vw,3.1vh),30px) var(--impact);letter-spacing:.025em;box-shadow:0 5px 12px #0004}
 #modes svg{width:1.25em;height:1.25em;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;fill:none;flex:none}
 #modes .online{height:clamp(115px,20vh,210px);flex-direction:column;align-items:start;justify-content:space-between;padding:clamp(12px,2.1vh,24px) 10%;font-size:clamp(34px,min(5.5vw,8vh),76px);line-height:1;background:linear-gradient(115deg,#ffca59,#ffac32);color:#161b23;border:0;clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
 #modes .online svg{width:.75em;height:.75em}
 #modes #hostGame{background:linear-gradient(115deg,#fff4da,#e3d4bb)}
-#modes button:enabled:is(:hover,:focus-visible){background:white;color:#131b25;transform:translateY(-3px)}
+/* Gradients can't transition, so hover fades a white layer in behind the label. Growing rather than lifting keeps the cursor inside the button, so its edge never flickers between hovered and not. */
+#modes button:before{content:'';position:absolute;inset:0;z-index:-1;background:white;opacity:0;transition:opacity .16s}
+#modes button:enabled:is(:hover,:focus-visible){color:#131b25;transform:scale(1.025)}
+#modes button:enabled:is(:hover,:focus-visible):before{opacity:1}
+#modes button:enabled:active{transform:scale(1.01)}
 #modes .online:disabled,#modes #hostGame:disabled{background:#293443;color:#adb6c0;cursor:default}
 #setup header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;color:var(--gold)}
 #setup header button{padding:9px 12px;color:var(--cream)}
@@ -69,7 +74,9 @@ input{accent-color:var(--gold)}
 #error{padding:8vw;background:#151823;white-space:pre-wrap;overflow:auto;user-select:text;font:16px var(--mono);z-index:9}
 @media(max-aspect-ratio:6/5){#home{width:min(81vw,64vh)}#menu{background:#07101aaa}#setup{width:100%}}
 
-#home{max-height:calc(94vh - 32px);overflow-y:auto;scrollbar-width:thin}
+/* Still scrolls on short screens, but never draws a scrollbar. */
+#home{max-height:calc(95.6vh - 32px);overflow:hidden auto;scrollbar-width:none}
+#home::-webkit-scrollbar{display:none}
 #logo{width:80%}
 #setup .row{height:clamp(31px,5.65vh,54px)}
 #setup select,#callsign,#code{width:61%;border:1px solid var(--line);border-radius:0;color:var(--cream);background:#121c26ed;font:700 clamp(12px,1.55vh,15px) var(--mono);height:82%;padding:0 10px;text-transform:uppercase}
@@ -81,7 +88,7 @@ input{accent-color:var(--gold)}
 #setup .row>span{font-size:clamp(12px,1.7vh,17px)}
 #gruntHint{margin:0 0 8px;color:#eee5d3;font:clamp(11px,1.5vh,14px)/1.35 Arial,sans-serif}
 #tools{z-index:1}
-@media(max-height:700px){#logo{width:60%}#home{top:50%}#rooms p{display:none}}
+@media(max-height:700px){#logo{width:60%}#rooms p{display:none}}
 
 .panel header{text-shadow:0 2px 6px #000,0 0 12px #000}
 .columns>div,.instructions{background:linear-gradient(130deg,#162130fa,#0c121bf5);border-top:3px solid var(--gold);padding:clamp(12px,2vh,24px) clamp(14px,2vw,28px);box-shadow:0 12px 32px #0006}
@@ -119,8 +126,7 @@ input{accent-color:var(--gold)}
 @media(max-width:720px){.columns{grid-template-columns:1fr}.panel footer{flex-wrap:wrap}.panel header span{font-size:10px}}
 @media(max-height:820px){#home #logo{width:65%}#setup{margin-top:1.1vh}#setup .row{height:clamp(29px,5.35vh,43px)}#setup .action{margin-top:1.25vh}}
 #home:has(#rooms:not([hidden])) #setup .row{height:clamp(26px,4.85vh,49px)}
-#home:has(#rooms:not([hidden])) #logo{width:61%}
-@media(max-height:630px){#menu{overflow-y:auto}#home{top:1em;transform:none;padding-bottom:1em}}
+@media(max-height:630px){#menu{overflow-y:auto}#home{top:1em;padding-bottom:1em}}
 /* Map picker: a grid of arenas on the right of the menu. */
 #mapPick{width:61%;height:82%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;border:1px solid var(--line);background:#121c26ed;font:700 clamp(12px,1.55vh,15px) var(--mono);text-align:left}
 #mapPick[aria-expanded="true"]{border-color:var(--gold);color:var(--gold)}
