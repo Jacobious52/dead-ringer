@@ -37,6 +37,57 @@ test('Wild uses distinct level-specific loot and four different offensive starti
   }
   assert.equal(unique.size,Arena.maps.length)
 })
+test('a chosen deck parses in picker order, deals only its weapons and needs one that deals damage',()=>{
+  const gear=Sim.gearOrder().join('.')
+  assert.deepEqual(Sim.lootChoice('all.sword.pistol.'+gear),{loot:'all',weapons:['pistol','sword']})
+  assert.deepEqual(Sim.lootChoice('all.sword.pistol'),{loot:'all',weapons:['pistol','sword'],kit:[]})
+  assert.deepEqual(Sim.lootChoice('all'),{loot:'all'})
+  // Zero-damage-only and unknown picks fall back to every weapon.
+  assert.deepEqual(Sim.lootChoice('all.tar.spring.'+gear),{loot:'all'})
+  assert.deepEqual(Sim.lootChoice('all.lasers.'+gear),{loot:'all'})
+  assert.deepEqual(Sim.lootChoice('all.'+Sim.weaponOrder().join('.')+'.jet'),{loot:'all',kit:['jet']})
+  assert.equal(Sim.lootChoice('melee.sword').loot,null)
+  assert.equal(Sim.lootChoice('wild').loot,'wild')
+  assert.equal(Sim.lootValue(Sim.create(2,{loot:'all.axe.sword.jet'})),'all.sword.axe.jet')
+  assert.equal(Sim.lootValue(Sim.create(2,{loot:'magic'})),'magic')
+  assert.ok(Sim.weaponOrder().every(w=>['gun','melee','magic','special'].includes(Sim.weaponKind(w))))
+  // The picker offers every gear pickup, and none shares a weapon's name.
+  assert.deepEqual([...Sim.gearOrder()].sort(),[...new Set(Sim.gearThemes.flat())].sort())
+  assert.ok(Sim.gearOrder().every(g=>!Sim.weaponOrder().includes(g)))
+  for(const map of [0,13,32]){
+    // Even a one-weapon deck arms every opening pad.
+    for(const loot of ['all.sword','all.sword.axe.tar']){
+      const s=Sim.create(4,{map,loot,seed:3})
+      const deck=Sim.lootChoice(loot).weapons
+      assert.ok(s.pickups.length>=4,loot)
+      assert.ok(s.pickups.every(q=>deck.includes(q.type)),JSON.stringify({map,loot,pads:s.pickups.map(q=>q.type)}))
+    }
+  }
+})
+
+test('a chosen deck keeps each arena\'s ticked gear and fills its other gear pads from the picks',()=>{
+  const gear=(map,loot)=>Sim.create(4,{map,loot,seed:4}).gear.map(g=>g.type)
+  // Every gear ticked leaves each arena with its own pair.
+  for(const map of [0,3,12])assert.deepEqual(gear(map,'all'),Sim.gearThemes[map])
+  assert.deepEqual(gear(0,'all.pistol.armor.air'),['armor','air'])
+  // Bell Foundry offers armour and double jump. Only armour and the jetpack are ticked.
+  assert.deepEqual(gear(0,'all.pistol.armor.jet'),['armor','jet'])
+  assert.deepEqual(gear(0,'all.pistol.jet'),['jet'])
+  assert.deepEqual(gear(0,'all.pistol'),[])
+  // Map weapons still deals the arena's own gear.
+  assert.deepEqual(gear(3,'wild'),Sim.gearThemes[3])
+})
+
+test('Abracadabra joins a chosen deck only when ticked, and a rematch keeps the same deck going',()=>{
+  const bloom=loot=>Sim.create(4,{map:3,loot,seed:5}).pickups.some(q=>q.type==='bloom')
+  assert.equal(bloom('all'),true)
+  assert.equal(bloom('all.sword.axe'),false)
+  assert.equal(bloom('all.sword.axe.bloom'),true)
+  const first=Sim.create(4,{map:3,loot:'all.sword.axe.pistol',seed:5})
+  assert.equal(Sim.create(4,{map:3,loot:'all.sword.axe.pistol',seed:6,resume:first}).armory.turn,first.armory.turn+1)
+  assert.equal(Sim.create(4,{map:3,loot:'all.sword.pistol',seed:6,resume:first}).armory.turn,1)
+})
+
 test('the cluster bomb bounces, bursts into six active children and expires without recursion',()=>{
   const s=duel('bomb')
   s.players[1].x=11

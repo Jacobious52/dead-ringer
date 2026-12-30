@@ -217,6 +217,17 @@ test('five mini maps are small, stack storeys joined by ramps and doors, and two
   assert.equal(minis.filter(m=>m.voidY!=null).length,2)
 })
 
+test('maps carry only the new, mini and void tags, each matching the map',()=>{
+  for(const m of Arena.maps){
+    assert.deepEqual(m.tags,Arena.tagOrder.filter(t=>m.tags.includes(t)),m.name)
+    assert.equal(m.tags.includes('void'),m.voidY!=null,m.name)
+    assert.equal(m.tags.includes('mini'),!!m.mini,m.name)
+    if(m.features)assert.ok(m.tags.includes('new'),m.name)
+  }
+  assert.deepEqual(Arena.tagOrder,['new','mini','void'])
+  assert.equal(Arena.maps.filter(m=>m.tags.includes('new')).length,7)
+})
+
 test('each new arena has a working local mechanic and a safe first weapon',()=>{
   for(let map=9;map<Arena.maps.length;map++){
     const w=Arena.maps[map]

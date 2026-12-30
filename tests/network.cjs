@@ -341,6 +341,15 @@ test('the lobby host edits the room rules in place and guests keep their seats',
  assert.ok(a.packet.epoch>epoch)
  assert.deepEqual(a.packet.state.ready.slice(0,2),[false,false])
  assert.equal(a.packet.state.waitingForPlayers,false)
+ // A chosen deck reaches every seat and deals only those weapons.
+ assert.equal(post(a,{settings:{loot:'all.sword.axe.pistol.jet',map:'1'}}),204)
+ for(const res of [a,b]){
+   assert.equal(res.packet.state.loot,'all')
+   assert.deepEqual(res.packet.state.weapons,['pistol','sword','axe'])
+   assert.deepEqual(res.packet.state.kit,['jet'])
+   assert.deepEqual(res.packet.state.gear.map(g=>g.type),['jet'])
+   assert.ok(res.packet.state.pickups.every(q=>['pistol','sword','axe'].includes(q.type)))
+ }
  // Turning bots back on with unknown values falls back to the defaults.
  assert.equal(post(a,{settings:{skill:'9',loot:'lasers',map:'1',extras:'__proto__'}}),204)
  assert.equal(a.packet.state.noBots,false)

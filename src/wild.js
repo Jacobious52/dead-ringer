@@ -1039,5 +1039,5 @@ const Wild=(()=>{
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
    if(p.burn>0)status('BURNING',p.burn/2,'#ff7b47')
  }
- return {shieldView,event,encounters,fallenGrunt,gruntSkin,creatureSkin,draw,indicators,hud,gear,ability,glass,rangeMod,reset,name,color,equipment,statusIcons}
+ return {shieldView,event,encounters,fallenGrunt,gruntSkin,creatureSkin,draw,indicators,hud,gear,ability,glass,rangeMod,reset,name,color,item,equipment,statusIcons}
 })()

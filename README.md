@@ -31,7 +31,7 @@ Select **Codex** on the main menu for a journal of every weapon, variant and pie
 
 ## Arenas and Wild arsenal
 
-Use **Practice → Maps → New maps → Done** for the latest seven arenas: the six below and Pharaoh’s Crypt. Select **In order** to open on Tilt City or **Last 13** to include the previous six, starting on Etcher’s Staircase. Hosts have the same choices in online rooms. All 38 arenas can rotate through a single playlist.
+Use **Practice → Maps → Show New → Only new → Done** for the latest seven arenas: the six below and Pharaoh’s Crypt. Select **In order** to open on Tilt City. Hosts have the same choices in online rooms. All 38 arenas can rotate through a single playlist.
 
 | Arena | What to try | Map weapons to look for |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ Use **Practice → Maps → New maps → Done** for the latest seven arenas: the
 
 - **Pharaoh’s Crypt** — A stepped pyramid in open desert. Every weapon but the starting pistols is inside. Each face has a ground portal into the lower ring and a terrace portal into the upper ring. The north scaffold climbs on to the second terrace and a high portal into the top ring. Stairwells join the rings, and all three open on the burial chamber. The chamber has stairs up to the lower gallery, a high gallery across the north and south walls, and balconies off the top ring on the east and west walls. A rocket launcher sits on the sarcophagus lid, two steps up from its foot. Crouch through a robbers’ crawl into a treasury. The treasury and top ring windows have low sills, so you can step straight through them. The tiers can be climbed to the summit, where an open shaft drops straight into the chamber. Outside there are toppled and standing obelisks, quarry blocks, an excavation camp, palms and broken columns.
 
-**Last 13** also includes these arenas.
+The six arenas before them:
 
 - **Etcher’s Staircase** — Take the narrow stairs behind the towers or use the matching gold and blue portals to skip to the glass walkways. Both sides overlook the open clock court.
 - **Sugar Badlands** — Race between wrecked buses on the desert speed strips. Shoot the giant sundae when the sprinkles glow. Everyone exposed within nine metres, including you, gets frosted for 2.5 seconds. Teammates are safe. A physical hit shatters the frost. The sundae recharges in eight seconds.
@@ -55,7 +55,7 @@ Use **Practice → Maps → New maps → Done** for the latest seven arenas: the
 
 ### Mini maps
 
-Five small, busy arenas for fast rounds, each with its own look. Every map has two or three real storeys: upper floors are thin slabs over open ground, reached by long ramps, so you can fight above and below. Each is built as one quarter turned four ways, so every start is the same. Cards carry a **MINI** tag. Select **Show → Mini** in the map grid, then **Select all** to play only these.
+Five small, busy arenas for fast rounds, each with its own look. Every map has two or three real storeys: upper floors are thin slabs over open ground, reached by long ramps, so you can fight above and below. Each is built as one quarter turned four ways, so every start is the same. Cards carry a **MINI** tag. Select **Show → Mini** in the map grid, then **Only mini** to play only these.
 
 - **Rat Run**: an old town of cobbled streets and arcades under upper rooms. A ramp climbs to the terraces and a clock tower blocks the square.
 - **Boiler Room**: pump halls with a grate walkway at the second level and a gantry on the third, under steaming chimney stacks.
@@ -69,9 +69,15 @@ Shoot through glass, break crates and doors to open routes, or detonate barrels 
 
 Look for buildings with doors, windows you can jump through and half-lowered shutters to crawl under, plus pipes, crawl ducts and low girders. Hold **C** while moving to crouch-walk under them. Grate catwalks carry you, but sight, shots and blasts pass straight through, so you can fight across levels. Glass floors carry you too and stop shots, but enough fire shatters them and drops whoever is standing on them. Every roof, catwalk and glass floor has stairs. A vault, ledge climb or wall run is a shortcut, never the only way up.
 
-Select **Maps** at the top of the Practice, Host or lobby Settings screen to open the map grid on the right. Each card shows the arena, its name and its tags: **MINI**, **↓ VOID** or **NEW**. Use **Show** to list only the maps with one tag. Click a card to turn that map on or off, or use **Select all** and **Clear**, which apply to the maps shown. With one map on, every round is played there. With two or more on, the match moves one map per round. **Shuffle** visits each chosen map once in random order before reshuffling. **In order** follows the grid order. Rotations continue through rematches in the same room or local session. A new room, or a settings change in the lobby, starts a new rotation.
+Select **Maps** at the top of the Practice, Host or lobby Settings screen to open the map grid on the right. Type in the search box to find a map by name or tag. Each card shows the arena, its name and its tags: **NEW** for the latest arenas, **MINI** for the small ones and **↓ VOID** where a fall eliminates you. Use **Show** to list only the maps with one tag. Each tag shows how many of its maps are on, such as **Mini 2/5**. Click the active tag again to show every map. Click a card to turn that map on or off. **Select all** and **Clear** turn on or off every map shown, and **Only** keeps just the maps shown. **Order** at the bottom sets how the chosen maps rotate. With one map on, every round is played there. With two or more on, the match moves one map per round. **Shuffle** visits each chosen map once in random order before reshuffling. **In order** follows the grid order. Rotations continue through rematches in the same room or local session. A new room, or a settings change in the lobby, starts a new rotation.
 
-For the widest variety, choose **Arsenal → All weapons · Shuffle**. The host deals 51 regular weapons without replacement and avoids repeating a weapon from the previous round. The deck continues across rematches, even on one map. Each player’s opening weapon also takes their last five starts into account. Abracadabra stays on its designated high pads.
+Select **Arsenal** on the same screen to open the weapon and gear grid. It works like the map grid. Each card shows a render of the item and one tag: **Gun**, **Melee**, **Magic** or **Special** for weapons, and **Gear** for pickups such as the jetpack, Bulwark shield, armour and Magic Plug. Search by name or tag, use the tags to show one kind, and use **Select all**, **Clear** and **Only** on what is shown. **Deal** at the bottom picks how items reach the pads:
+
+- **Chosen** deals only what is ticked. Weapons are shuffled, and a small deck repeats weapons to fill the pads. The deck needs at least one weapon that deals damage. Tick Abracadabra to keep its wand on the high pads. Each arena keeps its own gear if it is ticked and fills its other gear pads from the gear you ticked. Untick all gear for none.
+- **Map weapons** deals each arena's own weapons and gear. Touching the grid switches back to Chosen, and the grid keeps your picks while you try another mode.
+- **Classic** deals each arena's original weapons and no gear.
+
+For the widest variety, choose **Arsenal → Select all** with **Chosen**. The host deals 51 regular weapons without replacement and avoids repeating a weapon from the previous round. The deck continues across rematches, even on one map. Each player’s opening weapon also takes their last five starts into account. Abracadabra stays on its designated high pads.
 
 **Map weapons** keeps each arena’s signature weapons, rotates in one or two visiting weapons and adds modified classics. On a fresh tour of the six newest maps, the first two players can run straight ahead for the featured pair. The starting priority rotates on repeat visits.
 
@@ -98,7 +104,7 @@ For the widest variety, choose **Arsenal → All weapons · Shuffle**. The host 
 
 Hold left click with the War Axe to chain a sweep, rising backhand and grounded overhead chop. Right click leaps and slams. Use **9** in the firing range to equip the axe.
 
-**Classic** preserves the original five weapons and their positions. **Map weapons** deals different openings by arena, with 9–14 weapon pads per round. **All** shuffles the full catalogue into a different subset each round. **Melee**, **Guns** and **Magic** restrict the deck. All five non-Classic modes give each spawn a different offensive weapon. A depleted pad recharges in 16 seconds, 22 for high damage weapons or 60 for Abracadabra. The ring fills as it charges. In non-Classic matches a weapon stays unavailable while carried, stowed or lying on the ground. Dropped weapons expire after 12 seconds. Each variant keeps its modifier when swapped or dropped. Enable Gameplay hints to see alternate attacks. In **Firing range** use **1–5** then **M** to cycle variants.
+**Classic** preserves the original five weapons and their positions. **Map weapons** deals different openings by arena, with 9–14 weapon pads per round. **Chosen** with every weapon ticked shuffles the full catalogue into a different subset each round, and any smaller pick restricts the deck. Every non-Classic mode gives each spawn a different offensive weapon. A depleted pad recharges in 16 seconds, 22 for high damage weapons or 60 for Abracadabra. The ring fills as it charges. In non-Classic matches a weapon stays unavailable while carried, stowed or lying on the ground. Dropped weapons expire after 12 seconds. Each variant keeps its modifier when swapped or dropped. Enable Gameplay hints to see alternate attacks. In **Firing range** use **1–5** then **M** to cycle variants.
 
 | Base | Variants |
 | --- | --- |
@@ -144,7 +150,7 @@ Try these combinations with the rest of the arsenal.
 - The Elephant Gun penetrates a line of targets. The Minigun spins up with right click. The Overload AR rewards landing a complete burst. Fusebow bolts explode after a delay.
 - Redirect rockets or move fire with the Leaf Blower. Right click reverses its flow. The Microwave heats a target, then right click detonates the heat.
 - **Abracadabra** has one charge. Click once to commit to a 1.5-second wind-up, then strike the first enemy in your sights. Guards, armour, shields and recall cannot save them. Solid cover stops the strike. The lightning bends with your aim for 1.2 seconds but stays pinned to the original impact, even on a miss. The wand crumbles and your reserve comes out automatically.
-- Look for the green sparks on the highest weapon pads in Afterburn, Sunken Choir, Sky Temple, Inferno and Hexspire. In Map weapons, All weapons and Magic, each of these arenas has one wand with a 60-second restock. A carried or dropped wand blocks another spawn.
+- Look for the green sparks on the highest weapon pads in Afterburn, Sunken Choir, Sky Temple, Inferno and Hexspire. In Map weapons, and in Chosen with Abracadabra ticked, each of these arenas has one wand with a 60-second restock. A carried or dropped wand blocks another spawn.
 - The Swap Scroll exchanges positions or blinks on right click. The Winter Staff shatters frozen targets. The Chaos Wand converts enemy missiles to friendly wisps.
 - Grow and Shrink change speed and hitboxes for 12 seconds. Cloak hides your body for up to seven seconds, leaving glints at close range. Firing or taking damage ends it.
 - Hold **R** to raise a 90-durability shield. It blocks from the front and prevents firing. With spike traps equipped instead, tap **R** on solid ground. Traps arm after 0.55 seconds. Either item shows an **R** tile above the top-left of the weapon panel that says what the key does.

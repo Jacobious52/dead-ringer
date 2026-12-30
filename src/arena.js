@@ -4845,7 +4845,7 @@ const Arena = (() => {
     const spec=minis[id-32],N=spec.extent,S=2*N,L=spec.layers.length,hole=!!spec.void
     const H=STOREY*L+1.2
     const [px,py,pz,yaw,pitch]=spec.preview
-    const map={name:spec.name,extent:N,track:spec.track,mini:true,tags:hole?['mini','void']:['mini'],
+    const map={name:spec.name,extent:N,track:spec.track,mini:true,
       ceiling:H+4,preview:{x:px,y:py,z:pz,yaw,pitch},draw,animate,
       boxes:[],hazards:[],spawns:[],pickups:[],lights:[],cover:[]}
     if(hole)map.voidY=-10
@@ -5032,8 +5032,16 @@ const Arena = (() => {
   }
   for(let id=32;id<32+minis.length;id++)maps.push(mini(id))
   maps.push(crypt())
-  // Tags show on the map cards and drive the grid filter.
-  for(const map of maps)map.tags=[...new Set([...map.tags||[],...map.features?['new']:[],...map.voidY!=null?['void']:[]])]
+  // Tags show on the map cards and drive the grid filter. There are only three:
+  // new (the latest arenas), mini (small fast maps) and void (a fall eliminates).
+  const tagOrder=['new','mini','void']
+  for(const map of maps){
+    const tags=new Set(map.tags||[])
+    if(map.features)tags.add('new')
+    if(map.mini)tags.add('mini')
+    if(map.voidY!=null)tags.add('void')
+    map.tags=tagOrder.filter(t=>tags.has(t))
+  }
 
   // Collision templates are immutable. Only the remaining hit points travel on the wire.
   // [kind, x, z, quarter turn, width]. Doors and panes are cut to the doorway
@@ -5715,7 +5723,7 @@ const Arena = (() => {
     }
   }
   return {
-    maps,select,bell,build,scenery,crosswind,pulse,environment,weather,floodHeight,inFlood,
+    maps,tagOrder,select,bell,build,scenery,crosswind,pulse,environment,weather,floodHeight,inFlood,
     get extent(){return maps[index].extent||18},get ceiling(){return maps[index].ceiling||10},
     get index(){return index},get boxes(){return activeBoxes},get spawns(){return maps[index].spawns},
     get pickups(){return maps[index].pickups},get lights(){return maps[index].lights},

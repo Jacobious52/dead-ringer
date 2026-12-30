@@ -366,7 +366,7 @@ function matchSettings(get){
   const loot=get('loot');
   return {
     teams:get('mode')==='teams',props:true,extras:get('extras'),time:Sim.roundLimit(get('time')),loot,
-    wild:['wild','all','melee','guns','magic'].includes(loot),...Sim.mapChoice(get('map')),
+    wild:![null,'classic'].includes(Sim.lootChoice(loot).loot),...Sim.mapChoice(get('map')),
     noBots:get('skill')==='off',grunts:get('grunts')==='on',
     level:['0','1','2'].includes(get('skill'))?Number(get('skill')):1
   };

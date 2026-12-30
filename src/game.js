@@ -67,27 +67,47 @@ function showcase(time,model=null){
  cam.bloom=$('bloom').checked
  render(cam,scene,model,time,[],[0,0,0,0],paused?baseFov:55,figureFov,undefined,figureCam)
 }
-// While the map grid is open, photograph one missing arena per menu frame.
-// The copy is taken before the frame is presented, then the menu repaints.
+// While a picker is open, photograph one missing card per menu frame. The
+// copy is taken before the frame is presented, then the menu repaints.
 function photograph(){
- if(!mapsBuilt||$('maps').hidden||!canvas.width)return
- if(mapPhotos.size===Arena.maps.length)return
- const missing=k=>!mapPhotos.has(k)
- const i=mapPool().find(missing)??Sim.mapOrder().find(missing)
- if(i==null)return
- const keep=Arena.index,thumb=mapThumbs[i],aspect=thumb.width/thumb.height
- Arena.select(i);showcase(4)
+ if(canvas.width)for(const p of pickers)p.photograph()
+}
+// Copy the middle of the scene canvas into a card thumbnail.
+function snap(thumb){
+ const aspect=thumb.width/thumb.height
  let sw=canvas.width,sh=canvas.height
  if(sw/sh>aspect)sw=sh*aspect;else sh=sw/aspect
  thumb.getContext('2d').drawImage(canvas,(canvas.width-sw)/2,(canvas.height-sh)/2,sw,sh,0,0,thumb.width,thumb.height)
- mapPhotos.add(i);thumb.parentElement.classList.add('shot')
- Arena.select(keep)
+}
+// Photograph one weapon or gear model on the flat card background. Try a few
+// three-quarter views and keep the one that fills the frame best, favouring
+// the side view, so guns show their profile and fans and stars their face.
+const itemMesh=new Graphics.Mesh(),itemCam={x:0,y:0,z:0,yaw:0,pitch:0}
+const ITEM_BACK=[.11,.157,.22],ITEM_FOV=30,ITEM_DISTANCE=2
+const itemViews={weapon:[[-PI/2+.38,.2],[-PI/2+.5,.75],[-PI/2+.3,1.25]],gear:[[.62,.32],[.62,.8]]}
+function photoItem(key,gear,thumb){
+ const make=g=>gear?Wild.item(g,key):Models.weapon(g,key)
+ const aspect=thumb.width/thumb.height,view=canvas.width/canvas.height,reach=Math.tan(ITEM_FOV*PI/360)*ITEM_DISTANCE
+ const halfH=view>=aspect?reach:reach*view/aspect,halfW=halfH*aspect
+ let best
+ for(const [i,[yaw,tilt]] of itemViews[gear?'gear':'weapon'].entries()){
+   const probe=itemMesh.reset();probe.group([0,0,0],yaw,tilt,0,1,()=>make(probe))
+   const data=probe.packed(),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
+   for(let j=0;j<data.length;j+=10)for(let k=0;k<3;k++){lo[k]=min(lo[k],data[j+k]);hi[k]=max(hi[k],data[j+k])}
+   const w=max(hi[0]-lo[0],.01),h=max(hi[1]-lo[1],.01),k=.8*min(2*halfW/w,2*halfH/h)
+   const fill=k*k*w*h/(4*halfW*halfH)*(i?1:1.6)
+   if(!best||fill>best.fill)best={fill,yaw,tilt,k,at:[0,1,2].map(n=>(lo[n]+hi[n])/2)}
+ }
+ const {yaw,tilt,k,at}=best,mesh=itemMesh.reset()
+ mesh.group([-k*at[0],-k*at[1],ITEM_DISTANCE-k*at[2]],yaw,tilt,0,k,()=>make(mesh))
+ render({...itemCam,backdrop:ITEM_BACK},meshes.menu.reset(),mesh,t,[],[0,0,0,0],ITEM_FOV,ITEM_FOV,undefined,itemCam)
+ snap(thumb)
 }
 // The menu fighter hides while the map grid covers the right of the menu.
 function backdrop(dressing=false){
  photograph()
  Codex.photograph(render,canvas,t)
- showcase(t,dressing&&$('maps').hidden&&!Codex.isOpen()?mannequin():null)
+ showcase(t,dressing&&!pickers.some(p=>p.open())&&!Codex.isOpen()?mannequin():null)
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
@@ -197,7 +217,9 @@ const fields=['level','rules','count','arena','grunts','loot','extras','time']
 const defaults={time:'90'}
 // Older invite links also carried the settings. Drop them on arrival.
 const legacyKeys=['skill','mode','map','grunts','loot','extras','time']
-const choices=id=>id==='arena'?['shuffle']:Array.from($(id).children,option=>option.value)
+const choices=id=>id==='arena'?['shuffle']:id==='loot'?['wild']:Array.from($(id).children,option=>option.value)
+// Maps and weapons are free-form values. Read them back in their tidy form.
+const tidy={arena:v=>Sim.mapValue(Sim.mapChoice(v)),loot:v=>{const c=Sim.lootChoice(v);return c.loot&&Sim.lootValue(c)}}
 function renderChoices(group,disabled=false,value=group.value){
  group.setAttribute('aria-disabled',disabled)
  for(const button of group.children){
@@ -213,6 +235,8 @@ function options(){
 }
 function renderMenu(){
  renderMaps()
+ renderWeapons()
+ if(screen==='practice'||screen==='host'||editing)$('play').disabled=!mapPool().length||!lootReady()
  Arena.select(mapHover??mapPool()[0]??Sim.mapChoice($('arena').value).map)
  $('mapName').textContent=Arena.maps[Arena.index].name
  const off=$('level').value==='off'
@@ -232,8 +256,8 @@ try{prefs=JSON.parse(localStorage.getItem('dr.match'))||{}}catch{}
 function applyPrefs(){
  for(const id of fields){
    const control=$(id),values=choices(id)
-   const want=[prefs[id],control.value].find(v=>typeof v==='string'&&v&&(id==='arena'||values.includes(v)))
-   control.value=id==='arena'&&want?Sim.mapValue(Sim.mapChoice(want)):want??defaults[id]??values[0]
+   const want=[prefs[id],control.value].map(v=>typeof v==='string'&&v&&(tidy[id]?tidy[id](v):values.includes(v)&&v)).find(Boolean)
+   control.value=want||defaults[id]||values[0]
  }
  prefs=Object.fromEntries(fields.map(id=>[id,$(id).value]))
 }
@@ -243,14 +267,110 @@ function menuChanged(){
  renderMenu()
  prefs=Object.fromEntries(fields.map(id=>[id,$(id).value]))
  try{localStorage.setItem('dr.match',JSON.stringify(prefs))}catch{}
- if(editing&&net&&mapPool().length)net.settings(options())
+ if(editing&&net&&mapPool().length&&lootReady())net.settings(options())
 }
-// Map picker. A grid of every arena opens on the right of the menu. Any set
-// of maps can be on: one plays every round, two or more rotate one per round,
-// shuffled or in menu order. The hidden #arena input holds the room setting.
-// Each card shows its map's tags, and the filter narrows the grid to one tag.
-let mapHover=null,mapOrderPref='shuffle',mapsBuilt=false,mapFilter='all'
-const mapThumbs=[],mapPhotos=new Set()
+// Pickers. Maps and weapons open the same panel on the right of the menu:
+// a search box, a tag filter where each tag shows how many of its items are
+// on, Select all / Clear / Only for whatever is shown, then a grid of cards
+// to turn on or off. Clicking the active tag again shows everything.
+const pickers=[]
+function picker(key,o){
+ const el=suffix=>$(key+suffix),cards=new Map(),thumbs=new Map(),photos=new Set()
+ const p={filter:'all',search:'',cards}
+ const tagged=(k,tag)=>tag==='all'||o.tags(k).includes(tag)
+ const words=k=>[k,o.name(k),...o.tags(k).map(t=>o.tagNames[t])].join(' ').toLowerCase()
+ p.shown=()=>o.items().filter(k=>tagged(k,p.filter)&&(!p.search||words(k).includes(p.search)))
+ p.render=()=>{
+   const pool=o.pool(),shown=p.shown(),on=shown.filter(k=>pool.includes(k)).length
+   renderChoices(el('Filter'),false,p.filter)
+   for(const button of el('Filter').children){
+     if(!button.value)continue
+     const group=o.items().filter(k=>tagged(k,button.value)),n=group.filter(k=>pool.includes(k)).length
+     button.setAttribute('data-count',n+'/'+group.length)
+     button.classList.toggle('full',n===group.length)
+   }
+   el('sAll').disabled=on===shown.length
+   el('sNone').disabled=!on
+   el('sOnly').hidden=p.filter==='all'&&!p.search
+   el('sOnly').textContent=p.search?'Only these':'Only '+(o.tagNames[p.filter]||'').replace('↓ ','').toLowerCase()
+   el('sOnly').disabled=on===shown.length&&on===pool.length
+   el('Grid').setAttribute('data-empty',!shown.length)
+   for(const [k,card] of cards){
+     card.setAttribute('aria-pressed',pool.includes(k))
+     card.classList.toggle('off',!pool.includes(k))
+     card.hidden=!shown.includes(k)
+   }
+ }
+ function build(){
+   for(const k of o.items()){
+     const card=document.createElement('button'),name=document.createElement('span'),mark=document.createElement('span')
+     card.type='button';card.className='pickCard '+(o.cardClass?.(k)||'')
+     name.className='pickLabel';name.textContent=o.name(k)
+     mark.className='pickMark';mark.setAttribute('aria-hidden','true')
+     const thumb=document.createElement('canvas')
+     thumb.width=320;thumb.height=180;thumbs.set(k,thumb)
+     card.append(thumb,name,mark)
+     if(o.tags(k).length){
+       const tags=document.createElement('span')
+       tags.className='pickTags'
+       for(const tag of o.tags(k)){
+         const chip=document.createElement('span')
+         chip.className='pickTag '+tag;chip.textContent=o.tagNames[tag]||tag
+         tags.append(chip)
+       }
+       card.append(tags)
+     }
+     card.onclick=()=>{const pool=o.pool();o.set(pool.includes(k)?pool.filter(x=>x!==k):[...pool,k]);click()}
+     card.onmouseenter=card.onfocus=()=>o.hover?.(k)
+     card.onblur=()=>o.hover?.(null,k)
+     el('Grid').append(card);cards.set(k,card)
+   }
+   el('Grid').onmouseleave=()=>o.hover?.(null)
+ }
+ p.open=()=>!$(key+'s').hidden
+ // Chosen items first, then the rest in grid order.
+ p.photograph=()=>{
+   if(!cards.size||!p.open()||photos.size===cards.size)return
+   const missing=k=>!photos.has(k)
+   const k=o.pool().find(missing)??o.items().find(missing)
+   o.photo(k,thumbs.get(k))
+   photos.add(k);cards.get(k).classList.add('shot')
+ }
+ p.show=open=>{
+   const panel=$(key+'s')
+   if(panel.hidden===!open)return
+   if(open){
+     for(const other of pickers)if(other!==p)other.show(false)
+     if(!cards.size)build()
+     p.render()
+   }
+   panel.hidden=!open
+   $(key+'Pick').setAttribute('aria-expanded',open)
+   o.hover?.(null)
+   if(open)el('Grid').firstElementChild?.focus?.()
+   else if(panel.contains?.(document.activeElement))$(key+'Pick').focus?.()
+ }
+ const click=()=>SFX.play('click',null,.3)
+ const top=()=>{el('Grid').scrollTop=0}
+ $(key+'Pick').onclick=()=>p.show(!p.open())
+ el('sDone').onclick=()=>{p.show(false);renderMenu()}
+ el('sAll').onclick=()=>{o.set([...o.pool(),...p.shown()]);click()}
+ el('sNone').onclick=()=>{const shown=p.shown();o.set(o.pool().filter(k=>!shown.includes(k)));click()}
+ el('sOnly').onclick=()=>{o.set(p.shown());click()}
+ el('Search').oninput=()=>{p.search=el('Search').value.trim().toLowerCase();p.render();top()}
+ for(const button of el('Filter').children)if(button.value)button.onclick=()=>{
+   p.filter=button.value===p.filter?'all':button.value
+   p.render();top();click()
+ }
+ pickers.push(p)
+ return p
+}
+const closePickers=()=>{for(const p of pickers)p.show(false)}
+
+// Maps. Any set of maps can be on: one plays every round, two or more rotate
+// one per round, shuffled or in menu order. The hidden #arena input holds the
+// room setting. Tags are new, mini and void.
+let mapHover=null,mapOrderPref='shuffle'
 const mapTips={
  20:'Match the portal colours to skip the stairs. Watch the glass above the clock court.',
  21:'Shoot the sundae when its sprinkles glow. Frosted rivals shatter on the next physical hit.',
@@ -270,8 +390,6 @@ const mapTips={
  35:'Cross the glass to the obelisk or climb to the terrace. The lawn ends at the drop.',
  36:'Race the catwalks over open space between modules, or take the ramp onto the roofs.'
 }
-const tagLabels={mini:'MINI',void:'↓ VOID',new:'NEW'}
-const shownMaps=()=>Sim.mapOrder().filter(i=>mapFilter==='all'||Arena.maps[i].tags.includes(mapFilter))
 function mapPool(){
  const value=$('arena').value
  if(value==='none')return []
@@ -284,6 +402,18 @@ function setPool(pool,order=mapOrderPref){
  $('arena').value=!on.length?'none':on.length===1?String(on[0]):Sim.mapValue({rotate:true,shuffle:order==='shuffle',pool:all?null:on})
  menuChanged()
 }
+const mapPicker=picker('map',{
+ items:Sim.mapOrder,tags:i=>Arena.maps[i].tags,name:i=>Arena.maps[i].name,
+ tagNames:{new:'New',mini:'Mini',void:'↓ Void'},
+ pool:mapPool,set:pool=>setPool(pool),
+ cardClass:i=>'mapCard'+(Arena.maps[i].features?' newMap':Arena.maps[i].encore?' encoreMap':'')+(Arena.maps[i].mini?' miniMap':''),
+ photo:(i,thumb)=>{
+   const keep=Arena.index
+   Arena.select(i);showcase(4);snap(thumb)
+   Arena.select(keep)
+ },
+ hover:(i,left)=>{if(left==null||mapHover===left){mapHover=i;renderMenu()}}
+})
 function renderMaps(){
  const pool=mapPool(),n=pool.length,choice=Sim.mapChoice($('arena').value)
  if(choice.rotate&&n)mapOrderPref=choice.shuffle?'shuffle':'rotate'
@@ -298,84 +428,68 @@ function renderMaps(){
      (pool.some(i=>Arena.maps[i].voidY!=null)?' On maps marked ↓ VOID, a fall can cost you the round.':''):
    'Moves to the next map each round and carries on through rematches.')
  renderChoices($('mapOrder'),n<2,n<2?null:mapOrderPref)
- renderChoices($('mapFilter'),false,mapFilter)
- // Select all and Deselect all work on the maps the filter shows.
- const shown=shownMaps()
- $('mapsAll').disabled=shown.every(i=>pool.includes(i))
- $('mapsNone').disabled=!shown.some(i=>pool.includes(i))
- if(screen==='practice'||screen==='host'||editing)$('play').disabled=!n
- if(!mapsBuilt)return
- for(const card of $('mapGrid').children){
-   const on=pool.includes(Number(card.value))
-   card.setAttribute('aria-pressed',on)
-   card.classList.toggle('off',!on)
-   card.hidden=!shown.includes(Number(card.value))
- }
-}
-function buildMaps(){
- mapsBuilt=true
- const grid=$('mapGrid')
- for(const i of Sim.mapOrder()){
-   const card=document.createElement('button'),thumb=document.createElement('canvas')
-   const name=document.createElement('span'),mark=document.createElement('span')
-   card.type='button';card.className=(Arena.maps[i].features?'mapCard newMap':Arena.maps[i].encore?'mapCard encoreMap':'mapCard')+(Arena.maps[i].mini?' miniMap':'');card.value=i
-   thumb.width=320;thumb.height=180;mapThumbs[i]=thumb
-   name.className='mapLabel';name.textContent=Arena.maps[i].name
-   const pair=Arena.maps[i].features
-   if(pair)card.title='Map weapons · '+pair.map(k=>Models.names[k]).join(' + ')
-   mark.className='mapMark';mark.setAttribute('aria-hidden','true')
-   card.append(thumb,name,mark)
-   if(Arena.maps[i].tags.length){
-     const tags=document.createElement('span')
-     tags.className='mapTags'
-     for(const tag of Arena.maps[i].tags){
-       const chip=document.createElement('span')
-       chip.className='mapTag '+tag;chip.textContent=tagLabels[tag]||tag.toUpperCase()
-       tags.append(chip)
-     }
-     card.append(tags)
-   }
-   card.onclick=()=>{
-     const pool=mapPool()
-     setPool(pool.includes(i)?pool.filter(k=>k!==i):pool.concat(i))
-     SFX.play('click',null,.3)
-   }
-   card.onmouseenter=card.onfocus=()=>{mapHover=i;renderMenu()}
-   card.onblur=()=>{if(mapHover===i){mapHover=null;renderMenu()}}
-   grid.append(card)
- }
- grid.onmouseleave=()=>{mapHover=null;renderMenu()}
-}
-function showMaps(open){
- const panel=$('maps')
- if(panel.hidden===!open)return
- if(open&&!mapsBuilt){buildMaps();renderMaps()}
- panel.hidden=!open
- $('mapPick').setAttribute('aria-expanded',open)
- mapHover=null
- if(open)$('mapGrid').firstElementChild?.focus?.()
- else if(panel.contains?.(document.activeElement))$('mapPick').focus?.()
-}
-$('mapPick').onclick=()=>showMaps($('maps').hidden)
-$('mapsDone').onclick=()=>{showMaps(false);renderMenu()}
-function tour(includeEarlier){
- const pool=Sim.mapOrder().filter(i=>Arena.maps[i].tags.includes('new')||includeEarlier&&Arena.maps[i].encore)
- mapHover=null
- setPool(pool)
- mapThumbs[pool[0]]?.parentElement.scrollIntoView?.({block:'start'})
- SFX.play('click',null,.3)
-}
-$('mapsNew').onclick=()=>tour(false)
-$('mapsRecent').onclick=()=>tour(true)
-$('mapsAll').onclick=()=>{setPool([...new Set([...mapPool(),...shownMaps()])]);SFX.play('click',null,.3)}
-$('mapsNone').onclick=()=>{const shown=shownMaps();setPool(mapPool().filter(i=>!shown.includes(i)));SFX.play('click',null,.3)}
-for(const button of $('mapFilter').children)button.onclick=()=>{
- mapFilter=button.value;mapHover=null
- renderMaps()
- $('mapGrid').scrollTop=0
- SFX.play('click',null,.3)
+ mapPicker.render()
 }
 for(const button of $('mapOrder').children)button.onclick=()=>{setPool(mapPool(),button.value);SFX.play('click',null,.3)}
+
+// Weapons and gear. The hidden #loot input holds the room setting: 'wild'
+// deals each arena's own weapons and gear, 'classic' its original weapons,
+// and 'all' or 'all.pistol.sword.jet' deals only what is ticked in the grid.
+// The grid remembers your picks while an arena-based mode is on, and touching
+// it switches back to Chosen. Weapons are tagged gun, melee, magic or special,
+// and every gear pickup is tagged gear.
+const lootItems=()=>[...Sim.weaponOrder(),...Sim.gearOrder()]
+const isGear=k=>Sim.gearOrder().includes(k)
+const gearName=k=>Wild.equipment[k].name.split('  /')[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
+let weaponMemory=lootItems(),weaponHover=null
+const lootMode=()=>['wild','classic'].includes($('loot').value)?$('loot').value:'all'
+function chosenWeapons(value=$('loot').value){
+ if(value==='none')return []
+ const [kind,...ids]=value.split('.')
+ if(kind==='all')return ids.length?lootItems().filter(k=>ids.includes(k)):lootItems()
+ return Sim.decks[kind]?[...Sim.decks[kind],...kind==='magic'?['bloom']:[],...Sim.gearOrder()]:null
+}
+const weaponPool=()=>lootMode()==='all'?chosenWeapons():weaponMemory
+// A chosen deck needs a weapon that deals damage so every start is armed.
+const lootReady=()=>lootMode()!=='all'||weaponPool().some(k=>!isGear(k)&&Sim.stats[k].damage)
+function setWeapons(pool){
+ const all=lootItems(),on=all.filter(k=>pool.includes(k))
+ weaponMemory=on
+ $('loot').value=!on.length?'none':on.length===all.length?'all':'all.'+on.join('.')
+ menuChanged()
+}
+const weaponPicker=picker('weapon',{
+ items:lootItems,tags:k=>[isGear(k)?'gear':Sim.weaponKind(k)],name:k=>isGear(k)?gearName(k):Models.names[k],
+ tagNames:{gun:'Gun',melee:'Melee',magic:'Magic',special:'Special',gear:'Gear'},
+ pool:weaponPool,set:setWeapons,
+ cardClass:k=>isGear(k)?'itemCard gearCard':'itemCard',
+ photo:(k,thumb)=>photoItem(k,isGear(k),thumb),
+ hover:(k,left)=>{if(left==null||weaponHover===left){weaponHover=k;renderWeapons()}}
+})
+function renderWeapons(){
+ const mode=lootMode(),pool=weaponPool(),all=lootItems().length
+ const arms=pool.filter(k=>!isGear(k)),kit=pool.filter(isGear),n=arms.length
+ const count=(k,one,many)=>k+' '+(k===1?one:many)
+ $('weaponSummary').textContent=mode==='wild'?'Map weapons':mode==='classic'?'Classic':
+   !pool.length?'Nothing chosen':pool.length===all?'Everything · Shuffle':
+   (n===1?Models.names[arms[0]]:count(n,'weapon','weapons'))+(kit.length<Sim.gearOrder().length?' · '+count(kit.length,'gear','gear'):'')
+ $('weaponsCount').textContent=mode==='all'?pool.length+' of '+all+' on':mode==='wild'?'Map weapons':'Classic'
+ const hint=k=>isGear(k)?Wild.equipment[k].hint.replace(/\s+\/\s+/g,' · '):Sim.hints[k]
+ const tip=weaponHover&&(isGear(weaponHover)?gearName(weaponHover):Models.names[weaponHover])+(hint(weaponHover)?' · '+hint(weaponHover).replace(/\s+/g,' '):'')
+ const gearNote=!kit.length?' No gear.':kit.length===Sim.gearOrder().length?' Each arena keeps its own gear.':' Arenas offer gear from your '+count(kit.length,'pick','picks')+'.'
+ $('weaponsHint').textContent=tip||(mode==='wild'?'Each arena deals its own weapons and gear plus a visiting weapon or two. Tick items to deal only those instead.':
+   mode==='classic'?'Each arena deals its original weapons with no modifiers or gear. Tick items to deal only those instead.':
+   !n?'Turn on at least one weapon to play.':!lootReady()?'Add a weapon that deals damage so every start is armed.':
+   (n===1?'Every pad deals this one weapon.':'Deals these '+n+' weapons in shuffled order, each once before any repeats.')+gearNote)
+ renderChoices($('lootMode'),false,mode)
+ $('weaponGrid').setAttribute('data-idle',mode!=='all')
+ weaponPicker.render()
+}
+for(const button of $('lootMode').children)button.onclick=()=>{
+ if(button.value==='all')setWeapons(weaponMemory)
+ else{$('loot').value=button.value;menuChanged()}
+ SFX.play('click',null,.3)
+}
 applyPrefs()
 for(const id of fields)$(id).onchange=menuChanged
 for(const id of ['level','rules','count','grunts','time'])for(const button of $(id).children)button.onclick=()=>{
@@ -388,7 +502,7 @@ const playLabels={join:'Join room',host:'Create room'}
 // Setup screens. Editing between matches reuses the screen you came from,
 // showing only the match settings.
 function showSetup(next){
- if(next!==screen)showMaps(false)
+ if(next!==screen)closePickers()
  screen=next
  netMode=screen==='join'||screen==='host'
  $('modes').hidden=!!screen
@@ -650,7 +764,7 @@ function resetCamera(){
 }
 function start(training=false,resume=null){
  range=training===true;mode=0;rangeKills=0;chosen='pistol';respawn=0
- SFX.init();settings();SFX.play('click');showMaps(false);playing=true;paused=false;$('menu').hidden=true;$('help').hidden=true
+ SFX.init();settings();SFX.play('click');closePickers();playing=true;paused=false;$('menu').hidden=true;$('help').hidden=true
  clearInput();if(!netMode)mouseLock();acc=clock=0;last=performance.now();warmup=0
  if(netMode){
     state=null;uiMessage='JOINING ARENA'
@@ -666,7 +780,7 @@ function start(training=false,resume=null){
       state=s;me=id;humans=ids
       if(s.phase==='lobby'&&locked&&(reset||s.waitingForPlayers||s.host!==me))document.exitPointerLock()
       // Mirror the room's settings in the menu, except while the host edits.
-      const room=s.phase==='lobby'&&s.loot&&Object.entries({arena:Sim.mapValue(s),loot:s.loot,extras:s.extras||'standard',
+      const room=s.phase==='lobby'&&s.loot&&Object.entries({arena:Sim.mapValue(s),loot:Sim.lootValue(s),extras:s.extras||'standard',
         level:s.noBots?'off':String(s.level??1),rules:s.teams?'teams':'ffa',grunts:s.gruntsEnabled?'on':'off',time:Sim.timeValue(s)})
       const changed=room&&!editing&&room.some(([id,value])=>$(id).value!==value)
       if(changed){
@@ -696,7 +810,7 @@ $('play').onclick=()=>{
 $('range').onclick=()=>start(true)
 // The Codex covers the menu. The arena keeps turning behind it.
 function closeCodex(){Codex.close();$('home').hidden=$('tools').hidden=false;$('codexOpen').focus()}
-$('codexOpen').onclick=()=>{SFX.init();SFX.play('click');showMaps(false);$('home').hidden=$('tools').hidden=true;Codex.open();$('codexBack').focus()}
+$('codexOpen').onclick=()=>{SFX.init();SFX.play('click');closePickers();$('home').hidden=$('tools').hidden=true;Codex.open();$('codexBack').focus()}
 $('codexBack').onclick=closeCodex
 function equipRange(type){
  const p=state.players[0]
@@ -809,7 +923,7 @@ function logMapSnapshot(){
  const snapshot={
    build:$('buildInfo').textContent.trim(),
    arena:{name:map.name,id:state.map},
-   practice:{round:state.round,cycleTime:state.cycleTime,solo:state.solo,grunts:state.gruntsEnabled,arsenal:state.loot,twist:state.extras,time:Sim.timeValue(state)},
+   practice:{round:state.round,cycleTime:state.cycleTime,solo:state.solo,grunts:state.gruntsEnabled,arsenal:Sim.lootValue(state),twist:state.extras,time:Sim.timeValue(state)},
    units:'Metres and radians. Player position is at the feet. Box coordinates are centres; w/h/d are full dimensions.',
    player:{
      position:{x:player.x,y:player.y,z:player.z},
@@ -835,7 +949,7 @@ addEventListener('keydown',e=>{
  if(editing){
    if(e.code==='Escape'&&!e.repeat){
      e.preventDefault()
-     if(!$('maps').hidden){showMaps(false);renderMenu()}
+     if(pickers.some(p=>p.open())){closePickers();renderMenu()}
      else closeSettings()
    }
    return
@@ -845,7 +959,7 @@ addEventListener('keydown',e=>{
    if(!$('help').hidden){e.preventDefault();$('back').onclick()}
    else if(!playing&&Codex.isOpen()){e.preventDefault();closeCodex()}
    else if(playing&&(!locked||e.code==='KeyP'))panel()
-   else if(!playing&&$('maps').hidden===false){e.preventDefault();showMaps(false);renderMenu()}
+   else if(!playing&&pickers.some(p=>p.open())){e.preventDefault();closePickers();renderMenu()}
    return
  }
  if(!playing||paused)return
@@ -1764,6 +1878,7 @@ function motionHud(p,W,H,X,Y){
  }
  ctx.restore()
 }
+const lootLabel=()=>(state.weapons?state.weapons.length+' weapons':{wild:'map weapons',all:'all weapons'}[state.loot]||state.loot||'classic').toUpperCase()
 // Silhouettes share a 72 x 40 view box. Keep their alpha independent of the scene.
 const glyphs=Object.fromEntries(Object.entries({
  ...Kit.glyphs,
@@ -2128,7 +2243,7 @@ function scoreboard(W,H){
    if(lagging)lagIcon(548,y+31,1.1)
    txt(latency,636,y+24,15,lagging?'#ff8a5c':human?cream:'#93a6b3','right')
  })
- txt(arenaLabel()+'  /  '+(state.loot||'classic').toUpperCase(),24,height-24,14,cream,'left')
+ txt(arenaLabel()+'  /  '+lootLabel(),24,height-24,14,cream,'left')
  if(!state.solo)txt(state.teams?'LAST TEAM STANDING  /  MOST TOTAL HP AT TIME':'LAST ALIVE  /  MOST HP AT TIME',636,height-24,12,'#bac8d7','right')
  ctx.restore()
 }
@@ -2814,7 +2929,7 @@ function lobbyScreen(){
  txt('DEAD RINGER    /    '+(state.teams?'2 VS 2':'FREE FOR ALL')+'    /    '+humans.length+' OF 4',X,Y-203,16,gold)
  txt(room,X,Y-151,51,cream,'center','impact')
  if(state.extras)txt(Sim.extras[state.extras].toUpperCase(),X,Y-226,15,'#83f5ea')
- txt(arenaLabel()+'    /    '+(state.loot||'classic').toUpperCase()+(state.gruntsEnabled?'  /  GRUNTS':'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS')+'    /    '+(state.limit?Sim.roundTimes[state.limit]+' ROUNDS':'NO TIME LIMIT'),X,Y-106,12,cream)
+ txt(arenaLabel()+'    /    '+lootLabel()+(state.gruntsEnabled?'  /  GRUNTS':'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS')+'    /    '+(state.limit?Sim.roundTimes[state.limit]+' ROUNDS':'NO TIME LIMIT'),X,Y-106,12,cream)
  state.players.forEach((a,i)=>{
    const y=Y-59+i*48,c=teams[i],human=humans.includes(i)
    rect(X-270,y-21,540,42,i===me?'#2c3b4d':'#182331')

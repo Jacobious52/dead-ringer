@@ -870,8 +870,8 @@ const Graphics=(()=>{
      // A backdrop replaces the sky and arena with one flat colour, for
      // photographing the view pass alone (the Codex renders weapons this way).
      if(cam.backdrop!=null){
-       const v=cam.backdrop
-       gl.clearColor(v,v,v,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST)
+       const v=cam.backdrop,[r,g,b]=Array.isArray(v)?v:[v,v,v]
+       gl.clearColor(r,g,b,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST)
        camera(main,viewCam,adsFov??weaponFov,true)
        gl.uniform1i(loc(main,'pass'),2);gl.uniform1i(loc(main,'anchored'),1);gl.uniform1f(loc(main,'contact'),0);gl.uniform4fv(loc(main,'flash'),flash)
        view.load(weapon)
