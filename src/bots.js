@@ -11,8 +11,8 @@ const Bots = (() => {
   // or a bridge above that. Each cell keeps its stack of solids, and a
   // surface counts only with standing headroom up to the next solid above.
   // A fighter changes level by an edge, a stair or by dropping off.
-  function bake(boxes) {
-    const size = .5, radius = .43, step = .47, tall = 1.8;
+  function bake(boxes,radius=.43,tall=1.8,props=[]) {
+    const size = .5, step = .47;
     const extent = Math.ceil(Math.max(...boxes.map(b => Math.max(Math.abs(b.x)+b.w/2, Math.abs(b.z)+b.d/2))) / size) + 2;
     const width = extent*2+1, plane = width*width;
     const spans = Array.from({length:plane}, () => []);
@@ -44,6 +44,18 @@ const Bots = (() => {
     const n=cells.length;
     const X = i => (cells[i]%width-extent)*size;
     const Z = i => (Math.floor(cells[i]/width)-extent)*size;
+    // Horde rooms can share a grid even when different crates are intact.
+    // Instead of baking every combination, mark the affected cells once.
+    // Doors are deliberate breach points. An approaching pack can bash one.
+    let intact=0;
+    const blocked=props.length?new Uint32Array(n):null;
+    for(const b of props){
+      if(b.kind==='door')continue;
+      for(let i=0;i<n;i++)if(heights[i]<b.y+b.h/2&&heights[i]+tall>b.y-b.h/2&&
+        Math.abs(X(i)-b.x)<b.w/2+radius&&Math.abs(Z(i)-b.z)<b.d/2+radius)
+        blocked[i]|=1<<b.slot;
+    }
+    function obstacles(mask){intact=mask;}
     // The highest surface in a cell a fighter at height y can step or drop
     // to, with standing room through the move. A roof cannot be dropped through.
     function landing(c,y,head=Infinity) {
@@ -52,6 +64,7 @@ const Bots = (() => {
       for (let k=stack.length-1; k>=0; --k) {
         const j=stack[k];
         if(heights[j]>y+step) continue;
+        if(intact&&(blocked[j]&intact))return -1;
         return Math.max(y,heights[j])+tall<=Math.min(head,heads[j]) ? j : -1;
       }
       return -1;
@@ -70,7 +83,7 @@ const Bots = (() => {
       const base = index(p), y = p.y||0;
       let best = -1, min = Infinity;
       for (let z=-2; z<=2; ++z) for (let x=-2; x<=2; ++x) for (const j of stacks[base+z*width+x] ?? []) {
-        if (!edge[j].length) continue;
+        if (!edge[j].length||intact&&(blocked[j]&intact)) continue;
         // Prefer the surface underfoot to one overhead at the same spot.
         const d = (X(j)-p.x)**2+(Z(j)-p.z)**2 + (heights[j]-y)**2*(heights[j]>y+step?8:2);
         if (d<min) { best=j; min=d; }
@@ -89,7 +102,7 @@ const Bots = (() => {
       let end=1;
       for(let k=0; k<end; ++k) {
         const i=queue[k];
-        for(const j of edge[i] ?? []) if(cost[j]<0) {
+        for(const j of edge[i] ?? []) if(cost[j]<0&&!(intact&&(blocked[j]&intact))) {
           cost[j]=cost[i]+1;
           parent[j]=i;
           queue[end++]=j;
@@ -116,7 +129,7 @@ const Bots = (() => {
       if (start<0 || i<0 || cost[i]<=0) return dest;
       while(cost[i]>7) i=parent[i];
       while(cost[i]>1 && !clear({x:X(start),y:heights[start],z:Z(start)},X(i)-X(start),Z(i)-Z(start))) i=parent[i];
-      return {x:X(i),z:Z(i)};
+      return props.length?{x:X(i),y:heights[i],z:Z(i)}:{x:X(i),z:Z(i)};
     }
     // Build approach points on both sides of solid cover, using the same
     // clearance grid as the route finder. The flood filters unreachable ones.
@@ -168,7 +181,7 @@ const Bots = (() => {
       const i = nearest(p);
       return i<0 ? -Infinity : heights[i];
     }
-    return {flood,range,clear,steer,cover,flank,height};
+    return {flood,range,clear,steer,cover,flank,height,obstacles};
   }
 
   const levels = [
@@ -178,21 +191,32 @@ const Bots = (() => {
   ];
   let nav;
   const paths=new Map();
-  function route(){
-    const map=Arena.maps[Arena.index];
+  function route(actor){
+    const map=Arena.current;
     // A broken sky bridge can cut a route in two. Rooms can be playing
     // different rounds at once, so keep the intact and broken grids apart.
     let key=Arena.index;
+    const size=map.gates?(actor?.scale>1.6?2:actor?.scale>1.2?1:0):0;
+    if(size)key+=':'+size;
     if(map.voidY!=null&&map.floors){
       const open=map.props.filter(b=>b.floor&&!Arena.boxes.includes(b));
       if(open.length)key+=':'+open.map(b=>b.slot).join(',');
     }
     if(!paths.has(key)){
       if(typeof document!=='undefined'&&paths.size>=3)paths.delete(paths.keys().next().value);
-      const terrain=map.whole||map.boxes;
-      paths.set(key,bake(key===Arena.index?terrain:terrain.filter(b=>!b.floor||Arena.boxes.includes(b))));
+      let terrain=map.whole||map.boxes;
+      if(map.gates){
+        // Only the Bellkeeper is too tall to pass under the clapper.
+        if(size===2&&map.bell)terrain=terrain.concat({x:0,y:2.5,z:0,w:.6,h:.67,d:.6,r:.3});
+        paths.set(key,bake(terrain,[.46,.6,.77][size],[1.8,1.95,2.6][size],map.props));
+      }else paths.set(key,bake(key===Arena.index?terrain:terrain.filter(b=>!b.floor||Arena.boxes.includes(b))));
     }
     nav=paths.get(key);
+    if(map.gates){
+      let mask=0;
+      for(const b of map.props)if(Arena.boxes.includes(b))mask|=1<<b.slot;
+      nav.obstacles(mask);
+    }
   }
   function create(difficulty=1) {
     route();
@@ -374,7 +398,7 @@ const Bots = (() => {
       if(r&&p.cd<=Sim.stats[w].cd-.12){
         const recall=w==='star'&&(r.cuts&(1<<q.id));
         const blink=w==='pearl'&&d>12&&distance(r,q)<6&&b.sign>0&&
-          r.y>0&&Arena.maps[s.map].voidY==null&&skill.lead>.5;
+          r.y>0&&Arena.at(s.map).voidY==null&&skill.lead>.5;
         if(recall||blink){out.swap=false;out.alt=true;return;}
       }
     }
@@ -392,7 +416,7 @@ const Bots = (() => {
     if ((w==='rocket'||w==='mortar'||w==='bomb'||w==='flask') && d<4.8) return;
     const power=(w==='trident'&&d>4.65&&d<17)||
       ((w==='fan'&&d>3&&d<4.8&&p.ground||w==='drill'&&d>2.55&&d<8.5)&&
-       Arena.maps[s.map].voidY==null&&b.clear);
+       Arena.at(s.map).voidY==null&&b.clear);
     if(power){out.alt=true;b.attackTime=.37;return;}
     const range = w==='trident'?4.65:w==='pan'||w==='drill'?Sim.stats[w].range:w==='whip'?8:w==='hammer'?7.6:w==='flail'?4.7:w==='flask'||w==='orbit'?17:w==='bomb'?20:w==='axe'?4.2:w==='sniper'?75:close ? (w==='fists'?2:3.28) : (w==='gravity'?14.9:w==='shotgun'?14:50);
     if (d>Math.min(range,w==='hammer'?8:Sim.stats[w].range+1)) return;
@@ -522,7 +546,7 @@ const Bots = (() => {
     // Route across the static floor plan. Breach an obstructing panel
     // rather than regenerating every bot's navigation graph on each hit.
     if(s.integrity&&out.forward>.4&&p.ground&&!out.fire){
-      const ahead=Arena.maps[s.map].props.find(v=>s.integrity[v.slot]&&!v.floor&&Math.abs(p.y-v.y)<1.6&&
+      const ahead=Arena.at(s.map).props.find(v=>s.integrity[v.slot]&&!v.floor&&Math.abs(p.y-v.y)<1.6&&
         Math.abs(p.x+sin*1.15-v.x)<v.w/2+.8&&Math.abs(p.z+cos*1.15-v.z)<v.d/2+.8);
       if(ahead){
         out.jump=ahead.h<1.6;
@@ -532,7 +556,7 @@ const Bots = (() => {
     // Close open ground, but save a reserve for the next chase.
     out.sprint=out.forward>.8&&!out.slide&&!out.jump&&!out.alt&&!out.fire&&
       (len>4||d>8&&d<Infinity&&b.clear)&&p.stamina>(p.sprinting?.3:.65);
-    if(Arena.maps[s.map].voidY!=null){
+    if(Arena.at(s.map).voidY!=null){
       // Brake before an exposed edge. Leave forced movement to the sim.
       const ux=dx/len,uz=dz/len;
       if(p.ground&&!nav.clear(p,ux*6,uz*6))out.slide=out.jump=out.sprint=false;
@@ -588,7 +612,7 @@ const Bots = (() => {
   const timers=['scan','memory','attackTime','strafeTime','patrolTime','evadeTime','slideTime','grabTime','noiseTime','swapTime','escape','regroup','retreat','flankTime','peek'];
   // Grunts share the cost grid, but have no gun, loadout or PvP brain.
   function waypoint(p,target){
-    route();
+    route(p);
     if(Math.abs(p.y-target.y)<.4&&nav.clear(p,target.x-p.x,target.z-p.z))return target;
     nav.flood(p);
     return nav.steer(p,target);

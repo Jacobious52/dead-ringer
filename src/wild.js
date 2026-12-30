@@ -236,7 +236,7 @@ const Wild=(()=>{
    const pt=(a,r,h)=>[x+r*sin(a),y+.075+h,z+r*cos(a)]
    if(mod==='spikes'){
      const k=q.sprung?Math.sin(PI*clamp(q.life/.45,0,1)):.09
-     const lit=armed?equipment.spikes.color:'#f4a74d'
+     const lit=q.linked!=null||q.charged?'#74faff':armed?equipment.spikes.color:'#f4a74d'
      g.cyl(x,y+.035,z,.73,.674,.076,8,iron,2)
      for(let i=0;i<8;i++){
        const a=i*PI/4
@@ -734,6 +734,12 @@ const Wild=(()=>{
  const gruntSkin=map=>gruntSkins[map]||gruntSkins[0]
  function creatureSkin(map,kind,fallen=false){
    const palette=gruntSkin(map),s=fallen?palette.fallen:palette
+   const special=Sim.horde?.types?.[kind]
+   if(special&&kind!=='imp'){
+     const plate={keeper:'#ce8635',bastion:'#6488b3',runner:'#53742a',fuse:'#d43a21',hollow:'#974051'}[kind]
+     return {...s,hide:fallen?'#241c29':'#372a40',shell:fallen?'#593c3e':plate,
+       hot:fallen?'#492f32':special.color,bone:fallen?'#746b66':'#f1e5bd'}
+   }
    if(kind==='gimp')return {...s,hide:fallen?'#14131d':'#24212e',shade:'#100f19',
      shell:fallen?'#272533':'#403b51',bone:fallen?'#797589':'#ced4e3'}
    return s
@@ -787,6 +793,24 @@ const Wild=(()=>{
      m.cyl(0,.066,-.036,.349,.241,.269,7,shell)
      m.box(0,-.077,.237,.19,.19,.066,joint,0,0,PI/4)
      m.box(0,-.077,.279,.118,.118,.028,hot,4,0,PI/4)
+     if(pose.kind==='fuse'){
+       for(const s of [-1,1]){
+         m.cyl(s*.278,-.03,-.245,.166,.166,.69,9,'#cb3216',2)
+         for(let j=-1;j<=1;j++)m.cyl(s*.278,j*.237,-.245,.18,.18,.059,9,j?joint:hot,j?2:4)
+         m.cyl(s*.278,.339,-.245,.073,.062,.095,7,hot,4)
+       }
+       m.cyl(0,-.039,.306,.18,.18,.07,10,hot,4,PI/2)
+       m.box(0,-.039,.349,.055,.26,.02,joint,2,0,.76)
+       m.box(0,-.039,.35,.055,.26,.02,joint,2,0,-.76)
+     }
+     if(pose.kind==='bastion'||pose.kind==='keeper'){
+       for(const s of [-1,1]){
+         m.box(s*.185,-.06,.26,.312,.5,.106,shell,2,-s*.25)
+         m.box(s*.172,.015,.338,.268,.057,.04,hot,4,-s*.25,0,-s*.31)
+         m.box(s*.406,.156,-.035,.336,.274,.469,shell,2,0,0,-s*.24)
+         m.box(s*.423,.07,-.035,.352,.064,.485,bone,2,0,0,-s*.24)
+       }
+     }
      m.cyl(0,-.322,-.023,.22,.239,.082,7,shell)
      if(leather){
        for(const s of [-1,1]){
@@ -810,6 +834,16 @@ const Wild=(()=>{
      m.box(0,.002,.263,.292,.137,.029,hot,4)
      m.box(0,.002,.281,.041,.128,.017,joint)
      m.box(0,-.149,.174,.266,.079,.125,shell)
+     if(pose.kind==='runner'){
+       for(let i=0;i<5;i++)m.cyl(0,.23,.16-i*.085,.055,.008,.32-i*.026,4,hot,4,-.56)
+     }
+     if(pose.kind==='keeper'){
+       m.cyl(0,.191,0,.361,.303,.143,10,shell,2)
+       for(let i=0;i<8;i++){
+         const a=i*PI/4
+         m.cyl(.283*sin(a),.34,.283*cos(a),.083,.013,i%2?.224:.39,5,i%2?bone:hot,i%2?2:4)
+       }
+     }
      if(leather){
        m.cyl(0,-.126,0,.233,.244,.079,9,'#0a0810',2)
        m.box(0,-.128,.248,.448,.067,.063,'#0a0810',2)
@@ -861,12 +895,13 @@ const Wild=(()=>{
    if(q.stone)return Models.statue(g,q,m=>grunt(m,{...q,stone:0},false))
    Models.marks(g,q,clock)
    const wind=q.wind>0,owned=q.owner!=null
-   const skin=creatureSkin(state.map,q.kind),hide=flash?'#fff5d5':skin.hide,shell=flash?'#fffdf2':skin.shell
-   const hot=wind?'#fff692':owned?'#67ffd5':skin.hot,pose=Sim.gruntPose(q)
+   const skin=creatureSkin(state.map,q.kind),iced=q.serial&&q.frost>0
+   const hide=flash?'#fff5d5':iced?'#4799cc':skin.hide,shell=flash?'#fffdf2':iced?'#94efff':skin.shell
+   const hot=wind?'#fff692':iced?'#cdfbff':owned?'#67ffd5':skin.hot,pose=Sim.gruntPose(q)
    pose.kind=q.kind;pose.phase=clock*16+q.id
    g.group([q.x,q.y,q.z],q.yaw,0,0,Sim.gruntScale*(q.scale||1),()=>{
      gruntMesh(g,pose,{wind,owned,hide,shell,hot,bone:skin.bone})
-     if(wind&&q.kind==='imp')ember(g,pose.head[0],pose.head[1]-.101,pose.head[2]+.42,.08+.18*pose.load)
+     if(wind&&(q.kind==='imp'||q.ranged))ember(g,pose.head[0],pose.head[1]-.101,pose.head[2]+.42,.08+.18*pose.load)
      if(owned){
        const ring=i=>[.248*sin(i*PI/5),pose.head[1]+.533+.026*sin(clock*5),.248*cos(i*PI/5)+pose.head[2]]
        for(let i=0;i<10;i++)g.bar(ring(i),ring(i+1),.031,.034,'#67ffd5',4)
@@ -892,7 +927,7 @@ const Wild=(()=>{
      if(q.hp){
        if(fall&&fall[q.id])fall[q.id]=null
        if(q.id!==vp.id)grunt(g,q,glint[q.id]>clock)
-     }else if(q.death&&fall){
+     }else if(q.death&&fall&&(!state.horde||state.elapsed-q.death.at<2.8)){
        if(fall[q.id]?.deathAt!==q.death.at){
          const body=Ragdoll.create(q,q.death.impulse,breakup)
          body.map=state.map
@@ -983,12 +1018,12 @@ const Wild=(()=>{
  }
  // Gear used with R sits above the top-left of the weapon panel, with its key
  // and what it does spelled out, whether or not hints are on.
- function ability(p,x,bottom){
+ function ability(p,x,bottom,link){
    if(!p.hp||p.grunt||p.relic?.drawn||!(p.spikes||p.shield))return
    const size=26,top=bottom-size,spikes=!!p.spikes
-   const c=equipment[spikes?'spikes':'shield'].color
-   const amount=spikes?p.spikes/2:p.shield/90
-   const action=spikes?'DROP TRAP  ×'+p.spikes:p.shieldUp?'BLOCKING':'HOLD TO BLOCK'
+   const c=link?'#87fff4':equipment[spikes?'spikes':'shield'].color
+   const amount=spikes?p.spikes/(p.trapper?3:2):p.shield/90
+   const action=spikes?(link?'LINK SPIKES':'DROP TRAP')+'  ×'+p.spikes:p.shieldUp?'BLOCKING':'HOLD TO BLOCK'
    tile(spikes?'SPIKES':'SHIELD',amount,c,!!p.shieldUp,x,top,size)
    const text='[R] '+action,left=x+size+6
    rect(left,top,hintWidth(text,11)+12,size,glass)

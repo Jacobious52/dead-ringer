@@ -13,7 +13,7 @@ function setWorld(s){
  for(let i=0;i<4;i++)teams[i]=colors[s.teams?i%2:i]
 }
 const faction=id=>id%2?'EMBER':'FROST'
-const won=id=>id===me||state.teams&&id>=0&&id%2===me%2
+const won=id=>state.horde?state.outcome==='survived':id===me||state.teams&&id>=0&&id%2===me%2
 // One mesh per role, reset each frame. Each keeps its storage, so drawing
 // allocates almost nothing. A mesh's packed() view is valid until its next use.
 const meshes={menu:new Graphics.Mesh(),figure:new Graphics.Mesh(),world:new Graphics.Mesh(),view:new Graphics.Mesh()}
@@ -58,40 +58,53 @@ let t=0
 // The menu shows the selected arena from its preview camera.
 function showcase(time,model=null){
  const cam={x:-6.2,y:(Arena.index?4.7:3)+.09*sin(time*.45),z:-12.8,yaw:.095+.025*sin(time*.19),pitch:Arena.index?-.085:.145}
- const map=Arena.maps[Arena.index],preview=map.preview
+ const map=Arena.current,preview=map.preview
  if(preview)Object.assign(cam,preview,{y:preview.y+.09*sin(time*.45),yaw:preview.yaw+.036*sin(time*.19)})
  const scene=meshes.menu.reset()
  map.animate?.(scene,time)
- if(map.floors||map.features)Arena.scenery(scene,map.features?map.props.map(b=>b.hp):undefined)
+ if(map.floors||map.features||map.gates)Arena.scenery(scene,map.features||map.gates?map.props.map(b=>b.hp):undefined)
+ if(map.machine)hordeMachine(scene,map.machine)
  if(map.encore||map.features)Arena.weather(scene,{map:Arena.index,destructible:true,cycleTime:time,puck:map.puck})
  cam.bloom=$('bloom').checked
  render(cam,scene,model,time,[],[0,0,0,0],paused?baseFov:55,figureFov,undefined,figureCam)
 }
-// While the map grid is open, photograph one missing arena per menu frame.
-// The copy is taken before the frame is presented, then the menu repaints.
+// Photograph a single missing preview per menu frame. Only the three
+// campaign frames are needed here, regardless of the versus map filter.
+const routePhotos=new Set()
+let stagePreview=0,previewing=false
 function photograph(){
- if(!mapsBuilt||$('maps').hidden||!canvas.width)return
- if(mapPhotos.size===Arena.maps.length)return
- const missing=k=>!mapPhotos.has(k)
- const i=mapPool().find(missing)??Sim.mapOrder().find(missing)
- if(i==null)return
- const keep=Arena.index,thumb=mapThumbs[i],aspect=thumb.width/thumb.height
+ if(!canvas.width||!canvas.height)return
+ const horde=!$('menu').hidden&&!$('setup').hidden&&!$('matchSettings').hidden&&!$('hordeBrief').hidden
+ let i,thumb
+ if(horde){
+   i=Arena.hordeRoute.find(id=>!routePhotos.has(id))
+   if(i==null)return
+   thumb=$('card'+Arena.hordeRoute.indexOf(i))
+ }else{
+   if(!mapsBuilt||$('maps').hidden||mapPhotos.size===Arena.maps.length)return
+   const missing=k=>!mapPhotos.has(k)
+   i=mapPool().find(missing)??Sim.mapOrder().find(missing)
+   if(i==null)return
+   thumb=mapThumbs[i]
+ }
+ const keep=Arena.index,aspect=thumb.width/thumb.height
  Arena.select(i);showcase(4)
  let sw=canvas.width,sh=canvas.height
  if(sw/sh>aspect)sw=sh*aspect;else sh=sw/aspect
  thumb.getContext('2d').drawImage(canvas,(canvas.width-sw)/2,(canvas.height-sh)/2,sw,sh,0,0,thumb.width,thumb.height)
- mapPhotos.add(i);thumb.parentElement.classList.add('shot')
+ if(horde)routePhotos.add(i)
+ else{mapPhotos.add(i);thumb.parentElement.classList.add('shot')}
  Arena.select(keep)
 }
 // The menu fighter hides while the map grid covers the right of the menu.
 function backdrop(dressing=false){
  photograph()
  Codex.photograph(render,canvas,t)
- showcase(t,dressing&&$('maps').hidden&&!Codex.isOpen()?mannequin():null)
+ showcase(t,dressing&&!previewing&&$('maps').hidden&&!Codex.isOpen()?mannequin():null)
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
-    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172','92,255,221','255,184,94','192,156,255','255,220,154','255,160,63','133,255,209','137,220,255','255,166,195','165,255,65','255,89,31','255,188,94','249,159,255','231,255,118','143,255,229','255,196,66','88,255,220','200,241,255','170,255,83','255,138,50','255,88,214','255,84,183','92,255,228','255,166,187','255,214,98','255,195,61','124,252,255'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
+    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172','92,255,221','255,184,94','192,156,255','255,220,154','255,160,63','133,255,209','137,220,255','255,166,195','165,255,65','255,89,31','255,188,94','249,159,255','231,255,118','143,255,229','255,196,66','88,255,220','200,241,255','170,255,83','255,138,50','255,88,214','255,84,183','92,255,228','255,166,187','255,214,98','255,195,61','124,252,255'][Arena.current.theme??Arena.index]+','+(.45+.39*sin(t*2+i))+')'
     ctx.fillRect(x,y,1+i%3,1+i%4)
  }
 }
@@ -211,19 +224,56 @@ function options(){
  const extras=$('extras').value,skill=$('level').value
  return {...(Object.hasOwn(Sim.extras,extras)?{extras}:{}),mode:$('rules').value,time:$('time').value,map:$('arena').value,loot:$('loot').value,grunts:$('grunts').value,skill:skill==='off'?'off':Number(skill)}
 }
+const stageTips=[
+ 'Lead a pack onto the striped rails. Shoot the amber target to drop the crusher.',
+ 'Ride the green vents to the walkways. Shoot the steam valve to scald the lane and ignite tar.',
+ 'Trap the chapel doors before the pack breaks through. Shoot the blue bell to stop the Bellkeeper.'
+]
+function previewStage(on){
+ if(previewing===on)return
+ previewing=on
+ $('menu').classList.toggle('previewStage',on)
+}
+function stageBackdrop(i){
+ stagePreview=i
+ for(const j of Arena.hordeRoute.keys())$('route'+j).setAttribute('aria-pressed',j===i)
+ $('routeHint').textContent=stageTips[i]
+ Arena.select(Arena.hordeRoute[i])
+ $('mapName').textContent=Arena.current.name
+}
+for(const [i,id] of Arena.hordeRoute.entries()){
+ const card=$('route'+i)
+ card.setAttribute('aria-label','Preview '+Arena.at(id).name+', waves '+(i*3+1)+' to '+(i*3+3))
+ card.onclick=card.onmouseenter=card.onfocus=()=>{previewStage(true);stageBackdrop(i)}
+ card.onmouseleave=card.onblur=()=>previewStage(false)
+}
 function renderMenu(){
  renderMaps()
- Arena.select(mapHover??mapPool()[0]??Sim.mapChoice($('arena').value).map)
- $('mapName').textContent=Arena.maps[Arena.index].name
+ const horde=$('rules').value==='horde'
+ $('arenaRules').hidden=horde
+ $('hordeBrief').hidden=!horde
+ if(screen==='practice'&&!editing)$('playLabel').textContent=horde?'Start wave 1':'Enter arena'
+ $('hordeSize').textContent=netMode?'Co-op · 1–4':'Solo · Practice'
+ $('comboBonus').textContent=netMode?'Split the combo to heal both shooters.':'Each solo shatter heals 4 HP.'
+ if(horde){
+   showMaps(false)
+   $('play').disabled=false
+   stageBackdrop(stagePreview)
+ }else{
+   stagePreview=0;previewStage(false)
+   Arena.select(mapHover??mapPool()[0]??Sim.mapChoice($('arena').value).map)
+   $('mapName').textContent=Arena.current.name
+ }
  const off=$('level').value==='off'
  const solo=!netMode&&off
  const fixedSize=netMode||$('rules').value==='teams'
  renderChoices($('level'))
  renderChoices($('grunts'))
  renderChoices($('time'))
- renderChoices($('rules'),solo,solo?null:$('rules').value)
+ renderChoices($('rules'),false,solo&&!horde?null:$('rules').value)
+ if(solo)for(const b of $('rules').children)b.disabled=b.value==='teams'||!horde&&b.value==='ffa'
  renderChoices($('count'),solo||fixedSize,solo?null:fixedSize?'4':$('count').value)
- $('botHint').textContent=(off?'At least two players must join.':'Bots fill empty seats.')+' You can change any of this from the lobby.'
+ $('botHint').textContent=horde?'Invite friends in the lobby. Late arrivals join on the next wave.':(off?'At least two players must join.':'Bots fill empty seats.')+' You can change any of this from the lobby.'
 }
 // Your own choices, kept between visits. A room's settings are copied into
 // the same controls, so leaving a room puts these back.
@@ -243,7 +293,7 @@ function menuChanged(){
  renderMenu()
  prefs=Object.fromEntries(fields.map(id=>[id,$(id).value]))
  try{localStorage.setItem('dr.match',JSON.stringify(prefs))}catch{}
- if(editing&&net&&mapPool().length)net.settings(options())
+ if(editing&&net&&($('rules').value==='horde'||mapPool().length))net.settings(options())
 }
 // Map picker. A grid of every arena opens on the right of the menu. Any set
 // of maps can be on: one plays every round, two or more rotate one per round,
@@ -388,7 +438,7 @@ const playLabels={join:'Join room',host:'Create room'}
 // Setup screens. Editing between matches reuses the screen you came from,
 // showing only the match settings.
 function showSetup(next){
- if(next!==screen)showMaps(false)
+ if(next!==screen){showMaps(false);previewStage(false);stagePreview=0}
  screen=next
  netMode=screen==='join'||screen==='host'
  $('modes').hidden=!!screen
@@ -495,7 +545,7 @@ let keys={},press={},yaw=0,pitch=0,look=0,acc=0,last=performance.now(),clock=0
 let damage=0,shake=0,dip=0,ring=-1,kick=0,switching=0,impact=0,stepPhase=0,shieldRaised=null
 let flash=[0,0,0,0],particles=[],beams=[],glint=[],feed=[],roundKills=[],notice='',noticeTime=0
 let portals=[],recallCue=null,guardCue=null
-let healedAt=-10,healing=0,controlled=null
+let healedAt=-10,healing=0,controlled=null,crossfire=null
 let endTime=0,visibleSince=0,uiMessage='',warmup=0,spectating=-1,showStats=false,fps=60
 function roster(){return state.noBots?state.players.filter(a=>humans.includes(a.id)):state.players}
 function humanName(id){return state?.noBots&&!humans.includes(id)?'OPEN':range&&id!==me?'TARGET':id===me?'YOU':humans.includes(id)?state?.names?.[id]||'PLAYER '+(id+1):state?.bots?.[id]||['SLAG','CINDER','ANVIL','HEX'][id]}
@@ -582,11 +632,14 @@ $('menuMatch').onclick=panel
 function panel(){
  $('lobbyActions').hidden=true
  $('rangePicker').hidden=!range
+ for(const id of ['normalKeys','normalGear','legendKeys','practiceHint','possessHint','brief'])$(id).hidden=!!state?.horde
+ for(const id of ['hordeKeys','hordeGear','hordeHelp','areaTip'])$(id).hidden=!state?.horde
+ if(state?.horde)$('areaTip').textContent=stageTips[state.round-1]
  if(range){$('rangeTarget').value=String(mode);$('rangeGun').value=chosen;$('rangeKit').value=''}
  clearInput();paused=true
  $('help').hidden=false;$('quit').hidden=!playing
  $('panelTitle').textContent=playing?(net?'Live match':'Paused'):'Controls'
- $('panelMap').textContent=state?Arena.maps[state.map].name+(range?'  /  Range':state.solo?'  /  Solo':'  /  Round '+state.round)+(net?'  •  Match continues':''):'Dead Ringer'
+ $('panelMap').textContent=state?Arena.at(state.map).name+(range?'  /  Range':state.horde?'  /  Wave '+state.horde.wave:state.solo?'  /  Solo':'  /  Round '+state.round)+(net?'  •  Match continues':''):'Dead Ringer'
  $('back').textContent=playing?'Resume':'Back'
  $('help').scrollTop=0
  // The unlock event is asynchronous. A fast equipment choice can resume
@@ -636,7 +689,7 @@ function clearMotion(){
  waves=[];shock=heat=chill=0
  wallLean=wallPulse=glide=burstFov=climbView=0
  contact=null;recoilRate=30
- confirmation=null;flashes=[];react=[];marks=[];fall=[]
+ confirmation=null;crossfire=null;flashes=[];react=[];marks=[];fall=[]
 }
 function resetCamera(){
  clearTaps()
@@ -666,7 +719,7 @@ function start(training=false,resume=null){
       state=s;me=id;humans=ids
       if(s.phase==='lobby'&&locked&&(reset||s.waitingForPlayers||s.host!==me))document.exitPointerLock()
       // Mirror the room's settings in the menu, except while the host edits.
-      const room=s.phase==='lobby'&&s.loot&&Object.entries({arena:Sim.mapValue(s),loot:s.loot,extras:s.extras||'standard',
+      const room=s.phase==='lobby'&&s.loot&&Object.entries(s.horde?{rules:'horde'}:{arena:Sim.mapValue(s),loot:s.loot,extras:s.extras||'standard',
         level:s.noBots?'off':String(s.level??1),rules:s.teams?'teams':'ffa',grunts:s.gruntsEnabled?'on':'off',time:Sim.timeValue(s)})
       const changed=room&&!editing&&room.some(([id,value])=>$(id).value!==value)
       if(changed){
@@ -674,18 +727,18 @@ function start(training=false,resume=null){
         renderMenu();Arena.select(s.map)
       }
       if(editing&&(s.phase!=='lobby'||s.host!==id))closeSettings()
-      if(reset){resetCamera();clearInput();if(s.phase==='live')toast(Arena.maps[s.map].name,1.35)}
+      if(reset){resetCamera();clearInput();if(s.phase==='live')toast(Arena.at(s.map).name,1.35)}
       if(changed&&seated&&s.host!==id)toast('Host changed the room settings',2.5)
       events(ev)
     },msg=>{home();$('roomError').textContent=msg;$('roomError').hidden=false},code,{...options(),name:$('callsign').value,look:Looks.encode(wearing),lobby:1})
  }else{
     if(range){resetRange();return}
     const opts=options()
-    const solo=opts.skill==='off'
-    state=Sim.create(solo?1:Number($('count').value),{props:true,extras:opts.extras,time:opts.time,solo,teams:!solo&&opts.mode==='teams',...Sim.mapChoice(opts.map),resume,loot:opts.loot,grunts:opts.grunts==='on',seed:Math.random()*4294967296>>>0})
+    const horde=opts.mode==='horde',solo=horde||opts.skill==='off'
+    state=Sim.create(solo?1:Number($('count').value),{horde,props:true,extras:opts.extras,time:opts.time,solo,teams:!solo&&opts.mode==='teams',...Sim.mapChoice(opts.map),resume,loot:opts.loot,grunts:opts.grunts==='on',seed:Math.random()*4294967296>>>0})
     brains=solo?[null]:state.players.map(()=>Bots.create(opts.skill))
     // Matches open on the 3, 2, 1. Solo exploration only needs a title card.
-    Sim.countdown(state);warmup=solo?1.2:0;resetCamera()
+    Sim.countdown(state);warmup=state.solo?1.2:0;resetCamera()
  }
 }
 $('play').onclick=()=>{
@@ -935,6 +988,7 @@ canvas.addEventListener('mousedown',e=>{
  if(state?.phase==='over'&&!net){if(clock-endTime>.9)rematch();return}
  if(!locked&&!freeAim){mouseLock();return}
  if(freeAim)mouseLock()
+ if(e.button===1&&state?.horde){e.preventDefault?.();press.KeyT=true;return}
  const b=e.button===0?'fire':e.button===2?'right':null
  if(b)keys[b]=press[b]=true
 })
@@ -960,6 +1014,7 @@ function commands(){
  const local=state.players[me],firearm=!local.relic?.drawn&&!!Sim.stats[local.weapon].ads,right=k('right')||k('KeyX')
  const packet={forward:tap?tap[0]:k('KeyW')-k('KeyS'),strafe:tap?tap[1]:k('KeyD')-k('KeyA'),yaw:yaw+sideKick,pitch:clamp(pitch+punch,-1.55,1.55),aim:firearm&&right,
   fire:k('fire')||k('KeyF'),alt:!firearm&&right,jump:k('Space'),sprint:k('ShiftLeft')||k('ShiftRight')||k('modifier'),slide:!!tap||k('KeyC'),swap:k('KeyQ'),use:k('KeyE'),gear:k('KeyR'),relic:k('KeyV'),possess:!range&&k('KeyG')}
+ if(state.horde)packet.spot=k('KeyT')
  press={}
  return packet
 }
@@ -1115,7 +1170,7 @@ function confirmHits(hits){
 }
 // Only sample the floor at shoe contact. A deck overrides the base terrain.
 function stepMaterial(a){
- const map=Arena.maps[state.map]
+ const map=Arena.at(state.map)
  if(map.hazards.some(h=>h.type==='ice'&&abs(h.y-a.y)<.18&&hypot(h.x-a.x,h.z-a.z)<h.r))
    return map.name==='Mirewood'?'water':'ice'
  const support=Arena.boxes.find(b=>abs(b.y+b.h/2-a.y)<.15&&abs(a.x-b.x)<b.w/2+.22&&abs(a.z-b.z)<b.d/2+.22)
@@ -1123,7 +1178,7 @@ function stepMaterial(a){
  if(kind==='planks'||state.map===23)return 'wood'
  if(state.map===21||kind==='sand')return 'earth'
  if(state.map===22||state.map===24)return 'ice'
- if(state.map===25)return 'metal'
+ if(state.map===25||map.metal)return 'metal'
  if(kind==='kit'&&!['roof','step','wall','sill'].includes(support.part))return 'metal'
  if(kind==='stall'||kind==='timber'||kind==='hut'||kind==='shelf'||kind==='rack'&&map.name==='Crownfall')return 'wood'
  if(map.name==='Hollow House'||map.name==='Night Market'&&a.y>.1)return 'wood'
@@ -1189,10 +1244,11 @@ function events(list){
  let pressureOrigin=null
  for(const e of list){
    const {type,id,target,x,y,z,weapon}=e,local=id===me,blade=!!Sim.stats[weapon]?.blade
-   const head=e.zone==='head'
+   const head=e.zone==='head'&&!e.friendly
    // The thrower already heard their own glint from prediction.
    if(type==='ready'&&local)continue
    let r=hypot(x-ear.x,z-ear.z),pan=((x-ear.x)*cos(heading)-(z-ear.z)*sin(heading))/(r+.1)
+   if(state.horde&&hordeEvent(e,r,pan))continue
    if(type==='environment'){
      const impact={bumper:['#fff256','bell'],toast:['#ffbe36','spring'],petals:['#ffa5da','portal'],nugget:['#ffcf34','pickup'],surge:['#5efffa','spark']}[e.kind]
      if(impact){
@@ -1305,14 +1361,15 @@ function events(list){
        occluded:!own&&!Sim.visible({x:ear.x,y:ear.y+ear.eye,z:ear.z},source)}
      const gain=own||type==='bell'||type==='boom'&&r<6.5?1:clamp(6/(r+5),.12,.8)
      const lateral=local&&(type==='wall'||type==='wallStep'||e.kick)?e.side*.67:0
-     SFX.play(type,weapon,gain,own?lateral:pan,opts);sounds.add(key)
+     if(!e.friendly||!local||type!=='hit')SFX.play(type,weapon,gain,own?lateral:pan,opts)
+     sounds.add(key)
    }
    if(type==='end'){
      endTime=clock
      if(!range)SFX.play(won(id)?'victory':'defeat',null,.54)
    }
    // The countdown names the arena. Solo respawns still get the toast.
-   if(type==='start'){resetCamera();clearInput();if(state.phase!=='countdown')toast(Arena.maps[state.map].name,1.35);continue}
+   if(type==='start'){resetCamera();clearInput();if(state.phase!=='countdown')toast(Arena.at(state.map).name,1.35);continue}
    if(type==='shoot'){
      const melee=blade||weapon==='fists'
      if(weapon==='bloom')flash=[x,y,z,-2]
@@ -1382,6 +1439,10 @@ function events(list){
      flash=[x,y,z,weapon==='godhammer'?-8:5.5]
    }
    if(type==='hit'){
+     if(e.friendly&&(local||target===me)){
+       const who=humanName(local?target:id)
+       crossfire={until:clock+.9,label:'FRIENDLY FIRE   /   '+(local?'HIT ':'FROM ')+who}
+     }
      glint[target]=clock+(head?.077:.044)
      const a=react[target]??={}
      a.hit=clock;a.zone=e.zone;a.side=pan<0?-1:1
@@ -1390,7 +1451,7 @@ function events(list){
        damage=min(.82,damage+.135+e.damage/133);shake=max(shake,.024)
        const splash=pressureOrigin?.id===id&&pressureOrigin.weapon===weapon&&!e.direct
        if(splash||id!==me&&!e.burn&&weapon!=='spikes')
-         markBearing(p,splash?pressureOrigin:state.players[id],id,e.damage,splash?'blast':head?'head':'hit')
+         markBearing(p,splash?pressureOrigin:state.players[id]||state.grunts?.[id-4],id,e.damage,splash?'blast':head?'head':'hit')
        pressureOrigin=null
      }
      if(weapon==='shotgun'&&target===me){
@@ -1398,7 +1459,7 @@ function events(list){
        if(hypot(shooter.x-x,shooter.z-z)<6)shock=min(6,shock+.72)
      }
      if(local&&target!==me){
-       recordHit(hits,e,head)
+       if(!e.friendly)recordHit(hits,e,head)
        if(blade)freezeBlade(p,e.heavy?.075:.041)
        else impact=max(impact,head?.04:.016)
      }
@@ -1411,6 +1472,10 @@ function events(list){
        // Frame a fixed pose from the lethal event, never track a hidden opponent.
        const attacker=state.players[id]
        fall[target].attacker={...attacker,swing:attacker.swing&&{...attacker.swing}}
+     }
+     if(state.horde){
+       if(target!==me)toast(humanName(target)+' DOWN   /   HOLD E NEARBY',2)
+       continue
      }
      const entry=feedEntry(id,target,weapon,e.mod,head,e.tally,e.stoneShatter)
      feed.unshift({...entry,time:clock+feedLife});roundKills.push(entry)
@@ -1458,7 +1523,7 @@ function events(list){
      }
    }
    if(type==='breakProp'||type==='chip'){
-     const b=Arena.maps[state.map].props[e.slot]
+     const b=Arena.at(state.map).props[e.slot]
      if(type==='breakProp')marks=marks.filter(m=>abs(m.v[0]-x)>b.w/2+.09||abs(m.v[1]-y)>b.h/2+.09||abs(m.v[2]-z)>b.d/2+.09)
      const color=e.material==='metal'?'#ff8151':e.material==='wood'?'#f0aa68':'#91efff'
      if(particles.length<145)burst([x,y,z],type==='chip'?5:25,color,type==='chip'?3:8)
@@ -1495,7 +1560,7 @@ function drawWaves(g,cam){
    const age=clock-w.at,u=age/w.life,v=1-u
    const {x,y,z,action,id,target}=w
    if(w.type==='breakProp'){
-     const b=Arena.maps[state.map].props[w.slot]
+     const b=Arena.at(state.map).props[w.slot]
      for(let i=0;i<12;i++){
        const k=i*2.4,drop=y+b.h*.34*sin(i*7)+age*(2.8+i%4)-13*age*age
        if(drop<.04)continue
@@ -2100,6 +2165,7 @@ function pingWarning(W,X){
 }
 function scoreboard(W,H){
  if(!keys.Tab||range)return
+ if(state.horde)return hordeResult(W,H,true)
  const status=net?.status(),rows=roster().slice()
  rows.sort((a,b)=>(state.teams?a.team-b.team:0)||b.score-a.score||b.kills-a.kills||a.id-b.id)
  const height=152+52*rows.length
@@ -2329,12 +2395,13 @@ function display(p,vp,viewAngle,cam){
  trackPings()
  const pingLabel=(status?.transport?' '+status.transport.toUpperCase()+'.':'')+(status?.rtt!=null?' '+status.rtt+' ms RTT.':'')+(highPing[me]?' High ping. Hits may not register.':'')+(status?.reconnects?' '+status.reconnects+' reconnects.':'')+(status?.delays?' '+status.delays+' delays.':'')
  const pilot=vp.grunt?vp:p
+ const cue=state.horde&&state.phase==='live'?lureCue(pilot):null
  const relic=pilot.relic?.drawn?pilot.relic:null
  const held=relic?Sim.relics[relic.type].name+', '+relic.uses+(relic.uses===1?' use.':' uses.')+(relic.charged?' Charged.':''):
    pilot.grunt?(pilot.kind==='imp'?'Fireballs.':'Claws.'):
    Wild.name(pilot.weapon,pilot.mod)+(pilot.ammo>=0?', '+pilot.ammo+' shots.':'.')
- const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+pilot.hp+' health. '+held+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+rangeTarget().hp:'')+(watching?fall[p.id].portrait?' Death camera. Killer focus.':' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
- const extra=(pilot.counter&&pilot.weapon!=='axe'?' Counter ready.':'')+(pilot.guard?' Guarding.':'')+(p.bind?' Blade lock. Tap attack.':'')+(vp.grunt?' Possessing grunt.':'')+(vp.zeroG?' Zero gravity.':'')+(vp.thrust?' Jet thrust.':vp.glide?' Gliding.':'')+(state.gruntsEnabled?' Grunts active.':'')
+ const label=(range?'Firing range. ':state.horde?'Horde. Wave '+state.horde.wave+' of 9'+(state.outcome?'. '+state.outcome:''):'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+(state.horde?a.kills+(a.kills===1?' kill':' kills'):a.score)).join(', ')+'. '+pilot.hp+' health. '+held+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+rangeTarget().hp:'')+(watching?fall[p.id].portrait?' Death camera. Killer focus.':' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
+ const extra=(pilot.counter&&pilot.weapon!=='axe'?' Counter ready.':'')+(pilot.guard?' Guarding.':'')+(p.bind?' Blade lock. Tap attack.':'')+(vp.grunt?' Possessing grunt.':'')+(vp.zeroG?' Zero gravity.':'')+(vp.thrust?' Jet thrust.':vp.glide?' Gliding.':'')+(state.horde?squadStatus(pilot,cue):state.gruntsEnabled?' Grunts active.':'')
  const stamina=pilot.hp&&state.phase==='live'&&pilot.stamina<1?
    (pilot.winded?' Winded.':pilot.sprinting?' Sprinting.':'')+' Stamina '+Math.round(pilot.stamina*10)*10+'%.':''
  updateDanger(pilot)
@@ -2394,14 +2461,14 @@ function display(p,vp,viewAngle,cam){
      ctx.restore()
    }
    const gap=5+kick*11
-   if(vp.weapon==='shotgun'){
+   if(vp.weapon==='shotgun'&&vp.mod!=='knell'){
      ctx.strokeStyle='#fef3dcd0';ctx.lineWidth=1.65
      const radius=(.14-.064*motion.ads)*H/(2*Math.tan(viewAngle*PI/360))
      for(let j=0;j<4;j++){
        ctx.beginPath();ctx.arc(0,0,radius+kick*8,j*PI/2-.23,j*PI/2+.23);ctx.stroke()
      }
    }
-   if(vp.weapon!=='shotgun'&&motion.ads<.99){
+   if((vp.weapon!=='shotgun'||vp.mod==='knell')&&motion.ads<.99){
      ctx.globalAlpha=1-motion.ads
      for(let i=0;i<4;i++){
        ctx.rotate(PI/2);rect(-2,gap-1,4,9,'#0009');rect(-1,gap,2,7,cream)
@@ -2430,7 +2497,8 @@ function display(p,vp,viewAngle,cam){
        txt('◆  '+name.toUpperCase()+'  ◆',X,67,15,'#83f5ea')
        if(Sim.roundAge(state)<5||keys.Tab)txt(desc.toUpperCase(),X,88,13,cream)
      }
-     if(state.solo)txt('SOLO PRACTICE',X,38,15,cream)
+     if(state.horde)hordeDisplay(p,vp,cam,viewAngle,W,H,cue)
+     else if(state.solo)txt('SOLO PRACTICE',X,38,15,cream)
      else{
        const left=roster().filter(f=>f.hp>0).length
        const shown=state.limit?seconds:Math.floor(state.time),timer=Math.floor(shown/60)+':'+String(shown%60).padStart(2,'0')
@@ -2452,7 +2520,7 @@ function display(p,vp,viewAngle,cam){
  if(!vp.grunt){
    staminaBar(vp,49,top+67,174)
    inventory(vp,W,H)
-   Wild.ability(vp,W-322,panelTop(H)-6)
+   Wild.ability(vp,W-322,panelTop(H)-6,cue?.eligible)
    stack=Wild.gear(vp,stack)
    if(state.builds?.[me]?.length&&p.hp&&state.phase==='live'){
      state.builds[me].forEach((k,i)=>perkIcon(k,45+i*24,stack-11,21))
@@ -2474,7 +2542,12 @@ function display(p,vp,viewAngle,cam){
  combatCues(p,X,Y)
  const near=state.pickups.filter(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1.55&&Sim.visible({x:p.x,y:p.y+p.eye,z:p.z},{...q,y:q.y+.55})).sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
  if(p.hp&&state.phase==='live'){
-    if(Sim.nearRelic(state,p)&&!p.bloom){
+    const patient=state.horde&&Sim.horde.patient(state,p)
+    if(patient){
+      rect(X-131,Y+58,262,44,dark)
+      hint('HOLD [E] REVIVE '+humanName(patient.id),X,Y+77,15,'#85ffd0')
+      rect(X-131,Y+98,262*(patient.rescue||0)/Sim.horde.reviveTime,4,'#85ffd0')
+    }else if(Sim.nearRelic(state,p)&&!p.bloom){
       const r=Sim.relics[state.relic.type]
       rect(X-127,Y+63,254,52,glass)
       txt(r.name.toUpperCase(),X,Y+79,19,r.color,'center','impact')
@@ -2498,7 +2571,7 @@ function display(p,vp,viewAngle,cam){
  if(showStats)txt(Math.round(fps)+' FPS    '+Math.round(state.phase==='live'?hypot(p.vx,p.vz):0)+' M/S',24,31,13,cream,'left')
  if(warmup>0){
     txt(state.solo?'PRACTICE':'ROUND  '+state.round,X,Y-95,48,cream,'center','impact')
-    txt(Arena.maps[state.map].name.toUpperCase()+(state.solo?'':'   /   FIRST TO 5'),X,Y-55,15,gold)
+    txt(Arena.at(state.map).name.toUpperCase()+(state.solo?'':'   /   FIRST TO 5'),X,Y-55,15,gold)
  }
  if(net){
    const status=net.status(), code=$('code').value||'OPEN'
@@ -2528,7 +2601,7 @@ function display(p,vp,viewAngle,cam){
    const d=p.death
    if(state.phase==='end')txt((state.builds?'DRAFT IN  ':'NEXT ROUND IN  ')+seconds,X,H-25,15,cream)
    feedRow(feedEntry(d.killer,me,d.weapon,d.mod,d.zone==='head',d.tally,d.stoneShatter),X,Y+H*.29-21,'center',1.75)
- }else if(p.hp<=0&&state.phase==='live'){
+ }else if(!state.horde&&p.hp<=0&&state.phase==='live'){
    if(vp.grunt)hint((vp.kind==='imp'?'IMP   [SPACE] RISE   [C] DIVE':vp.kind==='gimp'?'GIMP':'GRUNT')+'   [G] RELEASE',X,H-83,15,'#81ffac')
 
    if(!vp.grunt)txt((p.waiting?'JOINING NEXT ROUND    /    ':'SPECTATING    ')+humanName(vp.id),X,H-83,17,gold)
@@ -2537,7 +2610,7 @@ function display(p,vp,viewAngle,cam){
  // The results card shows the whole round's feed in place of the corner.
  const recap=!range&&!state.solo&&(state.phase==='end'||state.phase==='over')&&!finishing&&!watching
  if(!recap)killFeed(W)
- if(!p.hp&&!vp.grunt&&state.phase==='live'&&state.gruntsEnabled&&!p.waiting&&state.grunts.some(g=>g.hp&&g.owner==null)){
+ if(!state.horde&&!p.hp&&!vp.grunt&&state.phase==='live'&&state.gruntsEnabled&&!p.waiting&&state.grunts.some(g=>g.hp&&g.owner==null)){
    const y=watching?H-45:H-137
    rect(X-157,y-25,314,50,'#06191cf2');rect(X-157,y+23,314,3,'#71fbc6')
    hint('[G] POSSESS GRUNT',X,y,24,'#84ffcc','center','impact')
@@ -2546,6 +2619,7 @@ function display(p,vp,viewAngle,cam){
    }
  }
  if(state.solo&&state.phase==='end'){txt('RESPAWNING…',X,Y+55,18,gold)}
+ else if(recap&&state.horde)hordeResult(W,H)
  else if(recap)results(W,H,X,Y,seconds)
  if(!range&&!state.solo)roundStart(X,Y,W,H)
  if(state.waitingForPlayers&&state.phase==='live'){
@@ -2632,14 +2706,14 @@ function roundStart(X,Y,W,H){
  if(state.phase==='countdown'&&state.time>0){
    const n=Math.ceil(state.time/Sim.BEAT),age=clamp(clock-countAt,0,1)
    rect(0,0,W,H,'#04091766')
-   txt('ROUND  '+state.round,X,Y-170,40,cream,'center','impact')
-   txt(Arena.maps[state.map].name.toUpperCase()+'   /   FIRST TO 5'+(state.mutation&&Sim.mutations?.[state.mutation]?'   /   '+Sim.mutations[state.mutation][0].toUpperCase():''),X,Y-132,15,gold)
+   txt(state.horde?'LAST BELL   /   AREA '+state.round+' OF 3':'ROUND  '+state.round,X,Y-170,40,cream,'center','impact')
+   txt(Arena.at(state.map).name.toUpperCase()+(state.horde?'   /   WAVES '+state.horde.wave+' – '+(state.horde.wave+2):'   /   FIRST TO 5')+(state.mutation&&Sim.mutations?.[state.mutation]?'   /   '+Sim.mutations[state.mutation][0].toUpperCase():''),X,Y-132,15,gold)
    const punch=smooth(clamp(age/.16,0,1)),size=210*(1.45-.45*punch)
    ctx.globalAlpha=clamp((Sim.BEAT-age)*5,0,1)*punch
    txt(String(n),X,Y-6,size,n===1?gold:cream,'center','impact')
    ctx.globalAlpha=1
-   const tally=sides().map(r=>r.name+'  '+r.score).join('      ')
-   txt(tally,X,Y+120,15,cream)
+   const tally=state.horde?hordeTips[state.horde.wave]:sides().map(r=>r.name+'  '+r.score).join('      ')
+   hint(tally,X,Y+120,15,cream)
    hint(net&&!locked&&!freeAim?'CLICK TO CAPTURE MOUSE':'GET READY',X,Y+152,14,net&&!locked&&!freeAim?gold:'#c3cfdc')
  }else if(state.phase==='live'&&clock-goAt<.9){
    const age=clock-goAt,punch=smooth(clamp(age/.14,0,1)),size=200*(1.5-.5*punch)
@@ -2657,7 +2731,7 @@ function spring(dt){
  }
 function watchDeath(p){
  const shot=fall[p.id]
- return $('killcam').checked&&!p.hp&&p.possessing==null&&p.death&&shot&&!shot.done&&
+ return !state.horde&&$('killcam').checked&&!p.hp&&p.possessing==null&&p.death&&shot&&!shot.done&&
    clock-shot.at<(range?1.10:shot.attacker?1.64:.83)
 }
 // Hold the camera near the point of death so the victim sees the launch.
@@ -2709,9 +2783,13 @@ function deathCamera(cam,p,body){
 }
 // The map name alone. A bare rotation count such as 15/20 read as a score.
 function arenaLabel(){
- return Arena.maps[state.map].name.toUpperCase()
+ return Arena.at(state.map).name.toUpperCase()
 }
+const perkInfo=id=>state?.horde&&Sim.horde.cards[id]||Sim.perks[id]
 const perkPaths=Object.fromEntries(Object.entries({
+ trapper:'M-16 12L-12 -9L-6 5L0 -16L6 5L12 -9L16 12ZM-16 16H16',
+ blackIce:'M0 -17V17M-15 -9L15 9M-15 9L15 -9M-6 -13L0 -8L6 -13M-6 13L0 8L6 13',
+ medic:'M-6 -16H6V-6H16V6H6V16H-6V6H-16V-6H-6Z',
  air:'M-15 -2L0 -15L15 -2M-15 12L0 -1L15 12M0 10V16',
  siphon:'M0 -17Q13 -2 13 4A13 13 0 1 1 -13 4Q-13 -2 0 -17ZM-5 5H5M0 0V10',
  spring:'M0 0C-6 -9 -17 -13 -17 0S-6 9 0 0S17 -13 17 0S6 9 0 0Z',
@@ -2725,7 +2803,7 @@ const perkPaths=Object.fromEntries(Object.entries({
  stealth:'M-15 0Q-2 -16 11 -6M-11 6Q2 16 15 0M-4 1A4 4 0 0 1 1 -4M4 -1A4 4 0 0 1 -1 4M-13 14L13 -14',
  recall:'M-14 -5A15 15 0 1 1 -14 6M-15 -14V-4H-6M-4 0H6M1 -5V5'
 }).map(([key,path])=>[key,new Path2D(path)]))
-function perkIcon(id,x,y,size,color=Sim.perks[id].color){
+function perkIcon(id,x,y,size,color=perkInfo(id).color){
  ctx.save();ctx.translate(x,y);ctx.scale(size/40,size/40)
  ctx.lineWidth=3.2;ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle=color
  ctx.stroke(perkPaths[id]);ctx.restore()
@@ -2747,7 +2825,7 @@ function draftPick(i){
 const draftPanel=new Path2D('M-152 -130H131L152 -109V150H-131L-152 129Z')
 const draftBadge=new Path2D('M0 -55L48 -27V27L0 55L-48 27V-27Z')
 function draftCard(id,i,n,vote){
- const p=Sim.perks[id],c=p.color,selected=i===vote,hot=selected||(!locked&&vote<0&&i===draftHover)
+ const p=perkInfo(id),c=p.color,selected=i===vote,hot=selected||(!locked&&vote<0&&i===draftHover)
  ctx.save();ctx.translate(draftX(i,n),0)
  if(vote>=0&&!selected)ctx.globalAlpha=.48
  ctx.fillStyle='#091221f7';ctx.fill(draftPanel)
@@ -2780,13 +2858,13 @@ function draftScreen(){
  const buttons=cards.map((_,i)=>'['+(i+1)+']').join(' ')
  const prompt=done?(remaining<=.5?'NEXT ROUND':'WAITING FOR OTHER PLAYERS'):('PRESS  '+buttons+(locked?'':'   OR CLICK A CARD')+'     ·     AUTO-PICK 1 AT TIMEOUT')
  const waiting=s.waitingForPlayers?'TIMER PAUSED  /  WAITING FOR OPPONENT':''
- const label='Perk draft. '+(waiting?'Timer paused. Waiting for opponent. ':'')+(vote>=0?Sim.perks[cards[vote]].name+' locked in. ':cards.map((id,i)=>'Press '+(i+1)+' for '+Sim.perks[id].name+'. '+Sim.perks[id].desc).join(' '))+
-   (owned.length?' Active perks include '+owned.map(id=>Sim.perks[id].name).join(', '):'')
+ const label='Perk draft. '+(waiting?'Timer paused. Waiting for opponent. ':'')+(vote>=0?perkInfo(cards[vote]).name+' locked in. ':cards.map((id,i)=>'Press '+(i+1)+' for '+perkInfo(id).name+'. '+perkInfo(id).desc).join(' '))+
+   (owned.length?' Active perks include '+owned.map(id=>perkInfo(id).name).join(', '):'')
  if(label!==lastLabel){hud.setAttribute('aria-label',label);lastLabel=label}
  rect(0,0,w,h,'#030916c9')
  const z=draftScale()
  ctx.save();ctx.translate(w/2,h/2);ctx.scale(z,z)
- txt('ROUND  '+String(s.round).padStart(2,'0')+'    /    ROGUELIKE DRAFT',-480,-265,16,gold,'left')
+ txt(s.horde?'AREA CLEAR    /    NEXT    '+Arena.at(Arena.hordeRoute[s.round]).name.toUpperCase():'ROUND  '+String(s.round).padStart(2,'0')+'    /    ROGUELIKE DRAFT',-480,-265,16,gold,'left')
  txt(done?'PERK LOCKED IN':'CHOOSE A PERK',-480,-217,53,cream,'left','impact')
  txt(Math.ceil(remaining)+'s',480,-216,47,accent,'right','impact')
  rect(-480,-162,960,5,'#415064');rect(-480,-162,960*min(1,remaining/8),5,accent)
@@ -2807,13 +2885,13 @@ function lobbyScreen(){
  rect(X-316,Y-243,632,485,'#08101bed');rect(X-316,Y-243,632,4,gold)
  const host=state.host===me
  const room=$('code').value||'OPEN',{ready,total,mine}=readiness()
- const label='Lobby '+room+' · '+humans.length+' of 4 · '+(state.teams?'2 vs 2':'Free for all')+(state.noBots?' · Bots off':'')+' · '+(state.phase==='lobby'?state.waitingForPlayers?'Waiting for opponent':host?'Enter to start':'Waiting for host':'Starting')+
+ const label='Lobby '+room+' · '+humans.length+' of 4 · '+(state.horde?'Horde · Last Bell':state.teams?'2 vs 2':'Free for all')+(state.noBots?' · Bots off':'')+' · '+(state.phase==='lobby'?state.waitingForPlayers?'Waiting for opponent':host?'Enter to start':'Waiting for host':'Starting')+
    ' · '+ready+' of '+total+' ready · '+(mine?'You are ready':'Press R to ready up')
  if(lastLabel!==label){hud.setAttribute('aria-label',label);lastLabel=label}
- txt('DEAD RINGER    /    '+(state.teams?'2 VS 2':'FREE FOR ALL')+'    /    '+humans.length+' OF 4',X,Y-203,16,gold)
+ txt('DEAD RINGER    /    '+(state.horde?'HORDE · LAST BELL':state.teams?'2 VS 2':'FREE FOR ALL')+'    /    '+humans.length+' OF 4',X,Y-203,16,gold)
  txt(room,X,Y-151,51,cream,'center','impact')
  if(state.extras)txt(Sim.extras[state.extras].toUpperCase(),X,Y-226,15,'#83f5ea')
- txt(arenaLabel()+'    /    '+(state.loot||'classic').toUpperCase()+(state.gruntsEnabled?'  /  GRUNTS':'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS')+'    /    '+(state.limit?Sim.roundTimes[state.limit]+' ROUNDS':'NO TIME LIMIT'),X,Y-106,12,cream)
+ txt(state.horde?'9 WAVES   /   3 AREAS   /   FRIENDLY FIRE 35%   /   HOLD E TO REVIVE':arenaLabel()+'    /    '+(state.loot||'classic').toUpperCase()+(state.gruntsEnabled?'  /  GRUNTS':'  /  MEDKITS')+'    /    '+(state.noBots?'BOTS OFF':['EASY','NORMAL','HARD'][state.level]+' BOTS')+'    /    '+(state.limit?Sim.roundTimes[state.limit]+' ROUNDS':'NO TIME LIMIT'),X,Y-106,12,cream)
  state.players.forEach((a,i)=>{
    const y=Y-59+i*48,c=teams[i],human=humans.includes(i)
    rect(X-270,y-21,540,42,i===me?'#2c3b4d':'#182331')
@@ -2978,10 +3056,12 @@ function frame(dt){
  Arena.scenery(g,state.integrity)
  Arena.weather(g,state,!net&&live?acc:0)
  Models.items(g,state,t)
- Arena.maps[state.map].animate?.(g,clock)
+ Arena.at(state.map).animate?.(g,clock)
  Wild.encounters(g,vp,glint,fall,dt,$('breakup').checked)
+ if(state.horde)hordeWorld(g)
  const shadows=state.players.slice()
  for(const a of state.players){
+    if(state.horde&&a.hp)fall[a.id]=null
     if(a.absent||a.waiting){shadows[a.id]=null;continue}
     if(cam.portrait&&a.id===replay.attacker.id){
        Models.enemy(g,replay.attacker,t,false,false,{age:4,shotAge:.1})
@@ -3064,13 +3144,14 @@ function nextArena(){
  // Never during a live round: a download competes with snapshots and a
  // build can take 80 ms. Lobby, results and the draft are quiet moments.
  if(state.phase==='lobby')return state.map
+ if(state.horde&&state.phase==='draft')return Arena.hordeRoute[state.round]
  if((state.phase==='end'||state.phase==='draft')&&state.rotate&&state.route)return state.route[state.stop+1]??null
  return null
 }
 function upcoming(){
  const map=nextArena()
  if(map==null)return
- SFX.prefetch?.(Arena.maps[map]?.track??map)
+ SFX.prefetch?.(Arena.at(map)?.track??map)
  render.prepare?.(map,state.integrity)
 }
 let lastMenu=-100
@@ -3090,7 +3171,7 @@ function loop(now){
  SFX.flight?.(flying?(pilot.thrust?2:pilot.glide?1:0):0,pilot?.vy)
  const match=playing&&!range&&state&&(state.phase==='live'||state.phase==='end'||state.phase==='countdown')
  const mix=paused ? .15 : state?.phase==='end'||state?.phase==='countdown' ? .32 : 1
- const cue=!playing ? 'menu' : match ? Arena.maps[state.map].track??state.map : null
+ const cue=!playing ? 'menu' : match ? Arena.at(state.map).track??state.map : null
  SFX.music(cue,+$('music').value/100*mix)
  upcoming()
  requestAnimationFrame(loop)

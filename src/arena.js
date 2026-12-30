@@ -34,13 +34,17 @@ const Arena = (() => {
 
   lights.push({x:0,y:1.96,z:0,r:4.27}, {x:0,y:4.73,z:-3.31,r:3.42});
 
-  const maps=[{name:'Bell Foundry',boxes,spawns,pickups,lights,hazards:[]}];
+  const maps=[{name:'Bell Foundry',bell:true,boxes,spawns,pickups,lights,hazards:[]}];
+  // Only the numbered arenas belong to versus, its shuffle pools and links.
+  // A campaign uses named stages, with the same collision and scenery code.
+  const course=typeof createHordeMaps==='function'?createHordeMaps(castBell):{};
+  const at=id=>Number.isInteger(id)?maps[id]:typeof id==='string'&&Object.hasOwn(course,id)?course[id]:undefined;
   let index=0;
   let activeBoxes=boxes,mask=-2;
   function select(n,integrity){
     const prior=index;
-    index=Number.isInteger(n)&&n>=0&&n<maps.length?n:0;
-    const world=maps[index];
+    index=at(n)?n:0;
+    const world=at(index);
     const bits=integrity?integrity.reduce((k,h,i)=>h?k|(1<<i):k,0):0;
     // Without hit points nothing breaks: the glass floors are always in.
     const key=integrity?bits:-1;
@@ -5080,9 +5084,9 @@ const Arena = (() => {
   const profile={glass:[2,2.3,.12,9,'glass'],door:[1.93,2.48,.22,54,'wood'],
     barrel:[1,1.33,1,22,'metal'],crate:[1.45,1.42,1.45,65,'wood'],
     box:[.95,.9,.95,30,'wood'],stack:[1.5,2.5,1.5,120,'wood']};
-  for(const [i,map] of maps.entries()){
-    map.props=(sites[i]||map.cover).map(([kind,x,z,side,span],slot)=>{
-      const [width,h,d,hp,material]=profile[kind],w=span||width;
+  for(const [i,map] of [...maps.entries(),...Object.entries(course)]){
+    map.props=(sites[i]||map.cover).map(([kind,x,z,side,span,height],slot)=>{
+      const [width,high,d,hp,material]=profile[kind],w=span||width,h=height||high;
       return {kind,x,y:h/2,z,w:side?d:w,h,d:side?w:d,side,span:w,hp,slot,material};
     });
     // Glass floors follow the cover in the same hit point table.
@@ -5333,16 +5337,16 @@ const Arena = (() => {
     }
   }
   function scenery(g,integrity){
-    const map=maps[index]
+    const map=at(index)
     for(const b of map.props){
       // Glass floors stand even when nothing can be broken.
       const health=integrity?integrity[b.slot]:b.floor?b.hp:0;
       if(!health)continue;
       const damaged=health<b.hp;
       if(b.floor){glassFloor(g,map,b,health);continue}
-      g.group([b.x,b.y,b.z],b.side?Math.PI/2:0,0,0,1,()=>g.instance('cover/'+b.kind+b.span+damaged,m=>{
+      g.group([b.x,b.y,b.z],b.side?Math.PI/2:0,0,0,1,()=>g.instance('cover/'+b.kind+b.span+'/'+b.h+damaged,m=>{
         const B=(...a)=>m.box(...a),bar=(a,z,r,col,mat)=>m.bar(a,z,r,r,col,mat);
-        const [,h,d]=profile[b.kind],w=b.span,iron='#243142',rim='#8796a6',lit='#ffda71';
+        const [,,d]=profile[b.kind],{h}=b,w=b.span,iron='#243142',rim='#8796a6',lit='#ffda71';
         if(b.kind==='barrel'){
           m.cyl(0,0,0,.48,.48,1.3,12,'#cf3426',2);
           for(const y of [-.59,-.29,.29,.59])m.cyl(0,y,0,.504,.504,.07,12,iron,2);
@@ -5409,11 +5413,68 @@ const Arena = (() => {
   // All static geometry passes through one z-fighting guard after drawing.
   // Each arena draws its own architecture, then the shared set pieces.
   function build(g){
-    const map=maps[index],all=map.boxes;
+    const map=at(index),all=map.boxes;
     map.boxes=all.filter(b=>b.kind!=='kit');
-    try{index>0?map.draw(g):foundry(g);}finally{map.boxes=all;}
+    try{map.draw?map.draw(g):foundry(g);}finally{map.boxes=all;}
     drawKit(g,map);
     g.settle?.();
+  }
+  function castBell(g){
+    const P=Math.PI,B=g.box.bind(g),C=g.cyl.bind(g);
+    const iron='#2e3a43',gold='#d79442',glint='#ffca68',bronze='#926236',hot='#ff9b32';
+    // Sand-cast bronze bell. A dark mouth and lit clapper keep it legible
+    // from the pit below as well as from the upper walkway.
+    function lathe(heights) {
+      for (let i=1;i<heights.length;i++) {
+        const [y,r]=heights[i-1], [t,w,c=gold,m=2]=heights[i];
+        C(0,(t+y)/2,0,r,w,t-y,32,c,m);
+      }
+    }
+    lathe([
+      [2.84,2.27],[2.94,2.34,bronze],[3.08,2.34,'#f2b04a'],
+      [3.13,2.29,glint],[3.18,2.19,bronze],[3.28,2.08,gold],
+      [3.33,2.04,'#653719'],[3.42,1.99,hot,4],[3.47,1.96,'#653719'],
+      [3.53,1.94,glint],[3.95,1.77,'#c78639'],[4.53,1.62,gold],
+      [5.85,1.49,'#cc8536'],[5.91,1.56,glint],[5.99,1.56,gold],
+      [6.04,1.49,bronze],[6.38,1.46,iron],[6.43,1.53,glint],
+      [6.5,1.53,gold],[6.78,1.4,'#cb7c28'],[7.03,1.02,gold],
+      [7.18,.51,bronze],[7.36,.44,gold],[7.45,.5,glint]
+    ]);
+    C(0,2.835,0,2.09,2.09,.02,32,'#261711');
+    C(0,2.785,0,.13,.13,.54,10,iron,2);
+    C(0,2.44,0,.27,.31,.31,10,bronze,2);
+    C(0,2.31,0,.19,.28,.15,10,hot,4);
+    C(0,2.21,0,.11,.19,.09,10,iron,2);
+    for(let j=0;j<16;j++) {
+      g.group([0,0,0],P*j/8,0,0,1,()=>{
+        B(0,6.21,1.49,.191,.191,.072,glint,2,0,P/4);
+        B(0,3.734,1.864,.098,.23,.057,glint,2,0,0,-.36);
+        if (j%2) {
+          C(0,4.76,1.596,.048,.048,1.94,5,'#f8c25e',2,-.132);
+        } else {
+          // Enameled diamond crest repeated around the waist.
+          for (const [z,w,c,m] of [[1.606,.772,bronze,2],[1.638,.663,'#50321b',2],[1.665,.53,'#ffc25b',2],[1.699,.399,'#451d11',2],[1.737,.257,hot,4]])
+            B(0,4.846,z,w,w,.117,c,m,0,P/4);
+          B(0,4.115,1.746,.114,.43,.125,glint,2,0,0,-.19);
+          B(0,5.556,1.55,.105,.34,.09,glint,2,0,0,-.12);
+        }
+      });
+    }
+    B(0,7.86,0,4.47,.83,1.05,'#6a3c23',3);
+    B(0,7.46,0,4.58,.115,1.12,iron,2);
+    for(const i of [-1.92,-1.5,-.25,.25,1.5,1.92]) {
+      B(i,7.87,0,.21,.962,1.17,iron,2);
+      C(i,7.87,0,.081,.081,1.24,8,gold,2,P/2);
+    }
+    for(const [a,b] of corners) {
+      // Two catenaries per side converge at the timber yoke.
+      const v=t=>[a*(1.716+16.69*t),8.12+3.8*t*t,b*(.308+4.15*t)];
+      for(let j=0;j<32;j++){
+        const from=v(j/32),to=v((j+1)/32);
+        g.bar(from,to,.17,.17,iron,2);
+        if(j%2===0) B(...from,.295,.262,.31,bronze,2);
+      }
+    }
   }
   function foundry(g) {
     const {sin,cos,PI:P,sqrt} = Math;
@@ -5508,59 +5569,7 @@ const Arena = (() => {
       }
     }
 
-    // Sand-cast bronze bell. A dark mouth and lit clapper keep it legible
-    // from the pit below as well as from the upper walkway.
-    function lathe(heights) {
-      for (let i=1;i<heights.length;i++) {
-        const [y,r]=heights[i-1], [t,w,c=gold,m=2]=heights[i];
-        C(0,(t+y)/2,0,r,w,t-y,32,c,m);
-      }
-    }
-    lathe([
-      [2.84,2.27],[2.94,2.34,bronze],[3.08,2.34,'#f2b04a'],
-      [3.13,2.29,glint],[3.18,2.19,bronze],[3.28,2.08,gold],
-      [3.33,2.04,'#653719'],[3.42,1.99,hot,4],[3.47,1.96,'#653719'],
-      [3.53,1.94,glint],[3.95,1.77,'#c78639'],[4.53,1.62,gold],
-      [5.85,1.49,'#cc8536'],[5.91,1.56,glint],[5.99,1.56,gold],
-      [6.04,1.49,bronze],[6.38,1.46,iron],[6.43,1.53,glint],
-      [6.5,1.53,gold],[6.78,1.4,'#cb7c28'],[7.03,1.02,gold],
-      [7.18,.51,bronze],[7.36,.44,gold],[7.45,.5,glint]
-    ]);
-    C(0,2.835,0,2.09,2.09,.02,32,'#261711');
-    C(0,2.785,0,.13,.13,.54,10,iron,2);
-    C(0,2.44,0,.27,.31,.31,10,bronze,2);
-    C(0,2.31,0,.19,.28,.15,10,hot,4);
-    C(0,2.21,0,.11,.19,.09,10,iron,2);
-    for(let j=0;j<16;j++) {
-      g.group([0,0,0],P*j/8,0,0,1,()=>{
-        B(0,6.21,1.49,.191,.191,.072,glint,2,0,P/4);
-        B(0,3.734,1.864,.098,.23,.057,glint,2,0,0,-.36);
-        if (j%2) {
-          C(0,4.76,1.596,.048,.048,1.94,5,'#f8c25e',2,-.132);
-        } else {
-          // Enameled diamond crest repeated around the waist.
-          for (const [z,w,c,m] of [[1.606,.772,bronze,2],[1.638,.663,'#50321b',2],[1.665,.53,'#ffc25b',2],[1.699,.399,'#451d11',2],[1.737,.257,hot,4]])
-            B(0,4.846,z,w,w,.117,c,m,0,P/4);
-          B(0,4.115,1.746,.114,.43,.125,glint,2,0,0,-.19);
-          B(0,5.556,1.55,.105,.34,.09,glint,2,0,0,-.12);
-        }
-      });
-    }
-    B(0,7.86,0,4.47,.83,1.05,'#6a3c23',3);
-    B(0,7.46,0,4.58,.115,1.12,iron,2);
-    for(const i of [-1.92,-1.5,-.25,.25,1.5,1.92]) {
-      B(i,7.87,0,.21,.962,1.17,iron,2);
-      C(i,7.87,0,.081,.081,1.24,8,gold,2,P/2);
-    }
-    for(const [a,b] of corners) {
-      // Two catenaries per side converge at the timber yoke.
-      const v=t=>[a*(1.716+16.69*t),8.12+3.8*t*t,b*(.308+4.15*t)];
-      for(let j=0;j<32;j++){
-        const from=v(j/32),to=v((j+1)/32);
-        g.bar(from,to,.17,.17,iron,2);
-        if(j%2===0) B(...from,.295,.262,.31,bronze,2);
-      }
-    }
+    castBell(g);
 
     // A wall panel is built in local space looking along +Z. The firebox
     // face is nearly flush with its collision plane so wall runs stay smooth.
@@ -5715,10 +5724,10 @@ const Arena = (() => {
     }
   }
   return {
-    maps,select,bell,build,scenery,crosswind,pulse,environment,weather,floodHeight,inFlood,
-    get extent(){return maps[index].extent||18},get ceiling(){return maps[index].ceiling||10},
-    get index(){return index},get boxes(){return activeBoxes},get spawns(){return maps[index].spawns},
-    get pickups(){return maps[index].pickups},get lights(){return maps[index].lights},
-    get hazards(){return maps[index].hazards}
+    maps,at,select,bell,build,scenery,hordeRoute:Object.keys(course),get current(){return at(index)},crosswind,pulse,environment,weather,floodHeight,inFlood,
+    get extent(){return at(index).extent||18},get ceiling(){return at(index).ceiling||10},
+    get index(){return index},get boxes(){return activeBoxes},get spawns(){return at(index).spawns},
+    get pickups(){return at(index).pickups},get lights(){return at(index).lights},
+    get hazards(){return at(index).hazards}
   };
 })();

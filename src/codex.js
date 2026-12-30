@@ -68,6 +68,8 @@ const Codex=(()=>{
  }
  // Variants are rolled onto the five classics. Names come from Sim.modInfo.
  const variants=[
+   ['rime','pistol','Horde · Freeze up to three in a line. A teammate who shatters your ice heals both of you.'],
+   ['knell','shotgun','Horde · One sonic slug. Hit a target to blast nearby bodies. Shatter ice for extra damage.'],
    ['arc','pistol','Each shot arcs lightning on to a nearby enemy.'],
    ['bank','pistol','Shots ricochet off walls.'],
    ['leech','pistol','Hits drain life and reel the wounded in.'],

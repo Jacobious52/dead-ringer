@@ -31,8 +31,9 @@ test('all maps roll repeatable loot, with gear on clear floor and no duplicate w
     }
   }
 })
-test('all 20 rolls survive replay across a network snapshot with no invalid coordinates',()=>{
-  assert.equal(Object.keys(Sim.modInfo).length,20)
+test('all 20 Wild rolls and both Horde weapons survive replay across a network snapshot with no invalid coordinates',()=>{
+  assert.equal(Object.values(Sim.modInfo).filter(v=>!v.horde).length,20)
+  assert.equal(Object.values(Sim.modInfo).filter(v=>v.horde).length,2)
   for(const mod of Object.keys(Sim.modInfo)){
     const s=duel(mod)
     const first=run(s,1,{fire:true})

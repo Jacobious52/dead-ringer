@@ -1,5 +1,5 @@
 'use strict';
-// Dead Ringer playtest server. Authoritative four-seat FFA rooms with bot fill.
+// Dead Ringer playtest server. Authoritative four-seat versus and co-op rooms.
 // Start: node server.cjs  |  open http://127.0.0.1:8080/?online
 const http = require('node:http');
 const {readFileSync,statSync} = require('node:fs');
@@ -7,30 +7,35 @@ const {gzipSync} = require('node:zlib');
 const {join} = require('node:path');
 const {randomBytes,createHash} = require('node:crypto');
 const {performance} = require('node:perf_hooks');
-const code = ['arena','sim','bots'].map(f=>readFileSync(join(__dirname,'src',f+'.js'),'utf8')).join('\n');
+const code = ['horde-maps','arena','horde','sim','bots'].map(f=>readFileSync(join(__dirname,'src',f+'.js'),'utf8')).join('\n');
 const {Sim,Bots,Arena} = new Function(code+'\nreturn {Sim,Bots,Arena}')();
 const DT=1/60;
 const empty=p=>({yaw:p.yaw,pitch:p.pitch});
 const clamp=(v,k=1)=>Number.isFinite(v)?Math.min(k,Math.max(-k,v)):0;
 function command(packet,p){
-  const {forward,strafe,yaw,pitch,jump,slide,sprint,fire,aim,alt,use,swap,possess,gear,relic}=packet;
+  const {forward,strafe,yaw,pitch,jump,slide,sprint,fire,aim,alt,use,swap,possess,gear,relic,spot}=packet;
   return {
     forward:clamp(forward),strafe:clamp(strafe),
     yaw:Number.isFinite(yaw)?yaw%(2*Math.PI):p.yaw,
     pitch:Number.isFinite(pitch)?clamp(pitch,1.56):p.pitch,
-    jump:!!jump,slide:!!slide,sprint:!!sprint,fire:!!fire,aim:!!aim,alt:!!alt,use:!!use,swap:!!swap,possess:!!possess,gear:!!gear,relic:!!relic
+    jump:!!jump,slide:!!slide,sprint:!!sprint,fire:!!fire,aim:!!aim,alt:!!alt,use:!!use,swap:!!swap,possess:!!possess,gear:!!gear,relic:!!relic,spot:!!spot
   };
 }
 
-const buttons=['fire','alt','jump','slide','use','swap','possess','gear','relic'];
+const buttons=['fire','alt','jump','slide','use','swap','possess','gear','relic','spot'];
 // At most 15 ticks (250ms) of target history, scoped to one room and round.
 // Rewind only hitscan targets. Damage, parries, ammunition and motion stay live.
 function poseBuffer(){
   const history=new Map(),limit=15;
   return {
     clear(){history.clear();},
-    record(tick,players){
-      history.set(tick,players.map(({x,y,z,yaw,wall,slide,walk,hp,recalled,scale,mutation})=>({x,y,z,yaw,wall,slide,walk,hp,recalled,scale,mutation})));
+    record(tick,players,grunts){
+      const poses=players.map(({x,y,z,yaw,wall,slide,walk,hp,recalled,scale,mutation})=>({x,y,z,yaw,wall,slide,walk,hp,recalled,scale,mutation}));
+      if(grunts)for(const g of grunts)if(g.hp){
+        const {x,y,z,yaw,scale,kind,stride,vx,vz,ground,wind,cd,hp,serial,tell,cool}=g;
+        poses[g.id]={id:g.id,x,y,z,yaw,scale,kind,stride,vx,vz,ground,wind,cd,hp,serial,tell,cool,grunt:true};
+      }
+      history.set(tick,poses);
       history.delete(tick-limit-1);
     },
     get(tick,viewTick){
@@ -58,13 +63,23 @@ const ownerOnly=new Set(['jumpHeld','slideHeld','swapHeld','useConsumed','posses
   'pusher','markedBy','tidePass','ventAlarm','scan']);
 const round=(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1e4)/1e4:v;
 const visual=(k,v)=>ownerOnly.has(k)?undefined:round(k,v);
+// Horde enemies never become player-controlled. Send their animated pose,
+// attack cues and recent death, keeping their navigation and AI on the server.
+function hordePose(g,elapsed){
+  const {id,serial,kind,hp,maxHp,x,y,z,vx,vy,vz,ground,yaw,pitch,walk,stride,eye,scale,
+    wind,tell,cd,cool,ranged,slam,frost,death}=g;
+  if(!hp&&(!death||elapsed-death.at>=2.8))return {id,serial,hp,grunt:true};
+  return {id,serial,kind,hp,maxHp,x,y,z,vx,vy,vz,ground,yaw,pitch,walk,stride,eye,scale,
+    wind,tell,cd,cool,ranged,slam,frost,death,grunt:true};
+}
 function encodeState(state){
   const {players,grunts,armory,...rest}=state;
+  const enemies=grunts?.map(g=>state.horde?hordePose(g,state.elapsed):JSON.parse(JSON.stringify(g,visual)));
   return {
     // The owner replays inputs from this exact state, so it stays bit-exact.
     full:players.map(p=>JSON.stringify(p)),
     remote:players.map(p=>JSON.stringify(p,visual)),
-    rest:JSON.stringify({...rest,grunts:grunts&&grunts.map(g=>JSON.parse(JSON.stringify(g,visual)))},round)
+    rest:JSON.stringify({...rest,grunts:enemies},round)
   };
 }
 function encodeSnapshot(c,shared,head){
@@ -81,7 +96,7 @@ function createRoom(onEmpty=()=>{},settings={}){
   let state,brains,tick,rematch,epoch=0,idleTicks=0,returns=0;
   // Preserve slot indices for hit tests, player inputs and reconnects.
   // Vacant slots have no health, model, or controller.
-  let noBots=settings.noBots===true;
+  let noBots=settings.noBots===true||!!settings.horde;
   const departed=new Map();
   function syncSeats(){
     if(!noBots)return;
@@ -92,13 +107,13 @@ function createRoom(onEmpty=()=>{},settings={}){
       if(state.phase==='lobby'||state.phase==='countdown')p.hp=100;
       sides.add(state.teams?p.team:p.id);
     }
-    state.waitingForPlayers=sides.size<2;
+    state.waitingForPlayers=sides.size<(state.horde?1:2);
     // Only the opening countdown returns to the lobby. A between-round
     // countdown runs on and the round pauses like live play.
     if(state.waitingForPlayers&&state.phase==='countdown'&&state.kickoff){state.phase='lobby';delete state.kickoff;}
   }
   function restart(resume){
-    state=Sim.create(4,{...settings,resume,seed:settings.wild||settings.shuffle||settings.extras?randomBytes(4).readUInt32LE():12345,botSeed:randomBytes(4).readUInt32LE()});
+    state=Sim.create(4,{...settings,resume,seed:settings.horde||settings.wild||settings.shuffle||settings.extras?randomBytes(4).readUInt32LE():12345,botSeed:randomBytes(4).readUInt32LE()});
     if(settings.lobby)state.phase='lobby';
     state.level=settings.level??1;
     state.noBots=noBots;
@@ -165,7 +180,9 @@ function createRoom(onEmpty=()=>{},settings={}){
     if(noBots){
       const saved=departed.get(slot.id);
       const resume=preferred===slot.id&&saved&&saved.round===state.round;
-      if(resume)state.players[slot.id]=saved.player;
+      if(resume&&state.horde)Sim.horde.resume(state,saved.player,saved.cleared,saved.at);
+      else if(resume)state.players[slot.id]=saved.player;
+      else if(state.horde&&state.phase!=='lobby')Sim.horde.join(state,slot);
       else if(state.phase==='live'||state.phase==='end'||state.phase==='draft'){
         slot.death=null;slot.waiting=true;
         slot.hp=0;
@@ -179,7 +196,7 @@ function createRoom(onEmpty=()=>{},settings={}){
       }
       departed.delete(slot.id);
       syncSeats();
-      if(wasWaiting&&!state.waitingForPlayers&&state.phase==='live'&&!resume){
+      if(!state.horde&&wasWaiting&&!state.waitingForPlayers&&state.phase==='live'&&!resume){
         // A new opponent replaces a departed player. Restart this round
         // with a fair spawn instead of awarding a point for an empty seat.
         Sim.reset(state,false);departed.clear();syncSeats();
@@ -191,8 +208,9 @@ function createRoom(onEmpty=()=>{},settings={}){
       delete state.players[c.id].possessing;
       if(noBots){
         const player=state.players[c.id];
-        departed.set(c.id,{round:state.round,player});
+        departed.set(c.id,{round:state.round,cleared:state.horde?.cleared,at:state.elapsed,player});
         state.players[c.id]={...player,hp:0,absent:true,swing:null,guard:false};
+        if(state.horde&&state.phase!=='lobby')state.players[c.id].away=true;
         syncSeats();
       }else brains[c.id]=Bots.create(state.level);
       // Pause an empty ongoing invite room so a shared connection loss
@@ -295,14 +313,24 @@ function createRoom(onEmpty=()=>{},settings={}){
     const events=Sim.step(state,inputs,DT);
     if(state.round!==round||state.phase!=='end')unready();
     if(state.round!==round){
-      epoch++;poses.clear();departed.clear();syncSeats();
+      epoch++;poses.clear();
+      // A dropped connection can span the lift and draft. Save the new
+      // spawn and perk before vacant seats are hidden for the next area.
+      if(state.horde){
+        for(const id of departed.keys()){
+          const p=state.players[id];
+          departed.set(id,{round:state.round,cleared:state.horde.cleared,at:state.elapsed,player:{...p}});
+          p.away=true;
+        }
+      }else departed.clear();
+      syncSeats();
       if(noBots&&state.teams){
         for(const p of state.players)if(!p.absent){
           p.score=Math.max(...state.players.filter(q=>q.team===p.team).map(q=>q.score));
         }
       }
     }
-    poses.record(tick,state.players);
+    poses.record(tick,state.players,state.horde?state.grunts:null);
     if(state.phase==='over'&&--rematch<=0)restart(state);
     for(const c of clients.values()){
       if(state.round!==round||tick===0){
@@ -363,6 +391,7 @@ function versionMismatch(params,version){
 // Room rules from a join request or a host's lobby edit. Sim.create
 // validates the arsenal, twist and maps.
 function matchSettings(get){
+  if(get('mode')==='horde')return {horde:true,noBots:true};
   const loot=get('loot');
   return {
     teams:get('mode')==='teams',props:true,extras:get('extras'),time:Sim.roundLimit(get('time')),loot,

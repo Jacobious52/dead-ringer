@@ -2,6 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dead Ringer — Arena</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c1624'/%3E%3Cpath fill='%23ffbd37' d='M14 4h4v3h4v3h2v9h2v4H6v-4h2v-9h2V7h4zM13 25h6v3h-6z'/%3E%3Cpath fill='%23fff3da' d='M11 10h3v8h-3z'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--gold:#ffbc46;--cream:#fff3da;--line:#ffffff38;--impact:Impact,'DIN Condensed','Arial Narrow',sans-serif;--mono:'SF Mono',Consolas,monospace}
@@ -86,6 +87,36 @@ input{accent-color:var(--gold)}
 #rooms .small{margin-top:5px;padding:8px}
 #rooms p{font-size:12px;margin:5px 0}
 #setup .row>span{font-size:clamp(12px,1.7vh,17px)}
+#rules button:disabled{opacity:.45}
+#rules button[value=horde]{color:#81f5ee;box-shadow:inset 0 -2px #54d7d4}
+#rules button[value=horde].active{background:#71eee5;color:#07111c}
+#hordeBrief{padding:clamp(9px,1.6vh,18px) 4%;background:linear-gradient(120deg,#122332fa,#09111dec);border-top:2px solid #71eee5;margin:6px 0 12px}
+#hordeBrief .micro{justify-content:space-between;color:#71eee5;font-size:clamp(10px,1.35vh,13px);letter-spacing:.06em}
+#hordeBrief .micro span+span{color:#ff946a}
+#hordeBrief h2{font:italic 900 clamp(27px,5.1vh,55px)/1 var(--impact);text-transform:uppercase;margin:.88vh 0 0}
+#hordeBrief p{font:clamp(12px,1.75vh,16px)/1.4 Arial,sans-serif;color:#ede8dc;margin:.85vh 0}
+#hordeBrief p:last-child{margin-bottom:0}
+#hordeBrief b{color:#71eee5}
+#hordeBrief b:last-of-type{color:var(--gold)}
+#hordeBrief .route{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.route button{text-align:left;position:relative;background:#050d16;padding:0;border-bottom:2px solid #405366}
+.route canvas{position:static;display:block;width:100%;height:clamp(42px,7.4vh,77px);object-fit:cover}
+.route small{position:absolute;left:0;top:0;padding:3px 5px;color:var(--cream);background:#07111be0;font:800 clamp(9px,1.25vh,12px) var(--mono)}
+.route span{display:block;padding:5px 2px;text-align:center;font:800 clamp(9px,min(1.38vh,.87vw),12px) var(--mono);white-space:nowrap}
+.route button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#hordeBrief .tactic{color:#ffe1a5;font-size:clamp(11px,1.54vh,14px);min-height:2.7em;margin:.85vh 0 0}
+#menu.previewStage #wardrobe{display:none}
+#home:has(#setup:not([hidden]) #matchSettings:not([hidden]) #hordeBrief:not([hidden])) #logo{width:52%}
+@media(max-height:825px){
+  #hordeBrief{padding-block:1.25vh;margin-bottom:6px}
+  #hordeBrief h2{margin-top:.6vh}
+}
+@media(max-height:700px){
+  #home:has(#setup:not([hidden]) #matchSettings:not([hidden]) #hordeBrief:not([hidden])) #logo{width:40%}
+  #hordeBrief .route span{white-space:normal}
+  #hordeBrief>p:first-of-type{display:none}
+  #hordeBrief h2{margin-bottom:6px}
+}
 #gruntHint{margin:0 0 8px;color:#eee5d3;font:clamp(11px,1.5vh,14px)/1.35 Arial,sans-serif}
 #tools{z-index:1}
 @media(max-height:700px){#logo{width:60%}#rooms p{display:none}}
@@ -252,16 +283,30 @@ input{accent-color:var(--gold)}
 <div id="setup" hidden>
 <header><button class="small" id="modeBack">← Back</button><span class="micro" id="setupTitle"></span></header>
 <div id="matchSettings">
+<div class="row"><span>Game mode</span><div class="choices" id="rules" role="group" aria-label="Game mode"><button value="ffa">Free for all</button><button value="teams">Teams · 2v2</button><button value="horde">Horde</button></div></div>
+<div id="hordeBrief" hidden>
+<div class="micro"><span id="hordeSize">Co-op · 1–4</span><span>Friendly fire · 35%</span></div>
+<h2>Last Bell</h2>
+<p>Nine waves. Keep both guns and draft a perk between areas.</p>
+<div class="route" id="hordeRoute" role="group" aria-label="Preview the route">
+<button type="button" id="route0"><canvas id="card0" width="320" height="156" aria-hidden="true"></canvas><small>1–3</small><span>Freight Lock</span></button>
+<button type="button" id="route1"><canvas id="card1" width="320" height="156" aria-hidden="true"></canvas><small>4–6</small><span>Pressure Works</span></button>
+<button type="button" id="route2"><canvas id="card2" width="320" height="156" aria-hidden="true"></canvas><small>7–9</small><span>Crown Belfry</span></button>
+</div>
+<p id="routeHint" class="tactic" aria-live="polite"></p>
+<p><b>Freeze</b> with Rime. Press <kbd>Q</kbd> to swap and <b>shatter</b> with Knell. <span id="comboBonus">Split the combo to heal both shooters.</span></p>
+<p><kbd>G</kbd> Lure &nbsp; <kbd>R</kbd> Spikes &nbsp; <kbd>T</kbd> Mark &nbsp; Hold <kbd>E</kbd> Revive</p>
+</div>
+<div id="arenaRules">
 <div class="row"><span>Maps</span><button type="button" id="mapPick" aria-controls="maps" aria-expanded="false"><span id="mapSummary">All 32 · Shuffle</span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button><input type="hidden" id="arena" value="shuffle"></div>
 <div class="row"><span>Bots</span><div class="choices" id="level" role="group" aria-label="Bots"><button value="off">Off</button><button value="0">Easy</button><button value="1">Normal</button><button value="2">Hard</button></div></div>
-<div class="row"><span>Game mode</span><div class="choices" id="rules" role="group" aria-label="Game mode"><button value="ffa">Free for all</button><button value="teams">Teams · 2v2</button></div></div>
 <div class="row"><span>Lobby size</span><div class="choices" id="count" role="group" aria-label="Lobby size"><button value="2">2</button><button value="3">3</button><button value="4">4</button></div></div>
 <div class="row"><span>Grunts</span><div class="choices" id="grunts" role="group" aria-label="Grunts" aria-describedby="gruntHint"><button value="off">Off</button><button value="on">On</button></div></div>
 <p id="gruntHint">Grunts, flying Imps and rare Gimps. Kill one to heal. Switch off for health packs.</p>
 <label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Map weapons</option><option value="all">All weapons · Shuffle</option><option value="classic">Classic</option><option value="melee">Melee only</option><option value="guns">Guns only</option><option value="magic">Magic only</option></select></label>
 <label class="row"><span>Twist</span><select id="extras"><option value="standard">Standard</option><option value="mutations">Round mutations</option><option value="draft">Roguelike draft</option><option value="chaos">Draft + mutations</option></select></label>
 <div class="row"><span>Round time</span><div class="choices" id="time" role="group" aria-label="Round time"><button value="60" title="1:00 rounds">Fast</button><button value="90" title="1:30 rounds">Mid</button><button value="180" title="3:00 rounds">Slow</button><button value="unlimited" title="No time limit">Unlimited</button></div></div>
-</div>
+</div></div>
 <div id="rooms" hidden>
 <label class="row"><span>Callsign</span><input id="callsign" autocomplete="off" maxlength="10" placeholder="PLAYER"></label>
 <label class="row" id="codeRow">Room code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="OPEN"></label>
@@ -305,18 +350,21 @@ input{accent-color:var(--gold)}
 <div class="columns" id="settingsColumns"><div>
 <h3 class="micro">Controls</h3>
 <div id="rangePicker" hidden><label class="row">Range target<select id="rangeTarget"><option value="0">Still</option><option value="1">Strafe</option><option value="2">Parry</option><option value="3">Movement</option><option value="4">Rocket return</option><option value="5">Guard</option><option value="6">Grunt</option><option value="7">Imp</option><option value="8">Gimp</option></select></label><label class="row">Range weapon<select id="rangeGun"></select></label><label class="row">Try equipment<select id="rangeKit"><option value="">Choose gear</option><option value="godhammer">★ God Hammer · 3 strikes</option><option value="eclipse">★ Pocket Eclipse · 2 throws</option><option value="gorgon">★ Gorgon’s Eye · 1 gaze</option><option value="arms">Four Arms · General Kenobi</option><option value="plug">Magic Plug</option><option value="socks">Socks</option><option value="grow">Grow</option><option value="shrink">Shrink</option><option value="shield">Held shield</option><option value="leash">Leash</option><option value="spikes">Spikes</option><option value="stealth">Cloak</option><option value="air">Double jump</option></select></label></div>
-<div class="row">Shield / spike trap<span class="keys">hold <kbd>R</kbd> / tap <kbd>R</kbd></span></div>
-<div class="row">Blade lock / possess grunt<span class="keys">tap <kbd>LMB</kbd> / <kbd>G</kbd></span></div>
+<div id="normalGear" class="row">Shield / spike trap<span class="keys">hold <kbd>R</kbd> / tap <kbd>R</kbd></span></div>
+<div id="hordeGear" hidden class="row">Frost lure / spike trap<span class="keys"><kbd>G</kbd> / <kbd>R</kbd></span></div>
+<div id="normalKeys" class="row">Blade lock / possess grunt<span class="keys">tap <kbd>LMB</kbd> / <kbd>G</kbd></span></div>
 <div class="row">Move / sprint<span class="keys"><kbd>WASD</kbd> / <kbd>SHIFT</kbd></span></div>
 <div class="row">Jump / kick off wall<span class="keys"><kbd>SPACE</kbd></span></div>
 <div class="row">Mantle / climb a ledge<span class="keys">jump + hold <kbd>W</kbd></span></div>
 <div class="row">Slide / dash<span class="keys"><kbd>C</kbd> + move / 2× <kbd>WASD</kbd> or <kbd>↑↓←→</kbd></span></div>
 <div class="row">Attack / aim, guard or special<span class="keys"><kbd>LMB</kbd> / <kbd>RMB</kbd></span></div>
-<div class="row">Draw / stow legendary<span class="keys"><kbd>V</kbd></span></div>
+<div id="legendKeys" class="row">Draw / stow legendary<span class="keys"><kbd>V</kbd></span></div>
 <div class="row">Pick up / switch weapon<span class="keys"><kbd>E</kbd> / <kbd>Q</kbd> or <kbd>WHEEL</kbd></span></div>
 <div class="row">Scores / menu<span class="keys"><kbd>TAB</kbd> / <kbd>P</kbd> or <kbd>ESC</kbd></span></div>
-<small>After death, <kbd>G</kbd> takes over or releases a grunt.</small>
-<small>Practice · <kbd>O</kbd> logs a map snapshot to the browser console.</small>
+<div id="hordeKeys" hidden class="row">Mark / revive<span class="keys"><kbd>T</kbd> or <kbd>MMB</kbd> / hold <kbd>E</kbd></span></div>
+<small id="possessHint">After death, <kbd>G</kbd> takes over or releases a grunt.</small>
+<small id="practiceHint">Practice · <kbd>O</kbd> logs a map snapshot to the browser console.</small>
+<small id="areaTip" hidden></small>
 </div><div>
 <h3 class="micro">Options</h3>
 <div class="row">Mouse sensitivity<input id="sense" type="range" aria-label="Mouse sensitivity" min="2" max="30" value="10"></div>
@@ -334,6 +382,7 @@ input{accent-color:var(--gold)}
 <small>Instrumentals created with Suno</small>
 </div></div>
 <div class="instructions">
+<p class="brief" id="hordeHelp" hidden><strong>Last Bell · Friendly fire 35%</strong><br><kbd>G</kbd> draws a pack for three seconds, then freezes it. Set <kbd>R</kbd> spikes in the blue circle to shatter the pack on cue. Keep allies clear. A shared shatter heals both shooters by 6 HP. Solo shatters heal 4 HP.<br>Hold <kbd>E</kbd> near a fallen ally within 18 seconds. Everyone returns after each wave. Reach the lift after waves 3 and 6 to block the first hit in the next area.</p>
 <p class="brief" id="brief"><strong>First to five round wins.</strong> Be the last player or team standing. At the buzzer, most health wins. Ties score nothing.<br><strong>Recall</strong> returns you to the pickup with 25 HP on a lethal hit. <strong>Bubble</strong> absorbs one hit.<br>Walk over your first weapon. Hold <kbd>SPACE</kbd> for jet thrust until the fuel runs out. Shoot to propel yourself in zero gravity.</p>
 <footer><button id="back" class="action">Back</button><button id="quit" class="small" hidden>Leave match</button></footer></div>
 </div>

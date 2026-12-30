@@ -2,6 +2,26 @@
 
 Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose **Practice**. Bots and Grunts start off. Choose a difficulty to play against bots. In Free for all, **Lobby size** counts you and the bots. Teams is always 2 vs 2. Leave **Bots** and **Grunts** off to explore the map alone with unlimited time and automatic respawns. After match point, press **Enter** for a rematch or **S** to change the settings first, then **Play again**. Each round opens on a frozen 3, 2, 1 countdown, then GO, and starts unarmed. The last player or team standing scores a point. First to five wins. **Round time** is Fast (1:00), Mid (1:30, the default), Slow (3:00) or Unlimited. When time runs out the highest total surviving health wins. Ties are draws. **Unlimited** removes the time limit: the clock counts up and the round lasts until one player or team is left. The result shows for 15 seconds before the next round. Press **R** to ready up. Once every connected player is ready the next round starts straight away. Nobody, including the host, can skip the wait alone.
 
+## Horde · Last Bell
+
+Choose **Host → Horde → Create room** and share the invite. One to four people can start. **Practice → Horde** runs the same campaign solo and works offline. Horde sets its own route, weapons and lethal enemies. The first-to-five rules, optional Grunts and rival bots apply to versus matches.
+
+Survive **nine waves** together. Wave size scales with the squad at the start of each wave. The three dedicated maps stay out of the versus rotation. Hover over a map card to scout it. Everyone starts at Freight Lock. Red slashes mark active hatches. Watch for pulsing rings between waves to see which approaches are about to open.
+
+Between waves you have eight seconds to move, collect weapons and set traps. Both guns and your equipment refill, standing players heal up to 35 HP and fallen players return with 75 HP. After waves 3 and 6, follow the glowing arrows to the **lift**. Step aboard to block your first incoming hit in the next area. The lift leaves early if everyone boards. At timeout it brings stragglers along without the ward. Choose a permanent perk with **1**, **2** or **3** and carry both weapons into the next area. If everyone goes down, the run ends. Clear the last wave, including the Bellkeeper, to win.
+
+| Area | Enemies and counters | Arena trap |
+| --- | --- | --- |
+| Freight Lock · 1–3 | Cover the tracks from the container roofs. Watch for green Runners slipping past the Hollows. Sidestep Cinders’ fireballs and shoot red Fuses at a distance to blow up a pack. | Shoot the amber target under the cargo crusher. The striped platform flashes red before impact. A frozen pack shatters under the press. |
+| Pressure Works · 4–6 | Use the green vents to reach the galleries and flank armoured Bastions. Headshots and frost also bypass the front plate. | Shoot the hanging steam valve to scald the central lane. Spread tar over the grates first to leave a burning slick. |
+| Crown Belfry · 7–9 | Trap the chapel doors before the pack breaks through. Jump the Bellkeeper’s expanding shockwave. Its attacks speed up below half health. | Shoot the bell to knock back the horde. Time it for the blue rings during the boss windup to interrupt the attack, stun the boss and deal 150 damage. |
+
+- **Split the combo.** The **Rime Lance** freezes up to three targets in a line. Switch with **Q** or have a friend fire the **Knell Cannon** to shatter a pack. A shared shatter heals both players by up to 6 HP each. Solo shatters restore up to 4 HP. Blades, spikes and other physical hits can finish the combo too. Empty guns reload automatically. Use **E** to trade for a weapon on the floor.
+- **Set an ambush.** Place a frost lure with **G**. For three seconds it draws nearby ground enemies, then freezes targets in the circle. Tap **R** to set spikes. Spikes inside the blue circle wait for the freeze and strike a wider area. Lures recharge in 15 seconds. You start with two traps per wave.
+- **Watch your firing lane.** Friendly fire deals **35%** damage and can down allies. That includes player-triggered traps. Fuses also hurt the squad. Hold **E** beside a fallen teammate for 1.65 seconds within the 18-second rescue window. Stay close and in sight. A revived player gets 55 HP and two seconds of protection.
+- **Call a target.** Press **T** or click the mouse wheel to mark a switch, hatch, weapon, enemy or location for the squad. A mark follows an enemy and changes to **Shatter** when it freezes.
+- **Help the squad.** Late arrivals watch until the next wave. Hold **Tab** for kills, freeze setups, revives and latency. Press **P** for controls. Online games continue while the panel is open.
+
 ## Play with friends
 
 1. Open [the Sydney server](https://dead-ringer-ontrp.ondigitalocean.app/?online) and select **Host**. Enter a callsign and, if you like, pick Free for all or 2 vs 2, the maps, bot difficulty, an arsenal, a Twist and the round time. The menu remembers your last choices.
@@ -16,7 +36,7 @@ Hold **Tab** for the round, wins, kills, deaths and player ping. Press backtick 
 
 Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game server after one warm-up. The in-match latency readout measures acknowledged inputs. Room codes are invitations. Anyone with the link can join an available seat. Joining a code with no open room creates it, and you become its host.
 
-## Match rules
+## Versus match rules
 
 The host sets **Twist** when creating the room or from lobby **Settings**. Local bot matches have the same options.
 

@@ -23,7 +23,7 @@ function session(botInput,host){
    doc.getElementById(id).children=Array.from(options.matchAll(/<option value="([^"]*)"/g),([,value])=>({value}))
  }
  doc.getElementById('fov').value=html.match(/id="fov"[^>]*value="(\d+)"/)[1]
- const code='const Path2D=class {};\n'+['arena','sim','bots','render','looks','models','ragdoll','kit','wild','codex'].map(src).join('\n;\n')+`
+ const code='const Path2D=class {};\n'+['horde-maps','arena','horde','sim','bots','render','looks','models','ragdoll','kit','wild','codex','horde-art','horde-view'].map(src).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
  const history=host?.history,Online=host?.online,document=doc,localStorage=host?.storage||{getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>time()}
@@ -60,7 +60,7 @@ test('Practice starts solo by default and lobby size counts the player',()=>{
  assert.equal(elements.level.children[0]['aria-pressed'],true)
  for(const group of [elements.count,elements.rules]){
    assert.ok(!group.parentElement.hidden)
-   assert.ok(group.children.every(button=>button.disabled))
+   for(const button of group.children)assert.equal(button.disabled,button.value!=='horde')
  }
  elements.play.onclick()
  assert.equal(api.s.solo,true)
@@ -86,6 +86,57 @@ test('fixed team size and solo practice preserve the free-for-all selection',()=
  assert.equal(count.children[1]['aria-pressed'],true)
  assert.equal(count.children[1].disabled,false)
 })
+test('Horde Practice hides versus settings and plays with live traps, swaps, perks and rematches',()=>{
+ const {elements,api,run,tap,press,labels,click}=session()
+ elements.practice.onclick()
+ elements.rules.children.find(b=>b.value==='horde').onclick()
+ elements.route2.onclick()
+ assert.equal(elements.route2['aria-pressed'],true)
+ assert.equal(elements.mapName.textContent,'Crown Belfry')
+ assert.match(elements.routeHint.textContent,/chapel doors/)
+ assert.ok(elements.arenaRules.hidden&&!elements.hordeBrief.hidden)
+ assert.equal(elements.play.disabled,false)
+ elements.play.onclick()
+ const s=api.s
+ assert.equal(s.players.length,1)
+ assert.equal(s.phase,'countdown')
+ s.time=.01;run(3)
+ assert.match(api.label,/Horde. Wave 1 of 9, live/)
+ assert.equal(s.map,'freight')
+ tap('KeyT');run(2)
+ assert.equal(s.horde.calls.length,1)
+ assert.match(api.label,/marked/)
+ run(67)
+ const life=s.horde.calls[0].life
+ click(1);click(1,false);run(2)
+ assert.ok(s.horde.calls[0].life>life)
+ assert.equal(s.players[0].ammo,18)
+ tap('KeyG');tap('KeyR');tap('KeyQ');run(2)
+ assert.equal(s.horde.lures.length,1);assert.equal(s.traps[0].linked,0)
+ assert.equal(s.players[0].mod,'knell')
+ press('Tab');run(2);press('Tab','keyup')
+ assert.ok(labels.includes('REVIVES')&&labels.includes('SETUPS'))
+ tap('KeyP');assert.ok(api.paused&&!elements.hordeHelp.hidden&&elements.normalKeys.hidden)
+ tap('KeyP')
+ Object.assign(s.horde,{wave:3,left:0,rifts:[]})
+ s.grunts=[]
+ run(2)
+ assert.ok(s.horde.lift)
+ press('KeyW');run(249);press('KeyW','keyup')
+ assert.ok(s.players[0].boarded)
+ assert.equal(s.phase,'draft')
+ assert.ok(s.offers[0].includes('spring')&&!s.offers[0].includes('medic'))
+ const slot=s.offers[0].indexOf('trapper')
+ tap('Digit'+(slot+1));run(34)
+ assert.equal(s.phase,'countdown');assert.equal(s.map,api.Sim.horde.route[1])
+ assert.ok(s.players[0].bubble)
+ assert.equal(s.players[0].spikes,3);assert.equal(s.players[0].mod,'knell')
+ s.time=.01;run(3)
+ s.players[0].hp=0;run(3)
+ assert.equal(s.outcome,'wipe');assert.ok(labels.includes('SQUAD WIPED'))
+ tap('Enter');run(2)
+ assert.equal(api.s.horde.wave,1);assert.deepEqual(api.s.builds,[[]])
+})
 // A stand-in for the online client that records the room request and edits.
 function onlineHost(href,extra={}){
  const host={url:new URL(href),sent:[],history:{replaceState(_,__,url){host.link=url.href}},...extra,
@@ -99,6 +150,55 @@ function lobbyState(host,patch={}){
  const s=host.create(4,{loot:'classic',grunts:false,map:0})
  return Object.assign(s,{phase:'lobby',host:0,level:1,names:['HOST','GUEST','',''],ready:[false,false,null,null]},patch)
 }
+test('Horde hosts send the mode, guests see the friendly fire rules and the lobby can return to versus',()=>{
+ const host=onlineHost('https://game.example/')
+ const {elements,api,run,labels}=session(null,host)
+ elements.hostGame.onclick()
+ elements.rules.children.find(b=>b.value==='horde').onclick()
+ elements.play.onclick()
+ assert.equal(host.opts.mode,'horde')
+ const s=Object.assign(host.create(4,{horde:true}),{noBots:true,phase:'lobby',host:1,names:['GUEST','HOST','',''],ready:[false,false,null,null]})
+ host.receive(s,[],0,[0,1]);run(3)
+ assert.match(api.label,/Horde · Last Bell/)
+ assert.ok(labels.some(x=>x.includes('FRIENDLY FIRE 35%')))
+ host.receive(lobbyState(host,{host:1}),[],0,[0,1]);run(3)
+ assert.match(api.label,/Free for all/)
+ assert.ok(elements.hordeBrief.hidden&&!elements.arenaRules.hidden)
+})
+test('Horde shows link timing to a teammate, then distinguishes the spike owner from anyone in danger',()=>{
+ for(const me of [0,1]){
+   const host=onlineHost('https://game.example/')
+   const {api,run,elements,labels}=session(null,host)
+   elements.hostGame.onclick();elements.play.onclick()
+   const s=Object.assign(host.create(2,{horde:true}),{names:['SPARKS','ANVIL'],host:0})
+   host.receive(s,api.Sim.step(s,[{possess:true},{}]),me,[0,1],true);run(2)
+   assert.match(api.label,/Press R to link spikes/)
+   assert.ok(labels.some(x=>String(x).includes('LINK SPIKES')))
+   labels.length=0
+   host.receive(s,api.Sim.step(s,[{},{gear:true}]),me,[0,1],false);run(2)
+   assert.equal(api.label.includes('Move off the spikes'),me===0)
+   assert.ok(labels.some(x=>String(x).startsWith(me?'LINKED  ':'CLEAR SPIKES  ')))
+   assert.ok(!labels.some(x=>String(x).includes('LINK SPIKES')))
+ }
+})
+test('friendly fire warns both screens without the rewarding hit marker and keeps the rescue visible',()=>{
+ for(const me of [0,1]){
+   const host=onlineHost('https://game.example/')
+   const {api,run,elements,labels,tones}=session(null,host)
+   elements.hostGame.onclick();elements.play.onclick()
+   const s=Object.assign(host.create(2,{horde:true}),{names:['SPARKS','ANVIL'],host:0})
+   const [p,q]=s.players
+   q.hp=2
+   const ev=api.Sim.step(s,[{fire:true,yaw:Math.PI/2,pitch:.04}])
+   assert.equal(q.hp,0)
+   host.receive(s,ev,me,[0,1],true);run(2)
+   const warning=me?'FRIENDLY FIRE   /   FROM SPARKS':'FRIENDLY FIRE   /   HIT ANVIL'
+   assert.ok(labels.includes(warning))
+   assert.ok(api.label.includes(warning))
+   assert.ok(!tones.some(([kind])=>kind==='confirm'))
+   assert.ok(labels.some(x=>String(x).includes(me?'TO REVIVE':'REVIVE ANVIL')))
+ }
+})
 test('Create room makes a fresh room with the chosen settings and links only its code',()=>{
  const host=onlineHost('https://game.example/')
  const {elements}=session(null,host)
@@ -708,12 +808,12 @@ test('range cycles modifiers for all five weapon families',()=>{
  elements.range.onclick()
  for(let i=1;i<=5;i++){
    tap('KeyR');tap('Digit'+i)
-   const seen=new Set()
-   for(let j=0;j<4;j++){
+   const seen=new Set(),mods=api.Sim.mods[api.s.players[0].weapon]
+   for(let j=0;j<mods.length;j++){
      tap('KeyM');run(5);seen.add(api.s.players[0].mod)
      click(0);run(2);click(0,false)
    }
-   assert.equal(seen.size,4)
+   assert.deepEqual([...seen],mods)
    tap('KeyM');assert.equal(api.s.players[0].mod,'')
  }
 })

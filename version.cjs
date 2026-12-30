@@ -5,7 +5,7 @@
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {createHash}=require('node:crypto');
-const gameFiles=['arena','sim','bots','render','looks','models','ragdoll','online','audio','kit','wild','codex','game'].map(n=>n+'.js');
+const gameFiles=['horde-maps','arena','horde','sim','bots','render','looks','models','ragdoll','online','audio','kit','wild','codex','horde-art','horde-view','game'].map(n=>n+'.js');
 function gameVersion(dir=join(__dirname,'src')){
   const hash=createHash('sha256');
   for(const file of [...gameFiles,'shell.html'])hash.update(file+'\0').update(readFileSync(join(dir,file)));

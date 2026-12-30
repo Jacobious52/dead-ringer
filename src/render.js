@@ -831,7 +831,7 @@ const Graphics=(()=>{
    // Build a map into the cache without switching the live one. Pass the
    // live integrity so the active map's breakable cover is restored too.
    function prepare(index,integrity){
-     if(built.has(index)||!Number.isInteger(index)||index<0||index>=Arena.maps.length)return
+     if(built.has(index)||!Arena.at(index))return
      const keep=Arena.index
      try{Arena.select(index);geometry(index)}
      finally{Arena.select(keep,integrity)}
@@ -843,8 +843,9 @@ const Graphics=(()=>{
      gl.useProgram(depth);gl.uniform1f(loc(depth,'extent'),Arena.extent||18);gl.uniform1i(loc(depth,'pass'),1);arena.draw()
      gl.bindFramebuffer(gl.FRAMEBUFFER,null)
      loaded=Arena.index
-     gl.useProgram(sky);gl.uniform1i(loc(sky,'theme'),loaded)
-     gl.useProgram(main);gl.uniform1f(loc(main,'extent'),Arena.extent||18);gl.uniform1i(loc(main,'theme'),loaded)
+     const theme=Arena.current.theme??loaded
+     gl.useProgram(sky);gl.uniform1i(loc(sky,'theme'),theme)
+     gl.useProgram(main);gl.uniform1f(loc(main,'extent'),Arena.extent||18);gl.uniform1i(loc(main,'theme'),theme)
      lamps.fill(0)
      Arena.lights.slice(0,12).forEach((l,i)=>lamps.set([l.x,l.y,l.z,l.r],4*i))
      gl.uniform4fv(loc(main,'lights[0]'),lamps)

@@ -2,7 +2,7 @@
 // damage and the result of every round come from the authoritative server.
 const Online = (() => {
   const dt=1/60;
-  const actions=['jump','slide','sprint','fire','aim','alt','use','swap','possess','gear','relic'];
+  const actions=['jump','slide','sprint','fire','aim','alt','use','swap','possess','gear','relic','spot'];
   const lerp=(a,b,t)=>a+(b-a)*t;
   const zero=()=>({x:0,y:0,z:0});
   // build.cjs stamps the game version here. The server refuses a seat to
@@ -119,7 +119,7 @@ const Online = (() => {
         for(const group of ['players','grunts']){
           state[group]?.forEach((p,i)=>{
             const q=last.state[group]?.[i];
-            if(!q||!q.hp||!p.hp||p.owner!==q.owner||q.recalled!==p.recalled||
+            if(!q||!q.hp||!p.hp||p.owner!==q.owner||p.serial!==q.serial||q.recalled!==p.recalled||
                 Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>3.5)barriers.set(p.id,tick);
           });
         }
@@ -319,7 +319,7 @@ const Online = (() => {
         nextStart=performance.now()+2200
         post({seq:++seq,input:{},begin:true})
       }
-      const controlling=frame.state.gruntsEnabled&&!predicted.hp&&
+      const controlling=!frame.state.horde&&frame.state.gruntsEnabled&&!predicted.hp&&
         (predicted.possessing!=null||input?.possess||lastInput.possess||posted?.input.possess||presses.possess>frame.ack);
       if(!controlling&&!startPending&&options?.lobby&&(frame.state.waitingForPlayers||frame.state.phase!=='live'||!predicted.hp)&&!inflight&&performance.now()>=nextPing){
         // Keep pings fresh for the lobby and spectators without sending movement.

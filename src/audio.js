@@ -977,7 +977,7 @@ const SFX=(()=>{
     else if(kind==='impact'&&w==='disc')key='metal'
     else if(kind==='magic'&&w==='tome'&&opts.mod==='frost')key='crystal'
     else if(kind==='magic')key=({storm:'spark',arc:'spark',blink:'portal',warp:'portal',void:'portal',
-      web:'crystal',leech:'siphon',blood:'siphon',mine:'pickup',dragon:'impact'})[opts.mod]||'fissure'
+      web:'crystal',rime:'crystal',leech:'siphon',blood:'siphon',mine:'pickup',dragon:'impact'})[opts.mod]||'fissure'
     else if(kind==='boom'&&w==='godhammer')key='thunderclap'
     else if(kind==='boom'&&w==='eclipse')key='implosion'
     else if(kind==='boom'&&w==='coin')key='jackpot'

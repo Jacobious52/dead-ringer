@@ -30,8 +30,49 @@ const Models=(()=>{
  function weapon(g,type,mod){
    const variant=mod&&Sim.modInfo[mod]
    // Quake Maul and Phase Dagger replace the Bellblade's silhouette outright.
+   if(mod==='rime'||mod==='knell')return g.instance('horde-'+mod,m=>hordeGun(m,mod,variant.color))
    if(!(type==='sword'&&(mod==='quake'||mod==='blink')))g.instance(type,m=>makeWeapon(m,type))
    if(variant)g.instance('rune-'+mod,m=>attachment(m,type,mod,variant.color))
+ }
+ // The Lance frames a suspended crystal. The Cannon's muzzle is a flared
+ // bell with concentric bronze rings. Both keep the original grip.
+ function hordeGun(g,mod,c){
+   const b=g.box.bind(g),tube=(...a)=>barrel(g,...a),rim='#e8a252',jade='#204359'
+   b(0,-.11,0,.096,.235,.117,leather,0,0,0,.19)
+   b(0,-.22,-.018,.107,.04,.134,rim,2)
+   if(mod==='rime'){
+     b(0,.004,.048,.139,.116,.224,jade,2)
+     b(0,.071,.056,.106,.022,.199,ivory,2)
+     tube(0,0,.239,.031,.244,c,4)
+     for(const s of [-1,1]){
+       b(s*.052,.092,-.031,.025,.03,.036,ebony,2)
+       b(s*.052,.092,-.051,.012,.017,.007,c,4)
+       b(s*.068,.003,.21,.042,.092,.306,silver,2)
+       b(s*.091,.01,.215,.01,.031,.253,c,4)
+       for(let i=0;i<4;i++)b(s*.087,.008,.059+i*.068,.026,.12,.015,jade,2,0,0,-.34)
+       g.cyl(s*.079,.003,.348,.048,0,.126,5,c,4,Math.PI/2)
+       tube(s*.068,0,.315,.059,.023,rim)
+     }
+     b(0,0,-.072,.059,.059,.027,c,4,0,.785)
+     b(0,.091,.28,.013,.032,.028,c,4)
+     return
+   }
+   b(0,-.04,-.132,.156,.137,.338,leather,0,0,0,-.22)
+   b(0,0,.044,.236,.145,.227,ebony,2)
+   b(0,-.062,.37,.179,.053,.303,leather,0)
+   tube(0,0,.383,.089,.62,iron)
+   for(let j=0;j<7;j++)tube(0,0,.14+.075*j,.104,j%2?.022:.045,j%2?c:rim,j%2?4:2)
+   for(const s of [-1,1]){
+     b(s*.081,.084,.032,.03,.044,.13,rim,2)
+     b(s*.071,0,-.073,.047,.052,.017,c,4)
+     b(s*.122,0,.346,.023,.043,.531,rim,2)
+     b(s*.12,0,.246,.029,.02,.255,c,4)
+   }
+   g.cyl(0,-.033,.71,.083,.15,.235,12,rim,2,Math.PI/2)
+   tube(0,-.033,.784,.144,.024,c,4)
+   tube(0,-.033,.817,.155,.029,rim)
+   tube(0,-.033,.837,.127,.015,ebony)
+   tube(0,-.033,.849,.053,.018,c,4)
  }
  // Phase Dagger: a short leaf blade with a rune-lit fuller, about half the Bellblade's length.
  function dagger(g,c){
@@ -1454,7 +1495,7 @@ const Models=(()=>{
     if(life<=0)return
     let hotColor=Sim.modInfo[mod]?.color||(w==='gravity'?'#9bfaff':'#fff3ae'),z={coin:.502,duo:.502,minigun:1.03,elephant:1.23,mortar:.69,pistol:.404,shotgun:.876,rocket:.639,gravity:.644,smg:.523,rifle:.826,sniper:1.23}[w]
     if(!z)return
-    const x=w==='shotgun'?.069:0
+    const x=w==='shotgun'&&mod!=='knell'?.069:0
     const r=(w==='smg'?.062:w==='rifle'||w==='pistol'||w==='coin'||w==='duo'?.099:.185)*Math.sqrt(life)
     for(let j=0;j<8;j++){
       const a=j*.7854+.28*life
@@ -1818,6 +1859,8 @@ const Models=(()=>{
      const f=sniper?.704:modern?.82:big?.77:shot?.81:.87
      const rest=modern?[sniper?.26:.206,sniper?-.259:-.224,sniper?.794:.679,-.148,-.076,-.101]:[big?.307:.221,-(big?.275:.212),big?.747:shot?.645:.553,-.158,-(big?.068:.106),-.065]
      const sight=modern?[0,-(sniper?.206:.17)*f,sniper?.513:.619,0,0,0]:[0,-(mag?.108:shot?.117:w==='elephant'?.176:w==='crossbow'?.156:.272)*f,mag?.49:shot?.59:.712,0,0,0]
+     if(p.mod==='knell')sight[1]=-.158*f
+     if(p.mod==='rime')sight[1]=-.132*f
      let [x,y,z,ry,rx,rz]=blend(rest,sight,ads)
      const rocket=w==='rocket',pull=w==='gravity'&&heavy,elephant=w==='elephant',bow=w==='crossbow'
      const cycle=rocket?ease((age-.11)/.19)*(1-ease((age-.42)/.17)):0
@@ -1870,9 +1913,15 @@ const Models=(()=>{
      let knob
      const emitter={balloon:[0,0,.65],prism:[0,0,.87],coin:[0,0,.5],hive:[0,0,.8],camera:[0,0,.45],bass:[0,0,.72],storm:[0,.036,.702],microwave:[0,0,.935],blower:[0,0,.967],tow:[0,0,.63],gravity:[0,0,.64]}[w]
      if(emitter)g.emitter=pt(emitter)
+     if(p.mod==='rime')g.emitter=pt([0,0,.41])
+     if(p.mod==='knell')g.emitter=pt([0,-.033,.855])
      g.group(pos,ry,rx,rz,f,()=>{
        // Fixed barrel, reciprocating slide, and aligned front/rear sights.
-       if(mag){
+       if(p.mod==='rime'){
+         weapon(g,w,p.mod)
+         const pulse=.026+.008*Math.cos(8*(motion.clock||0))
+         g.box(0,0,.373,pulse,pulse,pulse,ivory,4,.55,(motion.clock||0)*4)
+       }else if(mag){
          barrel(g,0,.003,.304,.049,.195,ebony)
          barrel(g,0,.003,.38,.058,.035,gold)
          g.group([0,0,-.093*Math.sin(Math.PI*ease(age/.114))],0,0,0,1,()=>weapon(g,w,p.mod))
@@ -1947,7 +1996,7 @@ const Models=(()=>{
        wrist(g,pt(hand),[-.295,-.489,.22],rz+.34-.87*cock,-1)
      }
      const eject=sniper?age-.402:elephant?age-.303:shot?age-.308:age
-     if((mag||shot||modern||elephant||w==='minigun')&&eject>=0&&eject<.37){
+     if((mag&&p.mod!=='rime'||shot||modern||elephant||w==='minigun')&&eject>=0&&eject<.37){
        const a=eject
        for(let i=0;i<(shot&&heavy?2:1);i++){
          const q=pt([.072+a*(2.9+i*1.1),.035+1.63*a-7.6*a*a,.092-a*.52])
