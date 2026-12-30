@@ -434,6 +434,9 @@ const Sim = (() => {
     }
     if(opts.solo&&s.players.length===1)s.solo=true;
     if(typeof opts.grunts==='boolean')s.gruntsEnabled=opts.grunts;
+    // Online Classic keeps a fixed spread seed. Vary its encounters per
+    // match using the separate roster seed, preserving deterministic replay.
+    if(opts.grunts&&opts.botSeed!=null)s.denSeed=opts.botSeed^0x76564321;
     s.bots=crew(opts.botSeed??s.seed);
     reset(s); return s;
   }
@@ -2859,7 +2862,7 @@ const Sim = (() => {
       p.spin=clamp((p.spin||0)+dt*(input.alt||input.fire?3.25:-1.4),0,1);
       if(p.spin<1||!input.fire)return;
     }else if(p.spin)p.spin=0;
-    const alt=!!input.alt&&(info.alt||['bass','whip','guitar','rings','camera','staff','wand','scroll','blower','microwave','chrono','tar','spring','storm','mortar','tow','gravity','fists','axe','bomb','knife','tome','orbit','flask','disc'].includes(w));
+    const alt=!!input.alt&&(w==='coin'?!p.coinHeld&&!input.fire:info.alt||['bass','whip','guitar','rings','camera','staff','wand','scroll','blower','microwave','chrono','tar','spring','storm','mortar','tow','gravity','fists','axe','bomb','knife','tome','orbit','flask','disc'].includes(w));
     const trigger=!!(input.fire||alt||w==='rifle'&&p.burst);
     if(p.heat)p.heat=max(0,p.heat-dt*1.2);
     p.buffer=max(0,p.buffer-dt);
@@ -2909,7 +2912,12 @@ const Sim = (() => {
       const r=s.rockets.findLast(r=>r.weapon==='pearl'&&r.id===p.id);
       if(!r||!ridePearl(s,p,r,events))return;
     }
-    if(secondary&&w==='coin'&&(p.ammo===1||!tossCoin(s,p,o,d,hand)))secondary=false;
+    // One flip per press. Holding RMB leaves the coin in flight so the
+    // player can shoot it without releasing the toss button first.
+    if(secondary&&w==='coin'){
+      if(input.alt)p.coinHeld=true;
+      if(p.ammo===1||!tossCoin(s,p,o,d,hand))secondary=false;
+    }
     const shots=!secondary?1:triple?3:w==='duo'?min(6,ammo):w==='prism'?min(2,ammo):
       ['star','pearl','balloon'].includes(w)?0:1;
     if(p.ammo>0)p.ammo-=shots;
@@ -3509,6 +3517,9 @@ const Sim = (() => {
       }else gaze(s,p,events);
       return;
     }
+    // Keep a fresh press through the short draw animation or the return
+    // from the sky. A trigger already down on pickup never spends a use.
+    if(pressed&&r.uses&&r.delay<=.18&&(w!=='godhammer'||r.charged))r.queued=true;
     if(w==='godhammer'){
       const calling=input.alt&&r.uses&&!r.delay&&!r.charged;
       const clear=calling&&openSky(p);
@@ -3523,11 +3534,13 @@ const Sim = (() => {
           action('thunder');
         }
       }
-      if(!pressed||r.delay||!r.uses||r.raise>.1)return;
+      if(!(pressed||r.queued)||r.delay||!r.uses||r.raise>.1)return;
+      delete r.queued;
       if(!r.charged){action(openSky(p)?'unlit':'roof');return;}
       p.stealth=0;r.wind=.24;
       action('heave');
-    }else if(pressed&&!r.delay&&r.uses){
+    }else if(r.queued&&!r.delay&&r.uses){
+      delete r.queued;
       if(w==='gorgon'){
         p.stealth=0;r.wind=.52;
         action('glare');
@@ -3591,6 +3604,7 @@ const Sim = (() => {
     fx(events,'swap',p);
   }
   function equip(s,p,input,dt,events){
+    if(p.coinHeld&&!input.alt)delete p.coinHeld;
     if(p.bind)return;
     readyHands(p);
     if(p.hands)for(let i=0;i<4;i++)p.hands.ages[i]=min(2,p.hands.ages[i]+dt);
@@ -3818,7 +3832,8 @@ const Sim = (() => {
     delete p.windup;delete p.bloom;
     if(p.relic){
       p.relic.charge=p.relic.raise=p.relic.wind=0;
-      p.relic.held=false;
+      p.relic.held=p.relic.blocked=false;
+      delete p.relic.queued;
     }
   }
   function swipe(g,foes,events){

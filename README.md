@@ -106,15 +106,15 @@ Hold left click with the War Axe to chain a sweep, rising backhand and grounded 
 
 ### New weapons and equipment
 
-Press **P** in the **Firing range**. Choose a **Range weapon**, then **Try equipment** to stack a pickup on top of it. The final twelve weapons run from Dead Mint through Prism.
+Press **P** in the **Firing range**. Choose a **Range target** and **Range weapon**, then use **Try equipment** to add a pickup. You can face a Grunt, Imp or Gimp here even with Grunts disabled in matches.
 
 | Weapon | Left click | Right click |
 | --- | --- | --- |
-| Dead Mint | Shoot a floating coin for a 68-damage trick shot to a visible rival within 24 m | Flip a coin. Anyone can shoot it for the next 2.18 seconds |
+| Dead Mint | Shoot the coin to detonate it. The farther it travels, the bigger the blast, up to an 8 m radius. A blast that misses can still ricochet to a visible rival | Flip a coin up to 18 m along your sights. Anyone can shoot it for 2.75 seconds |
 | Party Animal | Stick up to three balloons to a rival and lift them into the air | Pop your balloons for extra damage and slam the target down. Nearby enemies take splash damage |
 | Riptide Trident | At full reach, pull the target closer and deal 27 bonus damage | Erupt a geyser to launch fighters and put out fire |
 | Slip Pearl | Throw a damaging pearl | Blink to its position in flight if the path and destination are clear |
-| Petal Fan | Sweep a wide arc with the steel edge | Launch yourself and shove nearby rivals away. Hold to glide down |
+| Petal Fan | Flick the fan open, sweep a wide arc with the steel edge and snap it shut | Launch yourself and shove nearby rivals away. Hold to glide down |
 | Return Star | Cut for 37 on the way out and 49 on the way back. Catch it to recover one throw | Recall the blade early |
 | Cast Iron | Clobber an opponent with the frying pan | Guard to reflect 40% of incoming gun damage. A well-timed parry returns 150% |
 | Hive Mind | Tag and slow a target with honey | Spend three rounds to fire five bees that steer towards a marked enemy |
@@ -129,7 +129,7 @@ Press **P** in the **Firing range**. Choose a **Range weapon**, then **Try equip
 | Riot Rings | Chain punches into a rising third hit | Repel nearby fighters and return incoming missiles to the shooter |
 | Snapshot | Photograph an opponent to mark their position for four seconds | Rewind them to the cyan marker. Damage rises with the distance travelled |
 
-- **Four Arms · General Kenobi** gives you four copies of your active weapon for nine seconds. Each hand fires from a different position. All four share one ammo cost. Swap weapons to change the whole set.
+- **Four Arms · General Kenobi** gives you four copies of your active weapon for nine seconds. Hold fire to cycle through four independent magazines at 4× the usual rate. Each starts with the ammo you had on pickup. Swap weapons to change the whole set. When the extra hands vanish, the original keeps its remaining ammo.
 - **Magic Plug** pulls you back to its pickup spot if you fall into the void. Hold **C** and tap **Space** to spend it on a blast jump instead. Either use knocks nearby rivals away.
 - **Socks** silence footsteps, extend slides and give you traction on ice, oil, jam, conveyor belts and the spin drum for 35 seconds.
 
@@ -150,6 +150,16 @@ Try these combinations with the rest of the arsenal.
 - Freeze a rival with the Winter Staff, then switch to a gun or blade. The first qualifying hit breaks the ice for 24 bonus damage and knockback.
 - Fire the Tesla Fork into the rising water in Sunken Choir. Its current reaches nearby enemies standing in the flood. Higher ground keeps you dry.
 - Shoot a Drift Coil field with the Microwave. The burst pushes enemies away, breaks overlapping stasis and sends hostile missiles back with their remaining fuse.
+
+### Legendary pickups
+
+A special pad appears once every four rounds in **Map weapons**, **All** and **Magic**. The starting round varies. **Melee** can offer the hammer on maps with an open patch of sky. Take the item with **E** and press **V** to stow or draw it. Both normal weapons stay with you. The item breaks when you spend its last use.
+
+| Item | Uses | How to play it |
+| --- | --- | --- |
+| God Hammer | 3 | Hold right-click under open sky. Look up as the bolt hits, then left-click to slam an 11 m shockwave into the ground. You can carry a charge indoors. Solid cover stops the blast. |
+| Pocket Eclipse | 2 | Left-click to throw a miniature black hole. It pulls in enemies and bends rockets before it explodes. Right-click to detonate it early, even in flight. |
+| Gorgon’s Eye | 1 | Face an enemy within 18 m and left-click. If they meet your gaze after the warning flash, they turn to stone for 2.8 seconds. Hit the statue to shatter it. Turn away, raise a shield or duck behind cover to escape a rival’s gaze. |
 
 ### New range controls
 
@@ -179,7 +189,13 @@ Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear
 
 Grunt hides, helmets, horns and eyes take their colours from each arena. The same palette carries through to fallen grunts and the claws you see when piloting one. A bright yellow windup warns of a swipe, a mint halo marks a possessed grunt and a white flash confirms a hit.
 
-Set **Grunts** separately from rival bots. They start off. Grunts have 25 HP, telegraph a four-damage swipe and cannot land the killing blow. A grunt kill restores up to 20 HP and never scores a round. While eliminated, press **G** to take over an available grunt or release it. Move with WASD and left-click to swipe. Piloted grunts alternate claws, strike after 150 ms and recover for 550 ms. With grunts off, look for two health packs worth up to 25 HP. Each respawns after 30 seconds.
+Turn **Grunts** on separately from rival bots. All three types have 25 HP and cannot land a killing blow. Killing one restores up to 20 HP and never scores a round.
+
+- **Grunts** swipe for four damage. Watch for the yellow windup.
+- **Imps** are less common. They hover above the fight and throw small fireballs for up to six damage. Dodge sideways, block or wear Cinder Boots.
+- **Gimps** are rare. One unblocked swipe cuffs you for five seconds. You can still run, slide and jump while you wait for the cuffs to come off.
+
+While eliminated, press **G** to take over an available creature or release it. Move with **WASD** and left-click to attack. As an Imp, use **Space** to rise and **C** to descend. With Grunts off, look for two health packs worth up to 25 HP. Each respawns after 30 seconds.
 
 Walk over gear to equip it automatically. Armour absorbs up to 40 damage and shows as a steel vest that sheds plates as it drains and breaks off at zero, boots boost running speed, double jump wings give one extra jump each time you leave the ground for 60 seconds (tap Space again in midair; the HUD tile drains as time runs out and pulses in midair while the extra jump is ready), and jetpacks burn one tank of fuel, about 5 seconds of thrust, while holding Space in midair. The tank never refills. When the tank runs dry, the pack glides you gently to the ground and disappears when you land. Walking over another jetpack refills it. The bubble absorbs one enemy hit including simultaneous pellets. The recall charm returns you to the pickup spot with 25 HP once on lethal damage. Gear resets each round.
 

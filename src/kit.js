@@ -51,12 +51,21 @@ const Kit=(()=>{
     if(!c)return false
     const iron='#252136',brass='#d18653',silver='#c4d2f1'
     if(type==='plug'){
-      m.cyl(0,-.09,0,.165,.215,.245,10,iron,2)
-      m.cyl(0,.02,0,.246,.246,.059,10,c,4)
-      m.cyl(0,-.19,0,.18,.18,.041,10,brass,2)
-      for(let i=0;i<12;i++){
-        const pt=j=>[.108*Math.sin(j*Math.PI/6),.161+.107*Math.cos(j*Math.PI/6),0]
-        m.bar(pt(i),pt(i+1),.047,.042,brass,2)
+      // Amethyst teardrop, narrow gold stem and a flared, luminous foot.
+      // Share each ring between facets so the silhouette reads as it spins.
+      m.cyl(0,-.319,0,.19,.227,.035,12,iron,2)
+      m.cyl(0,-.29,0,.227,.226,.023,12,c,4)
+      m.cyl(0,-.259,0,.226,.066,.04,12,brass,2)
+      m.cyl(0,-.191,0,.054,.061,.101,12,'#ffb450',2)
+      m.cyl(0,-.142,0,.074,.093,.028,12,brass,2)
+      const profile=[[-.13,.09],[-.086,.162],[-.025,.184],[.041,.179],[.24,.097],[.319,.049],[.337,0]]
+      const colors=['#6517ac','#9426e1','#bd53ff','#b74aff','#ce77ff','#f5bdff']
+      const ring=profile.map(([y,r])=>Array.from({length:12},(_,i)=>[r*Math.cos(i*Math.PI/6),y,r*Math.sin(i*Math.PI/6)]))
+      for(let j=0;j<ring.length-1;j++)for(let i=0;i<12;i++){
+        const a=ring[j],b=ring[j+1],k=(i+1)%12
+        const shine=i%4===0&&j>=3
+        if(j<ring.length-2)m.tri(a[i],b[i],b[k],shine?'#ffe2ff':colors[j],shine?4:2)
+        m.tri(a[i],b[k],a[k],colors[j],2)
       }
     }else if(type==='socks'){
       for(const s of [-1,1])m.group([s*.14,0,0],s*.41,0,s*.16,1,()=>{

@@ -1270,7 +1270,7 @@ test('the range offers respawning variants, switches back to a normal target, an
  }
  elements.rangeGun.value='elephant';elements.rangeGun.onchange()
  elements.back.onclick();run(20)
- const g=api.s.grunts[0];g.y=.48
+ const g=api.s.grunts[0]
  click(0);run(2);click(0,false)
  assert.equal(g.hp,0)
  assert.ok(tones.some(a=>a[0]==='wail'&&a[4].scream===false))
@@ -1280,6 +1280,19 @@ test('the range offers respawning variants, switches back to a normal target, an
  assert.ok(!api.s.grunts)
 })
 
+test('changing range weapons partway through a summon releases the camera and ends the call',()=>{
+  const {api,elements,tap,click,run,draws}=session()
+  elements.range.onclick();run(6);tap('KeyP')
+  elements.rangeKit.value='godhammer';elements.rangeKit.onchange()
+  run(17);click(2);run(36)
+  assert.ok(draws.at(-1).cam.pitch>1)
+  tap('KeyP');click(2,false)
+  elements.rangeGun.value='fan';elements.rangeGun.onchange()
+  elements.back.onclick();run(3)
+  const p=api.s.players[0]
+  assert.ok(!p.relic.drawn&&!p.relic.raise&&!p.relic.charge&&!p.relic.charged)
+  assert.ok(Math.abs(draws.at(-1).cam.pitch)<.03)
+})
 test('range gear offers all three relics and hammer charge overrides aim without losing the held gun',()=>{
   const {api,elements,tap,click,run,draws,tones}=session()
   elements.range.onclick();run(6);tap('KeyP')

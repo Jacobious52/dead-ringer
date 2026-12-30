@@ -202,6 +202,20 @@ test('Dead Mint travels 18 metres, hangs in the sights, then blasts multiple opp
   assert.ok(a.hp<100&&b.hp<100&&p.hp===100)
   assert.ok(a.vx>10&&b.vx< -10)
 })
+test('holding the toss button keeps one coin in the air and leaves the trigger free to cash it in',()=>{
+  for(const four of [false,true]){
+    const {s,p}=duel('coin',10)
+    if(four)Sim.grantGear(p,'arms')
+    const toss=run(s,38,{alt:true})
+    assert.equal(toss.filter(e=>e.type==='shoot').length,1)
+    assert.equal(s.coins.length,1)
+    const blast=run(s,1,{fire:true,alt:true})
+    assert.ok(blast.some(e=>e.type==='boom'&&e.weapon==='coin'))
+    assert.equal(s.coins.length,0)
+    assert.equal(p.ammo,(four?80:20)-2)
+    if(four)assert.deepEqual(p.hands.ammo,[19,19,20,20])
+  }
+})
 test('a tossed coin stops before the target and expires harmlessly if left alone',()=>{
   const {s,q}=duel('coin',6)
   run(s,1,{alt:true});run(s,62)

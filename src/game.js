@@ -588,12 +588,15 @@ function panel(){
  $('panelMap').textContent=state?Arena.maps[state.map].name+(range?'  /  Range':state.solo?'  /  Solo':'  /  Round '+state.round)+(net?'  •  Match continues':''):'Dead Ringer'
  $('back').textContent=playing?'Resume':'Back'
  gearGuide()
- if(document.pointerLockElement)document.exitPointerLock()
+ // The unlock event is asynchronous. A fast equipment choice can resume
+ // the range before it arrives, so release our local lock immediately.
+ if(document.pointerLockElement){locked=false;document.exitPointerLock()}
 }
 $('controls').onclick=panel
 // The gear guide is a sub-menu of the pause panel with its own Back button.
 let panelTitle='Field guide'
 function showGuide(on){
+ $('help').scrollTop=0
  $('guide').hidden=!on;$('settingsColumns').hidden=on;$('brief').hidden=on
  $('back').hidden=on;$('quit').hidden=on||!playing
  $('panelTitle').textContent=on?'Gear guide':panelTitle
@@ -710,7 +713,7 @@ $('play').onclick=()=>{
 $('range').onclick=()=>start(true)
 function equipRange(type){
  const p=state.players[0]
- if(p.relic)p.relic.drawn=false
+ if(p.relic)Object.assign(p.relic,{drawn:false,charge:0,raise:0,wind:0,flash:0,blocked:false,held:false,queued:false})
  const previous=p.weapon!==type?{weapon:p.weapon,mod:p.mod,ammo:p.ammo}:null
  chosen=type
  delete p.bloom;delete p.hands;delete p.backupHands;delete p.windup
@@ -732,6 +735,7 @@ function resetRange(){
    state.dens=[{x:0,y:0,z:mode===7?-1.8:-4.6}]
    state.grunts=[Sim.gruntAt(state.dens[0],4,drills[mode].toLowerCase())]
    state.grunts[0].yaw=Math.PI
+   p.pitch=Math.atan2(state.grunts[0].eye-p.eye,state.grunts[0].z-p.z)
  }
  targetSpawn={...rangeTarget()};targetBorn=0
  resetCamera();equipRange(chosen);respawn=0
@@ -2311,13 +2315,19 @@ function display(p,vp,viewAngle,cam){
  trackPings()
  const pingLabel=(status?.transport?' '+status.transport.toUpperCase()+'.':'')+(status?.rtt!=null?' '+status.rtt+' ms RTT.':'')+(highPing[me]?' High ping. Hits may not register.':'')+(status?.reconnects?' '+status.reconnects+' reconnects.':'')+(status?.delays?' '+status.delays+' delays.':'')
  const pilot=vp.grunt?vp:p
- const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+pilot.hp+' health. '+(pilot.grunt?'Claws':Wild.name(pilot.weapon,pilot.mod))+(pilot.ammo>=0?', '+pilot.ammo+' shots.':'.')+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+rangeTarget().hp:'')+(watching?fall[p.id].portrait?' Death camera. Killer focus.':' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
+ const relic=pilot.relic?.drawn?pilot.relic:null
+ const held=relic?Sim.relics[relic.type].name+', '+relic.uses+(relic.uses===1?' use.':' uses.')+(relic.charged?' Charged.':''):
+   pilot.grunt?(pilot.kind==='imp'?'Fireballs.':'Claws.'):
+   Wild.name(pilot.weapon,pilot.mod)+(pilot.ammo>=0?', '+pilot.ammo+' shots.':'.')
+ const label=(range?'Firing range. ':'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+a.score).join(', ')+'. '+pilot.hp+' health. '+held+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+rangeTarget().hp:'')+(watching?fall[p.id].portrait?' Death camera. Killer focus.':' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
  const extra=(pilot.counter&&pilot.weapon!=='axe'?' Counter ready.':'')+(pilot.guard?' Guarding.':'')+(p.bind?' Blade lock. Tap attack.':'')+(vp.grunt?' Possessing grunt.':'')+(vp.zeroG?' Zero gravity.':'')+(vp.thrust?' Jet thrust.':vp.glide?' Gliding.':'')+(state.gruntsEnabled?' Grunts active.':'')
  const stamina=pilot.hp&&state.phase==='live'&&pilot.stamina<1?
    (pilot.winded?' Winded.':pilot.sprinting?' Sprinting.':'')+' Stamina '+Math.round(pilot.stamina*10)*10+'%.':''
  updateDanger(pilot)
  const danger=threat?.attached?' Explosive bolt attached.':threat?' Incoming explosive.':''
- const description=label+pingLabel+extra+stamina+danger
+ const effects=(p.cuffed?' Handcuffed for '+Math.ceil(p.cuffed)+' seconds.':'')+(p.stone?' Petrified.':'')+
+   (p.arms?' Four Arms.':'')+(range&&mode>=6?' Target '+drills[mode]+'.':'')
+ const description=label+pingLabel+extra+stamina+danger+effects
  if(description!==lastLabel){lastLabel=description;hud.setAttribute('aria-label',lastLabel)}
  ctx.clearRect(0,0,w,h)
  drawContact()
@@ -2342,12 +2352,12 @@ function display(p,vp,viewAngle,cam){
      ctx.strokeStyle='#87fbff';ctx.lineWidth=3
      ctx.beginPath();ctx.arc(0,0,33,-PI*.5,2*PI*min(1,vp.relic.charge/.92)-PI*.5);ctx.stroke()
    }
-   if(vp.stone||vp.relic?.flash>.39){
+   if(vp.stone||vp.relic?.drawn&&vp.relic.flash>.39){
      ctx.globalAlpha=vp.stone?.46:.23*clamp((vp.relic.flash-.39)*5,0,1)
      rect(-X,-Y,W,H,vp.stone?'#526576':'#a3f9ff')
      ctx.globalAlpha=1
    }
-   if(state.players.some(a=>a.relic?.type==='gorgon'&&a.relic.wind&&Sim.meetsGaze(a,vp))){
+   if(state.players.some(a=>a.hp&&a.relic?.drawn&&a.relic.type==='gorgon'&&a.relic.wind&&Sim.meetsGaze(a,vp))){
      rect(-94,-88,188,34,glass);txt('LOOK AWAY',0,-71,23,Models.tones.gorgon,'center','impact')
    }
    if(vp.weapon==='sniper'&&motion.ads>.72){
@@ -2945,7 +2955,7 @@ function frame(dt){
  if(!vp.grunt)advanceSwing(vp,dt)
  const cam={x:cameraPose.x,y:cameraPose.y+cameraPose.eye+(.018*walk*sin(stepPhase*2)*(1-aimed)-dip+wallPulse*.046+glide*.008*sin(clock*96)-back*.065)*force-stair,z:cameraPose.z,
    yaw:(vp===p||vp.grunt?yaw+sideKick:vp.yaw),pitch:(vp===p||vp.grunt?pitch+punch:vp.pitch),roll:force*(lean+shakeRoll+shake*sin(clock*155))}
- if(vp.relic?.raise&&!watching)cam.pitch+=(1.168-cam.pitch)*smooth(vp.relic.raise)
+ if(vp.hp&&vp.relic?.drawn&&vp.relic.raise&&!watching)cam.pitch+=(1.168-cam.pitch)*smooth(vp.relic.raise)
  if(watching)deathCamera(cam,p,replay.body)
  practiceCamera=!net&&!range&&live&&p.hp&&vp===p?cam:null
  const g=meshes.world.reset()

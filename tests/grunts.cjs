@@ -252,6 +252,17 @@ test('each map colours live and fallen grunts, with consistent attack, possessio
   assert.equal(names.size,Arena.maps.length)
 })
 
+test('Classic rooms vary encounters independently from pellet spread using their roster seed',()=>{
+ const mix=new Set()
+ for(let botSeed=1;botSeed<=24;botSeed++){
+   const opts={grunts:true,botSeed}
+   const a=Sim.create(4,opts),b=Sim.create(4,opts)
+   assert.deepEqual(a.grunts,b.grunts)
+   assert.equal(a.seed,12345)
+   mix.add(a.grunts.map(g=>g.kind).join())
+ }
+ assert.ok(mix.size>=4)
+})
 test('seeded dens are mostly grunts, occasionally Imps and rarely a single Gimp',()=>{
  const count={imp:0,gimp:0,grunt:0}
  for(let seed=1;seed<=320;seed++){

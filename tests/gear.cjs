@@ -160,7 +160,7 @@ test('cloak breaks on attack or damage, expires and cancels bot targeting',()=>{
 })
 test('all new gear, cables, held shield and sprung spikes render finite triangles',()=>{
   const state=arena(),[a,b]=state.players
-  state.gear=['spikes','shield','stealth','grow','shrink','leash','air'].map((type,x)=>({type,x,y:0,z:0}))
+  state.gear=['spikes','shield','stealth','grow','shrink','leash','air','plug','socks','arms'].map((type,x)=>({type,x,y:0,z:0}))
   state.traps=[{mod:'spikes',x:0,y:.03,z:0,arm:0,sprung:true,life:.28}]
   a.tether={id:1,life:1}
   a.air=b.air=true;b.airUsed=true

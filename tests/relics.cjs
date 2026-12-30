@@ -63,6 +63,29 @@ test('a pickup needs E, preserves both slots and its charge through holstering a
   p.arms=.01;run(s,1)
   assert.deepEqual([p.weapon,p.ammo,p.backup,p.backupAmmo],['pistol',6,'rocket',2])
 })
+test('a fresh click during the draw or lightning flash is kept, while firing before pickup cannot waste a relic',()=>{
+  for(const type of ['eclipse','gorgon']){
+    const {s,p}=duel()
+    s.relic={x:p.x,y:p.y,z:p.z+.6,type}
+    run(s,24,{fire:true,use:true})
+    assert.equal(p.relic.uses,Sim.relics[type].uses)
+    assert.ok(!p.relic.wind&&!p.relic.queued)
+    run(s,2,{relic:true});run(s,12)
+    run(s,1,{relic:true})
+    run(s,1,fire)
+    assert.ok(p.relic.queued)
+    const actions=run(s,45)
+    assert.equal(actions.filter(e=>e.type==='castStar'||e.type==='gaze').length,1)
+    assert.equal(p.relic.uses,Sim.relics[type].uses-1)
+  }
+  const {s,p}=duel('godhammer')
+  run(s,56,charge);assert.ok(p.relic.charged)
+  run(s,1,fire)
+  assert.ok(p.relic.queued)
+  const hits=run(s,60)
+  assert.equal(hits.filter(e=>e.type==='boom').length,1)
+  assert.equal(p.relic.uses,2)
+})
 test('God Hammer rejects a roof at any point, visibly raises the hammer, and only spends a charge at impact',()=>{
   const {p,q,s}=duel('godhammer')
   const roof={x:p.x,y:4,z:p.z,w:3,d:3,h:.28}
@@ -89,6 +112,21 @@ test('God Hammer rejects a roof at any point, visibly raises the hammer, and onl
   assert.ok(q.hp<350&&q.vz>24&&q.vy>10)
   assert.ok(!p.relic.charged&&p.hp===100)
   assert.equal(hit.find(e=>e.type==='boom').radius,11)
+})
+test("Pharaoh's Crypt blocks lightning in the burial chamber and tunnels but allows it in the camp",()=>{
+  const map=Arena.maps.findIndex(m=>m.name.includes('Crypt'))
+  assert.ok(map>=0)
+  const s=Sim.create(2,{map,props:true}),[p]=s.players
+  const camp={x:p.x,y:p.y,z:p.z}
+  Sim.grantGear(p,'godhammer')
+  for(const z of [3.5,12.5]){
+    Object.assign(p,{x:0,y:0,z});run(s,2)
+    assert.equal(run(s,80,charge).filter(e=>e.type==='roof').length,1)
+    assert.ok(!p.relic.charged&&!p.relic.raise)
+  }
+  Object.assign(p,camp)
+  assert.equal(run(s,80,charge).filter(e=>e.type==='thunder').length,1)
+  assert.ok(p.relic.charged)
 })
 test('three hammer slams break it, and an intervening wall protects players beyond the impact',()=>{
   const {p,q,s}=duel('godhammer')
