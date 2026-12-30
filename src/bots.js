@@ -327,7 +327,7 @@ const Bots = (() => {
   }
 
   const spacing = {coin:12,balloon:8,trident:3.9,pearl:13,fan:2.6,star:11,pan:2.2,hive:12,drill:2,duo:7,rod:9,prism:11,
-    bass:8,whip:6.1,rapier:3,guitar:2.5,rings:1.8,camera:12,flail:3.6,hammer:3.1,fish:1.7,elephant:15,crossbow:13,blower:6,microwave:10,minigun:11,scroll:9,bloom:16,wand:10,staff:14,fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,shuriken:10,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
+    bass:8,whip:6.1,rapier:3,guitar:2.5,rings:1.8,camera:12,flail:3.6,hammer:3.1,fish:1.7,elephant:15,crossbow:13,blower:6,microwave:10,minigun:11,scroll:9,bloom:16,wand:10,staff:14,fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,shuriken:10,claymore:7,tnt:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
   function suitability(weapon,range,foe,favorite) {
     const preferred=weapon===favorite;
     switch(weapon){
@@ -355,6 +355,8 @@ const Bots = (() => {
       case 'sniper': return range>15?10:range>7?6:2;
       case 'knife': return range<8?8:range<15?6:3;
       case 'bomb': return range<5?0:range<17?8:2;
+      case 'claymore': return range<9?6:2;
+      case 'tnt': return range<12?7:2;
       case 'tome': return range<20?8:4;
       case 'axe':
       case 'sword': return range<4?10:range<8?7:range<15?(preferred?6:5):1;
@@ -413,6 +415,22 @@ const Bots = (() => {
     if(Sim.stats[w].blade&&!Sim.stats[w].special&&lined&&d<3.6&&skill.lead>.5&&b.sign>0&&!p.counter&&
        q.swing&&!q.swing.blocked&&q.swing.t>=skill.lag&&q.swing.t<q.swing.windup+q.swing.active){
       out.alt=true;
+      return;
+    }
+    if(w==='claymore'||w==='tnt'){
+      // Hold on to the detonator. Blow the charge once a rival is close to
+      // it and the bot is clear of the blast.
+      const charge=w==='tnt'&&s.mines?.find(m=>m.weapon==='tnt'&&m.id===p.id);
+      if(charge||p.ammo===0&&w==='tnt'){
+        out.swap=false;
+        if(charge&&p.cd<=0&&distance(charge,q)<4.2&&distance(charge,p)>4.6)out.fire=true;
+        return;
+      }
+      // Drop a charge in the rival's path, then give it time to work.
+      if(ready&&p.cd<=0&&!out.swap&&d<(w==='tnt'?12:9)){
+        out.fire=true;
+        b.attackTime=(w==='tnt'?.8:1.4)+skill.rest*(.7+Math.random());
+      }
       return;
     }
     if (!ready || !lined || p.cd>0 || out.swap) return;
@@ -530,6 +548,17 @@ const Bots = (() => {
         if(n>.19&&nav.clear(p,x*3,z*3)){dx=x;dz=z;}
         else out.jump=true;
       }
+    }
+    // Claymores trip on anyone. Bots know where their own side's are and
+    // skilled bots spot a rival's armed one, so they walk around them.
+    for(const m of s.mines||[]){
+      if(m.weapon!=='claymore'||m.fuse!=null||Math.abs(p.y-m.y)>1.5)continue
+      const mine=m.id===p.id||s.teams&&s.players[m.id].team===p.team
+      if(!mine&&(b.skill.lead<=.5||m.arm>0))continue
+      const n=distance(m,p),reach=Sim.stats.claymore.range+1.2
+      if(n>=reach)continue
+      const k=(reach-n)/reach*3,x=(p.x-m.x)/Math.max(n,.1),z=(p.z-m.z)/Math.max(n,.1)
+      dx+=x*k*Math.max(1,hypot(dx,dz));dz+=z*k*Math.max(1,hypot(dx,dz))
     }
     // Stay near the middle of a conveyor. Crossing against its direction
     // works at walking speed if the bot gives up lateral strafing.

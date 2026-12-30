@@ -1296,7 +1296,7 @@ test('the arsenal grid picks weapons and gear by tag or search, switches deal mo
  assert.equal(elements.weaponGrid['data-idle'],true)
  assert.equal(filter('melee')['data-count'],'13/13')
  assert.equal(filter('gear')['data-count'],'18/18')
- assert.equal(filter('all')['data-count'],'73/73')
+ assert.equal(filter('all')['data-count'],'75/75')
  assert.equal(filter('legendary')['data-count'],'4/4')
  // Touching the grid switches to a chosen deck, starting from everything.
  filter('melee').onclick()
@@ -1306,7 +1306,7 @@ test('the arsenal grid picks weapons and gear by tag or search, switches deal mo
  assert.equal(elements.weaponGrid['data-idle'],false)
  assert.equal(elements.loot.value,'all.'+api.Sim.decks.melee.join('.'))
  assert.equal(elements.weaponSummary.textContent,'13 weapons · 0 gear')
- assert.equal(elements.weaponsCount.textContent,'13 of 73 on')
+ assert.equal(elements.weaponsCount.textContent,'13 of 75 on')
  assert.match(elements.weaponsHint.textContent,/No gear/)
  // Add the jetpack and the shield by searching for them.
  filter('melee').onclick()

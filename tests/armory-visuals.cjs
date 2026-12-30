@@ -2,7 +2,7 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const {load}=require('./support/load.cjs')
 const {Graphics,Models,Sim}=load(['arena','sim','render','looks','models'])
-const arsenal=['coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','bass','rapier','whip','guitar','rings','camera','bloom','flail','hammer','fish','elephant','crossbow','minigun','blower','microwave','scroll','wand','staff','chrono','storm','mortar','tar','spring','tow','bomb','tome','axe','knife','shuriken','smg','rifle','sniper','disc','orbit','flask']
+const arsenal=['coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','bass','rapier','whip','guitar','rings','camera','bloom','flail','hammer','fish','elephant','crossbow','minigun','blower','microwave','scroll','wand','staff','chrono','storm','mortar','tar','spring','tow','bomb','tome','axe','knife','shuriken','claymore','tnt','smg','rifle','sniper','disc','orbit','flask']
 function check(m){
   const data=m.packed()
   assert.ok(data.length&&data.length%30===0&&data.every(Number.isFinite))
@@ -53,6 +53,23 @@ test('new projectiles, bomblets and fully armed racks render with finite coordin
   Models.items(g,{pickups,rockets,coins:[{x:0,y:1,z:3,life:2}],strikes:[{x:0,y:0,z:6,life:.3,r:4}]},.41)
   Models.marks(g,{x:1,y:1,z:1,eye:1,balloons:3,inflated:.7,honey:1},.41)
   check(g)
+})
+test('placed claymores and TNT on every surface, and the detonator in hand, render with finite coordinates',()=>{
+  const mines=[{weapon:'claymore',x:0,y:0,z:0,yaw:.4,uid:1,arm:.3},{weapon:'claymore',x:1,y:0,z:0,yaw:1,uid:2},
+    {weapon:'claymore',x:2,y:0,z:0,yaw:2,uid:3,fuse:.1}]
+  for(const [nx,ny,nz] of [[0,1,0],[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]])mines.push({weapon:'tnt',x:3,y:1,z:0,nx,ny,nz,yaw:.2,uid:4})
+  const g=new Graphics.Mesh()
+  Models.items(g,{pickups:[],rockets:[],mines},.41)
+  check(g)
+  const p=Sim.create(2).players[0]
+  Object.assign(p,{weapon:'tnt',ammo:0,wired:true})
+  const plain=new Graphics.Mesh();Models.weapon(plain,'tnt')
+  const remote=new Graphics.Mesh();Models.weapon(remote,'detonator')
+  assert.notEqual(check(plain),check(remote))
+  for(const age of [0,.04,.2,1])check(Models.view(p,.4,.7,.8,0,.01,{age,clock:.84}))
+  const e=new Graphics.Mesh()
+  Models.enemy(e,p,1,false,false,{shotAge:1})
+  check(e)
 })
 test('all field tools, glyphs and rotating gear draw visible, finite geometry',()=>{
   const kit=load(['kit'],{globals:{Models}}).Kit

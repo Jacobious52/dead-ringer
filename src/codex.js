@@ -49,6 +49,8 @@ const Codex=(()=>{
    ['star','A throwing star that cuts on the way out and back. Catch it to keep the throw.','Recall it early.'],
    ['bomb','A bouncing bomb that bursts into bomblets.','Lob it short.'],
    ['shuriken','Hold to flick five stars a second. They fly straight and disappear on impact.'],
+   ['claymore','Plants a mine where you aim. Once armed, anyone who walks up sets it off, you and teammates too.'],
+   ['tnt','Sticks TNT where you aim and hands you the detonator. Fire again to blow it from anywhere.'],
    ['knife','Hold to wind up a throw, release to let fly.','Fan three blades.'],
    ['disc','A saw blade that banks off walls.','Throw a triple fan.'],
    ['flask','Shatters into a burning pool.','Toss it short.'],

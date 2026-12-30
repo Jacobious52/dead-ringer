@@ -51,6 +51,10 @@ const Sim = (() => {
     rifle:   { ammo:30, cd:.32, range:100, damage:20, ads:true, zones:{head:1.8,body:1,arm:.85,leg:.72} },
     sniper:  { ammo:5, cd:1.23, range:130, damage:80, ads:true, zones:{head:2.1,body:1,arm:.75,leg:.68} },
     bomb:    { ammo:5, cd:.89, range:28, damage:72, speed:21 },
+    // Placed charges. A claymore trips on anyone who walks close, teammates
+    // included. Remote TNT waits for its owner to press fire again.
+    claymore:{ ammo:4, cd:.55, range:2.2, reach:4.5, damage:75, blast:4.6, arm:.8, fuse:.3 },
+    tnt:     { ammo:2, cd:.45, range:3.2, damage:140, blast:7.5 },
     shuriken:{ ammo:18, cd:.2, range:36, damage:24, speed:66, zones:{head:1.8,body:1,arm:.85,leg:.75} },
     // A knife winds up before release and slows the thrower while wound.
     knife:   { ammo:6, cd:.3, windup:1, windSpeed:.4, range:48, damage:65, speed:58, zones:{head:2.2,body:1,arm:.84,leg:.7} },
@@ -101,6 +105,8 @@ const Sim = (() => {
     tome:'Seeking wisps   [RMB] ice nova',
     axe:'Hold for combo   [RMB] leap',
     shuriken:'Hold to rapid-fire stars',
+    claymore:'Plant a mine where you aim   /   Trips on anyone',
+    tnt:'Plant TNT   /   Fire again to detonate',
     knife:'Throw   [RMB] three-blade fan',
     smg:'Full auto / tap for accuracy',
     rifle:'Land a full burst to overload',
@@ -119,17 +125,17 @@ const Sim = (() => {
   // first pickup at spawn, so every player can fight immediately.
   const arsenal=[
     'bomb axe smg knife disc spring tow',
-    'rifle smg sniper knife disc orbit chrono crossbow',
-    'tome axe knife flask bomb tar tow flail',
+    'rifle smg sniper knife disc orbit chrono crossbow claymore',
+    'tome axe knife flask bomb tar tow flail tnt',
     'disc bomb rifle smg flask orbit tar mortar minigun',
     'sniper axe tome knife flask orbit spring storm staff',
     'flask disc smg knife tome orbit chrono storm microwave shuriken',
     'tome storm knife tow flask orbit tar chrono wand',
-    'rifle mortar sniper tow bomb spring tar flask elephant',
+    'rifle mortar sniper tow bomb spring tar flask elephant claymore',
     'disc storm mortar smg sniper chrono orbit spring scroll',
     'staff crossbow blower hammer spring storm orbit knife',
     'flail tome crossbow bomb axe scroll tar flask',
-    'wand knife scroll tome fish chrono tow crossbow',
+    'wand knife scroll tome fish chrono tow crossbow claymore',
     'minigun disc microwave orbit rifle hammer blower chrono',
     'blower microwave knife disc fish smg spring flask',
     'rifle minigun storm hammer chrono sniper tow microwave',
@@ -137,7 +143,7 @@ const Sim = (() => {
     'hammer flail axe knife elephant spring tow fish',
     'wand staff scroll tome storm crossbow orbit flail',
     'fish blower staff elephant tar flask crossbow tow',
-    'disc hammer rifle smg bomb tow spring scroll',
+    'disc hammer rifle smg bomb tow spring scroll tnt',
     'rapier whip camera scroll disc rings axe chrono',
     'bass guitar whip elephant mortar bomb rifle flask',
     'staff bass camera crossbow rapier fish sniper rings',
@@ -148,7 +154,7 @@ const Sim = (() => {
     'trident pearl storm staff whip orbit crossbow balloon',
     'fan star rapier scroll knife guitar wand chrono shuriken',
     'pan hive fish microwave balloon flask hammer tar',
-    'drill duo coin mortar elephant bomb tow axe',
+    'drill duo coin mortar elephant bomb tow axe tnt',
     'rod prism storm pearl disc blower star sniper',
     'knife smg axe flask tow bomb rings scroll',
     'flail microwave smg hammer tar blower minigun spring',
@@ -286,7 +292,7 @@ const Sim = (() => {
     tech:{name:'Tech',title:'Tech',list:'microwave prism bass storm gravity orbit'.split(' ')},
     magic:{name:'Magic',title:'Magic',list:'tome wand scroll staff rod chrono pearl hive'.split(' ')},
     thrown:{name:'Thrown',title:'Thrown',list:'knife shuriken star disc bomb flask'.split(' ')},
-    gadget:{name:'Gadget',title:'Gadgets',list:'spring tow blower tar balloon camera'.split(' ')}
+    gadget:{name:'Gadget',title:'Gadgets',list:'spring tow blower tar balloon camera claymore tnt'.split(' ')}
   };
   const weaponKind=w=>Object.keys(weaponKinds).find(k=>weaponKinds[k].list.includes(w));
   const gearKinds={
@@ -432,7 +438,7 @@ const Sim = (() => {
       s.players[i]=freshPlayer(i,b,s.teams,s.players[i]);
     }
     if(s.extras&&!s.horde)setRules(s);
-    s.fields=[];s.nextProjectile=0;
+    s.fields=[];s.mines=[];s.nextProjectile=0;
     if(s.wild)setupWild(s);
     s.restock=[];
     for(const item of s.pickups)item.pad=true;
@@ -899,6 +905,113 @@ const Sim = (() => {
     // Bounded even if a whole room rolls the same infinite-ammo spell.
     if(s.traps.length>=16)s.traps.shift();
     s.traps.push({...point(at),id:p.id,mod,weapon,life:mine?18:mod==='web'?7:1.35,arm:mine?.4:0});
+  }
+  // Claymores and remote TNT share one list of placed charges.
+  const wired=(s,p)=>!!s.mines?.some(m=>m.weapon==='tnt'&&m.id===p.id);
+  // A claymore goes on the floor under the crosshair, facing the way the
+  // owner looks. Aimed at a wall, it drops to the floor at its foot. Aimed
+  // past its reach, it drops to the floor below the furthest point.
+  function floorSpot(p){
+    const o=eye(p),d=dir(p.yaw,p.pitch),reach=stats.claymore.reach;
+    const t=min(walls(o,d,reach,true),bellRay(o,d,0));
+    const spot=floorAt(add(o,d,max(0,t-.3)));
+    return spot&&{...spot,y:spot.y-.075,yaw:p.yaw};
+  }
+  // TNT sticks to the wall, floor or ceiling under the crosshair within
+  // reach. With nothing in reach it drops to the floor below the aim.
+  function stickSpot(p){
+    const o=eye(p),d=dir(p.yaw,p.pitch),reach=stats.tnt.range;
+    const t=min(walls(o,d,reach,true),bellRay(o,d,0));
+    if(t<reach){
+      const at=add(o,d,t),axis=struckAxis(at);
+      if(axis){
+        const n={x:0,y:0,z:0};n[axis]=-Math.sign(d[axis])||1;
+        return {...add(at,n,.004),nx:n.x,ny:n.y,nz:n.z,yaw:p.yaw};
+      }
+    }
+    const spot=floorAt(add(o,d,max(0,min(t,reach)-.3)));
+    return spot&&{...spot,y:spot.y-.075,nx:0,ny:1,nz:0,yaw:p.yaw};
+  }
+  function plant(s,p,events,hand){
+    const w=p.weapon,info=stats[w],h=p.hands,grip=hand==null?{}:{hand};
+    s.mines??=[];
+    if(w==='tnt'&&wired(s,p)){
+      p.cd=info.cd;
+      fx(events,'shoot',p,eye(p),{detonate:true,...grip});
+      for(const m of s.mines.filter(m=>m.weapon==='tnt'&&m.id===p.id))blow(s,m,events);
+      return;
+    }
+    const spot=w==='tnt'?stickSpot(p):floorSpot(p);
+    if(!spot){p.cd=.15;return;}
+    if(p.ammo>0)p.ammo--;
+    if(h){
+      if(h.ammo[hand]>0)h.ammo[hand]--;
+      h.ages[hand]=0;h.next=(hand+1)%4;nextHand(h);
+    }
+    p.cd=info.cd;
+    // Each fighter keeps at most eight claymores down, oldest first.
+    const own=s.mines.filter(m=>m.id===p.id&&m.weapon==='claymore');
+    if(w==='claymore'&&own.length>=8)s.mines.splice(s.mines.indexOf(own[0]),1);
+    s.mines.push({...spot,id:p.id,weapon:w,uid:++s.nextProjectile,...(w==='claymore'?{arm:info.arm}:{})});
+    if(w==='tnt')p.wired=true;
+    fx(events,'shoot',p,spot,grip);
+    if(h)stagger(p);
+  }
+  // Charges hurt everyone in the blast, teammates included. The owner
+  // takes half. A blast sets off other charges caught in it.
+  function blow(s,m,events){
+    const i=s.mines.indexOf(m);
+    if(i<0)return;
+    s.mines.splice(i,1);
+    const p=s.players[m.id],info=stats[m.weapon],radius=info.blast,tnt=m.weapon==='tnt';
+    const origin={x:m.x+(m.nx||0)*.25,y:m.y+(m.ny??1)*.25,z:m.z+(m.nz||0)*.25};
+    fx(events,'boom',p,origin,{weapon:m.weapon,mod:'',radius,dx:0,dy:-1,dz:0});
+    ignite(s,p,origin,events,radius*.5);
+    for(const q of actors(s)){
+      if(!q.hp)continue;
+      const center=point(q,q.eye*.64),len=distance(origin,center);
+      if(len>=radius||!visible(origin,center))continue;
+      const strength=1-.7*len/radius,n=unit(origin,center);
+      kick(q,{...n,y:max(n.y,.2)},(tnt?24:17)*strength,(tnt?10:7)*strength);
+      fx(events,'pressure',p,origin,{weapon:m.weapon,strength,target:q.id});
+      hurt(p,q,m.weapon,info.damage*strength*(p===q?.5:1),events,center,'body',
+        {mod:'',friendly:true,heavy:tnt});
+    }
+    for(const other of s.mines)
+      if(other.fuse==null&&distance(origin,other)<radius*.6&&visible(origin,point(other,.2)))other.fuse=.12;
+  }
+  function minesStep(s,dt,events){
+    if(s.mines?.length)stepMines(s,dt,events);
+    // Fighters carry a flag while their TNT is live, so every client can
+    // show the detonator in hand.
+    for(const p of s.players){
+      if(wired(s,p))p.wired=true;
+      else delete p.wired;
+    }
+  }
+  function stepMines(s,dt,events){
+    for(let i=s.mines.length-1;i>=0;i--){
+      const m=s.mines[i];
+      if(!m)continue;
+      const p=s.players[m.id];
+      if(m.fuse!=null){
+        m.fuse-=dt;
+        if(m.fuse<=EPS)blow(s,m,events);
+        continue;
+      }
+      if(m.weapon==='tnt'){
+        // The charge goes dead with its owner, or once they lose the detonator.
+        if(!p.hp||p.weapon!=='tnt'&&p.backup!=='tnt')s.mines.splice(i,1);
+        continue;
+      }
+      if(m.arm>0){m.arm=m.arm-dt>EPS?m.arm-dt:0;continue;}
+      // Anyone trips it once armed: rivals, teammates, grunts and the owner.
+      const at=point(m,.3),{range,fuse}=stats.claymore;
+      if(actors(s).some(q=>q.hp&&distance(at,point(q,.6))<range&&visible(at,point(q,q.eye*.7)))){
+        m.fuse=fuse;
+        fx(events,'trip',p,m,{weapon:'claymore',mod:''});
+      }
+    }
   }
   function wildStep(s,dt,events){
     if(!s.gear&&!s.traps&&!actors(s).some(p=>p.burn>0))return;
@@ -1816,7 +1929,7 @@ const Sim = (() => {
     }
   }
   function hurt(p,q,weapon,damage,events,at=point(q,q.eye*.72),zone='body',extra={}){
-    if(!q.hp||sameTeam(p,q)) return;
+    if(!q.hp||sameTeam(p,q)&&!extra.friendly) return;
     if(q.survivor&&q.grace>0)return;
     if(q.ember&&(weapon==='lava'||weapon==='flask'||extra.burn)){
       q.hotStride=1.7;q.burn=0;return;
@@ -1904,12 +2017,12 @@ const Sim = (() => {
         // Defer the recall until all simultaneous contacts resolve.
         if(q.recall){q.recalling=p.id;return;}
         q.deaths++;
-        if(p!==q&&!q.survivor)p.kills++;
+        if(p!==q&&!q.survivor&&!sameTeam(p,q))p.kills++;
       }
       // The server chooses the impulse once. Physical limbs are cosmetic
       // and never get a vote in hit tests or player movement.
       const dir=unit(p,q);
-      const [push,up]=weapon==='shotgun'?[9,6.9]:weapon==='rocket'||weapon==='bomb'?[2,5.6]:
+      const [push,up]=weapon==='shotgun'?[9,6.9]:weapon==='rocket'||weapon==='bomb'||weapon==='claymore'?[2,5.6]:weapon==='tnt'?[5,9]:
         weapon==='elephant'?[25,10]:weapon==='fish'?[15,14]:weapon==='hammer'?[19,10]:weapon==='sniper'?[12,4.1]:weapon==='axe'?[7,7]:
         weapon==='gravity'?[0,2]:weapon==='sword'?[extra.heavy?7:4,extra.heavy?7:4.6]:
         weapon==='pistol'&&zone==='head'?[5.8,4.4]:[3.2,2.5];
@@ -3039,7 +3152,9 @@ const Sim = (() => {
       // be popped even though there is no ammunition left to fire.
       const command=alt&&((w==='pearl'||w==='star')&&p.cd<=info.cd-.1&&
         s.rockets.some(r=>r.id===p.id&&r.weapon===w&&(w!=='star'||!r.inbound))||
-        w==='balloon'&&p.cd<=EPS&&hasBalloons(s,p));
+        w==='balloon'&&p.cd<=EPS&&hasBalloons(s,p))||w==='tnt'&&p.cd<=EPS&&wired(s,p);
+      // Charges go down one per press, never on a held trigger.
+      if((w==='claymore'||w==='tnt')&&!p.buffer)return;
       if(p.hp<=0||p.stun>0||(!command&&(p.cd>EPS||p.ammo===0))||(!trigger&&!p.buffer))return;
       const counter=info.blade&&p.counter>0;
       if(p.guard&&!counter)return;
@@ -3051,6 +3166,7 @@ const Sim = (() => {
         fx(events,'windup',p,eye(p),{alt:secondary});
         return;
       }
+      if(w==='claymore'||w==='tnt'){plant(s,p,events,hand);return;}
     }
     const counter=info.blade&&p.counter>0;
     const d=dir(p.yaw,p.pitch),o=muzzle(p,hand);
@@ -3791,7 +3907,8 @@ const Sim = (() => {
       fx(events,'swap',p);
     }
     p.swapHeld=!!input.swap;
-    if(!locked&&((input.use&&!p.useConsumed)||p.weapon==='fists'||(!s.horde&&p.ammo===0))&&!p.pickDelay){
+    const detonator=p.weapon==='tnt'&&wired(s,p);
+    if(!locked&&((input.use&&!p.useConsumed)||p.weapon==='fists'||(!s.horde&&p.ammo===0&&!detonator))&&!p.pickDelay){
       let which=-1,near=1.55;
       for(let i=0;i<s.pickups.length;i++){
         const item=s.pickups[i],dist=distance(p,item);
@@ -3822,7 +3939,7 @@ const Sim = (() => {
       }
     }
     if(s.horde)horde.reload(p,dt,events);
-    else if(!p.bloom&&p.ammo===0&&!p.cd&&!(p.weapon==='balloon'&&hasBalloons(s,p))&&
+    else if(!p.bloom&&p.ammo===0&&!p.cd&&!(p.weapon==='balloon'&&hasBalloons(s,p))&&!(p.weapon==='tnt'&&wired(s,p))&&
         !((p.weapon==='star'||p.weapon==='pearl')&&s.rockets.some(r=>r.weapon===p.weapon&&r.id===p.id)))
       stowEmpty(p,events);
     if(previous!==p.weapon){
@@ -4170,6 +4287,7 @@ const Sim = (() => {
     for(const r of s.rockets)r.uid??=++s.nextProjectile;
     fieldsStep(s,dt,events);
     wildStep(s,dt,events);
+    minesStep(s,dt,events);
     blastCover(s,events);
     if(s.horde)horde.reactions(s,events);
     for(const p of s.players)if(p.recalling!=null)recall(p,events);

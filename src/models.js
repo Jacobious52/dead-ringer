@@ -4,7 +4,7 @@ const Models=(()=>{
  // maps world-space floorboard seams across moving objects.
  const iron='#394350',ebony='#171d29',gold='#dc943b',silver='#98abb2',leather='#773723',ivory='#fff0ba',hot='#ff5b15',blue='#58eaff',bronze='#b36b32'
  const tones={
-   coin:'#ffdf57',balloon:'#ff509d',trident:'#39ecff',pearl:'#60ffce',fan:'#ff71a4',star:'#74ff94',shuriken:'#ff5377',
+   coin:'#ffdf57',balloon:'#ff509d',trident:'#39ecff',pearl:'#60ffce',fan:'#ff71a4',star:'#74ff94',shuriken:'#ff5377',claymore:'#b5d65a',tnt:'#ff3f2e',
    pan:'#ffbf2b',hive:'#ffab28',drill:'#ff672e',duo:'#62dfff',rod:'#ce8dff',prism:'#a9faff',
    bass:'#ef5aff',whip:'#ffb543',rapier:'#98f6ff',guitar:'#ff4779',rings:'#50ffd2',camera:'#7cffff',
    fish:'#ff8592',flail:'#ffa844',hammer:'#55ddff',elephant:'#ffc25d',crossbow:'#ff6753',minigun:'#f8ba46',
@@ -13,7 +13,7 @@ const Models=(()=>{
    chrono:'#cc8dff',storm:'#ffea4e',mortar:'#ff7526',spring:'#ff63c9',tow:'#38ffca',tar:'#cdd155',
    orbit:'#6efaff',disc:'#beff42',flask:'#ff7634'}
  const names={
-   coin:'Dead Mint',balloon:'Party Animal',trident:'Riptide Trident',pearl:'Slip Pearl',fan:'Petal Fan',star:'Return Star',shuriken:'Ninja Stars',
+   coin:'Dead Mint',balloon:'Party Animal',trident:'Riptide Trident',pearl:'Slip Pearl',fan:'Petal Fan',star:'Return Star',shuriken:'Ninja Stars',claymore:'Claymore',tnt:'Remote TNT',
    pan:'Cast Iron',hive:'Hive Mind',drill:'Rock Drill',duo:'High Noon',rod:'Storm Rod',prism:'Prism',
    bass:'Drop the Bass',whip:'Cracklash Whip',rapier:'Rapier',guitar:'Shredder Axe',rings:'Riot Rings',camera:'Snapshot',
    fish:'Holy Mackerel',flail:'Iron Comet',hammer:'Rail Hammer',elephant:'Elephant Gun',crossbow:'Fusebow',minigun:'Minigun',
@@ -202,6 +202,65 @@ const Models=(()=>{
    g.cyl(0,.137,0,.04,.04,.034,8,ebony,2)
    g.bar([0,.146,0],[.032,.215,.01],.018,.018,leather,0)
    g.box(.032,.215,.01,.034,.034,.034,ivory,4,.5,.5)
+ }
+ // A curved olive slab on two pairs of scissor legs, with the detonator
+ // wells and arming light on top. Local +Z is the face that throws the
+ // blast. The body sits .115 above the floor.
+ const olive='#56643a',drab='#3d4a2a'
+ function claymore(g){
+   const b=g.box.bind(g)
+   for(const i of [-1,0,1])g.group([.089*i,0,-.014*Math.abs(i)],-.33*i,0,0,1,()=>{
+     b(0,0,0,.094,.112,.036,olive,0)
+     b(0,.058,0,.094,.006,.04,drab,0)
+     // Raised lettering band across the front.
+     b(0,.012,.019,.078,.026,.004,'#c9c08a',0)
+     for(const y of [-.024,.04])b(0,y,.019,.07,.006,.003,'#9da46a',0)
+   })
+   // Detonator wells, one capped and one wired.
+   for(const s of [-1,1]){
+     g.cyl(.052*s,.07,-.006,.014,.014,.022,8,drab,0)
+     g.cyl(.052*s,.083,-.006,.009,.009,.01,8,s<0?silver:ebony,2)
+   }
+   g.bar([.052,.088,-.006],[.02,.11,-.03],.008,.008,'#2f6e3c',0)
+   g.bar([.02,.11,-.03],[-.02,.1,-.05],.008,.008,'#2f6e3c',0)
+   // Sight on top and the scissor legs.
+   b(0,.072,0,.012,.018,.022,drab,0)
+   for(const s of [-1,1])for(const f of [-1,1])
+     g.bar([.095*s,-.05,0],[.115*s,-.115,.034*f],.011,.011,drab,2)
+ }
+ // A taped bundle of four sticks with a timer board, wires and an antenna.
+ const dynamite='#c8302a',paper='#f0d9a8'
+ function tntBundle(g){
+   const b=g.box.bind(g)
+   for(let i=0;i<4;i++){
+     const z=(i-1.5)*.068
+     g.cyl(0,0,z,.034,.034,.3,9,dynamite,0,0,Math.PI/2)
+     for(const s of [-1,1])g.cyl(.151*s,0,z,.03,.03,.004,9,paper,0,0,Math.PI/2)
+   }
+   for(const x of [-.095,.095])b(x,0,0,.034,.074,.284,'#22262b',0)
+   // Circuit board, countdown display, wires and an antenna.
+   b(0,.05,0,.15,.022,.17,'#1f5d3a',0)
+   b(0,.066,.015,.104,.012,.076,ebony,2)
+   b(0,.073,.015,.088,.004,.058,'#ff3b30',4)
+   for(const x of [-.05,-.017,.017,.05])b(x,.064,-.058,.022,.016,.022,silver,2)
+   g.bar([-.06,.06,-.07],[-.12,-.01,-.09],.009,.009,'#e23a2a',0)
+   g.bar([.06,.06,-.07],[.12,-.01,-.09],.009,.009,'#2f7fe2',0)
+   g.bar([-.02,.062,.07],[-.06,.01,.124],.009,.009,'#ffd34a',0)
+   g.cyl(.062,.12,-.055,.004,.006,.1,5,ebony,2)
+   g.box(.062,.172,-.055,.012,.012,.012,'#ff3b30',4)
+ }
+ // The handheld detonator: a grip, a toggle guard and a big red button.
+ function detonator(g){
+   const b=g.box.bind(g)
+   b(0,-.02,0,.072,.12,.052,'#2b3036',2)
+   b(0,-.07,0,.078,.03,.058,'#ffcc33',0)
+   b(0,.05,.008,.09,.04,.11,'#3a4048',2)
+   g.cyl(0,.074,.02,.026,.026,.016,10,'#ff2f2f',4)
+   g.cyl(0,.065,.02,.032,.032,.008,10,silver,2)
+   b(0,.072,-.034,.012,.012,.026,'#ffcc33',0)
+   b(-.03,.073,-.034,.008,.006,.006,'#55ff6a',4)
+   g.cyl(.032,.115,-.04,.004,.006,.1,5,ebony,2)
+   g.box(.032,.168,-.04,.01,.01,.01,'#ff3b30',4)
  }
  function grimoire(g){
    const b=g.box.bind(g),violet='#51275a',ink='#6a3547'
@@ -1190,6 +1249,9 @@ const Models=(()=>{
    if(type==='orbit'||type==='disc')return tool(g,type)
    if(type==='tome')return grimoire(g)
    if(type==='bomb')return cluster(g)
+   if(type==='claymore')return claymore(g)
+   if(type==='tnt')return tntBundle(g)
+   if(type==='detonator')return detonator(g)
    if(type==='axe'||type==='knife')return edgeWeapon(g,type)
    if(['smg','rifle','sniper'].includes(type))return tactical(g,type)
    if(type==='sword'){
@@ -1639,6 +1701,33 @@ const Models=(()=>{
        g.group([spare[0]+i*.04,spare[1],spare[2]],-.25+i*.57,-.44-i*.13,.23,.86,()=>weapon(g,'knife'))
    }
  }
+ // Charges are set down low and ahead, then a fresh one comes up. With
+ // TNT down the hand holds the detonator and the thumb drives the button.
+ function planting(g,p,t,x,y,tilt,age){
+   const w=p.weapon,period=Sim.stats[w].cd
+   if(w==='tnt'&&p.wired){
+     const press=ease(age/.05)*(1-ease((age-.09)/.2))
+     const pos=[x+.24,y-.2-.03*press+.006*Math.sin(t*2.1),.52+.02*press]
+     wrist(g,[pos[0],pos[1]-.09,pos[2]],[.44,-.52,.17],tilt-.2)
+     // Tip the button toward the eye. A press jolts the box and sinks the button.
+     g.group(pos,-.12,-.55+.12*press,tilt+.05,1.3,()=>{
+       detonator(g)
+       if(press)g.cyl(0,.075,.02,.03,.03,.012,10,'#ffb0a8',4)
+       // The arming light blinks while the charge is live.
+       if(Math.sin(t*9)>0)g.box(-.03,.079,-.034,.014,.006,.012,'#b8ffbf',4)
+     })
+     return
+   }
+   const reach=ease(age/.12)*(1-ease((age-.16)/(period*.5)))
+   const rise=ease((age/period-.55)/.4)
+   const holding=age>=period*.55&&p.ammo!==0
+   const pos=[x+.22-.05*reach,y-.25-.26*reach-.25*(1-rise)*(age<period),.6+.2*reach]
+   if(!holding||age<period*.55)hand(g,[pos[0],pos[1]-.05,pos[2]],1,.2,reach,.6,tilt+.5*reach)
+   else{
+     wrist(g,[pos[0],pos[1]-.07,pos[2]],[.44,-.52,.17],tilt-.25)
+     g.group(pos,w==='tnt'?.35:-.1,-.2,tilt-.1,w==='tnt'?.95:1.2,()=>weapon(g,w))
+   }
+ }
  // The hand leads the muzzle on a draw. A swap first holsters the old
  // weapon, then brings the new one across the body from the opposite hip.
  // Nothing here extends the combat cooldown or delays a buffered attack.
@@ -1654,7 +1743,7 @@ const Models=(()=>{
    if(w==='pistol'||w==='smg'||w==='duo'||w==='coin')return carry.short
    if(w==='rifle'||w==='sniper'||w==='shotgun'||w==='crossbow'||w==='elephant')return carry.long
    if(Sim.stats[w].blade||w==='fists')return carry.blade
-   if(w==='bomb'||w==='flask'||w==='knife'||w==='star'||w==='shuriken')return carry.thrown
+   if(w==='bomb'||w==='flask'||w==='knife'||w==='star'||w==='shuriken'||w==='claymore'||w==='tnt')return carry.thrown
    if(w==='bloom'||w==='tome'||w==='wand'||w==='staff'||w==='scroll'||w==='rod'||w==='pearl')return carry.magic
    return carry.heavy
  }
@@ -1766,6 +1855,8 @@ const Models=(()=>{
      if(draw&&p.ammo!==0)g.group([grip[0]+.023,grip[1]+.18,grip[2]+.14],.38,-1.18+carry.pitch,tilt,.767*draw,()=>{
        g.group([0,0,0],(motion.clock||0)*1.6+7*draw,0,0,1,()=>weapon(g,w))
      })
+   }else if(w==='claymore'||w==='tnt'){
+     planting(g,p,motion.clock||0,dx,dy,tilt,age)
    }else if(w==='tome'){
      cast(g,motion.clock||0,dx,dy,tilt,age,heavy)
    }else if(w==='knife'||w==='bomb'||w==='flask'){
@@ -2217,14 +2308,15 @@ const Models=(()=>{
               if(p.bloom)(g.bloomTips??={})[p.id]=g.transform([0,0,.76])
             }else if(p.weapon==='tome')g.group([0,0,.051],0,-.51,0,1,()=>{weapon(g,'tome');g.group([0,.213,0],0,0,0,.69,()=>wisp(g,t,tones.tome))})
             else if(handling(p.weapon)===carry.thrown){
-              if((age>Sim.stats[p.weapon].cd*.54||p.windup)&&p.ammo!==0)g.group([.025,0,0],0,p.weapon==='knife'?-.733:0,0,1,()=>{weapon(g,p.weapon);readyGlint(g,p,t)})
+              const held=p.weapon==='tnt'&&p.wired?'detonator':p.weapon
+              if((age>Sim.stats[p.weapon].cd*.54||p.windup)&&(p.ammo!==0||held==='detonator'))g.group([.025,0,0],0,p.weapon==='knife'?-.733:0,0,1,()=>{weapon(g,held);readyGlint(g,p,t)})
             }
             else if(p.weapon==='minigun'){
               g.instance('frame-minigun',m=>workshopGun(m,'minigun',true))
               g.group([0,0,0],0,0,p.spin?t*22:0,1,()=>g.instance('spindle',spindle))
             }
             else weapon(g,p.weapon,p.mod)
-            if(k>.64&&p.weapon!=='fists'&&p.weapon!=='bloom'&&p.weapon!=='shuriken')flashCone(g,p.weapon,k,p.mod)
+            if(k>.64&&!['fists','bloom','shuriken','claymore','tnt'].includes(p.weapon))flashCone(g,p.weapon,k,p.mod)
          })
        }
      })
@@ -2250,7 +2342,35 @@ const Models=(()=>{
      g.cyl(p.x+.47*Math.cos(a),p.y+h*(1-.62*u),p.z+.47*Math.sin(a),.031,.074,.121,6,tones.hive,4)
    }
  }
+ // Placed charges. An arming claymore glows amber, an armed one blinks red
+ // and shows its tripwire beams, and a tripped one strobes white. TNT
+ // lies on whatever surface it was stuck to, its display ticking.
+ function charges(g,s,t){
+   for(const m of s.mines||[]){
+     if(m.weapon==='claymore'){
+       const k=1.4,tripped=m.fuse!=null,armed=!m.arm
+       g.group([m.x,m.y+.115*k,m.z],m.yaw,0,0,k,()=>{
+         weapon(g,'claymore')
+         const lit=tripped?Math.sin(t*70)>0:!armed||Math.sin(t*6+m.uid)>.2
+         if(lit)g.box(0,.075,-.024,.018,.014,.018,tripped?'#ffffff':armed?'#ff2f2f':'#ffb43a',4)
+       })
+       if(armed&&!tripped)for(const side of [-1,1]){
+         const a=m.yaw+side*.42,flick=.006+.002*Math.sin(t*13+side)
+         g.bar([m.x+.1*Math.sin(m.yaw)+.06*side*Math.cos(m.yaw),m.y+.17,m.z+.1*Math.cos(m.yaw)-.06*side*Math.sin(m.yaw)],
+           [m.x+2.1*Math.sin(a),m.y+.17,m.z+2.1*Math.cos(a)],flick,flick,'#ff3b30',4)
+       }
+     }else{
+       const floor=Math.abs(m.ny)>.5
+       const yaw=floor?m.yaw:Math.atan2(m.nx,m.nz),pitch=floor?(m.ny>0?0:Math.PI):Math.PI/2
+       g.group([m.x,m.y,m.z],yaw,pitch,0,1.35,()=>{
+         g.group([0,.035,0],0,0,0,1,()=>weapon(g,'tnt'))
+         if(Math.sin(t*8+m.uid)>0)g.box(0,.112,.015,.07,.006,.04,'#ffd0c8',4)
+       })
+     }
+   }
+ }
  function items(g,s,t){
+   charges(g,s,t)
    for(const c of s.coins||[]){
      const scale=.88+Math.min(1,(c.travel||0)/16)*.47
      g.group([c.x,c.y,c.z],t*1.8,t*8.2,.22,scale,()=>g.instance('trick-coin',m=>doubloon(m,.218)))

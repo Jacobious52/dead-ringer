@@ -190,6 +190,120 @@ test('a fresh guard returns a Ninja Star to the thrower',()=>{
   assert.ok(events.some(e=>e.type==='hit'&&e.reflected&&e.id===1&&e.target===0))
   assert.equal(s.players[1].hp,100)
 })
+test('a claymore goes down where the player looks, one per press, and arms before anyone can trip it',()=>{
+  const s=duel('claymore',12),[p,q]=s.players
+  // Aimed at the floor, it lands on the floor under the crosshair.
+  run(s,1,{fire:true,pitch:-.5})
+  assert.equal(s.mines.length,1)
+  const [m]=s.mines
+  const ahead=p.eye/Math.tan(.5)-.3*Math.cos(.5)
+  assert.ok(Math.abs(m.z-(p.z+ahead))<.02&&Math.abs(m.x-p.x)<.01&&Math.abs(m.y)<.01,'lands '+(m.z-p.z)+' ahead')
+  assert.equal(m.yaw,p.yaw)
+  assert.equal(p.ammo,3)
+  // A rival standing right beside it can't trip it while it arms.
+  Object.assign(q,{z:m.z+.8})
+  const arming=run(s,Math.round(Sim.stats.claymore.arm*60)-2,{fire:true,pitch:-.5})
+  assert.ok(!arming.some(e=>e.type==='trip'))
+  // Holding the trigger never plants a second one.
+  assert.equal(s.mines.length,1)
+  assert.ok(run(s,4,{}).some(e=>e.type==='trip'))
+})
+test('a claymore aimed level drops to the floor at its reach, or at the foot of a wall',()=>{
+  const s=duel('claymore',30),[p]=s.players
+  p.yaw=Math.PI/2
+  const eye={x:p.x,y:p.y+p.eye,z:p.z}
+  const wall=Sim.mapRay(eye,p.yaw,0,Sim.stats.claymore.reach)
+  run(s,1,{fire:true,yaw:p.yaw,pitch:0})
+  const [m]=s.mines
+  const t=Math.min(wall?wall.distance:Infinity,Sim.stats.claymore.reach)-.3
+  assert.ok(Math.abs(m.x-(p.x+t))<.02&&Math.abs(m.y)<.01,'dropped at '+(m.x-p.x))
+})
+test('the owner trips their own armed claymore and takes half the blast',()=>{
+  const s=duel('claymore',12),[p]=s.players
+  run(s,1,{fire:true,pitch:-.5})
+  const [m]=s.mines
+  run(s,60,{})
+  assert.equal(m.arm,0)
+  assert.equal(m.fuse,undefined,'standing back leaves it alone')
+  const events=run(s,40,{forward:1})
+  assert.ok(events.some(e=>e.type==='trip'))
+  const hit=events.find(e=>e.type==='hit'&&e.target===0&&e.weapon==='claymore')
+  assert.ok(hit&&hit.damage<=Sim.stats.claymore.damage/2+1,'half damage: '+hit?.damage)
+  assert.equal(s.mines.length,0)
+})
+test('a rival walking up trips the claymore, a quick fuse later it blows for medium damage, and it is gone',()=>{
+  const s=duel('claymore',9),[p,q]=s.players
+  run(s,1,{fire:true,pitch:-.5})
+  run(s,60,{})
+  q.x=0;q.z=s.mines[0].z+2.6;q.yaw=Math.PI
+  const events=[]
+  let tick=0,tripped=-1,boom=-1
+  while(tick<60){
+    const e=Sim.step(s,[{},{forward:.35}]);events.push(...e);tick++
+    if(tripped<0&&e.some(e=>e.type==='trip'))tripped=tick
+    if(boom<0&&e.some(e=>e.type==='boom'&&e.weapon==='claymore'))boom=tick
+  }
+  assert.ok(tripped>0&&boom>tripped,'trips first, then blows')
+  assert.equal(boom-tripped,Math.round(Sim.stats.claymore.fuse*60))
+  const hit=events.find(e=>e.type==='hit'&&e.target===1&&e.weapon==='claymore')
+  assert.ok(hit.damage>=35&&hit.damage<=75,'medium damage: '+hit.damage)
+  assert.equal(s.mines.length,0)
+})
+test('claymores hurt teammates, who trip them like anyone else',()=>{
+  const s=Sim.create(4,{teams:true,wild:true})
+  s.pickups=[];s.gear=[]
+  const [p,,mate]=s.players
+  assert.equal(p.team,mate.team)
+  Object.assign(p,{x:0,z:-10,yaw:0,weapon:'claymore',ammo:4})
+  Object.assign(mate,{x:5,z:-10,yaw:0,weapon:'fists'})
+  Object.assign(s.players[1],{x:20,z:10});Object.assign(s.players[3],{x:-20,z:10})
+  Sim.step(s,[{fire:true,pitch:-.5}])
+  for(let i=0;i<60;i++)Sim.step(s,[])
+  Object.assign(mate,{x:0,z:s.mines[0].z+1.2})
+  const events=[]
+  for(let i=0;i<40;i++)events.push(...Sim.step(s,[]))
+  assert.ok(events.some(e=>e.type==='trip'))
+  assert.ok(mate.hp<100,'friendly fire')
+  assert.ok(events.some(e=>e.type==='hit'&&e.target===mate.id&&e.weapon==='claymore'))
+  assert.equal(p.kills,0)
+})
+test('remote TNT goes down, leaves the detonator in hand, and blows hard on the next press',()=>{
+  const s=duel('tnt',4),[p,q]=s.players
+  // Keep the rival standing so the round goes on after the blast.
+  Object.assign(p,{ammo:1});Object.assign(q,{hp:400})
+  run(s,1,{fire:true,pitch:-.7})
+  assert.equal(s.mines.length,1)
+  assert.equal(s.mines[0].ny,1)
+  assert.equal(p.ammo,0)
+  assert.ok(p.wired)
+  // The empty bundle stays out as a detonator, even after a long wait.
+  run(s,120,{})
+  assert.equal(p.weapon,'tnt')
+  assert.equal(s.mines.length,1)
+  assert.equal(q.hp,400)
+  const events=run(s,1,{fire:true})
+  assert.ok(events.some(e=>e.type==='shoot'&&e.detonate))
+  const hit=events.find(e=>e.type==='hit'&&e.target===1)
+  assert.ok(hit.damage>=90,'high damage: '+hit.damage)
+  assert.equal(s.mines.length,0)
+  run(s,40,{})
+  assert.ok(!p.wired)
+  assert.notEqual(p.weapon,'tnt','an empty detonator is put away')
+})
+test('TNT sticks to the wall under the crosshair and fizzles if its owner dies',()=>{
+  const s=duel('tnt',9),[p,q]=s.players
+  const eye={x:p.x,y:p.y+p.eye,z:p.z}
+  const wall=Sim.mapRay(eye,p.yaw,0,80)
+  assert.ok(wall)
+  p.z+=wall.distance-2
+  run(s,1,{fire:true})
+  const [m]=s.mines
+  assert.equal(m.nz,-1)
+  assert.ok(Math.abs(m.z-(wall.point.z-.004))<.01)
+  p.hp=0
+  run(s,1,{})
+  assert.equal(s.mines.length,0)
+})
 const wind=Math.round(Sim.stats.knife.windup*60)
 test('knives wind up while held, glint once drawn, then cover seven metres in eight ticks and a body hit deals 65',()=>{
   assert.equal(wind,60)

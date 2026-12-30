@@ -71,7 +71,7 @@ const SFX=(()=>{
         clips.forEach((data,i)=>decodeWail(key,data,i))
       }
       // Avoid constructing every sound on the start-button gesture.
-      const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal','smg','rifle','sniper','knife','shuriken','ready','bomb','tome','axe','chop','pin','fragment','nova']
+      const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal','smg','rifle','sniper','knife','shuriken','claymore','tnt','detonator','trip','ready','bomb','tome','axe','chop','pin','fragment','nova']
       // Varied sounds pick one of three takes per play. Bake every take up front
       // so a first footstep or shot mid-match never synthesizes on the frame.
       const takes=['step','stepEarth','stepIce','stepMetal','stepWater','stepWood',...varied]
@@ -524,6 +524,31 @@ const SFX=(()=>{
         level=.69;wet=.41
         pressure(0,.95,.76);debris(.017,.42,7)
         air(.017,.277,.54,116,2201,.007,4,.28)
+        break
+      case 'claymore':
+        // Legs snap open, the slab is pressed into the ground, a soft arm chirp.
+        level=.5;wet=.2
+        bolt(0,.4,.9);metal(.012,.12,1830,.09)
+        thud(.05,.42);air(.05,.12,.3,90,900,.004,5,.3)
+        ring(.24,.07,.13,2350,2350,.05,.002)
+        break
+      case 'tnt':
+        // Tape tears, the bundle thumps down and the board beeps twice.
+        level=.5;wet=.2
+        air(0,.16,.34,900,6400,.01,3,.6)
+        thud(.13,.5);metal(.14,.09,640,.12)
+        for(const t of [.27,.39])ring(t,.06,.15,1880,1880,.05,.002)
+        break
+      case 'detonator':
+        // A hard plastic click and a rising radio chirp.
+        level=.55;wet=.14
+        bolt(0,.6,1.3);metal(.004,.05,3100,.05)
+        ring(.03,.09,.17,1400,2600,.03,.002)
+        break
+      case 'trip':
+        // Three fast warning beeps as the fuse runs.
+        level=.62;wet=.12
+        for(const t of [0,.09,.18])ring(t,.06,.24,3150,3150,.05,.001)
         break
       case 'shuriken':
         level=.39;wet=.12
@@ -997,6 +1022,7 @@ const SFX=(()=>{
       else if(w==='fists')key='punch'
       else if(w==='tome'&&opts.alt)key='nova'
       else if(w==='gravity'&&opts.alt)key='pull'
+      else if(w==='tnt'&&opts.detonate)key='detonator'
       else key=w
     }else if(kind==='guard'&&w==='pan')key='pan'
     else if(kind==='slash'&&w==='axe')key='chop'

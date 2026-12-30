@@ -787,7 +787,7 @@ function home(){
 }
 let dislodged=false,range=false,mode=0,respawn=0,rangeKills=0,chosen='pistol',confirmation=null,flashes=[]
 let targetSpawn,targetBorn=0
-const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand','bloom','bass','whip','rapier','guitar','rings','camera','coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','shuriken']
+const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand','bloom','bass','whip','rapier','guitar','rings','camera','coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','shuriken','claymore','tnt']
 $('rangeGun').innerHTML=loadout.map(key=>'<option value="'+key+'">'+Wild.name(key)+'</option>').join('')
 $('rangeGun').onchange=()=>{if(range)equipRange($('rangeGun').value)}
 const drills=['STILL','STRAFE','PARRY','MOVEMENT','ROCKET RETURN','GUARD','GRUNT','IMP','GIMP']
@@ -1272,7 +1272,7 @@ function recordHit(hits,e,head){
    h.label=head?'HEADSHOT':e.reflected?'REFLECT':e.counter?'RIPOSTE':
      weapon==='sword'?e.heavy?'CLEAVE':'SLASH':weapon==='gravity'?e.slam?'SLAM':e.pull?'PULL':'PUSH':
      weapon==='axe'?e.heavy?'SUNDER':'CHOP':weapon==='tome'?'SPELL':weapon==='shuriken'?'SLICED':weapon==='knife'?'PIERCED':
-     weapon==='rocket'||weapon==='bomb'?e.direct?'DIRECT':'BLAST':(zone||'hit').toUpperCase()
+     weapon==='rocket'||weapon==='bomb'?e.direct?'DIRECT':'BLAST':weapon==='claymore'||weapon==='tnt'?'BLAST':(zone||'hit').toUpperCase()
    h.point=[e.x,e.y,e.z]
  }
 }
@@ -1500,12 +1500,12 @@ function events(list){
    if(type==='shoot'){
      const melee=blade||weapon==='fists'
      if(weapon==='bloom')flash=[x,y,z,-2]
-     else if(!melee&&weapon!=='knife'&&weapon!=='shuriken'&&weapon!=='bomb')flash=[x,y,z,weapon==='tome'?-3:weapon==='smg'?.66:weapon==='sniper'?3.3:weapon==='shotgun'?2.2:weapon==='gravity'?-2:weapon==='rocket'?3:1.3]
+     else if(!melee&&!['knife','shuriken','bomb','claymore','tnt'].includes(weapon))flash=[x,y,z,weapon==='tome'?-3:weapon==='smg'?.66:weapon==='sniper'?3.3:weapon==='shotgun'?2.2:weapon==='gravity'?-2:weapon==='rocket'?3:1.3]
      const a=react[id]??={};a.shot=clock
      if(local){
        motion.age=0;motion.heavy=!!e.alt;motion.roll=(Math.random()-.5)*1.35
        if(!melee){
-         const power=({bass:2.12,camera:.14,elephant:3.39,microwave:.18,blower:-.19,crossbow:.77,minigun:.27,wand:-.53,staff:1.16,scroll:-.9,chrono:-.64,spring:.5,storm:e.alt?1.37:.37,tow:-1.23,tar:.49,mortar:2.68,smg:.24,rifle:.48,sniper:2.61,bomb:.59,knife:.29,shuriken:.14,tome:e.alt?-1.45:-.9,pistol:.72,shotgun:2.46,rocket:2.08,gravity:e.alt?-.55:1.35}[weapon]||1)*(1-.42*(e.brace??motion.ads))*(e.airborne?1.12:1)
+         const power=({bass:2.12,camera:.14,elephant:3.39,microwave:.18,blower:-.19,crossbow:.77,minigun:.27,wand:-.53,staff:1.16,scroll:-.9,chrono:-.64,spring:.5,storm:e.alt?1.37:.37,tow:-1.23,tar:.49,mortar:2.68,smg:.24,rifle:.48,sniper:2.61,bomb:.59,knife:.29,shuriken:.14,claymore:.12,tnt:e.detonate?.3:.12,tome:e.alt?-1.45:-.9,pistol:.72,shotgun:2.46,rocket:2.08,gravity:e.alt?-.55:1.35}[weapon]||1)*(1-.42*(e.brace??motion.ads))*(e.airborne?1.12:1)
          recoilRate=e.recoil?(weapon==='sniper'?24:weapon==='rocket'?21:26):30
          // Integrate an angular spring. The shot and camera use the same axis.
          impulseY+=3.43*power;impulseX+=1.04*motion.roll*power
@@ -1972,6 +1972,8 @@ const glyphs=Object.fromEntries(Object.entries({
  rocket:'M6 10H17V12H48L56 6H64V32H56L48 26H36L34 36H25L26 26H17V28H6ZM20 5H35V10H20ZM41 12V26H44V12Z',
  sword:'M5 33L19 25L12 15L17 12L24 21L59 3L70 3L63 12L28 27L32 36L27 38L22 30L8 39Z',
  axe:'M8 36L45 13L40 6L45 2L52 9L60 5L64 9L56 15L66 20Q61 34 42 35L39 29L45 21L11 40Z',
+ claymore:'M8 8Q36 1 64 8V26Q36 19 8 26ZM14 12V22Q36 17 58 22V12Q36 7 14 12ZM12 26L5 39H10L17 27ZM60 26L67 39H62L55 27ZM27 3H32V-1H27ZM40 3H45V-1H40Z',
+ tnt:'M6 15H54V21H6ZM6 23H54V29H6ZM6 31H54V37H6ZM14 13H46V7H14ZM18 11H42V9H18ZM56 11L66 1L68 3L58 13ZM3 17H6V35H3ZM54 17H57V35H54Z',
  shuriken:'M35 0L42 13L56 19L42 25L36 40L30 26L15 20L29 14ZM32 20A4 4 0 1 0 40 20A4 4 0 1 0 32 20Z',
  knife:'M7 25L21 16L18 12L22 10L26 13L51 1L62 1L54 9L29 18L30 23L26 25L23 21L10 30ZM20 35L34 26L31 23L35 21L39 23L60 14L71 14L63 21L42 28L43 33L39 35L36 31L23 40Z',
  gravity:'M4 12H33L43 3H63L48 10L39 19L48 28L63 35H43L33 26H21L19 37H10L11 26H4ZM52 19L60 11L68 19L60 27Z',
@@ -2014,6 +2016,8 @@ const gore={
  eclipse:['SPAGHETTIFIED','STRETCHED','FOLDED ~ INTO A DOT','SUCKED ~ INSIDE OUT','SENT ~ PAST THE HORIZON'],
  gorgon:['GOT ~ STONED','GRAVELLED','MADE ~ A BIRDBATH','CHIPPED ~ TO BITS','MADE ~ CAT LITTER'],
  plug:['UNPLUGGED','REAR-ENDED','BUTT-LAUNCHED','BLEW ~ A NEW ONE','PLUGGED ~ UP'],
+ claymore:['TOE-POPPED','SENT ~ HOME IN A BAG','DEMINED','REPLANTED','MADE ~ WATCH THEIR STEP','LEFT ~ LEGLESS'],
+ tnt:['DEMOLISHED','PRESSED THE BUTTON ON','BLEW ~ TO KINGDOM COME','WIRED ~ FOR SOUND','DETONATED','SPREAD ~ OVER TWO SUBURBS'],
  shuriken:['GAVE ~ FIVE STARS','GARNISHED','DICED','GAVE ~ A PAPER CUT',"STARRED IN ~'S AUTOPSY"],
  knife:['PINNED','SHANKED','GAVE ~ A BELLY RING','OPENED ~ LIKE MAIL','MADE ~ A PINCUSHION'],
  fists:['FINGERED','NIPPLE TWISTED','FISTED','BITCH SLAPPED','KNUCKLE-FUCKED','FOLDED','MADE ~ SHIT TEETH'],
@@ -2365,6 +2369,11 @@ function nearestDanger(p){
    const stuck=b.target===p.id
    if(stuck||hypot(b.x-body.x,b.y-body.y,b.z-body.z)<4)check(b,'fuse',b.life,stuck)
    if(stuck)return best
+ }
+ // A tripped claymore hurts teammates too, so warn everyone in its blast.
+ for(const m of state.mines||[]){
+   if(m.fuse==null||hypot(m.x-body.x,m.y-body.y,m.z-body.z)>Sim.stats.claymore.blast)continue
+   if((!best||m.fuse<best.eta)&&Sim.visible(body,{x:m.x,y:m.y+.3,z:m.z}))best={id:p.id,type:'claymore',eta:m.fuse,attached:false,x:m.x,z:m.z}
  }
  for(const r of state.rockets||[]){
    const type=r.weapon||'rocket'
