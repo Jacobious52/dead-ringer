@@ -1022,7 +1022,7 @@ test('Abracadabra in the range shows its charge, fires once, and reforms after c
  run(50)
  assert.ok(p.bloom.at)
  assert.ok(draws.at(-1).cam.emitter.every(Number.isFinite))
- run(145)
+ run(73)
  assert.equal(p.bloom.at,undefined)
  run(30)
  assert.equal(p.kills,1)

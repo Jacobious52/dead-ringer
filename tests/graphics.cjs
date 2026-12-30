@@ -126,3 +126,24 @@ test('caster ribbons begin at the view model without moving chained impacts or r
    assert.ok(render({...shot,emit:0},0)(eye))
  }
 })
+
+test('Abracadabra bows toward local and remote aim while both ends stay pinned',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'..','src','wild.js'),'utf8')
+ const state=Sim.create(2),p=state.players[0]
+ const wild=new Function('Sim','Graphics','Models','state',`
+   const clock=0,me=0,{min,max,PI,sin,cos,hypot,abs}=Math
+   ${source}
+   return Wild
+ `)(Sim,Graphics,Models,state)
+ const emitter=[0,1,0]
+ Object.assign(p,{weapon:'bloom',yaw:-Math.PI/2,pitch:0,bloom:{at:{x:0,y:1,z:12}}})
+ for(const shooter of [0,1]){
+   const g=new Graphics.Mesh()
+   g.bloomTips={0:emitter}
+   wild.draw(g,{shooter,weapon:'bloom',emitter,yaw:Math.PI/2,pitch:0,x:0,y:1,z:-1})
+   assert.ok(g.data.every(Number.isFinite))
+   const points=Array.from(g.data).filter((_,i)=>i%10===0).map((x,i)=>[x,g.data[i*10+1],g.data[i*10+2]])
+   for(const end of [0,12])assert.ok(points.some(([x,y,z])=>x===0&&y===1&&z===end))
+   assert.ok(points.some(([x,,z])=>z>1&&z<6&&(shooter===0?x>2:x< -2)))
+ }
+})

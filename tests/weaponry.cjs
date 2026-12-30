@@ -1,6 +1,6 @@
 const {readFileSync}=require('node:fs'),{join}=require('node:path')
 const test=require('node:test'),assert=require('node:assert/strict')
-const {Sim,Bots}=new Function(['arena','sim','bots'].map(k=>readFileSync(join(__dirname,'../src/'+k+'.js'),'utf8')).join('\n;\n')+';return {Sim,Bots}')()
+const {Sim,Bots,Arena}=new Function(['arena','sim','bots'].map(k=>readFileSync(join(__dirname,'../src/'+k+'.js'),'utf8')).join('\n;\n')+';return {Sim,Bots,Arena}')()
 function duel(weapon,distance=6,mod=''){
  const s=Sim.create(2);s.pickups=[]
  Object.assign(s.players[0],{x:0,z:-11,yaw:0,pitch:0,weapon,ammo:Sim.stats[weapon].ammo,mod})
@@ -109,7 +109,7 @@ test('Abracadabra commits once, kills through wards, then crumbles and draws the
  assert.equal(q.death.weapon,'bloom')
  assert.equal(p.kills,1)
  assert.ok(p.bloom.at)
- run(s,143)
+ run(s,71)
  assert.ok(p.bloom.at)
  assert.ok(run(s,1).some(e=>e.type==='crumble'))
  assert.equal(p.bloom.at,undefined)
@@ -117,21 +117,30 @@ test('Abracadabra commits once, kills through wards, then crumbles and draws the
  assert.equal(p.bloom,undefined)
  assert.deepEqual([p.weapon,p.ammo,p.mod],['pistol',7,'arc'])
 })
-test('a released beam can sweep onto enemies but cannot cross solid cover or hurt teammates',()=>{
+test('Abracadabra pierces solid cover and guard on release',()=>{
+ const s=duel('bloom'),[p,q]=s.players
+ Object.assign(q,{weapon:'sword',ammo:-1})
+ const wall={x:0,y:2,z:-8,w:4,h:4,d:1}
+ Arena.boxes.push(wall)
+ try{
+   run(s,90,{fire:true})
+   assert.ok(Sim.mapRay({x:0,y:1.55,z:-11},0,0,6))
+   Sim.step(s,[{},{alt:true}])
+   assert.equal(q.hp,0)
+   assert.ok(p.bloom.at.z>wall.z)
+ }finally{Arena.boxes.pop()}
+})
+test('a miss pins to cover, ignores teammates and cannot be steered onto an enemy',()=>{
  const s=duel('bloom'),[p,q]=s.players
  p.team=0;q.team=0
  run(s,91,{fire:true})
  assert.equal(q.hp,100)
+ const impact={...p.bloom.at}
  q.team=1
- Object.assign(q,{x:0,z:5})
- // Move both players to opposite sides of an authored solid wall.
- const wall=Sim.mapRay({x:0,y:1.55,z:-11},Math.PI/2,0,40)
- assert.ok(wall)
- Object.assign(q,{x:wall.point.x+2,z:-11})
  run(s,5,{yaw:Math.PI/2})
+ run(s,1,{yaw:0})
  assert.equal(q.hp,100)
- Object.assign(q,{x:0,z:-5})
- assert.ok(run(s,1,{yaw:0}).some(e=>e.type==='death'))
+ assert.deepEqual(p.bloom.at,impact)
 })
 test('a missed cast cannot be swapped away and expires even if the trigger is held',()=>{
  const s=duel('bloom'),[p,q]=s.players
@@ -167,7 +176,7 @@ test('only selected high pads have one wand and its 60 second restock waits for 
  assert.equal(s.pickups.filter(q=>q.type==='bloom').length,1)
 })
 
-test('one Abracadabra cast sweeps two targets without a second shot',()=>{
+test('Abracadabra stays pinned after a kill even when aiming at another target',()=>{
  const s=Sim.create(3),[p,q,r]=s.players
  s.pickups=[]
  Object.assign(p,{x:0,z:-10,yaw:0,weapon:'bloom',ammo:1})
@@ -176,10 +185,12 @@ test('one Abracadabra cast sweeps two targets without a second shot',()=>{
  const ev=run(s,91,{fire:true})
  assert.equal(q.hp,0)
  assert.equal(r.hp,100)
+ const impact={...p.bloom.at}
  const snap=JSON.parse(JSON.stringify(s)),aim={yaw:Math.atan2(3,6)}
  const sweep=run(s,10,aim)
  assert.deepEqual(sweep,run(snap,10,aim))
- assert.equal(r.hp,0)
- assert.equal(p.kills,2)
+ assert.deepEqual(p.bloom.at,impact)
+ assert.equal(r.hp,100)
+ assert.equal(p.kills,1)
  assert.equal([...ev,...sweep].filter(e=>e.type==='shoot').length,1)
 })

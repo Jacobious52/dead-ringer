@@ -17,7 +17,7 @@ const Sim = (() => {
     blower:  { ammo:90, cd:.083, range:13, damage:6 },
     microwave:{ ammo:54, cd:.12, range:18, damage:7 },
     scroll:  { ammo:6, cd:1.04, range:29, damage:36 },
-    bloom:   { ammo:1, cd:4.5, windup:1.5, stream:2.4, range:70, damage:100, restock:60 },
+    bloom:   { ammo:1, cd:3.3, windup:1.5, stream:1.2, range:70, damage:100, restock:60 },
     wand:    { ammo:18, cd:.43, range:33, damage:32 },
     staff:   { ammo:14, cd:.65, range:41, damage:36 },
     fists:   { ammo:-1, cd:.42, range:2.15, damage:29 },
@@ -54,7 +54,7 @@ const Sim = (() => {
     blower:'Blow away   [RMB] vacuum',
     microwave:'Pop zero G   [RMB] detonate heat',
     scroll:'Swap places   [RMB] blink',
-    bloom:'One cast   /   Wind up then sweep',
+    bloom:'One cast   /   Pierces cover',
     wand:'Hex   [RMB] steal missiles',
     staff:'Freeze   [RMB], melee or guns shatter',
     bomb:'Cluster bomb   [RMB] short toss',
@@ -1353,7 +1353,7 @@ const Sim = (() => {
       }
     }
   }
-  function trace(s,o,d,id,range,radius=0,poses){
+  function trace(s,o,d,id,range,radius=0,poses,pierceCover=false){
     let t=walls(o,d,range),victim=null,zone='body';
     const bellAt=bellRay(o,d,radius);
     let bell=bellAt<t;
@@ -1362,7 +1362,8 @@ const Sim = (() => {
       if(q.hp<=0||q.id===id||sameTeam(q,s.players[id]))continue;
       const pose=poses?.[q.id];
       const hit=fighterRay(pose?.hp>0&&pose.recalled===q.recalled?pose:q,o,d,radius);
-      if(hit.t<t){victim=q;t=hit.t;zone=hit.zone;bell=false;}
+      // Piercing shots still anchor to the nearest solid surface on a miss.
+      if(hit.t<(pierceCover&&!victim?range:t)){victim=q;t=hit.t;zone=hit.zone;bell=false;}
     }
     return {t,victim,bell,zone,at:add(o,d,t),wall:!victim&&!bell&&t<range};
   }
@@ -2063,7 +2064,7 @@ const Sim = (() => {
     hurt(p,q,w,info.damage,events,ray.at,ray.zone,{direct:true});
   }
   // A cast is one committed action, independent of trigger release and
-  // fire-rate perks. Only the host traces the beam, once per live tick.
+  // fire-rate perks. Resolve once at release. The trailing arc is cosmetic.
   function castBloom(s,p,events,dt){
     if(!p.hp){delete p.bloom;return;}
     const b=p.bloom,{windup,stream,cd,range,damage}=stats.bloom;
@@ -2083,13 +2084,12 @@ const Sim = (() => {
       }
       return;
     }
-    if(b.age+EPS<windup||s.phase!=='live')return;
+    if(b.at||b.age+EPS<windup||s.phase!=='live')return;
     const o=eye(p),d=dir(p.yaw,p.pitch);
-    if(before+EPS<windup)fx(events,'shoot',p,o);
-    const ray=trace(s,o,d,p.id,range,.13);
+    fx(events,'shoot',p,o);
+    const ray=trace(s,o,d,p.id,range,.13,undefined,true);
     b.at=ray.at;
-    if(ray.victim&&!b.struck.includes(ray.victim.id)){
-      b.struck.push(ray.victim.id);
+    if(ray.victim){
       hurt(p,ray.victim,'bloom',damage,events,ray.at,ray.zone,{direct:true});
     }
   }
@@ -2141,7 +2141,7 @@ const Sim = (() => {
       return;
     }
     if(w==='bloom'){
-      p.bloom={age:0,struck:[]};
+      p.bloom={age:0};
       fx(events,'gather',p,o);
       return;
     }

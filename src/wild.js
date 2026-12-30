@@ -369,7 +369,9 @@ const Wild=(()=>{
    const zap=bloom||w.mod==='arc'||w.mod==='storm',heat=w.weapon==='microwave',fade=1-u
    const tint=heat?(w.mod==='nova'?'#ff9528':'#baff32'):w.tint
    const radial=(p,r,a)=>add(p,add(mul(right,r*cos(a)),mul(up,r*sin(a))))
-   const at=f=>add(start,mul(axis,f))
+   // Quadratic Bézier leaves along the current aim and returns to the locked hit.
+   const control=bloom?mul(w.aim,min(9,length*.55)):null
+   const at=f=>control?add(start,add(mul(control,2*f*(1-f)),mul(axis,f*f))):add(start,mul(axis,f))
    function strip(a,b,wa,wb,c){
      const n=cross(sub(b,a),sub(eye,a))
      const side=hypot(...n)>.000001?unit(n):right
@@ -420,8 +422,10 @@ const Wild=(()=>{
      const start=cam.shooter===p.id&&cam.weapon==='bloom'?cam.emitter:g.bloomTips?.[p.id]
      if(!start)continue
      const end=[hit.x,hit.y,hit.z]
+     const view=cam.shooter===p.id&&cam.weapon==='bloom'?cam:p
+     const aim=Graphics.rotate([0,0,1],view.yaw,-view.pitch,0)
      for(let strand=0;strand<3;strand++)
-       ribbon(g,cam,start,end,{weapon:'bloom',strand,tint:strand?'#13ed60':'#57ff82'},0)
+       ribbon(g,cam,start,end,{weapon:'bloom',aim,strand,tint:strand?'#13ed60':'#57ff82'},0)
      for(let i=0;i<12;i++){
        const u=(clock*4+i/12)%1,a=i*2.4+clock
        g.box(hit.x+.48*u*cos(a),hit.y+.4*u*sin(i*9)-u*u*.18,hit.z+.48*u*sin(a),
