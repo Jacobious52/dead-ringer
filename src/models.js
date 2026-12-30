@@ -645,14 +645,20 @@ const Models=(()=>{
    }
    for(let j=2;j<last.length;j++)g.tri(last[0],last[j],last[j-1],colors[colors.length-1])
  }
+ // Skin tones for the local player's first-person hands, or null for the
+ // default wraps and gauntlets. view() sets it from the player's outfit.
+ let bare=null
  // Empty hands. The local Y axis runs up the back of the hand from the wrist.
  // Each finger bends at three joints, closing on a punch and opening for a shove.
  function hand(g,base,s,curl,reach,brace,rock){
-   const wrap='#e2c7a2',skin='#c37a50',tip='#df9563'
+   const wrap=bare?bare.base:'#e2c7a2',skin=bare?bare.base:'#c37a50',tip=bare?bare.tip:'#df9563'
+   const palm=bare?bare.base:'#6b4031',pad=bare?bare.crease:'#824b33',band=bare?bare.crease:'#bda182'
+   const knuckle=bare?bare.base:leather,m=bare?2:0
    const elbow=[s*.41,-.53,.18]
    const cuff=blend(base,elbow,.32)
-   g.bar(cuff,elbow,.106,.11,'#2b3742',0)
-   for(let i=0;i<4;i++){
+   g.bar(cuff,elbow,.106,.11,bare?bare.base:'#2b3742',m)
+   if(bare)g.bar(base,cuff,.098,.098,bare.base,m)
+   else for(let i=0;i<4;i++){
      const a=blend(base,cuff,i*.25),b=blend(base,cuff,(i+1)*.25)
      g.bar(a,b,.095+i*.003,.091+i*.004,i===2?'#aa886c':wrap,0)
    }
@@ -660,10 +666,10 @@ const Models=(()=>{
    g.group(base,lean,.52+.41*reach-.30*brace,s*(.28+.30*reach-.43*brace)+rock,.95,()=>{
      const b=g.box.bind(g)
      // Tapered leather palm, thumb pad and three diagonal linen wraps.
-     g.cyl(0,.049,0,.049,.064,.108,8,'#6b4031',0,0,0,.3927)
-     b(-s*.022,.047,.017,.06,.074,.071,'#824b33',0,0,s*.25)
-     for(let j=0;j<3;j++){
-       b(0,.022+.021*j,-.048-j*.002,.09+j*.006,.024,.009,j===1?'#bda182':wrap,0,0,s*(j===1?-.19:.14))
+     g.cyl(0,.049,0,.049,.064,.108,8,palm,m,0,0,.3927)
+     b(-s*.022,.047,.017,.06,.074,.071,pad,m,0,s*.25)
+     if(!bare)for(let j=0;j<3;j++){
+       b(0,.022+.021*j,-.048-j*.002,.09+j*.006,.024,.009,j===1?band:wrap,0,0,s*(j===1?-.19:.14))
      }
      for(let i=0;i<4;i++){
        const u=i-1.5, length=[.091,.099,.092,.074][i], width=[.026,.027,.025,.022][i]
@@ -680,12 +686,12 @@ const Models=(()=>{
           points.push(end)
           a=end
        }
-       digit(g,points,[1.06,1,.89,.81,.58].map(k=>width*k),[leather,skin,tip,tip],[1,0,0])
+       digit(g,points,[1.06,1,.89,.81,.58].map(k=>width*k),[knuckle,skin,tip,bare?bare.nail:tip],[1,0,0])
      }
      const joint=[-s*(.085-.025*curl),.081,.043+.015*curl]
      const thumb=[-s*(.098-.083*curl),.122-.023*curl,.045+.032*curl]
      digit(g,[[-s*.032,.04,.018],joint,blend(joint,thumb,.83),thumb],
-       [.047,.039,.033,.024],['#8d5337',skin,tip],[0,0,1])
+       [.047,.039,.033,.024],[bare?bare.crease:'#8d5337',skin,tip],[0,0,1])
    })
  }
  // Local space poses. Positive yaw moves the tip to the right; negative pitch raises it.
@@ -693,6 +699,19 @@ const Models=(()=>{
  const blend=(a,b,u)=>a.map((v,i)=>v+(b[i]-v)*u)
  function wrist(g,pos,elbow,twist=0,side=1){
     const a=blend(pos,elbow,.32),b=blend(pos,elbow,.48)
+    if(bare){
+      // Bare forearm and a closed fist: knuckle rows and nails, no gauntlet.
+      g.bar(pos,elbow,.105,.102,bare.base,2)
+      g.group(pos,0,0,twist,1,()=>{
+        g.box(0,0,0,.113,.119,.122,bare.base,2)
+        for(let i=0;i<4;i++){
+          g.box(side*.024,.043-i*.028,.038,.117,.024,.078,i%2?bare.crease:bare.base,2)
+          g.box(side*.079,.043-i*.028,.014,.012,.017,.03,bare.nail,2)
+        }
+        g.box(-.05*side,.031,-.027,.045,.044,.1,bare.base,2,0,0,.63)
+      })
+      return
+    }
     g.bar(pos,elbow,.109,.105,'#29232a',2)
     g.bar(a,elbow,.133,.122,'#334453',2)
     g.bar(a,b,.14,.131,gold,2)
@@ -993,6 +1012,7 @@ const Models=(()=>{
    return {x,y,z,yaw,pitch,roll,run}
  }
  function view(p,t,bob,kick,switching,sway,motion={}){
+   bare=Looks.limbs(Looks.of(p),teams[p.id]||teams[0]).skin
    const g=new Graphics.Mesh(),w=p.weapon
    const {age=2,roll=0,raise=0,ads=0,guard=0,clash=0,heavy=false,swing=p.swing}=motion
    if(!motion.holster){
@@ -1250,12 +1270,13 @@ const Models=(()=>{
    const head=reaction.zone==='head', body=reaction.zone==='body'
    const ranged=p.weapon!=='fists'&&!Sim.stats[p.weapon]?.blade?remoteCarry(p,reaction,walk):null
    const climbing=!!p.climbing&&!dead
+   const look=Looks.of(p),{sleeve,forearm,thigh,glove}=Looks.limbs(look,c)
    g.group([p.x,p.y+.23*fall,p.z],p.yaw,-Math.PI*.49*fall,0,p.scale||1,()=>{
      let h=p.slide?.58:1
      for(let s of [-1,1]){
        let a=[s*.156,.81*h,0],k=[s*.184,.43*h,.12+walk*s*.22],f=[s*.18,.14,walk*s*.34-(p.slide?.27:0)]
-       g.bar(a,k,.212,.215,iron,2);g.bar(k,f,.172,.176,c,glow)
-       b(...f,.217,.21,.36,ebony,2);b(...k,.211,.16,.19,gold,2)
+       g.bar(a,k,.212,.215,thigh,2);g.bar(k,f,.172,.176,c,glow)
+       g.group(f,0,0,0,1,()=>Looks.shoe(g,look,c,glow));b(...k,.211,.16,.19,gold,2)
      }
      if(p.ember)for(const a of [-1,1]){
        const z=walk*a*.34-(p.slide?.27:0)
@@ -1264,45 +1285,32 @@ const Models=(()=>{
      }
      let dy=.81*(h-1)+Math.abs(walk)*.035
      g.group([0,dy,0],0,-recoil*(head?.138:body?.088:.04),p.wall*.24+recoil*(reaction.side||1)*.039,1,()=>{
-       b(0,1.05,0,.48,.565,.34,ebony,2)
-       b(0,1.24,0,.578,.34,.413,c,glow)
-       b(0,1.22,.222,.242,.21,.034,iron,2,0,.785)
-       b(0,1.22,.246,.087,.09,.025,ivory,4,0,.785)
-       b(0,.918,0,.514,.089,.38,gold,2)
-       b(0,1.454,0,.39,.091,.4,iron,2)
-       const helmet=()=>{
-       g.cyl(0,1.637,0,.24,.203,.342,8,c,glow)
-       g.cyl(0,1.83,0,.203,.083,.084,8,gold,2)
-       b(0,1.638,.164,.403,.145,.156,ebony,2)
-       b(0,1.646,.247,.305,.041,.027,head&&recoil>0?hot:ivory,4)
-       for(let s of [-1,1]) b(.214*s,1.652,.042,.068,.135,.115,iron,2)
-       }
+       g.group([0,1.24,0],0,0,0,1,()=>Looks.torso(g,look,c,glow))
+       const helmet=()=>g.group([0,1.65,0],0,0,0,1,()=>Looks.head(g,look,c,glow,head&&recoil>0?hot:ivory))
        if(p.mutation==='heads')g.group([0,-1.46*.8,0],0,0,0,1.8,helmet)
        else helmet()
        for(let s of [-1,1]){
-         b(.33*s,1.31,0,.233,.235,.4,c,glow)
-         b(.33*s,1.391,0,.243,.06,.423,gold,2)
          if(climbing){
            // Both hands grip the lip and press down as the body rises past it.
            const grip=[.24*s,Math.min(2.15,Math.max(.95,p.ledgeY-p.y-dy)),.36]
            const elbow=[.38*s,(1.31+grip[1])/2,.3]
-           g.bar([.33*s,1.31,.06],elbow,.165,.154,ebony,2)
-           g.bar(elbow,grip,.153,.152,iron,2)
-           b(...grip,.171,.183,.19,leather)
+           g.bar([.33*s,1.31,.06],elbow,.165,.154,sleeve,2)
+           g.bar(elbow,grip,.153,.152,forearm,2)
+           b(...grip,.171,.183,.19,glove,glove===leather?0:2)
            continue
          }
-         g.bar([.33*s,1.28,.06],[.29*s,1.01,.21],.165,.154,ebony,2)
+         g.bar([.33*s,1.28,.06],[.29*s,1.01,.21],.165,.154,sleeve,2)
          if(p.weapon==='fists'){
            const hit=p.swing&&(s===1||p.swing.shove)?Math.sin(Math.PI*ease(p.swing.t/.27)):0
            const pace=p.sprinting&&!p.swing?s*walk:0
            const fist=[s*(.245-.153*hit),1.135+.171*hit+.078*pace,.39+.43*hit+.207*pace]
-           g.bar([.29*s,1.01,.21],fist,.15,.144,iron,2)
-           b(...fist,.173,.191,.179,leather)
+           g.bar([.29*s,1.01,.21],fist,.15,.144,forearm,2)
+           b(...fist,.173,.191,.179,glove,glove===leather?0:2)
            b(fist[0],fist[1]-.073,fist[2]+.086,.178,.047,.018,ivory,2)
          }else if(ranged){
            const hand=s<0?ranged.left:ranged.hand
-           g.bar([.29*s,1.01,.21],hand,.153,.152,iron,2)
-           b(...hand,.171,.183,.19,leather)
+           g.bar([.29*s,1.01,.21],hand,.153,.152,forearm,2)
+           b(...hand,.171,.183,.19,glove,glove===leather?0:2)
          }
        }
        if(p.mirror)for(let j=0;j<3;j++){
@@ -1340,8 +1348,8 @@ const Models=(()=>{
          const left=Graphics.add(loc,Graphics.rotate([0,0,offhand],ry,rx,rz))
          for(const s of [-1,1]){
            const hand=s>0?loc:p.bind||p.weapon==='axe'||p.weapon==='hammer'?left:blend([-.22,1.17,.41],left,set)
-           g.bar([.29*s,1.01,.21],hand,.148,.15,iron,2)
-           b(...hand,.153,.153,.159,leather)
+           g.bar([.29*s,1.01,.21],hand,.148,.15,forearm,2)
+           b(...hand,.153,.153,.159,glove,glove===leather?0:2)
          }
          g.group(loc,ry,rx,rz,1.22,()=>{
            if(p.weapon==='flail')flail(g,Math.max(set,p.swing?Math.sin(Math.PI*ease(p.swing.t/(p.swing.windup*2+p.swing.active))):0),p.swing?.side||1,t)

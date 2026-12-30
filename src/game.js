@@ -22,14 +22,14 @@ for(let i=0;i<890;i++)distress+='<rect x="'+Math.random()*524+'" y="'+Math.rando
 $('scratch').innerHTML=distress
 let t=0
 // The menu shows the selected arena from its preview camera.
-function showcase(time){
+function showcase(time,model=null){
  const cam={x:-6.2,y:(Arena.index?4.7:3)+.09*sin(time*.45),z:-12.8,yaw:.095+.025*sin(time*.19),pitch:Arena.index?-.085:.145}
  const preview=Arena.maps[Arena.index].preview
  if(preview)Object.assign(cam,preview,{y:preview.y+.09*sin(time*.45),yaw:preview.yaw+.036*sin(time*.19)})
  const scene=new Graphics.Mesh()
  Arena.maps[Arena.index].animate?.(scene,time)
  cam.bloom=$('bloom').checked
- render(cam,scene,null,time,[],[0,0,0,0],paused?baseFov:55)
+ render(cam,scene,model,time,[],[0,0,0,0],paused?baseFov:55,figureFov,undefined,figureCam)
 }
 // While the map grid is open, photograph one missing arena per menu frame.
 // The copy is taken before the frame is presented, then the menu repaints.
@@ -45,9 +45,10 @@ function photograph(){
  mapPhotos.add(i);thumb.parentElement.classList.add('shot')
  Arena.select(keep)
 }
-function backdrop(){
+// The menu fighter hides while the map grid covers the right of the menu.
+function backdrop(dressing=false){
  photograph()
- showcase(t)
+ showcase(t,dressing&&$('maps').hidden?mannequin():null)
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
@@ -55,6 +56,93 @@ function backdrop(){
     ctx.fillRect(x,y,1+i%3,1+i%4)
  }
 }
+// Wardrobe. The fighter stands to the right of the menu in the overlay pass
+// and wears exactly what the arena draws. The overlay camera faces the sun
+// so the front of the outfit is lit on every map.
+let wearing=Looks.classic.slice()
+try{wearing=Looks.decode(localStorage.getItem('dr.look'))?.slice()||wearing}catch{}
+Looks.source=id=>id===me?wearing:state?.looks?.[id]
+const figureFov=30,figureCam={x:0,y:0,z:0,yaw:2.2,pitch:0}
+let spin=0,drag=null,changedAt=-9
+const wardrobe=Looks.slots.map((slot,i)=>({slot,i,prev:$(slot.key+'Prev'),next:$(slot.key+'Next'),pick:$(slot.key+'Pick'),name:$(slot.key+'Name')}))
+// Anchor heights on the unscaled fighter: hat, head, outfit and shoes.
+const anchors=[1.98,1.65,1.2,.14]
+function figureFrame(){
+ const aspect=w/h,s=1/Math.tan(figureFov*PI/360),Z=3.4,k=.57
+ const X=.43*aspect*Z/s,Y=-.7*Z/s
+ const screen=(x,y)=>[(x*s/aspect/Z+1)/2*w,(1-y*s/Z)/2*h]
+ return {X,Y,Z,k,screen}
+}
+function pin(el,left,top,right){
+ const css=[left,top,right].map(v=>v==null?'':Math.round(v)+'px')
+ if(el.pinned===css.join())return
+ el.pinned=css.join()
+ el.style.left=css[0];el.style.top=css[1];el.style.right=css[2]
+}
+function mannequin(){
+ if(w/h<1.2)return null
+ let {X,Y,Z,k,screen}=figureFrame()
+ const side=.7*k
+ // Slide right, as far as the screen allows, to clear the menu panel.
+ const home=$('home').getBoundingClientRect?.().right
+ if(home>0){
+   const cardLeft=screen(X-side,0)[0]-h*.25,cardRight=screen(X+side,0)[0]+h*.06
+   const push=max(0,min(home+h*.03-cardLeft,w-h*.02-cardRight))
+   X+=push*2/w*(w/h)*Z/(1/Math.tan(figureFov*PI/360))
+ }
+ for(const {prev,next,pick,i} of wardrobe){
+   const y=Y+anchors[i]*k,[left]=screen(X-side,y),[right,top]=screen(X+side,y)
+   pin(prev,left,top);pin(next,right,top);pin(pick,null,top,w-left+h*.035)
+ }
+ const [x0,y0]=screen(X-.36*k,Y+2.15*k),[x1,y1]=screen(X+.36*k,Y)
+ const box=$('mannequin')
+ pin(box,x0,y0);box.style.width=Math.round(x1-x0)+'px';box.style.height=Math.round(y1-y0)+'px'
+ pin($('shuffleLook'),(x0+x1)/2,y1+h*.045)
+ const hop=max(0,1-(t-changedAt)/.22)
+ const g=new Graphics.Mesh()
+ g.group([0,0,0],figureCam.yaw,0,0,1,()=>stage(g,{X,Y,Z,k}))
+ const p={id:0,look:wearing,x:X,y:Y+.05*sin(PI*hop),z:Z,yaw:PI+.3+spin+.1*sin(t*.6),scale:k,vx:0,vz:0,walk:0,wall:0,weapon:'fists'}
+ g.group([0,0,0],figureCam.yaw,0,0,1,()=>Models.enemy(g,p,t,false,false,{}))
+ return g
+}
+// A soft dark glow behind the fighter lifts it off the arena without hiding
+// the map: opaque-ish at the chest, fading to nothing at the rim. It sits
+// behind the fighter and scales with distance to keep the same screen size.
+// A plinth with a team-colour rim grounds the feet.
+function stage(g,{X,Y,Z,k}){
+ const D=Z+.7,f=D/Z,cx=X*f,cy=(Y+1.02*k)*f,rx=1.3*k*f,ry=1.5*k*f
+ const rings=[[0,.7],[.5,.64],[.7,.5],[.84,.3],[.94,.11],[1,0]],n=48
+ const at=(r,a)=>[cx+rx*r*cos(a),cy+ry*r*sin(a),D]
+ for(let i=0;i<n;i++){
+   const u=i*2*PI/n,v=(i+1)*2*PI/n
+   for(let j=1;j<rings.length;j++){
+     const [r0,a0]=rings[j-1],[r1,a1]=rings[j]
+     if(!r0){g.shadeTri([cx,cy,D],at(r1,u),at(r1,v),[a0,a1,a1]);continue}
+     g.shadeTri(at(r0,u),at(r1,u),at(r1,v),[a0,a1,a1])
+     g.shadeTri(at(r0,u),at(r1,v),at(r0,v),[a0,a1,a0])
+   }
+ }
+ g.cyl(X,Y-.045,Z,.5*k,.5*k,.09,24,'#1f2c3c',2)
+ g.cyl(X,Y-.002,Z,.52*k,.52*k,.012,24,teams[0],4)
+ g.cyl(X,Y+.002,Z,.47*k,.47*k,.012,24,'#2a3a4e',2)
+}
+function showLook(){
+ for(const {slot,i,name} of wardrobe)name.textContent=slot.items[wearing[i]].name
+}
+function dress(next){
+ wearing=next;changedAt=t
+ try{localStorage.setItem('dr.look',Looks.encode(wearing))}catch{}
+ showLook();SFX.play('click',null,.3)
+}
+for(const {slot,i,prev,next} of wardrobe){
+ const step=d=>()=>dress(wearing.map((n,j)=>j===i?(n+d+slot.items.length)%slot.items.length:n))
+ prev.onclick=step(-1);next.onclick=step(1)
+}
+$('shuffleLook').onclick=()=>dress(Looks.random())
+$('mannequin').onpointerdown=e=>{drag={x:e.clientX,spin};e.target.setPointerCapture?.(e.pointerId)}
+$('mannequin').onpointermove=e=>{if(drag)spin=drag.spin+(e.clientX-drag.x)*.012}
+$('mannequin').onpointerup=$('mannequin').onpointercancel=()=>{drag=null}
+showLook()
 const hosted=location.protocol.startsWith('http')
 const url=hosted?new URL(location.href):null
 const codeOf=value=>value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)
@@ -434,7 +522,7 @@ function start(training=false,resume=null){
       }
       if(reset){resetCamera();clearInput();if(s.phase==='live')toast(Arena.maps[s.map].name,1.35)}
       events(ev)
-    },msg=>{home();$('roomError').textContent=msg;$('roomError').hidden=false},$('code').value,{...options(),name:$('callsign').value,lobby:1})
+    },msg=>{home();$('roomError').textContent=msg;$('roomError').hidden=false},$('code').value,{...options(),name:$('callsign').value,look:Looks.encode(wearing),lobby:1})
  }else{
     if(range){resetRange();return}
     const opts=options()
@@ -2318,7 +2406,7 @@ let lastMenu=-100
 function loop(now){
  const dt=min(.1,max(0,(now-last)/1000));last=now
  if(dt>0)fps+=((1/dt)-fps)*.04
- if(!playing){t+=dt;if(now-lastMenu>32){backdrop();lastMenu=now}}
+ if(!playing){t+=dt;if(now-lastMenu>32){backdrop(true);lastMenu=now}}
  else if(!paused||net){
    t+=dt;clock+=dt;acc+=dt
    while(acc>=1/60){spring(1/60);tick();acc-=1/60}

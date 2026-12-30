@@ -2,7 +2,7 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const path=require('node:path')
-const code=['arena','sim','render','models'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
+const code=['arena','sim','render','looks','models'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
 const {Graphics,Arena,Models,Sim}=new Function(code+';return {Graphics,Arena,Models,Sim}')()
 test('map, weapon pickups, view models, guards and dead fighters produce finite triangles',()=>{
  const world=new Graphics.Mesh()

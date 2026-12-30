@@ -2,7 +2,7 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const path=require('node:path')
-const code=['arena','sim','render','models'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
+const code=['arena','sim','render','looks','models'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
 // Inspect the pose without adding test-only exports to the shipped client.
 const {Graphics,Models,Sim}=new Function(code.replace('return {view,items','return {bladePose,trail,view,items')+';return {Graphics,Models,Sim}')()
 function attack(weapon,combo=0,counter=0,alt=false){

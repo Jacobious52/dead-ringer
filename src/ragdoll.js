@@ -78,7 +78,7 @@ const Ragdoll=(()=>{
      const out=i?1:-1
      hand.vx+=out*c*4;hand.vz-=out*s*4;hand.vy+=i?2:-1
    }
-   const body={id:player.id,size:k,grunt:!!rig,points,links,arms,legs,pelvis,chest,head,acc:0,quiet:0,asleep:false,near:[]}
+   const body={id:player.id,look:rig?null:Looks.of(player),size:k,grunt:!!rig,points,links,arms,legs,pelvis,chest,head,acc:0,quiet:0,asleep:false,near:[]}
    if(breakup&&player.death){
      // Break the joint on a finishing blow. Keep the distal bones connected
      // to one another but release their braces to the torso and other limbs.
@@ -235,35 +235,18 @@ const Ragdoll=(()=>{
    const part=(at,right,up,draw)=>orient(g,at,right,up,()=>g.group([0,0,0],0,0,0,k,draw))
    const {id,arms,legs,chest,pelvis,head}=body,color=Models.teams[id]
    const right=sub(pos(arms[1].shoulder),pos(arms[0].shoulder)),up=sub(pos(chest),pos(pelvis))
-   part(pos(chest),right,up,()=>g.instance('fallen-chest-'+color,m=>{
-     const b=m.box.bind(m)
-     b(0,-.19,0,.48,.565,.34,ebony,2)
-     b(0,0,0,.578,.34,.413,color)
-     b(0,-.02,.222,.242,.21,.034,iron,2,0,.785)
-     b(0,-.02,.246,.087,.09,.025,'#fff0ba',4,0,.785)
-     b(0,-.322,0,.514,.089,.38,gold,2)
-     b(0,.214,0,.39,.091,.4,iron,2)
-     for(const s of [-1,1]){
-       b(.33*s,.07,0,.233,.235,.4,color)
-       b(.33*s,.151,0,.243,.06,.423,gold,2)
-     }
-   }))
-   part(pos(head),right,body.helmetOff?up:sub(pos(head),pos(chest)),()=>g.instance('fallen-helm-'+color,m=>{
-     m.cyl(0,-.013,0,.24,.203,.342,8,color)
-     m.cyl(0,.18,0,.203,.083,.084,8,gold,2)
-     m.box(0,-.012,.164,.403,.145,.156,ebony,2)
-     m.box(0,-.004,.247,.305,.041,.027,iron,2)
-     for(const s of [-1,1])m.box(.214*s,.002,.042,.068,.135,.115,iron,2)
-   }))
+   const look=body.look||Looks.classic,{sleeve,forearm,thigh,glove}=Looks.limbs(look,color)
+   part(pos(chest),right,up,()=>Looks.torso(g,look,color))
+   part(pos(head),right,body.helmetOff?up:sub(pos(head),pos(chest)),()=>Looks.head(g,look,color,0,null))
    for(const {shoulder,elbow,hand,detached} of arms){
-     if(!detached)g.bar(pos(shoulder),pos(elbow),.165*k,.154*k,ebony,2)
-     g.bar(pos(elbow),pos(hand),.153*k,.152*k,iron,2)
-     g.box(...pos(hand),.171*k,.183*k,.19*k,'#773723')
+     if(!detached)g.bar(pos(shoulder),pos(elbow),.165*k,.154*k,sleeve,2)
+     g.bar(pos(elbow),pos(hand),.153*k,.152*k,forearm,2)
+     g.box(...pos(hand),.171*k,.183*k,.19*k,glove)
    }
    for(const {hip,knee,foot,detached} of legs){
-     if(!detached)g.bar(pos(hip),pos(knee),.212*k,.215*k,iron,2)
+     if(!detached)g.bar(pos(hip),pos(knee),.212*k,.215*k,thigh,2)
      g.bar(pos(knee),pos(foot),.172*k,.176*k,color)
-     part(pos(foot),right,sub(pos(knee),pos(foot)),()=>g.instance('fallen-boot',m=>m.box(0,0,0,.217,.21,.36,ebony,2)))
+     part(pos(foot),right,sub(pos(knee),pos(foot)),()=>Looks.shoe(g,look,color))
      part(pos(knee),right,detached?sub(pos(knee),pos(foot)):sub(pos(hip),pos(knee)),()=>g.instance('fallen-knee',m=>m.box(0,0,0,.211,.16,.19,gold,2)))
    }
  }

@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
-const src=['arena','sim','render','models','ragdoll'].map(name=>
+const src=['arena','sim','render','looks','models','ragdoll'].map(name=>
  fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8')).join('\n;\n')
 const {Graphics,Arena,Ragdoll,Sim}=new Function(src+'; return {Graphics,Arena,Ragdoll,Sim}')()
 const fighter=Object.freeze({id:1,x:0,y:0,z:-6,yaw:0,vx:0,vy:0,vz:1})

@@ -13,7 +13,7 @@ const Graphics=(()=>{
     let a=p[0]*C(z)-p[1]*S(z),b=p[0]*S(z)+p[1]*C(z),c=p[2]*C(x)+b*S(x)
     return [a*C(y)+c*S(y),b*C(x)-p[2]*S(x),c*C(y)-a*S(y)]
  }
- const objects=new Map()
+ const objects=new Map(),stamps=new Map()
  let stream=new Float32Array(300000)
  class Mesh {
   constructor(){this.data=[];this.transform=null;this.instances=[];this.owner=[];this.part=0;this.open=false}
@@ -27,6 +27,28 @@ const Graphics=(()=>{
     }
     const tr=this.transform||((p)=>p),o=tr([0,0,0]),d=objects.get(key)
     this.instances.push({d,o,a:sub(tr([1,0,0]),o),b:sub(tr([0,1,0]),o),c:sub(tr([0,0,1]),o)})
+  }
+  // Cache a rigid part with its coplanar faces separated by settle(), then
+  // copy it into this mesh as ordinary triangles under the current transform.
+  // Use it for decorated pieces drawn every frame, like cosmetics.
+  stamp(key,make){
+    if(!stamps.has(key)){
+      const m=new Mesh()
+      make(m)
+      // A raised face can land near a third one, so repeat until clean.
+      for(let i=0;i<4&&m.settle(.004,.006);i++);
+      stamps.set(key,{d:m.data.slice(),owner:m.owner.slice(),parts:m.part})
+    }
+    const {d,owner,parts}=stamps.get(key),tr=this.transform||((p)=>p),o=tr([0,0,0])
+    const a=sub(tr([1,0,0]),o),b=sub(tr([0,1,0]),o),c=sub(tr([0,0,1]),o),base=this.part
+    this.part+=parts
+    for(let i=0;i<d.length;i+=10){
+      const x=d[i],y=d[i+1],z=d[i+2],u=d[i+3],v=d[i+4],w=d[i+5]
+      for(let j=0;j<3;j++)this.data.push(o[j]+a[j]*x+b[j]*y+c[j]*z)
+      for(let j=0;j<3;j++)this.data.push(a[j]*u+b[j]*v+c[j]*w)
+      this.data.push(d[i+6],d[i+7],d[i+8],d[i+9])
+      if(i%30===0)this.owner.push(base+owner[i/30])
+    }
   }
   packed(){
     if(!this.instances.length)return new Float32Array(this.data)
@@ -52,6 +74,13 @@ const Graphics=(()=>{
     const scale=Array.isArray(k)?p=>p.map((n,i)=>n*k[i]):p=>mul(p,k)
     this.transform=p=>{let v=add(pos,rotate(scale(p),y,x,z));return prior?prior(v):v}
     fn();this.transform=prior
+  }
+  // A material 12 triangle with an opacity per corner, for soft shading.
+  shadeTri(a,b,c,alphas){
+    if(this.transform){a=this.transform(a);b=this.transform(b);c=this.transform(c)}
+    const n=unit(cross(sub(b,a),sub(c,a)))
+    ;[a,b,c].forEach((p,i)=>this.data.push(...p,...n,alphas[i],0,0,12))
+    this.owner.push(++this.part)
   }
   tri(a,b,c,col,m=0){
     if(this.transform){a=this.transform(a);b=this.transform(b);c=this.transform(c)}
@@ -210,6 +239,9 @@ const Graphics=(()=>{
  ${noise}
  ${inkGrade}
  void main(){
+   // Material 12: unlit translucent shade for the overlay pass. The tint's
+   // red channel carries opacity, interpolated across the triangle.
+   if(M==12.){outColor=vec4(.016,.027,.047,K.r);return;}
    vec3 n=normalize(N),v=normalize(eye-P);
    if(dot(n,v)<0.)n=-n;
    vec3 an=abs(n);
@@ -549,7 +581,7 @@ const Graphics=(()=>{
      Arena.lights.slice(0,12).forEach((l,i)=>lamps.set([l.x,l.y,l.z,l.r],4*i))
      gl.uniform4fv(loc(main,'lights[0]'),lamps)
    }
-   function draw(cam,entities,weapon,t,players,flash,fov,weaponFov=64,adsFov){
+   function draw(cam,entities,weapon,t,players,flash,fov,weaponFov=64,adsFov,viewCam={x:0,y:0,z:0,yaw:0,pitch:0}){
      if(loaded!==Arena.index)changeMap()
      const aspect=canvas.width/canvas.height
      gl.viewport(0,0,canvas.width,canvas.height)
@@ -577,8 +609,9 @@ const Graphics=(()=>{
      arena.draw();actors.load(entities);actors.draw()
      if(cam.bloom)halo()
      if(weapon){
-       gl.clear(gl.DEPTH_BUFFER_BIT);camera(main,{x:0,y:0,z:0,yaw:0,pitch:0},adsFov??weaponFov,true)
-       gl.uniform1i(loc(main,'pass'),2);view.load(weapon);view.draw()
+       gl.clear(gl.DEPTH_BUFFER_BIT);camera(main,viewCam,adsFov??weaponFov,true)
+       gl.uniform1i(loc(main,'pass'),2);view.load(weapon)
+       gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);view.draw();gl.disable(gl.BLEND)
      }
    }
    return draw

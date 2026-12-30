@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
-const code=['arena','sim','render','models'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
+const code=['arena','sim','render','looks','models'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
 const {Graphics,Models,Sim}=new Function(code.replace('return {view,items','return {boltAction,view,items')+';return {Graphics,Models,Sim}')()
 const fighter=w=>({...Sim.create(2).players[0],weapon:w,ammo:Sim.stats[w].ammo})
 const view=(p,options={},switching=0)=>Models.view(p,1,0,0,switching,0,options)
@@ -92,7 +92,7 @@ test('a climbing fighter grips the ledge with both hands, slings the weapon and 
    const p=fighter(w)
    const draw=extra=>{
      const g=new Graphics.Mesh()
-     Models.enemy(g,{...p,...extra},0,false,false,{})
+     Models.enemy(g,{...p,look:[0,0,0,0],...extra},0,false,false,{})
      const data=g.packed()
      assert.ok(data.length&&data.every(Number.isFinite),w)
      return data

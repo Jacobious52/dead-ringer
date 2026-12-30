@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
-const code=['arena','sim','render','models'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
+const code=['arena','sim','render','looks','models'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
 const {Models,Sim,Arena}=new Function(code+';return {Models,Sim,Arena}')()
 
 test('each Last Train route map sits flush within its wall between doorways',()=>{

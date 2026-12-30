@@ -149,6 +149,19 @@ input{accent-color:var(--gold)}
 .mapCard:hover,.mapCard:focus-visible{outline:2px solid var(--cream);outline-offset:1px;color:var(--cream)}
 #mapsHint{margin:0;color:#c7ccd4;font:13px/1.4 Arial,sans-serif}
 @media(max-aspect-ratio:6/5){#maps{left:3vw;top:2vh;bottom:2vh}}
+/* Wardrobe: the fighter is drawn on the canvas. JS pins each control beside its body part. */
+#wardrobe{position:absolute;inset:0;pointer-events:none}
+#wardrobe>*{position:absolute;pointer-events:auto}
+#mannequin{cursor:grab;touch-action:none}
+#mannequin:active{cursor:grabbing}
+#wardrobe .turn{width:clamp(30px,4.4vh,44px);height:clamp(30px,4.4vh,44px);transform:translate(-50%,-50%);background:#090d16c4;border:1px solid var(--line);font:700 clamp(16px,2.4vh,24px)/1 var(--mono);display:grid;place-items:center;padding:0}
+#wardrobe .turn:hover,#wardrobe .turn:focus-visible{background:var(--gold);color:#12161a}
+#wardrobe .pick{transform:translateY(-50%);text-align:right;pointer-events:none;background:#090d16b0;padding:4px 10px;text-shadow:0 1px 4px #000,0 0 10px #000;white-space:nowrap}
+#wardrobe .pick b{display:block;color:var(--gold);font:700 clamp(9px,1.25vh,12px) var(--mono);letter-spacing:.16em;text-transform:uppercase}
+#wardrobe .pick span{font:italic 900 clamp(14px,2.2vh,22px) var(--impact);letter-spacing:.04em;text-transform:uppercase}
+#shuffleLook{transform:translateX(-50%);border:1px solid var(--line)}
+@media(max-aspect-ratio:6/5){#wardrobe{display:none}}
+#menu:has(#maps:not([hidden])) #wardrobe{display:none}
 </style>
 </head>
 <body>
@@ -216,6 +229,14 @@ input{accent-color:var(--gold)}
 <button class="icon" id="controls"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M5 9h1m5 0h1m5 0h1M5 12h1m5 0h1m5 0h1m-10 4h8"/></svg>Controls</button>
 <button class="icon" aria-label="Toggle sound" title="Toggle sound" id="sound"><svg viewBox="0 0 24 24"><path d="M3 9V15H7L13 20V4L7 9Z"/><path id="wave" d="M16 9Q19 12 16 15M19 5Q25 12 19 19"/></svg></button>
 <button class="icon" aria-label="Fullscreen" title="Fullscreen" id="full"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
+</div>
+<div id="wardrobe" role="group" aria-label="Character">
+<div id="mannequin" title="Drag to turn"></div>
+<span class="pick" id="hatPick"><b>Hat</b><span id="hatName"></span></span><button class="turn" id="hatPrev" aria-label="Previous hat">‹</button><button class="turn" id="hatNext" aria-label="Next hat">›</button>
+<span class="pick" id="headPick"><b>Head</b><span id="headName"></span></span><button class="turn" id="headPrev" aria-label="Previous head">‹</button><button class="turn" id="headNext" aria-label="Next head">›</button>
+<span class="pick" id="outfitPick"><b>Outfit</b><span id="outfitName"></span></span><button class="turn" id="outfitPrev" aria-label="Previous outfit">‹</button><button class="turn" id="outfitNext" aria-label="Next outfit">›</button>
+<span class="pick" id="shoesPick"><b>Shoes</b><span id="shoesName"></span></span><button class="turn" id="shoesPrev" aria-label="Previous shoes">‹</button><button class="turn" id="shoesNext" aria-label="Next shoes">›</button>
+<button class="small" id="shuffleLook"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4M3 17h4l3-3m4-4 3-3h4m-3-3 3 3-3 3m0 4 3 3-3 3"/></svg>Randomise</button>
 </div>
 <footer><span id="buildInfo"><!-- BUILD_INFO --></span><span class="micro" id="mapName">Last Train</span></footer>
 </section>

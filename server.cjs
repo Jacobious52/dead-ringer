@@ -95,6 +95,8 @@ function createRoom(onEmpty=()=>{},settings={}){
     state.pings=state.players.map(p=>clients.get(p.id)?.rtt??null);
     state.rejoins=returns;
     state.names=state.players.map(p=>clients.get(p.id)?.name||'');
+    // Bot seats send null so clients draw that seat's bot outfit.
+    state.looks=state.players.map(p=>clients.has(p.id)?clients.get(p.id).look||'0-0-0-0':null);
     const message={id:c.id,token:c.token,humans:[...clients.keys()],state,epoch,tick,events:c.events,ack:c.ack,held:Math.max(0,tick-c.last-1)};
     emitPacket(c.res,message);
     c.events=[];
@@ -114,7 +116,7 @@ function createRoom(onEmpty=()=>{},settings={}){
       returns++;
       if(require.main===module)console.info('Client rejoined',state.phase,options.reason||'unknown','round',state.round);
     }
-    const c={id:slot.id,name:options.name,token:randomBytes(24).toString('hex'),res,events:[],stalls:0,ack:-1,seq:-1,last:tick,input:empty(slot),press:{}};
+    const c={id:slot.id,name:options.name,look:options.look,token:randomBytes(24).toString('hex'),res,events:[],stalls:0,ack:-1,seq:-1,last:tick,input:empty(slot),press:{}};
     const wasWaiting=state.waitingForPlayers;
     clients.set(c.id,c);
     if(noBots){
@@ -282,6 +284,7 @@ function joinPlayer(room,res,code,params){
   const options={
     reason:['stream closed','no snapshots','seat expired','input timeout','input failed'].includes(reason)?reason:null,
     name:(params.get('name')||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,10).toUpperCase(),
+    look:/^\d{1,2}(-\d{1,2}){3}$/.test(params.get('look')||'')?params.get('look'):'',
     lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
     props:true,extras:params.get('extras'),loot:params.get('loot'),wild:['wild','all','melee','guns','magic'].includes(params.get('loot')),...Sim.mapChoice(params.get('map')),
     noBots:params.get('skill')==='off',grunts:params.get('grunts')==='on',

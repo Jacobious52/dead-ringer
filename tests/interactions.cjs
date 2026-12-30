@@ -2,7 +2,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const source=name=>require('fs').readFileSync(require('path').join(__dirname,'..','src',name+'.js'),'utf8')
-const {Sim,Arena,Graphics,Models}=new Function(['arena','sim','render','models'].map(source).join('\n;\n')+';return {Sim,Arena,Graphics,Models}')()
+const {Sim,Arena,Graphics,Models}=new Function(['arena','sim','render','looks','models'].map(source).join('\n;\n')+';return {Sim,Arena,Graphics,Models}')()
 function setup(weapon,map=0){
   const s=Sim.create(2,{map,wild:true,props:map===6})
   s.pickups=[];s.gear=[]

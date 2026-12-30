@@ -23,7 +23,7 @@ function session(botInput,host){
    doc.getElementById(id).children=Array.from(options.matchAll(/<option value="([^"]*)"/g),([,value])=>({value}))
  }
  doc.getElementById('fov').value=html.match(/id="fov"[^>]*value="(\d+)"/)[1]
- const code='const Path2D=class {};\n'+['arena','sim','bots','render','models','ragdoll','kit','wild'].map(src).join('\n;\n')+`
+ const code='const Path2D=class {};\n'+['arena','sim','bots','render','looks','models','ragdoll','kit','wild'].map(src).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
  const history=host?.history,Online=host?.online,document=doc,localStorage={getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>time()}
@@ -413,7 +413,7 @@ test('HTTPS room invites carry host settings through lobby, countdown and live p
  const {elements,api,run,tap,labels}=session(null,host)
  elements.callsign.value='Ace'
  elements.play.onclick()
- assert.deepEqual(host.options,{name:'Ace',extras:'standard',mode:'teams',map:'3',loot:'wild',grunts:'off',skill:2,lobby:1})
+ assert.deepEqual(host.options,{name:'Ace',look:'0-0-0-0',extras:'standard',mode:'teams',map:'3',loot:'wild',grunts:'off',skill:2,lobby:1})
  assert.equal(host.code,'CLASH')
  assert.ok(!host.link.includes('Ace'))
  const state=host.create(4,{teams:true,wild:true,map:3})

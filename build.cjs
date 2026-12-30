@@ -5,7 +5,7 @@ const commit=/^[0-9a-f]{7,64}$/i.test(revision)?revision.slice(0,7):'unknown';
 const builtAt=new Date().toISOString();
 const src=file=>fs.readFileSync('src/'+file,'utf8');
 fs.mkdirSync('outputs',{recursive:true});
-const game=['arena','sim','bots','render','models','ragdoll','online','audio','kit','wild','game'].map(n=>src(n+'.js')).join('\n;\n');
+const game=['arena','sim','bots','render','looks','models','ragdoll','online','audio','kit','wild','game'].map(n=>src(n+'.js')).join('\n;\n');
 new Function(game);
 const hosted=process.argv.includes('--hosted');
 const client=hosted?game:game.replace('/* embeddedMusic */null',()=>JSON.stringify(
