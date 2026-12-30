@@ -4,6 +4,19 @@ const fs=require('node:fs'), path=require('node:path')
 const code=['arena','sim','render'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
 const {Arena,Sim,Graphics}=new Function(code+';return {Arena,Sim,Graphics}')()
 
+test('map snapshots identify the first active collider under the crosshair',()=>{
+  const state=Sim.create(1,{map:0,solo:true,props:true})
+  const door=Arena.maps[0].props[0]
+  const origin={x:door.x,y:door.y,z:door.z-2}
+  const hit=Sim.mapRay(origin,0,0,10)
+  assert.equal(hit.box,door)
+  assert.ok(Math.abs(hit.point.z-(door.z-door.d/2))<1e-9)
+  state.integrity[door.slot]=0
+  Arena.select(state.map,state.integrity)
+  assert.equal(Sim.mapRay(origin,0,0,3),null)
+  assert.equal(Sim.mapRay({x:0,y:5,z:-2},0,0,5).type,'bell')
+})
+
 test('each arena has four unobstructed openings, accessible pads and a complete finite mesh',()=>{
   assert.equal(Arena.maps.length,19)
   const layouts=new Set()
@@ -81,7 +94,7 @@ test('large levels keep all spawn pairs out of sight and give each a clear openi
   for(const map of Arena.maps.slice(1).map((_,i)=>i+1)){
     const s=Sim.create(4,{map})
     assert.ok(Arena.extent>=30)
-    assert.ok(s.pickups.length>=18)
+    if(map!==13)assert.ok(s.pickups.length>=18)
     for(let t=0;t<=48;t++){
       if(t%12===0)for(const a of s.players)for(const b of s.players){
         if(a.id>=b.id)continue
@@ -90,6 +103,19 @@ test('large levels keep all spawn pairs out of sight and give each a clear openi
       }
       Sim.step(s,s.players.map(()=>({forward:1})))
     }
+  }
+})
+
+test('Open Wide keeps the side lanes clear and preserves the four opening pickups',()=>{
+  for(const loot of ['classic','wild','all','melee','guns','magic']){
+    const s=Sim.create(4,{map:13,loot,seed:1})
+    assert.ok(s.pickups.length<=10)
+    if(['classic','wild','all'].includes(loot))assert.equal(s.pickups.length,10)
+    for(const pad of s.pickups)for(const side of [-1,1]){
+      assert.ok(Math.hypot(pad.x-side*26,pad.z)>8,JSON.stringify({loot,pad}))
+    }
+    for(let t=0;t<36;t++)Sim.step(s,s.players.map(()=>({forward:1})))
+    assert.ok(s.players.every(p=>p.weapon!=='fists'),loot)
   }
 })
 

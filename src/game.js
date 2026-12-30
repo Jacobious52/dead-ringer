@@ -177,6 +177,7 @@ if(hosted){
 }
 let state=null,brains=[],me=0,humans=[0],net=null
 let playing=false,paused=false,locked=false,freeAim=false,muted=false
+let practiceCamera=null
 let keys={},press={},yaw=0,pitch=0,look=0,acc=0,last=performance.now(),clock=0
 let damage=0,shake=0,dip=0,ring=-1,kick=0,switching=0,impact=0,stepPhase=0
 let flash=[0,0,0,0],particles=[],beams=[],glint=[],feed=[],notice='',noticeTime=0
@@ -298,6 +299,7 @@ function resetCamera(){
  clearMotion()
  setWorld(state)
  const p=state.players[me]
+ practiceCamera=null
  prevPose=null;yaw=p.yaw;pitch=p.pitch;look=0;stepPhase=0;visibleSince=clock;spectating=-1
  kick=shake=damage=switching=dip=impact=noticeTime=0
  flash=[0,0,0,0];particles=[];beams=[];glint=[];feed=[];ring=-1
@@ -402,6 +404,53 @@ document.addEventListener('pointerlockchange',()=>{
 function rematch(){
  if(state?.phase==='over'&&!net){start(false,state)}
 }
+function logMapSnapshot(){
+ const player=state?.players[me]
+ if(net||range||state?.phase!=='live'||!player?.hp||!practiceCamera)return
+ const map=Arena.select(state.map,state.integrity)
+ const {x,y,z,yaw,pitch}=practiceCamera
+ const camera={x,y,z,yaw,pitch}
+ const aimRange=120
+ const hit=Sim.mapRay(camera,yaw,pitch,aimRange)
+ const identify=box=>{
+   const {x,y,z,w,h,d,kind,slot}=box
+   return slot==null?{index:map.boxes.indexOf(box),kind,x,y,z,w,h,d}:{propSlot:slot,kind,x,y,z,w,h,d}
+ }
+ const nearby=(items,distanceTo,describe)=>items
+   .map(item=>({item,distance:distanceTo(item)}))
+   .filter(({distance})=>distance<=8)
+   .sort((a,b)=>a.distance-b.distance)
+   .slice(0,6)
+   .map(({item,distance})=>({...describe(item),distance}))
+ const nearbyColliders=nearby(Arena.boxes,b=>hypot(
+   max(0,abs(player.x-b.x)-b.w/2),max(0,abs(player.y-b.y)-b.h/2),max(0,abs(player.z-b.z)-b.d/2)
+ ),identify)
+ const markers=[
+   ...map.spawns.map((spawn,index)=>({...spawn,type:'spawn',index})),
+   ...state.pickups.filter(pickup=>pickup.pad).map(({x,y,z,type,mod})=>({x,y,z,type:'weaponPad',weapon:type,mod})),
+   ...map.hazards.map(hazard=>({...hazard,type:'hazard',hazard:hazard.type}))
+ ]
+ const snapshot={
+   build:$('buildInfo').textContent.trim(),
+   arena:{name:map.name,id:state.map},
+   practice:{round:state.round,cycleTime:state.cycleTime,solo:state.solo,grunts:state.gruntsEnabled,arsenal:state.loot,twist:state.extras},
+   units:'Metres and radians. Player position is at the feet. Box coordinates are centres; w/h/d are full dimensions.',
+   player:{
+     position:{x:player.x,y:player.y,z:player.z},
+     velocity:{x:player.vx,y:player.vy,z:player.vz},
+     grounded:player.ground,wallRun:player.wall,sliding:player.slide,sprinting:player.sprinting,
+     weapon:player.weapon
+   },
+   camera,
+   aimRange,
+   aimHit:hit?.box?{...hit,box:identify(hit.box)}:hit,
+   nearbyColliders,
+   nearbyMarkers:nearby(markers,m=>hypot(player.x-m.x,player.y-m.y,player.z-m.z),m=>m)
+ }
+ const json=JSON.stringify(snapshot,(_,value)=>typeof value==='number'?Number(value.toFixed(3)):value,2)
+ console.log('Dead Ringer map snapshot\n'+json)
+ toast('Map snapshot logged to browser console')
+}
 addEventListener('keydown',e=>{
  if(e.code==='Escape'||e.code==='KeyP'&&playing){
    if(e.repeat)return
@@ -410,6 +459,10 @@ addEventListener('keydown',e=>{
    return
  }
  if(!playing||paused)return
+ if(e.code==='KeyO'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!net&&!range){
+   if(!e.repeat)logMapSnapshot()
+   return
+ }
  if(state?.phase==='draft'){
    if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^(Digit|Numpad)[123]$/.test(e.code)){
      e.preventDefault()
@@ -2015,6 +2068,7 @@ function frame(dt){
  const cam={x:cameraPose.x,y:cameraPose.y+cameraPose.eye+(.018*walk*sin(stepPhase*2)*(1-aimed)-dip+wallPulse*.046+glide*.008*sin(clock*96)-back*.065)*force-stair,z:cameraPose.z,
    yaw:(vp===p||vp.grunt?yaw+sideKick:vp.yaw),pitch:(vp===p||vp.grunt?pitch+punch:vp.pitch),roll:force*(lean+shakeRoll+shake*sin(clock*155))}
  if(watching)deathCamera(cam,p,replay.body)
+ practiceCamera=!net&&!range&&live&&p.hp&&vp===p?cam:null
  const g=new Graphics.Mesh()
  Arena.scenery(g,state.integrity)
  Arena.weather(g,state,!net&&live?acc:0)

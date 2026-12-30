@@ -150,10 +150,10 @@ input{accent-color:var(--gold)}
 <div id="setup" hidden>
 <header><button class="small" id="modeBack">← Back</button><span class="micro" id="setupTitle"></span></header>
 <div id="matchSettings">
+<label class="row"><span>Map</span><select id="arena"><option value="shuffle">Shuffle all 19</option><option value="rotate">All 19 in order</option><option value="1">Last Train</option><option value="2">Crownfall</option><option value="3">Afterburn</option><option value="4">Frostline</option><option value="5">Night Market</option><option value="6">Sunken Choir</option><option value="7">Switchback</option><option value="8">Parallax</option><option value="9">Sky Temple</option><option value="10">Tomb of the Sun</option><option value="11">Hollow House</option><option value="12">Starliner</option><option value="13">Open Wide</option><option value="14">Cold Storage</option><option value="15">Inferno</option><option value="16">The Pit</option><option value="17">Hexspire</option><option value="18">Mirewood</option><option value="0">Bell Foundry · Close quarters</option></select></label>
 <div class="row"><span>Bots</span><div class="choices" id="level" role="group" aria-label="Bots"><button value="off">Off</button><button value="0">Easy</button><button value="1">Normal</button><button value="2">Hard</button></div></div>
 <div class="row"><span>Game mode</span><div class="choices" id="rules" role="group" aria-label="Game mode"><button value="ffa">Free for all</button><button value="teams">Teams · 2v2</button></div></div>
 <div class="row"><span>Lobby size</span><div class="choices" id="count" role="group" aria-label="Lobby size"><button value="2">2</button><button value="3">3</button><button value="4">4</button></div></div>
-<label class="row"><span>Arena</span><select id="arena"><option value="shuffle">Shuffle all 19</option><option value="rotate">All 19 in order</option><option value="1">Last Train</option><option value="2">Crownfall</option><option value="3">Afterburn</option><option value="4">Frostline</option><option value="5">Night Market</option><option value="6">Sunken Choir</option><option value="7">Switchback</option><option value="8">Parallax</option><option value="9">Sky Temple</option><option value="10">Tomb of the Sun</option><option value="11">Hollow House</option><option value="12">Starliner</option><option value="13">Open Wide</option><option value="14">Cold Storage</option><option value="15">Inferno</option><option value="16">The Pit</option><option value="17">Hexspire</option><option value="18">Mirewood</option><option value="0">Bell Foundry · Close quarters</option></select></label>
 <div class="row"><span>Grunts</span><div class="choices" id="grunts" role="group" aria-label="Grunts" aria-describedby="gruntHint"><button value="off">Off</button><button value="on">On</button></div></div>
 <p id="gruntHint">Grunts are melee enemies. Kill them to heal. Turn them off for health packs.</p>
 <label class="row"><span>Arsenal</span><select id="loot"><option value="wild">Map weapons</option><option value="all">All weapons · Random</option><option value="classic">Classic</option><option value="melee">Melee only</option><option value="guns">Guns only</option><option value="magic">Magic only</option></select></label>
@@ -192,6 +192,7 @@ input{accent-color:var(--gold)}
 <div class="row">Pick up / switch weapon<kbd>E &nbsp; / &nbsp; Q OR WHEEL</kbd></div>
 <div class="row">Scores / menu<kbd>TAB &nbsp; / &nbsp; P OR ESC</kbd></div>
 <small>After death, G takes over or releases a grunt.</small>
+<small>Practice · O logs a map snapshot to the browser console.</small>
 <small>Range · L guard drill · Scroll weapons · J jetpack · K gear · M variants · Backspace reset</small>
 </div><div>
 <h3 class="micro">Options</h3>

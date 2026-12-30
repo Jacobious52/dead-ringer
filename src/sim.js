@@ -952,6 +952,19 @@ const Sim = (() => {
     }
     return nearest;
   }
+  function mapRay(origin, yaw, pitch, range){
+    const direction=dir(yaw,pitch);
+    let nearest=range, hit=null;
+    for(const box of Arena.boxes){
+      const distance=boxRay(origin,direction,box.x,box.y,box.z,box.w/2,box.h/2,box.d/2);
+      if(distance>=nearest)continue;
+      nearest=distance;
+      hit={type:'box',box};
+    }
+    const bell=bellRay(origin,direction,0);
+    if(bell<nearest){nearest=bell;hit={type:'bell'};}
+    return hit&&{...hit,distance:nearest,point:add(origin,direction,nearest)};
+  }
   function visible(a,b){
     const len=distance(a,b),d=unit(a,b);
     return walls(a,d,len)>=len-.001&&bellRay(a,d,0)>=len-.001;
@@ -2547,5 +2560,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal};
+  return {perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay};
 })();

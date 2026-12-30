@@ -39,6 +39,25 @@ test('Last Train signals early, launches once in travel direction and can be jum
     assert.ok(jump.players[0].y>1.24)
   }
 })
+test('express trains emerge through clear tunnel mouths and disappear behind the back walls',()=>{
+  const s=setup(1,0,0,31.75)
+  for(const side of [-1,1])for(const end of [-1,1]){
+    for(const z of [30.78,32.72])for(const y of [.12,1.25]){
+      const hit=Sim.mapRay({x:18*end,y,z:z*side},end*Math.PI/2,0,10)
+      assert.equal(hit?.box?.kind,'tunnelShadow')
+      assert.ok(Math.abs(hit.point.x-24*end)<1e-9)
+    }
+  }
+  const trainPositions=x=>{
+    const positions=[]
+    Arena.weather({box(){},group(position){positions.push(position)}},s,(6+x/17))
+    return positions
+  }
+  assert.equal(trainPositions(-25.5).length,2)
+  assert.equal(trainPositions(25.5).length,2)
+  assert.deepEqual(trainPositions(-26.6),[])
+  assert.deepEqual(trainPositions(26.6),[])
+})
 test('Sunken Choir tides extinguish fire, reverse and leave raised platforms dry',()=>{
   const s=setup(6,5.5,4,0),p=s.players[0]
   p.burn=1

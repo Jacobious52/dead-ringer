@@ -29,7 +29,7 @@ The host sets **Twist** before joining a new room. The invite carries the select
 
 Shoot through glass, break crates and doors to open routes, or detonate barrels to hit nearby opponents. Cover resets each round.
 
-**Arena** chooses where you play. **Shuffle all 19** starts on a random arena and visits each one once before reshuffling. **All 19 in order** starts at Last Train. Both move one arena per round and continue through rematches in the same room or local session. A new room starts a new rotation. Choose a named arena to stay there.
+Use **Map** at the top of the Practice or Host setup to choose where you play. Pick a named map to stay there. **Shuffle all 19** starts on a random map and visits each one once before reshuffling. **All 19 in order** starts at Last Train. Both move one map per round and continue through rematches in the same room or local session. A new room starts a new rotation.
 
 **Arsenal** chooses weapons independently. **Map weapons** draws from the arena’s signature weapons plus modified classics. **All weapons · Random** draws from the full catalogue on every arena.
 
@@ -138,6 +138,9 @@ Aim with your feet planted to brace a heavy shot. Firing in midair pushes you ba
 | Rematch | Enter on the final scoreboard |
 | Scoreboard and ping | Hold Tab |
 | FPS and movement speed | Backtick |
+| Log a map snapshot | O during Practice |
+
+To report a map issue, aim at the spot in Practice and press **O** (the letter). Open the browser’s developer console and copy the **Dead Ringer map snapshot** entry. It includes your position and movement, the first map collider in your line of sight, and up to six nearby colliders and six nearby map markers. Paste it with a short description of what happened and what you expected.
 
 Gameplay hints start off and dismemberment starts on. Change either in Quick options. Settings persist locally. The blue wall meter and movement cooldown still work with hints disabled. Lethal hits to a head, arm or leg separate that part of the fallen fighter. Explosions and heavy blade finishes can also separate pieces. These effects never influence hit detection.
 

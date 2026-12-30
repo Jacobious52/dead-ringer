@@ -49,12 +49,13 @@ const Arena = (() => {
     return world;
   }
 
+  const expressTrack=31.75, expressMouth=20, expressDark=24, expressHalfLength=2.52;
   // Last Train. A station hall cut into the rock, two parallel side routes,
   // and a north and south service loop behind the end of each track.
   function metro(){
     const E=36, map={name:'Last Train',extent:E,ceiling:11,boxes:[],pickups:[],spawns:[],lights:[],hazards:[],
       preview:{x:-8.3,y:3.02,z:-19.8,yaw:.343,pitch:-.049},draw};
-    const {PI,sin,cos}=Math, pair=[-1,1];
+    const {PI,sin,cos,abs}=Math, pair=[-1,1];
     function solid(x,z,w,d,y,h,kind='wall'){map.boxes.push({x,z,w,d,y,h,kind})}
     const pad=(type,x,z,y=0)=>map.pickups.push({type,x,z,y});
     const light=(x,z,y,r)=>map.lights.push({x,z,y,r});
@@ -77,6 +78,9 @@ const Arena = (() => {
       cut(-20,28,-15,33);cut(15,28,20,33);
       cut(-18,29,18,34);cut(-3,21,3,31,4.8);
       cut(-8,26,8,34,6.3);
+      // Let the express travel behind each portal before it leaves view.
+      cut(-28,30,-expressMouth,33,2.65);
+      cut(expressMouth,30,28,33,2.65);
     }
     // Merge equal rows into slabs. The same plan drives walls, floors,
     // ceiling height, light fixtures and collision.
@@ -129,6 +133,7 @@ const Arena = (() => {
       light(-22,7*a,4,9)
       light(20,9*a,4.1,10)
       light(0,7*a,2.5,5)
+      for(const b of pair)solid(a*(expressDark+.5),b*31.5,1,3,1.325,2.65,'tunnelShadow');
     }
     // The western concourse has a two-sided ticket office and fare gates.
     solid(-23,0,5.5,5,2.6,5.2,'office')
@@ -151,7 +156,7 @@ const Arena = (() => {
         }else if(kind==='floor')B(x,y,z,w,h,d,'#445563',9)
         else if(kind==='canopy'){
           B(x,y,z,w,h,d,ink,2)
-          if(bottom<10&&w>=3&&d>=2){
+          if(bottom>=3&&bottom<10&&w>=3&&d>=2){
             const n=Math.max(1,Math.round(d/6))
             for(let j=0;j<n;j++){
               const p=z-d*.5+(j+.5)*d/n
@@ -159,7 +164,8 @@ const Arena = (() => {
               B(x,bottom-.17,p,Math.min(5.7,w-1.3),.045,.26,x>10?gold:ice,4)
             }
           }
-        }else if(kind==='bridge'){
+        }else if(kind==='tunnelShadow')B(x,y,z,w,h,d,'#070c15',0)
+        else if(kind==='bridge'){
           B(x,y,z,w,h,d,steel,2)
           for(const a of pair){
             if(x)B(x,top+.018,a*1.81,w-.24,.036,.16,gold,4)
@@ -228,6 +234,19 @@ const Arena = (() => {
           })
         }
       }
+      // Steel portal frames, signals and rails continue into the dark throat.
+      for(const a of pair)for(const b of pair){
+        const x=a*expressMouth,z=b*31.5
+        B(x,2.58,z,.34,.14,3,steel,2)
+        B(x-a*.18,2.56,z,.045,.066,2.6,gold,4)
+        for(const side of pair){
+          B(x,1.32,z+side*1.46,.34,2.64,.08,steel,2)
+          B(x-a*.21,2.17,z+side*1.38,.075,.22,.14,ink,2)
+          B(x-a*.25,2.17,z+side*1.38,.025,.11,.09,red,4)
+          B(a*(expressMouth+expressDark)/2,.018,b*expressTrack+side*.72,
+            expressDark-expressMouth,.036,.1,dark,2)
+        }
+      }
       // A vaulted platform with iron ribs and uninterrupted trolley wires.
       for(let j=-4;j<=4;j++){
         const z=5*j
@@ -252,11 +271,16 @@ const Arena = (() => {
           C(a*10.815,3.95,z,.68,.68,.09,20,bone,4,0,PI/2)
           B(a*10.748,3.95,z,.1,.45,2.93,ink,2)
           for(let i=-2;i<=2;i++)B(a*10.676,3.95,z+i*.33,.053,.212,.19,ice,4)
-          B(a*10.91,1.59,b*5,.109,1.82,6.28,ink,2)
-          for(let i=0;i<3;i++){
-            const y=1.34+i*.26
-            B(a*10.823,y,b*5,.085,.058,5.63,[red,gold,teal][i],4)
-            for(let j=0;j<5;j++)C(a*10.75,y,b*5-2.3+j*1.12,.088,.088,.084,8,bone,4,0,PI/2)
+          // The doorway spacing differs on each side of the station.
+          const wall=map.boxes.find(w=>w.kind==='wall'&&a*w.x-w.w/2===11&&abs(w.z-b*5)<w.d/2)
+          if(wall){
+            const width=wall.d-.4
+            B(a*10.94,1.59,wall.z,.12,1.82,width,ink,2)
+            for(let i=0;i<3;i++){
+              const y=1.34+i*.26
+              B(a*10.88,y,wall.z,.035,.058,width-.42,[red,gold,teal][i],4)
+              for(let j=-2;j<=2;j++)C(a*10.862,y,wall.z+j*width*.18,.088,.088,.04,8,bone,4,0,PI/2)
+            }
           }
         }
         // Face clocks both ways along the elevated transfer bridge.
@@ -721,14 +745,15 @@ const Arena = (() => {
     for(const s of sides){
       add(s*32.5,0,1,66,14,0,'rim');add(0,s*32.5,64,1,14,0,'rim')
       add(0,s*27,4,10,7,0,'gate')
-      add(s*27,0,10,4,7,0,'gate')
+      add(s*(night?27:28.25),0,night?10:7.5,4,7,0,'gate')
     }
     for(const [a,b] of corners){
-      const x=a*26,z=b*27
+      const x=a*24,z=b*28
       map.spawns.push({x,y:0,z,yaw:-a*PI/2})
-      pad('pistol',a*23,z)
-      add(a*23,b*22,18,2,6,0,'gate')
-      add(a*12,b*26,2,10,6,0,'gate')
+      pad('pistol',x-a*3,z)
+      // Shallow spawn bays with a three-metre exit.
+      add(a*24.5,b*24,15,2,6,0,'gate')
+      add(a*13,b*27.5,2,9,6,0,'gate')
       add(a*22,b*13.5,2,9,6,0,'gate')
       pad('gravity',a*28,b*11)
       glow(a*15,b*20)
@@ -773,7 +798,7 @@ const Arena = (() => {
         glow(0,s*7,3,9)
         for(const b of sides){
           add(s*9,b*5,4,4,3.7,0,'stall')
-          add(s*2.4,b*18,4,2,2.8,0,'stall')
+          add(s*3.2,b*18,2,4,2.8,0,'stall')
           pad('shotgun',s*19,b*6)
           glow(s*12,b*5)
         }
@@ -813,16 +838,21 @@ const Arena = (() => {
         B(x,.19,z,w+.072,.38,d+.072,dark,2)
         if(night){
           if(k==='stall'){
-            for(const a of sides){
-              B(x+a*(w/2+.041),1.46,z,.095,1.6,d*.85,dark)
-              for(let i=0;i<7;i++){
-                const dz=(i-3)*d/7
-                B(x+a*(w/2+.15),2.54,z+dz,.32,.15,d/7,i%2?tint:cap,2,0,.13*a)
-                B(x+a*(w/2+.11),1.1,z+dz,.11,.45+.35*sin(i*5),.14,i%3?glint:trim,4)
+            // The narrow stalls face up and down the lane, with lanterns outside the gap.
+            const turned=d>w
+            const width=turned?d:w,depth=turned?w:d
+            g.group([x,0,z],turned?Math.sign(x)*PI/2:0,0,0,1,()=>{
+              for(const a of sides){
+                B(a*(width/2+.041),1.46,0,.095,1.6,depth*.85,dark)
+                for(let i=0;i<7;i++){
+                  const dz=(i-3)*depth/7
+                  B(a*(width/2+.15),2.54,dz,.32,.15,depth/7,i%2?tint:cap,2,0,.13*a)
+                  B(a*(width/2+.11),1.1,dz,.11,.45+.35*sin(i*5),.14,i%3?glint:trim,4)
+                }
+                B(a*(width/2+.08),.75,0,.22,.12,depth*.94,'#b47456',3)
+                C(a*.31*width,2,depth/2+.12,.16,.16,.55,8,glint,4)
               }
-              B(x+a*(w/2+.08),.75,z,.22,.12,d*.94,'#b47456',3)
-              C(x+a*.31*w,2,z+d/2+.12,.16,.16,.55,8,glint,4)
-            }
+            })
           }else{
             for(const a of sides)for(let i=-1;i<=1;i++){
               const px=x+a*(w/2+.064),py=top*.6+i*.74
@@ -1472,7 +1502,7 @@ const Arena = (() => {
         A(29*s,7*s,9,4,3,'case')
         A(29*s,-18*s,5,13,5,'case')
         hazard('ice',s*10,0,4.7)
-        pad('rocket',s*26,0)
+        pad('rocket',s*16,-s*20)
         pad('gravity',s*5,s*22)
         lamp(0,s*12)
         lamp(s*24,s*6)
@@ -1482,6 +1512,8 @@ const Arena = (() => {
       A(0,10,3.7,6,3.02,'brush')
       pad('shotgun',0,6,3.6)
       pad('shotgun',0,-8,3.6)
+      // The four opening pads and six route pickups are the complete layout.
+      return map
     }else if(id===14){
       // Two parallel banks of racks traversed by a suspended fibre tray.
       // Gap placement deliberately alternates between hot and cold aisles.
@@ -1926,7 +1958,6 @@ const Arena = (() => {
   }
   // Environmental motion uses the round clock, never a wall clock or a
   // client RNG. All three effects are forces, so bullets can pass through.
-  const track=31.75;
   function train(t,side){
     const phase=t%9,pass=Math.floor(t/9),dir=pass%2?-side:side;
     return {pass,dir,x:dir*(phase-6)*17,warning:phase>3.1&&phase<7.35};
@@ -1946,14 +1977,14 @@ const Arena = (() => {
     if(!(t>0))return;
     const x=Math.abs(p.x),z=Math.abs(p.z);
     const cue=kind=>events?.push({type:'environment',kind,id:p.id,x:p.x,y:p.y,z:p.z});
-    if(index===1&&z>26&&x<20){
+    if(index===1&&z>26&&x<expressDark){
       const side=Math.sign(p.z),car=train(t,side);
       if(car.warning&&p.trainAlarm!==car.pass){
         p.trainAlarm=car.pass;cue('signal');
       }
       if(p.trainPass===car.pass||p.y>=1.24)return;
       const rad=.36*(p.scale||1),ahead=(p.x-car.x)*car.dir;
-      if(Math.abs(z-track)>.95+rad||ahead>2.5+rad||ahead< -2.5-rad-17*dt)return;
+      if(Math.abs(z-expressTrack)>.95+rad||ahead>2.5+rad||ahead< -2.5-rad-17*dt)return;
       p.trainPass=car.pass;
       // Launch toward the inside of the corridor, out of the next car.
       p.vx=car.dir*18;p.vz=-side*7;p.vy=Math.max(p.vy,13.3);
@@ -1982,16 +2013,16 @@ const Arena = (() => {
     const t=Math.max(0,s.cycleTime+offset),B=(...a)=>g.box(...a);
     const aqua='#66e7ff',amber='#ffc443',red='#ff5231',dark='#243147';
     if(s.map===1)for(const side of sides){
-      const z=side*track,{x,dir,warning}=train(t,side);
+      const z=side*expressTrack,{x,dir,warning}=train(t,side);
       const flash=warning?(Math.sin(t*14)>0?amber:red):'#567782';
       for(const sign of sides){
-        B(0,.026,z+sign*.72,36,.036,.1,flash,warning?4:2);
+        B(0,.026,z+sign*.72,expressMouth*2,.036,.1,flash,warning?4:2);
         for(let i=-4;i<=4;i++){
           const cx=i*3.9+dir*(warning?.4*Math.sin(t*10-i*dir):0);
           B(cx,.032,z+sign*.24,.65,.034,.09,flash,warning?4:2,sign*dir*.83);
         }
       }
-      if(Math.abs(x)>22)continue;
+      if(Math.abs(x)>expressDark+expressHalfLength)continue;
       g.group([x,0,z],dir===1?0:Math.PI,0,0,1,()=>g.instance('express',m=>{
         m.box(0,.68,0,4.94,1.12,1.86,'#2996ce',11);
         for(const k of sides){
