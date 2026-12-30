@@ -3,6 +3,7 @@
 !src/*.js
 !src/shell.html
 !build.cjs
+!version.cjs
 !package.json
 !package-lock.json
 !server.cjs
