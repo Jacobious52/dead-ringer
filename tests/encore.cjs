@@ -279,8 +279,25 @@ test('four melee strikes register once per hand and replay identically',()=>{
   const other=JSON.parse(JSON.stringify(s)),cmd={fire:true}
   const attacks=run(s,20,cmd)
   assert.deepEqual(attacks,run(other,20,cmd))
+  assert.deepEqual(attacks.filter(e=>e.type==='shoot').map(e=>e.hand),[0,1,2,3])
   assert.equal(attacks.filter(e=>e.type==='hit').length,4)
   assert.equal(q.hp,500-4*39)
+})
+test('Four Arms winds and glints one knife at a time and advances on release',()=>{
+  const {s,p,q}=duel('knife',9)
+  q.hp=10000;Sim.grantGear(p,'arms')
+  const mesh=()=>Models.view(p,0,0,0,0,0,{clock:2,age:2}).packed()
+  const idle=mesh().length
+  for(let i=0;i<4;i++){
+    const e=run(s,1+Math.ceil(Sim.stats.knife.windup*15),{fire:true})
+    assert.equal(e.filter(x=>x.type==='ready').length,1)
+    assert.equal(p.hands.next,i)
+    const drawn=mesh()
+    assert.ok(drawn.every(Number.isFinite)&&drawn.length>idle)
+    assert.deepEqual(run(s,12).filter(e=>e.type==='shoot').map(e=>e.hand),[i])
+    assert.equal(p.hands.next,(i+1)%4)
+  }
+  assert.deepEqual(p.hands.ammo,[5,5,5,5])
 })
 test('each field emitter replaces only its own last cast',()=>{
   for(const weapon of ['orbit','chrono']){

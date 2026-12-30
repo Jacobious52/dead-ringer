@@ -32,8 +32,9 @@ test('new armory has distinct pickup silhouettes and valid weapon poses from rel
 })
 test('Petal Fan opens on the draw, folds into a narrow grip, and stays open during glide',()=>{
   const p=Sim.create(2).players[0];p.weapon='fan'
-  const span=(drawAge,glide=false)=>{
+  const span=(drawAge,glide=false,fold=0)=>{
     p.fanned=glide
+    p.fanFold=fold
     const data=Models.view(p,0,0,0,0,0,{clock:0,drawAge,age:3}).packed()
     let left=Infinity,right=-Infinity
     for(let j=0;j<data.length;j+=10)if(data[j+9]===4){
@@ -44,6 +45,8 @@ test('Petal Fan opens on the draw, folds into a narrow grip, and stays open duri
   assert.ok(span(.34)>span(.02)*2)
   assert.ok(span(2.8)<span(.34)*.6)
   assert.ok(span(2.8,true)>span(2.8)*2)
+  assert.ok(span(2.8,false,.18)>span(2.8,false,.09))
+  assert.ok(span(2.8,false,.09)>span(2.8,false,.01))
 })
 test('new projectiles, bomblets and fully armed racks render with finite coordinates',()=>{
   const pickups=arsenal.map((type,x)=>({type,x,y:0,z:1}))

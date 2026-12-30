@@ -1109,7 +1109,8 @@ const Sim = (() => {
     // Prediction starts with a shallow copy of the last network snapshot.
     if(p.inflated&&(p.inflated-=dt)<=0){delete p.inflated;delete p.balloons;delete p.inflator;}
     if(p.honey&&(p.honey-=dt)<=0){delete p.honey;delete p.keeper;}
-    if(p.ground&&p.fanned)delete p.fanned;
+    if(p.fanFold&&(p.fanFold-=dt)<=0)delete p.fanFold;
+    if(p.ground&&p.fanned){delete p.fanned;p.fanFold=.19;}
     if(p.photo){
       if(p.photo.life<=dt)delete p.photo;
       else p.photo={...p.photo,life:p.photo.life-dt};
@@ -2823,7 +2824,7 @@ const Sim = (() => {
   function bladeMove(p,w){
     if(w==='fan'){
       kick(p,dir(p.yaw,0),10,13);
-      p.fanned=true;p.cd=.95;
+      p.fanned=true;delete p.fanFold;p.cd=.95;
     }else if(w==='drill'){
       kick(p,dir(p.yaw,0),23,2.6);
       p.cd=1.04;
@@ -2940,11 +2941,11 @@ const Sim = (() => {
       bladeMove(p,w);
       p.swing={index:3,heavy:true,side:1,damage:67,windup:.041,active:.36,total:1.04,
         weapon:w,t:0,...grip,hit:[],blocked:false,stop:1};
-      p.combo=0;fx(events,'shoot',p,o,{alt:true,heavy:true,index:3});return;
+      p.combo=0;fx(events,'shoot',p,o,{alt:true,heavy:true,index:3,...grip});return;
     }
     if(secondary&&info.special&&w!=='axe'){
       const charge=p.amp||0;
-      fx(events,'shoot',p,o,{alt:true,heavy:true,index:3});
+      fx(events,'shoot',p,o,{alt:true,heavy:true,index:3,...grip});
       if(w==='trident'||w==='fan')bladePower(s,p,o,d,w,events);
       else if(w==='whip')hook(s,p,o,d,events);
       else resonance(s,p,o,d,events,w==='rings',charge);
@@ -2988,12 +2989,12 @@ const Sim = (() => {
       p.cd=cut.total;p.guard=false;p.counter=0;
       p.combo=counter||cut.leap||w==='fists'?0:cut.index%3;
       p.comboTime=cut.total+.52;
-      fx(events,'shoot',p,o,{alt:secondary,index:cut.index,heavy:!!cut.heavy,counter});
+      fx(events,'shoot',p,o,{alt:secondary,index:cut.index,heavy:!!cut.heavy,counter,...grip});
       return;
     }
     if(w==='bloom'){
       p.bloom={age:0,...grip};
-      fx(events,'gather',p,o);
+      fx(events,'gather',p,o,grip);
       return;
     }
     if(w==='duo')p.leftGun=!p.leftGun;
@@ -3598,7 +3599,7 @@ const Sim = (() => {
   function stowEmpty(p,events){
     p.weapon=p.backup;p.ammo=p.backupAmmo;p.mod=p.backupMod||'';p.backupMod='';
     p.backup='fists';p.backupAmmo=-1;
-    if(p.backupHands){p.hands=p.backupHands;delete p.backupHands;}
+    if(p.backupHands){p.hands=p.backupHands;p.hands.ages.fill(2);delete p.backupHands;}
     else delete p.hands;
     readyHands(p);
     fx(events,'swap',p);

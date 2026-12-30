@@ -866,11 +866,12 @@ const Models=(()=>{
    const w=p.weapon,s=p.swing,blade=Sim.stats[w].blade
    for(const side of [-1,1])for(const high of [0,1]){
      const i=(high?0:2)+(side>0?1:0),elapsed=p.hands?.ages[i]??2
+     const pulling=w==='knife'&&p.hands?.next===i&&p.windup,pull=pulling?windup(p):0
      const u=s&&s.hand===i?ease(s.t/(s.windup+s.active)):0
      const reach=Math.sin(Math.PI*u),kick=1-ease(elapsed/.19)
-     const dx=side*((high?.45:.23)-.115*reach)
-     const y=(high?-.107:-.312)+.052*reach+.009*Math.sin(time*5+side+high)
-     const z=.663+.28*reach-.084*kick
+     const dx=side*((high?.45:.23)-.115*reach+(high?-.059:.059)*pull)
+     const y=(high?-.107:-.312)+.052*reach+.009*Math.sin(time*5+side+high)+.066*pull
+     const z=.663+.28*reach-.084*kick-.079*pull
      const grip=local?[dx,y,z]:[dx*1.42,y*2+1.57,z-.11]
      const elbow=local?[side*(high?.66:.43),high?-.31:-.53,.142]:[side*(high?.68:.45),high?1.29:.74,.06]
      if(local)wrist(g,grip,elbow,side*.28,side)
@@ -879,9 +880,18 @@ const Models=(()=>{
        g.bar(elbow,grip,.124,.127,style.forearm,2)
        g.box(...grip,.14,.15,.15,style.glove,2)
      }
-     g.group(grip,side*(blade?.19-.72*reach:-.135),blade?-.46+.33*reach:-.078-.19*kick,side*(.17+.76*reach),local?.64:.9,()=>{
-       if(w==='fan')petalFan(g,fanFlick(p,s?.hand===i?s:null,elapsed,time+i*.37).spread)
+     const pitch=w==='knife'?-.83-1.34*pull:blade?-.46+.33*reach:-.078-.19*kick
+     g.group(grip,side*(blade?.19-.72*reach:-.135),pitch,side*(.17+.76*reach),local?.64:.9,()=>{
+       if(w==='fan'){
+         const flick=fanFlick(p,s?.hand===i?s:null,elapsed,time+i*.37)
+         g.group([0,flick.lift,0],0,0,side*flick.twist,.85,()=>petalFan(g,flick.spread))
+       }
        else if(w==='whip')lash(g,reach,side,time)
+       else if(w==='knife'){
+         if(p.hands?.ammo[i]!==0&&elapsed>.084)weapon(g,w)
+         if(pulling)readyGlint(g,p,time)
+         return
+       }
        else weapon(g,w,p.mod)
        if(!blade&&elapsed<.052&&p.hands?.ages.indexOf(Math.min(...p.hands.ages))===i)flashCone(g,w,kick,p.mod)
      })
@@ -953,14 +963,18 @@ const Models=(()=>{
  function fanFlick(p,s,age,draw){
    // Snap through the first part of the cut, spring past the stops,
    // then fold back into the palm. Glide pins the whole fan open.
-   const attack=!!s||age<Math.min(draw,2.18)
-   const t=s?s.t:attack?age:draw%5.4-.103
+   const attack=!!s||age<Math.min(draw,1.96)
+   const idle=draw%5.4-.103,t=s?s.t:attack?age:idle
    const open=ease((t-.016)/(attack?.066:.119)),close=ease((t-(attack?.273:1.73))/(attack?.162:.31))
    const spring=Math.sin(Math.PI*ease((t-(attack?.063:.108))/.126))
-   const fold=Math.sin(Math.PI*close)
-   const spread=.045+.955*open*(1-close)+.104*spring
+   // Preserve an open fan on the first cut. On landing, let the ribs
+   // follow the wrist back to rest instead of folding in a single frame.
+   const carry=attack&&t<.09&&(!s||s.index===1)?ease((idle-.016)/.119)*(1-ease((idle-1.73)/.31)):0
+   const glide=p.fanned?ease(age/.084):ease((p.fanFold||0)/.19)
+   const fold=Math.sin(Math.PI*(p.fanFold?1-glide:close))
+   const spread=.045+.955*Math.max(glide,carry,open*(1-close))+.104*spring
    const snap=Math.sin(Math.PI*open)
-   return {spread:p.fanned?Math.max(spread,1):spread,
+   return {spread,
      twist:(p.fanned?0:.24*(1-spread))-.31*snap+.13*spring+.34*fold,
      lift:.069*snap+.034*spring-.029*fold}
  }

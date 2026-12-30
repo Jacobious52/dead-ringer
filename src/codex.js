@@ -286,7 +286,7 @@ const Codex=(()=>{
      view.card.classList.toggle('locked',!known)
      view.card.classList.toggle('fresh',fresh)
      view.card.style.setProperty('--tone',known?e.color:'#5d6878')
-     const detail=e.base?e.base+' variant':e.kind==='relic'?'Legendary · '+e.uses+(e.uses===1?' use':' uses')+' · [V] stow':''
+     const detail=e.base?e.base+' variant':e.kind==='relic'?'Legendary · '+e.uses+(e.uses===1?' use':' uses')+'<br>[V]&nbsp;stow':''
      view.text.innerHTML=known
        ?'<b>'+e.name+'</b>'+(detail?'<i>'+keycaps(detail)+'</i>':'')+'<p>'+keycaps(e.desc)+'</p>'
        :'<b>???</b>'+(e.base?'<i>??? variant</i>':'')+'<p>???</p>'

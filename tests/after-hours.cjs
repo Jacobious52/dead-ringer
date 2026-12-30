@@ -264,7 +264,10 @@ test('Petal Fan can launch once in the air, glide, then launch again after landi
   const events=run(s,66,{alt:true})
   assert.ok(events.filter(e=>e.type==='shoot').length===1&&p.vy>=-2.36&&p.fanned)
   assert.ok(q.hp<100)
-  run(s,50);assert.ok(p.ground)
+  for(let i=0;i<50&&p.fanned;i++)run(s,1)
+  assert.ok(p.ground&&p.fanFold>0)
+  run(s,6);assert.ok(p.fanFold>0&&p.fanFold<.12)
+  run(s,10);assert.ok(!p.fanFold)
   run(s,1,{alt:true});assert.ok(p.vy>10)
 })
 test('a returning star cuts each way once and refunds the hand that threw it',()=>{
