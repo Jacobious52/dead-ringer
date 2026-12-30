@@ -57,7 +57,7 @@ Select **Maps** at the top of the Practice, Host or lobby Settings screen to ope
 
 For the widest variety, choose **Arsenal → All weapons · Shuffle**. The host deals 50 regular weapons without replacement and avoids repeating a weapon from the previous round. The deck continues across rematches, even on one map. Each player’s opening weapon also takes their last five starts into account. Abracadabra stays on its designated high pads.
 
-**Map weapons** keeps each arena’s signature weapons, rotates in one or two visiting weapons and adds modified classics. On the six newest maps, try the opening pads for the featured pair.
+**Map weapons** keeps each arena’s signature weapons, rotates in one or two visiting weapons and adds modified classics. On a fresh tour of the six newest maps, the first two players can run straight ahead for the featured pair. The starting priority rotates on repeat visits.
 
 - **Last Train** — Watch for the track signal and jump just before the train reaches you. Board through the carriage doors, take the elevated crossing out over the grate catwalks into ticketing and maintenance, or duck the turbine pipes through the service tunnels.
 - **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. Take the quartermaster's lodge in the armoury or climb to the choir loft under the rose window. The chapel, prison, buttery and armoury connect the two levels.

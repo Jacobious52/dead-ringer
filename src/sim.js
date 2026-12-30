@@ -497,8 +497,16 @@ const Sim = (() => {
     });
     seats.sort((a,b)=>(a.seat??4)-(b.seat??4));
     a.last=themed?guests:selected;
-    const first=guests.length?(a.turn+1)%s.players.length:0;
-    seats.push(...seats.splice(0,first));
+    // The first two seats can be the only humans in an online room. Let
+    // them try a new arena's pair first, then rotate priority on revisits.
+    // Empty pads are always filled after the occupied openings.
+    const pair=themed&&Arena.maps[s.map].features;
+    const visits=a.visits?.[s.map]||0;
+    if(pair)a.visits={...a.visits,[s.map]:visits+1};
+    const occupied=seats.filter(o=>o.seat!=null).length;
+    const first=(pair?visits*pair.length:guests.length?a.turn+1:0)%(occupied||1);
+    const waiting=seats.splice(0,first);
+    seats.splice(occupied-first,0,...waiting);
     const history=[],result=[];
     for(const {i,seat} of seats){
       const options=order.filter(w=>stats[w].damage>0);
@@ -506,8 +514,8 @@ const Sim = (() => {
       const score=w=>{
         const ago=seat==null?-1:recent(w);
         const fresh=ago<0?8:ago;
-        const home=themed&&Arena.maps[s.map].features?.includes(w);
-        return fresh*4+(home&&seat===0&&!a.turn?3:!history.length&&guests.includes(w)?2:home?1:0);
+        const home=pair&&pair.includes(w);
+        return fresh*4+(home?3:guests.includes(w)?2:0);
       };
       const pick=options.sort((a,b)=>score(b)-score(a))[0];
       result[i]=pick;

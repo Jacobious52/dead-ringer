@@ -277,6 +277,20 @@ test('a host and guest share a bottomless tour, its gear and the result of walki
    assert.equal(c.events.filter(e=>e.type==='death'&&e.weapon==='void').length,1)
  }
 })
+test('two humans with bots off can both run straight onto the featured weapons in a fresh room',async t=>{
+ const {add,play}=harness(t)
+ const host=await add('PAIR',{lobby:1,mode:'teams',skill:'off',map:'rotate.26.27.28.29.30.31',loot:'wild',name:'HOST'})
+ const guest=await add('PAIR',{lobby:1,name:'GUEST'})
+ await play(6,()=>({}))
+ host.net.begin()
+ await play(164,()=>({}))
+ await play(27,c=>({yaw:c.state.players[c.id].yaw,forward:1}))
+ for(const c of [host,guest]){
+   assert.equal(c.state.phase,'live')
+   assert.equal(c.state.noBots,true)
+   assert.deepEqual(c.state.players.slice(0,2).map(p=>p.weapon).sort(),['balloon','coin'])
+ }
+})
 test('the new tour and dealt pads reach both peers but the unrevealed weapon queue stays on the host',async t=>{
  const {add,play}=harness(t)
  const host=await add('AFTER',{lobby:1,skill:'off',map:'rotate.26.27.28.29.30.31',loot:'all',grunts:'on',name:'HOST'})

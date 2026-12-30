@@ -35,6 +35,22 @@ test('the six newest maps deal their twelve features, with every pad and spawn a
     }
   }
 })
+test('a fresh tour starts both duel seats on the local pair, then shares it on revisits',()=>{
+  for(const count of [2,3,4]){
+    const s=Sim.create(count,{rotate:true,pool:tour,loot:'wild',props:true,seed:111})
+    for(const map of tour){
+      assert.equal(s.map,map)
+      const pair=Arena.maps[map].features
+      const first=s.players.slice(0,2).map(p=>s.pickups.find(b=>Math.hypot(b.x-p.x,b.z-p.z)<4).type)
+      assert.deepEqual(first.sort(),pair.slice().sort())
+      s.round++;Sim.reset(s)
+    }
+    if(count===4)assert.deepEqual(s.armory.history[0].slice(2).sort(),Arena.maps[26].features.slice().sort())
+    const prior=JSON.stringify(s.armory)
+    Sim.create(count,{rotate:true,pool:tour,loot:'wild',props:true,resume:s})
+    assert.equal(JSON.stringify(s.armory),prior)
+  }
+})
 test('All weapons cycles through the full ordinary deck, including single-map rematches, without adjacent repeats',()=>{
   const expected=Object.keys(Sim.stats).filter(w=>w!=='fists'&&w!=='bloom')
   for(const pool of [[0],[13],[26],tour,null]){
