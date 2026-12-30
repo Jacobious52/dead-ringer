@@ -387,7 +387,9 @@ test('movement drill starts beside a wall and renders sided audio, kick and dash
 test('rocket drill returns a missile, shows credit, then allows a dodge with a panned pass and nearby blast',()=>{
  const {api,run,tones,elements,tap,click,press,labels}=session()
  elements.hints.checked=true;elements.range.onclick();tap('KeyG');run(84)
- assert.ok(labels.includes('RETURN NOW   /   RMB'))
+ // Key hints draw the key as its own keycap label beside the action text.
+ assert.ok(labels.includes('RMB')&&labels.includes(' RETURN NOW'))
+ assert.ok(!labels.some(s=>/[[\]]/.test(s)),'no raw [KEY] token reaches the screen')
  click(2);run(2);click(2,false);run(17)
  assert.match(api.label,/REFLECT 100/)
  assert.ok(tones.some(a=>a[0]==='return'))

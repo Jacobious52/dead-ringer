@@ -275,7 +275,7 @@ function gearGuide(){
  const here=state?.wild&&!range?Sim.gearThemes[state.map]||[]:[]
  $('gearHere').textContent=here.length?'/ highlighted on this arena':''
  showGuide(false)
- $('gearGuide').innerHTML=Wild.guide.map(g=>'<div'+(here.includes(g.key)?' class="here"':'')+'><b style="color:'+g.color+'">'+g.name+'</b><span>'+g.desc+'</span></div>').join('')
+ $('gearGuide').innerHTML=Wild.guide.map(g=>'<div'+(here.includes(g.key)?' class="here"':'')+'><b style="color:'+g.color+'">'+g.name+'</b><span>'+g.desc.replace(/\[([^\]]+)\]/g,'<kbd>$1</kbd>')+'</span></div>').join('')
 }
 $('back').onclick=()=>{paused=false;$('help').hidden=true;clearInput();if(playing){if(state?.phase!=='lobby')mouseLock();SFX.init();settings()}}
 $('quit').onclick=home
@@ -1180,8 +1180,10 @@ function effects(g,cam,dt){
 const cream='#fff2d9',gold='#ffbd43',dark='#090f19db',glass=Wild.glass
 // Bottom HUD panels (health, weapon) share one height and baseline.
 const panelTop=H=>H-119,panelHeight=85
+const font=(size,style='mono')=>ctx.font=style==='mono'?'bold '+size+'px "SF Mono",Consolas,monospace':'italic 900 '+size+'px Impact,"DIN Condensed",sans-serif'
+const textWidth=(text,size,style)=>{font(size,style);return ctx.measureText(text)?.width||0}
 function txt(text,x,y,size,color=cream,align='center',style='mono'){
- ctx.font=style==='mono'?'bold '+size+'px "SF Mono",Consolas,monospace':'italic 900 '+size+'px Impact,"DIN Condensed",sans-serif'
+ font(size,style)
  ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=color
  ctx.shadowColor='#040910df';ctx.shadowBlur=5;ctx.shadowOffsetY=2
  ctx.fillText(text,x,y);ctx.shadowBlur=ctx.shadowOffsetY=0
@@ -1277,7 +1279,7 @@ function motionHud(p,W,H,X,Y){
    ctx.globalAlpha=1
    const x=X+wall*83
    if(hintsOn())txt('WALL RUN',x+wall*15,Y-7,14,color,wall>0?'left':'right')
-   if(hintsOn())txt('SPACE  /  KICK',x+wall*15,Y+12,11,cream,wall>0?'left':'right')
+   if(hintsOn())hint('[SPACE] KICK',x+wall*15,Y+14,11,cream,wall>0?'left':'right')
  }else if(moving&&hintsOn()){
    ctx.globalAlpha=clamp((.39-elapsed)*10,0,1)
    const call=p.evade==='slide'?'SLIDE':p.evade==='back'?'BACKSTEP':side<0?'‹‹  DASH':'DASH  ››'
@@ -1310,19 +1312,32 @@ const icon=(weapon,x,y,size,tint)=>{
    ctx.fillStyle=tint;ctx.shadowColor='#030610';ctx.shadowBlur=5;ctx.shadowOffsetY=2
    ctx.fill(glyphs[weapon],'evenodd');ctx.restore()
  }
-const textWidth=text=>ctx.measureText(text)?.width||0
-// A keyboard key with its label, right-aligned to x and centred on y. Returns its left edge.
-function keycap(label,x,y,size=11){
- ctx.font='bold '+size+'px "SF Mono",Consolas,monospace'
- const h=Math.round(size*1.75),w=Math.max(h,Math.round(textWidth(label)+size*.95)),left=x-w,top=y-h/2
+// Every key hint on the HUD is written as text with [KEY] tokens and drawn by
+// hint(), so each key gets the same keycap and sits inline with its action.
+const capFont=size=>Math.max(10,Math.round(size*.85))
+const capWidth=(label,size)=>{const k=capFont(size);return Math.max(Math.round(k*1.75),Math.round(textWidth(label,k)+k*.95))}
+function keycap(label,left,y,size){
+ const k=capFont(size),h=Math.round(k*1.75),w=capWidth(label,size),top=y-h/2
  ctx.save()
  ctx.beginPath();ctx.roundRect(left,top,w,h,3)
  ctx.fillStyle='#0b1220e6';ctx.fill()
  ctx.lineWidth=1.3;ctx.strokeStyle=cream;ctx.stroke()
  rect(left+2,top+h-2.5,w-4,1.2,'#fff2d966') // keycap lip
  ctx.restore()
- txt(label,left+w/2,y-.5,size,cream)
- return left
+ txt(label,left+w/2,y-.5,k,cream)
+}
+const hintParts=text=>String(text).split(/\[([^\]]+)\]/) // odd entries are keys
+const partWidth=(part,i,size,style)=>i%2?capWidth(part,size):part?textWidth(part,size,style):0
+const hintWidth=(text,size=12,style)=>hintParts(text).reduce((sum,part,i)=>sum+partWidth(part,i,size,style),0)
+// Draws a line such as 'HOLD [R] BLOCK'.
+function hint(text,x,y,size=12,color=cream,align='center',style='mono'){
+ const width=hintWidth(text,size,style)
+ let left=align==='center'?x-width/2:align==='right'?x-width:x
+ hintParts(text).forEach((part,i)=>{
+   if(i%2)keycap(part,left,y,size)
+   else if(part)txt(part,left,y,size,color,'left',style)
+   left+=partWidth(part,i,size,style)
+ })
 }
 // Equipped weapon sits in a panel; the reserve is a small muted silhouette above it.
 function inventory(p,W,H){
@@ -1339,15 +1354,15 @@ function inventory(p,W,H){
    }
    ctx.globalAlpha=1
    // Swap key sits beside the stowed weapon whenever there is one to swap to.
-   if(carry)keycap('Q',-60,-104)
+   if(carry)hint('[Q]',-60,-104,13,cream,'right')
  }
  if(glyphs[type])icon(type,-277,-67,1.12,c)
  const armed=type!=='fists'
  txt(name,-16,armed?-27:-44,clamp(Math.floor(330/name.length),12,20),cream,'right','impact')
  if(armed)txt(p.ammo<0?'∞':p.ammo,-16,-60,32,c,'right','impact')
  if(hintsOn()){
-   const alt={pistol:'RMB  AIM',rocket:'RMB  AIM',shotgun:'RMB  AIM',sword:'RMB  GUARD',gravity:'RMB  PULL / RETURN',fists:'LMB  PUNCH   RMB  SHOVE'}
-   txt((alt[type]||Sim.hints[type]).toUpperCase(),-4,10,12,cream,'right')
+   const classic={pistol:'[RMB] aim',rocket:'[RMB] aim',shotgun:'[RMB] aim',sword:'[RMB] guard',gravity:'[RMB] pull / return',fists:'[LMB] punch   [RMB] shove'}
+   hint((classic[type]||Sim.hints[type]).toUpperCase(),-4,10,12,cream,'right')
  }
  ctx.restore()
 }
@@ -1358,19 +1373,15 @@ function pickupPrompt(p,q,X,y){
  const same=p.weapon===q.type&&(p.mod||'')===(q.mod||'')&&p.ammo>=0
  const verb=same?'AMMO':p.backup==='fists'||p.backupAmmo===0?'TAKE':'SWAP'
  const c=Wild.color(q.type,q.mod),name=Wild.name(q.type,q.mod).toUpperCase(),art=!!glyphs[q.type]
- ctx.font='italic 900 18px Impact,"DIN Condensed",sans-serif';const nameW=textWidth(name)
- const artW=art?36+8:0,top=artW+nameW
+ const artW=art?36+8:0,top=artW+textWidth(name,18,'impact')
  // The key line also names the dropped weapon when hints are on.
- const action=verb==='SWAP'&&hintsOn()?verb+'  ·  DROPS '+Wild.name(p.weapon,p.mod).toUpperCase():verb
- ctx.font='bold 10px "SF Mono",Consolas,monospace';const actionW=textWidth(action)
- const key=18,bottom=key+6+actionW,width=Math.max(top,bottom)
+ const action='[E] '+(verb==='SWAP'&&hintsOn()?verb+'  ·  DROPS '+Wild.name(p.weapon,p.mod).toUpperCase():verb)
+ const width=Math.max(top,hintWidth(action,10))
  rect(X-width/2-10,y-16,width+20,52,glass)
+ hint(action,X,y+22,10)
  let x=X-top/2
  if(art){icon(q.type,x,y-10,.5,c);x+=artW}
  txt(name,x,y,18,c,'left','impact')
- x=X-bottom/2
- keycap('E',x+key,y+22,10)
- txt(action,x+key+6,y+22,10,cream,'left')
 }
 // Permanent stamina strip. Chevrons past the bar's end show what it is doing:
 // one to three solid left chevrons for the drain rate (sprint, wall run, wall
@@ -1576,12 +1587,12 @@ function combatCues(p,X,Y){
  if(p.counter>0&&!bind&&p.weapon!=='axe'&&!p.shieldUp&&!p.stun){
    const cyan='#80ffec'
    rect(X-89,Y+67,178,29,dark)
-   txt('LMB   /   COUNTER',X,Y+81,15,cyan)
+   hint('[LMB] COUNTER',X,Y+81,15,cyan)
    rect(X-89,Y+96,178*min(1,p.counter/Sim.counterWindow),3,cyan)
  }
  if(bind){
    rect(X-151,Y+72,302,68,dark)
-   txt('TAP ATTACK   /   BREAK GUARD',X,Y+91,16,gold)
+   hint('TAP [LMB] BREAK GUARD',X,Y+91,16,gold)
    for(let j=0;j<5;j++){
      rect(X-133+j*25,Y+109,21,10,j<bind.taps?'#78ffde':'#344351')
      rect(X+112-j*25,Y+109,21,10,j<state.players[bind.other].bind?.taps?'#ff6557':'#344351')
@@ -1672,14 +1683,14 @@ function display(p,vp,viewAngle){
  if(range){
    const q=state.players[1]
    rect(X-183,20,366,62,dark)
-   if(mode===5)txt('L  /  EXIT GUARD DRILL     •     P  /  LOADOUT',X,98,13,gold)
-   else if(!hintsOn())txt('P  /  LOADOUT     •     L  /  GUARD DRILL',X,98,13,gold)
+   if(mode===5)hint('[L] EXIT GUARD DRILL   [P] LOADOUT',X,100,13,gold)
+   else if(!hintsOn())hint('[P] LOADOUT   [L] GUARD DRILL',X,100,13,gold)
    txt('RANGE   /   '+['STILL','STRAFE','PARRY','MOVEMENT','ROCKET RETURN','GUARD'][mode]+'   /   '+rangeKills+' KILLS',X,39,15,cream)
    rect(X-150,56,300,7,'#555961');rect(X-150,56,q.hp*3,7,'#ed5337')
    if(hintsOn()&&mode===4&&q.hp){
      const wait=1.25-(state.elapsed-targetBorn)%2.45
-     txt(state.rockets.some(r=>r.id===1)?'RETURN NOW   /   RMB':wait>0?'INCOMING IN  '+wait.toFixed(1):'G   /   EXIT DRILL',X,106,16,gold)
-   }else if(mode!==5&&hintsOn())txt(mode===3?'W + SPACE  WALL RUN    SPACE  KICK OFF    R  RESET    T  EXIT DRILL':'P  LOADOUT    SCROLL  ALL 33    K  GEAR    M  MOD    T  DRILLS    G  RETURN    R  RESET',X,106,14,gold)
+     hint(state.rockets.some(r=>r.id===1)?'[RMB] RETURN NOW':wait>0?'INCOMING IN  '+wait.toFixed(1):'[G] EXIT DRILL',X,106,16,gold)
+   }else if(mode!==5&&hintsOn())hint(mode===3?'[W] + [SPACE] WALL RUN   [SPACE] KICK OFF   [R] RESET   [T] EXIT DRILL':'[P] LOADOUT   [WHEEL] ALL '+loadout.length+'   [K] GEAR   [J] JET   [M] MOD   [T] DRILLS   [L] GUARD   [G] RETURN   [R] RESET',X,106,13,gold)
  }else{
    if(state.phase==='live'){
      if(state.mutation){
@@ -1718,7 +1729,7 @@ function display(p,vp,viewAngle){
  }else{
    const ready=vp.cd<.00001&&!vp.wind
    rect(W-202,top,170,panelHeight,glass)
-   txt(vp.wind?'SWIPING':ready?'LMB   /   CLAWS':'CLAWS',W-48,top+32,24,ready?'#7bffcb':cream,'right','impact')
+   hint(vp.wind?'SWIPING':ready?'[LMB] CLAWS':'CLAWS',W-48,top+32,24,ready?'#7bffcb':cream,'right','impact')
    rect(W-185,top+55,137,6,'#303142');rect(W-185,top+55,137*clamp(vp.wind?0:1-vp.cd/Sim.claws.cool,0,1),6,'#7bffcb')
  }
  if(clock-healedAt<.9){
@@ -1731,8 +1742,8 @@ function display(p,vp,viewAngle){
  const near=state.pickups.filter(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1.55&&Sim.visible({x:p.x,y:p.y+p.eye,z:p.z},{...q,y:q.y+.55})).sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
  if(p.hp&&state.phase==='live'){
     if(!p.counter&&near&&p.weapon!=='fists'&&!lastHit?.kill)pickupPrompt(p,near,X,Y+80)
-    else if(!p.counter&&noticeTime>0&&!lastHit?.kill&&!p.bind)txt(notice.toUpperCase(),X,Y+72,16,gold)
-    if(hintsOn()&&!range&&p.weapon==='fists'&&warmup<=0&&clock-visibleSince<7)txt('WASD   /   RUN OVER A WEAPON',X,H-74,16,cream)
+    else if(!p.counter&&noticeTime>0&&!lastHit?.kill&&!p.bind)hint(notice.toUpperCase(),X,Y+72,16,gold)
+    if(hintsOn()&&!range&&p.weapon==='fists'&&warmup<=0&&clock-visibleSince<7)hint('[WASD] RUN OVER A WEAPON',X,H-74,16,cream)
     if(hintsOn()&&p.swing?.weapon==='axe'){
       txt(['','I   SWEEP','II   RISING CUT','III   SUNDER','LEAP SLAM'][p.swing.index],X,Y+111,13,Wild.color(vp.weapon,vp.mod))
     }else if(!p.counter&&hintsOn()&&!p.bind&&(p.guard||Sim.stats[p.swing?.weapon]?.blade)){
@@ -1779,16 +1790,15 @@ function display(p,vp,viewAngle){
    if(state.phase==='end')txt((state.builds?'DRAFT IN  ':'NEXT ROUND IN  ')+seconds,X,H-25,15,cream)
    txt('ELIMINATED BY  '+name+'   /   '+Wild.name(d.weapon).toUpperCase(),X,Y+H*.29,17,gold)
  }else if(p.hp<=0&&state.phase==='live'){
-   if(vp.grunt)txt('GRUNT    /    G  RELEASE',X,H-83,15,'#81ffac')
+   if(vp.grunt)hint('GRUNT   [G] RELEASE',X,H-83,15,'#81ffac')
 
    if(!vp.grunt)txt((p.waiting?'JOINING NEXT ROUND    /    ':'SPECTATING    ')+humanName(vp.id),X,H-83,17,gold)
-   if(!net&&!state.solo&&!vp.grunt&&hintsOn())txt('HOLD SPACE  /  FAST FORWARD',X,H-57,13)
+   if(!net&&!state.solo&&!vp.grunt&&hintsOn())hint('HOLD [SPACE] FAST FORWARD',X,H-57,13)
  }
  if(!p.hp&&!vp.grunt&&state.phase==='live'&&state.gruntsEnabled&&!p.waiting&&state.grunts.some(g=>g.hp&&g.owner==null)){
    const y=watching?H-45:H-137
    rect(X-157,y-25,314,50,'#06191cf2');rect(X-157,y+23,314,3,'#71fbc6')
-   rect(X-145,y-16,36,32,'#71fbc6');txt('G',X-127,y,22,'#081a22')
-   txt('POSSESS GRUNT',X+5,y,24,'#84ffcc','center','impact')
+   hint('[G] POSSESS GRUNT',X,y,24,'#84ffcc','center','impact')
    for(const k of [-1,1]){
      rect(X+126+k*8,y-13,5,10,'#ff9e56');rect(X+128+k*4,y-3,6,5,'#71fbc6')
    }
@@ -1944,7 +1954,7 @@ function draftCard(id,i,n,vote){
 function draftScreen(){
  const s=state,cards=s.offers[me],vote=s.votes[me],owned=s.builds[me]
  const done=vote>=0||!cards.length,remaining=max(0,s.time),accent=remaining<=2?'#ff8665':gold
- const buttons=cards.map((_,i)=>i+1).join('  /  ')
+ const buttons=cards.map((_,i)=>'['+(i+1)+']').join(' ')
  const prompt=done?(remaining<=.5?'NEXT ROUND':'WAITING FOR OTHER PLAYERS'):('PRESS  '+buttons+(locked?'':'   OR CLICK A CARD')+'     ·     AUTO-PICK 1 AT TIMEOUT')
  const waiting=s.waitingForPlayers?'TIMER PAUSED  /  WAITING FOR OPPONENT':''
  const label='Perk draft. '+(waiting?'Timer paused. Waiting for opponent. ':'')+(vote>=0?Sim.perks[cards[vote]].name+' locked in. ':cards.map((id,i)=>'Press '+(i+1)+' for '+Sim.perks[id].name+'. '+Sim.perks[id].desc).join(' '))+
@@ -1960,7 +1970,7 @@ function draftScreen(){
  cards.forEach((id,i)=>draftCard(id,i,cards.length,vote))
  if(!cards.length)txt('ALL PERKS ACTIVE',0,0,28,gold)
  const connecting=net?.status().phase==='reconnecting'
- txt(connecting?'RECONNECTING…':waiting||prompt,0,188,17,gold)
+ hint(connecting?'RECONNECTING…':waiting||prompt,0,188,17,gold)
  rect(-480,220,960,54,'#07111eac')
  txt('PERKS LAST ALL MATCH',-458,247,15,'#bacbdd','left')
  owned.forEach((id,i)=>perkIcon(id,436-48*(owned.length-i-1),247,32))
@@ -1997,9 +2007,9 @@ function lobbyScreen(){
     bar.style.transform='translate(-50%,-50%) scale('+scale+')'
     $('beginMatch').disabled=!host||state.waitingForPlayers||link.phase==='reconnecting'
  }
- const status=link.phase==='reconnecting'?'RECONNECTING…':link.delayed?'NETWORK DELAY':state.waitingForPlayers?'WAITING FOR OPPONENT':host?'FIRST TO 5   /   TAB   SCORE':'WAITING FOR HOST'
+ const status=link.phase==='reconnecting'?'RECONNECTING…':link.delayed?'NETWORK DELAY':state.waitingForPlayers?'WAITING FOR OPPONENT':host?'FIRST TO 5   [TAB] SCORE':'WAITING FOR HOST'
  if(!waiting||locked)txt(waiting?'STARTING…':'STARTING IN  '+Math.ceil(state.time),X,Y+156,27,gold,'center','impact')
- txt(noticeTime>0?notice.toUpperCase():waiting?status:!locked?'CLICK TO CAPTURE MOUSE':'',X,Y+210,14,cream)
+ hint(noticeTime>0?notice.toUpperCase():waiting?status:!locked?'CLICK TO CAPTURE MOUSE':'',X,Y+210,14,cream)
  scoreboard(X*2,Y*2)
  ctx.restore()
 }

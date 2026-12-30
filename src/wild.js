@@ -3,16 +3,16 @@ const Wild=(()=>{
  const equipment={
    grow:{name:'GIANT',hint:'GIANT   /   STRONGER MELEE',color:'#ff7c53'},
    shrink:{name:'MINI',hint:'MINI   /   SMALLER + FASTER',color:'#96ed42'},
-   shield:{name:'BULWARK',hint:'HOLD R   /   FACE ATTACKER TO BLOCK',color:'#5acbff'},
+   shield:{name:'BULWARK',hint:'HOLD [R] FACE ATTACKER TO BLOCK',color:'#5acbff'},
    leash:{name:'LEASH',hint:'LEASH   /   NEXT HIT PULLS A RIVAL IN',color:'#ffd256'},
-   spikes:{name:'SPIKES',hint:'R   /   SET A SPIKE TRAP',color:'#ff5682'},
+   spikes:{name:'SPIKES',hint:'[R] SET A SPIKE TRAP',color:'#ff5682'},
    stealth:{name:'CLOAK',hint:'CLOAK   /   BREAKS ON ATTACK OR DAMAGE',color:'#b589ff'},
    ...(typeof Kit!=='undefined'?Kit.equipment:{}),
    bubble:{name:'BUBBLE  /  BLOCK 1 HIT',hint:'BUBBLE   /   BLOCKS THE NEXT HIT',color:'#5bffec'},
    recall:{name:'RECALL  /  REVIVE 25 HP',hint:'RECALL   /   RETURN HERE ON DEATH',color:'#f19aff'},
    armor:{name:'ARMOUR',hint:'+40 ARMOUR',color:'#60cfff'},
    boots:{name:'SPRINT BOOTS',hint:'SPRINT BOOTS',color:'#92ffa8'},
-   jet:{name:'JETPACK',hint:'JETPACK   /   HOLD SPACE',color:'#ffbb39'}
+   jet:{name:'JETPACK',hint:'JETPACK   HOLD [SPACE] IN THE AIR',color:'#ffbb39'}
  }
  const iron='#293144',goldTrim='#ed9f44'
  const {add,mul,sub,unit,cross}=Graphics
@@ -665,20 +665,18 @@ const Wild=(()=>{
    const amount=spikes?p.spikes/2:p.shield/90
    const action=spikes?'DROP TRAP  ×'+p.spikes:p.shieldUp?'BLOCKING':'HOLD TO BLOCK'
    tile(spikes?'SPIKES':'SHIELD',amount,c,!!p.shieldUp,x,top,size)
-   const key=x+size+6,width=38+action.length*6.9
-   rect(key,top,width,size,glass)
-   rect(key+4,top+4,18,18,'#fff3da')
-   txt('R',key+13,top+14,13,'#090f19')
-   txt(action,key+30,top+13,11,c,'left')
+   const text='[R] '+action,left=x+size+6
+   rect(left,top,hintWidth(text,11)+12,size,glass)
+   hint(text,left+6,top+size/2,11,c,'left')
  }
  // Brief descriptions for the field guide, in the order shown there.
  const guide=[
-   ['jet','Jetpack','Hold Space in the air for 5 seconds of thrust. The pack disappears when empty.'],
+   ['jet','Jetpack','Hold [Space] in the air for 5 seconds of thrust. The pack disappears when empty.'],
    ['armor','Armour','Absorbs 40 damage.'],
    ['bubble','Bubble','Blocks the next hit.'],
    ['recall','Recall','On death, revive here with 25 HP.'],
-   ['shield','Shield','Hold R to block from the front.'],
-   ['spikes','Spikes','Tap R to drop a trap. Two uses.'],
+   ['shield','Shield','Hold [R] to block from the front.'],
+   ['spikes','Spikes','Tap [R] to drop a trap. Two uses.'],
    ['boots','Sprint boots','Run 32% faster.'],
    ['grow','Giant','Bigger, slower, harder melee. 12 s.'],
    ['shrink','Mini','Smaller and faster. 12 s.'],

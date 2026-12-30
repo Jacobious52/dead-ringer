@@ -38,12 +38,14 @@ svg{display:block}
 #lobbyActions button:first-child{background:var(--gold);color:#101826;flex:1.6}
 #lobbyActions button:hover{background:#ffebbe;color:#101826}
 #lobbyActions button:disabled{background:#253040;color:#a2b0bc;cursor:default}
-#lobbyActions kbd{font:700 12px var(--mono);opacity:.75;color:inherit}
+#lobbyActions kbd{color:inherit;border-color:currentColor;background:none;box-shadow:none;opacity:.75}
 #inviteFallback{position:absolute;width:100%;top:62px;background:#131f31;color:white}
 #help{background:#060a124d;display:grid;place-items:center;overflow:auto;padding:2vh 2vw}
 .panel{display:grid;gap:clamp(10px,1.6vh,20px);width:min(100%,886px);min-width:0;margin:auto}
 .panel h2{margin:0;text-transform:uppercase;font:italic 900 clamp(28px,4.8vh,46px) var(--impact);letter-spacing:.03em}
-kbd{font:700 13px var(--mono);color:var(--gold)}
+/* Matches the HUD keycap drawn by keycap() in game.js. */
+kbd{display:inline-block;min-width:1.75em;padding:1px 5px 2px;box-sizing:border-box;border:1.3px solid var(--cream);border-radius:3px;background:#0b1220e6;box-shadow:inset 0 -2.5px 0 -1.3px #fff2d966;font:700 11px/1.4 var(--mono);color:var(--cream);text-align:center;vertical-align:middle}
+.keys{display:flex;align-items:center;gap:6px;font:700 11px var(--mono);color:#9faebe;text-transform:uppercase;text-align:right}
 input{accent-color:var(--gold)}
 .panel p{color:#c7ccd4;font:14px/1.45 Arial,sans-serif;margin:1.6vh 0}
 #modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(7px,1vw,14px);margin:4vh 0 0 1%;width:95%}
@@ -87,8 +89,7 @@ input{accent-color:var(--gold)}
 .panel header span{font:700 13px var(--mono);color:#b1becc;text-align:right;text-transform:uppercase}
 .columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .panel .row{border-color:#90aace38;height:auto;min-height:clamp(29px,4.25vh,46px);padding:4px 0;font-size:14px}
-.panel kbd{color:var(--cream);font-size:12px;text-align:right}
-.panel small{display:block;color:#9faebe;margin-top:10px;font:12px var(--mono)}
+.panel small{display:block;color:#9faebe;margin-top:10px;font:12px/1.9 var(--mono)}
 .panel input{width:43%;cursor:pointer}
 .panel input[type=checkbox]{appearance:none;width:38px;height:20px;border:1px solid #6a7b91;background:#273241;border-radius:12px;margin:0 3px}
 .panel input[type=checkbox]:before{content:'';display:block;width:12px;height:12px;border-radius:50%;background:#becbdd;transform:translate(3px,3px)}
@@ -190,17 +191,17 @@ input{accent-color:var(--gold)}
 <div class="columns" id="settingsColumns"><div>
 <h3 class="micro">Controls</h3>
 <div id="rangePicker" hidden><label class="row">Range weapon<select id="rangeGun"></select></label><label class="row">Try equipment<select id="rangeKit"><option value="">Choose gear</option><option value="grow">Grow</option><option value="shrink">Shrink</option><option value="shield">Held shield</option><option value="leash">Leash</option><option value="spikes">Spikes</option><option value="stealth">Cloak</option></select></label></div>
-<div class="row">Shield / spike trap<kbd>HOLD R / TAP R</kbd></div>
-<div class="row">Blade lock / possess grunt<kbd>TAP LMB / G</kbd></div>
-<div class="row">Move / sprint<kbd>WASD &nbsp; / &nbsp; SHIFT</kbd></div>
-<div class="row">Jump / kick off wall<kbd>SPACE</kbd></div>
-<div class="row">Slide / dash<kbd>C + MOVE / 2× WASD OR ↑↓←→</kbd></div>
-<div class="row">Attack / aim, guard or special<kbd>LMB &nbsp; / &nbsp; RMB</kbd></div>
-<div class="row">Pick up / switch weapon<kbd>E &nbsp; / &nbsp; Q OR WHEEL</kbd></div>
-<div class="row">Scores / menu<kbd>TAB &nbsp; / &nbsp; P OR ESC</kbd></div>
-<small>After death, G takes over or releases a grunt.</small>
-<small>Practice · O logs a map snapshot to the browser console.</small>
-<small>Range · L guard drill · Scroll weapons · J jetpack · K gear · M variants · Backspace reset</small>
+<div class="row">Shield / spike trap<span class="keys">hold <kbd>R</kbd> / tap <kbd>R</kbd></span></div>
+<div class="row">Blade lock / possess grunt<span class="keys">tap <kbd>LMB</kbd> / <kbd>G</kbd></span></div>
+<div class="row">Move / sprint<span class="keys"><kbd>WASD</kbd> / <kbd>SHIFT</kbd></span></div>
+<div class="row">Jump / kick off wall<span class="keys"><kbd>SPACE</kbd></span></div>
+<div class="row">Slide / dash<span class="keys"><kbd>C</kbd> + move / 2× <kbd>WASD</kbd> or <kbd>↑↓←→</kbd></span></div>
+<div class="row">Attack / aim, guard or special<span class="keys"><kbd>LMB</kbd> / <kbd>RMB</kbd></span></div>
+<div class="row">Pick up / switch weapon<span class="keys"><kbd>E</kbd> / <kbd>Q</kbd> or <kbd>WHEEL</kbd></span></div>
+<div class="row">Scores / menu<span class="keys"><kbd>TAB</kbd> / <kbd>P</kbd> or <kbd>ESC</kbd></span></div>
+<small>After death, <kbd>G</kbd> takes over or releases a grunt.</small>
+<small>Practice · <kbd>O</kbd> logs a map snapshot to the browser console.</small>
+<small>Range · <kbd>WHEEL</kbd> or number keys weapons · <kbd>T</kbd> drills · <kbd>L</kbd> guard drill · <kbd>G</kbd> rocket return · <kbd>J</kbd> jetpack · <kbd>K</kbd> gear · <kbd>M</kbd> variants · <kbd>R</kbd> or <kbd>BACKSPACE</kbd> reset</small>
 </div><div>
 <h3 class="micro">Options</h3>
 <div class="row">Mouse sensitivity<input id="sense" type="range" aria-label="Mouse sensitivity" min="2" max="30" value="10"></div>
@@ -218,7 +219,7 @@ input{accent-color:var(--gold)}
 </div></div>
 <div class="guide" id="guide" hidden><h3 class="micro">Gear <span id="gearHere"></span></h3><div id="gearGuide"></div></div>
 <div class="instructions">
-<p class="brief" id="brief"><strong>First to five round wins.</strong> Be the last player or team standing. At the buzzer, most health wins. Ties score nothing.<br><strong>Recall</strong> returns you to the pickup with 25 HP on a lethal hit. <strong>Bubble</strong> absorbs one hit.<br>Walk over your first weapon. Hold Space for jet thrust until the fuel runs out. Shoot to propel yourself in zero gravity.</p>
+<p class="brief" id="brief"><strong>First to five round wins.</strong> Be the last player or team standing. At the buzzer, most health wins. Ties score nothing.<br><strong>Recall</strong> returns you to the pickup with 25 HP on a lethal hit. <strong>Bubble</strong> absorbs one hit.<br>Walk over your first weapon. Hold <kbd>SPACE</kbd> for jet thrust until the fuel runs out. Shoot to propel yourself in zero gravity.</p>
 <footer><button id="back" class="action">Back</button><button id="guideToggle" class="small">Gear guide</button><button id="quit" class="small" hidden>Leave match</button></footer></div>
 </div>
 </section>
