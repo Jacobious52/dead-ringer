@@ -1446,7 +1446,9 @@ const Sim = (() => {
       const impulse={x:dir.x*push,y:up+max(0,-q.vy*.75),z:dir.z*push};
       // Use the struck side in the victim’s frame, including on remote clients.
       const side=(at.x-q.x)*cos(q.yaw)-(at.z-q.z)*sin(q.yaw)<0?-1:1;
-      q.death={impulse,killer:p.id,weapon,zone,side,heavy:!!extra.heavy};
+      // Keep the variant the death event reports, so the death screen names it too.
+      const mod='mod' in extra?extra.mod:p.mod;
+      q.death={impulse,killer:p.id,weapon,zone,side,heavy:!!extra.heavy,...(mod?{mod}:{})};
       fx(events,q.grunt?'gruntDeath':'death',p,at,{...impact,impulse});
     }
   }
