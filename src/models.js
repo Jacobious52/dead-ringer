@@ -1249,6 +1249,7 @@ const Models=(()=>{
    const recoil=Math.sin(Math.PI*ease((reaction.age??1)/.225))
    const head=reaction.zone==='head', body=reaction.zone==='body'
    const ranged=p.weapon!=='fists'&&!Sim.stats[p.weapon]?.blade?remoteCarry(p,reaction,walk):null
+   const climbing=!!p.climbing&&!dead
    g.group([p.x,p.y+.23*fall,p.z],p.yaw,-Math.PI*.49*fall,0,p.scale||1,()=>{
      let h=p.slide?.58:1
      for(let s of [-1,1]){
@@ -1281,6 +1282,15 @@ const Models=(()=>{
        for(let s of [-1,1]){
          b(.33*s,1.31,0,.233,.235,.4,c,glow)
          b(.33*s,1.391,0,.243,.06,.423,gold,2)
+         if(climbing){
+           // Both hands grip the lip and press down as the body rises past it.
+           const grip=[.24*s,Math.min(2.15,Math.max(.95,p.ledgeY-p.y-dy)),.36]
+           const elbow=[.38*s,(1.31+grip[1])/2,.3]
+           g.bar([.33*s,1.31,.06],elbow,.165,.154,ebony,2)
+           g.bar(elbow,grip,.153,.152,iron,2)
+           b(...grip,.171,.183,.19,leather)
+           continue
+         }
          g.bar([.33*s,1.28,.06],[.29*s,1.01,.21],.165,.154,ebony,2)
          if(p.weapon==='fists'){
            const hit=p.swing&&(s===1||p.swing.shove)?Math.sin(Math.PI*ease(p.swing.t/.27)):0
@@ -1317,7 +1327,9 @@ const Models=(()=>{
            }
          }
        }
-       if(Sim.stats[p.weapon]?.blade){
+       // The weapon is slung while both hands are on a ledge.
+       if(climbing){
+       }else if(Sim.stats[p.weapon]?.blade){
          const [x,y,z,yaw,pitch,rz]=p.bind?[.29,-.13+.012*Math.sin(70*t),.79,-.83,-.42,-.66]:
            bladePose(p.swing,brace,p.weapon==='axe'||p.weapon==='hammer',p.weapon)
          const free=p.bind||p.swing?0:1-set

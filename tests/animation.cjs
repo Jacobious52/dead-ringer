@@ -87,3 +87,19 @@ test('remote weapons and wrists follow pickup, sprint, casting and release witho
    assert.deepEqual(p,snapshot)
  }
 })
+test('a climbing fighter grips the ledge with both hands, slings the weapon and draws finite geometry',()=>{
+ for(const w of ['fists','rifle','sword','tome']){
+   const p=fighter(w)
+   const draw=extra=>{
+     const g=new Graphics.Mesh()
+     Models.enemy(g,{...p,...extra},0,false,false,{})
+     const data=g.packed()
+     assert.ok(data.length&&data.every(Number.isFinite),w)
+     return data
+   }
+   const top=data=>{let y=-Infinity;for(let i=1;i<data.length;i+=10)y=Math.max(y,data[i]);return y}
+   const standing=draw({}),hanging=draw({climbing:.8,ledgeY:2,ledgeX:0,ledgeZ:1,ground:false})
+   // Raised hands reach above the helmet while hanging below the lip.
+   assert.ok(top(hanging)>top(standing)+.1,w)
+ }
+})

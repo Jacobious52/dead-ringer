@@ -14,7 +14,7 @@ function run(start,cmd,n){
     const input=cmd(i)
     events.push(...Sim.step(s,[input]))
     Sim.predict(local,input)
-    for(const k of ['x','y','z','vx','vy','vz','ground','mantle','wall','chainWall','slideCarry','slide','skid'])
+    for(const k of ['x','y','z','vx','vy','vz','ground','mantle','climbing','ledgeY','stamina','wall','chainWall','slideCarry','slide','skid'])
       assert.equal(local[k],p[k],k+' tick '+i)
     if(i%3===2)local=snapshot(p)
   }
@@ -27,14 +27,22 @@ test('holding forward and jump catches the 3 m gallery once, restores running sp
   assert.equal(grabs.length,1)
   assert.equal(grabs[0].y,3)
   assert.ok(p.ground&&p.y===3&&p.x>14.4&&p.vx>8)
-  const tap=run(approach,i=>({forward:1,jump:i===0}),38)
-  assert.equal(tap.p.y,0)
-  assert.ok(!tap.events.some(e=>e.mantle))
+  // A tapped jump with forward held still catches; letting go of forward does not.
+  const tap=run(approach,i=>({forward:1,jump:i===0}),39)
+  assert.ok(tap.p.ground&&tap.p.y===3)
+  const idle=run(approach,i=>({forward:i<3?1:0,jump:i===0}),39)
+  assert.ok(!idle.events.some(e=>e.mantle))
+})
+test('the catch forgives a glancing angle, an early or late jump and an outside approach',()=>{
+  const lands=r=>r.p.ground&&r.p.y===3&&r.events.filter(e=>e.mantle).length===1
+  // Looking up to 30 degrees off the wall's normal.
+  for(const turn of [-.5,.5])lands(run({...approach,yaw:Math.PI/2+turn,vx:8.5*Math.cos(turn),vz:-8.5*Math.sin(turn)},
+    i=>({forward:1,jump:i===0}),48))||assert.fail('glancing '+turn)
+  // Jumping a few steps early or late still reaches the lip.
+  for(const x of [10.2,11.6])assert.ok(lands(run({...approach,x},i=>({forward:1,jump:i===0}),48)),'x '+x)
 })
 test('a ceiling over the landing, an unreachable ledge or an impulse cannot produce a mantle',()=>{
   const cmd=()=>({forward:1,jump:true})
-  const tall=run({x:0,z:10.8,yaw:0,vz:8.5},cmd,38)
-  assert.ok(!tall.events.some(e=>e.mantle));assert.equal(tall.p.y,0)
   const pushed=run({...approach,impulse:.55},cmd,38)
   assert.ok(!pushed.events.some(e=>e.mantle))
   const boxes=Arena.boxes
@@ -43,6 +51,49 @@ test('a ceiling over the landing, an unreachable ledge or an impulse cannot prod
     const low=run(approach,cmd,38)
     assert.ok(!low.events.some(e=>e.mantle));assert.equal(low.p.y,0)
   }finally{boxes.pop()}
+  // A 4.2 m wall is beyond arm's reach from a standing jump.
+  boxes.push({x:0,z:-3,y:2.1,w:4,d:2,h:4.2})
+  try{
+    const high=run({x:0,z:-6,yaw:0,vz:8.5},cmd,40)
+    assert.ok(!high.events.some(e=>e.mantle));assert.equal(high.p.y,0)
+  }finally{boxes.pop()}
+})
+// The 3.3 m ledge north of the bell is above vault height but within reach.
+const wallRun={x:0,z:10.8,yaw:0,vz:8.5}
+test('a ledge above vault height but within reach is climbed: hang, haul up, stand on top, in sync',()=>{
+  const {p,events}=run(wallRun,()=>({forward:1,jump:true}),60)
+  const grabs=events.filter(e=>e.mantle)
+  assert.equal(grabs.length,1)
+  assert.ok(grabs[0].climb&&grabs[0].y===3.3)
+  assert.ok(p.ground&&p.y===3.3&&p.z>13.6)
+  assert.ok(p.stamina<1&&p.climbing===undefined)
+  // Releasing forward mid-climb still finishes the haul.
+  const lazy=run(wallRun,i=>({forward:i<17?1:0,jump:i<17}),60)
+  assert.ok(lazy.p.ground&&lazy.p.y===3.3)
+  // A lower lip is still a quick vault rather than a climb.
+  assert.ok(!run(approach,()=>({forward:1,jump:true}),39).events.some(e=>e.climb))
+  // A tapped jump with forward held climbs too; no forward means no grab.
+  const tap=run(wallRun,i=>({forward:1,jump:i===0}),60)
+  assert.ok(tap.p.ground&&tap.p.y===3.3)
+  const idle=run(wallRun,i=>({forward:i<3?1:0,jump:i===0}),60)
+  assert.ok(!idle.events.some(e=>e.mantle))
+})
+test('climbing needs stamina, ignores jump presses and lets go when knocked back',()=>{
+  const tired=run({...wallRun,stamina:.05,sprintDelay:2},()=>({forward:1,jump:true}),60)
+  assert.ok(!tired.events.some(e=>e.mantle));assert.equal(tired.p.y,0)
+  const s=Sim.create(1),p=s.players[0]
+  s.pickups=[]
+  Object.assign(p,wallRun)
+  let i=0
+  for(;i<40&&!p.climbing;i++)Sim.step(s,[{forward:1,jump:true}])
+  assert.ok(p.climbing>0&&p.y<p.ledgeY)
+  const events=Sim.step(s,[{forward:1,jump:false}]).concat(Sim.step(s,[{forward:1,jump:true}]))
+  assert.ok(p.climbing>0&&p.vy>0&&!events.some(e=>e.type==='jump'))
+  Object.assign(p,{impulse:.2,vz:-6,vy:3})
+  Sim.step(s,[{forward:1,jump:true}])
+  assert.equal(p.climbing,undefined)
+  for(let j=0;j<90&&!p.ground;j++)Sim.step(s,[{}])
+  assert.equal(p.y,0)
 })
 test('a late slide jump restores speed along either wall and carries into a stronger wall kick',()=>{
   for(const sign of [-1,1]){

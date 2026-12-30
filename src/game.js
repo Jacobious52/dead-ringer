@@ -300,7 +300,7 @@ $('rangeKit').onchange=()=>{
 const reaction=()=>({age:3,roll:0,raise:0,tilt:0,ads:0,guard:0,clash:0,heavy:false,swing:null})
 let motion=reaction(),react=[],punch=0,sideKick=0,impulseY=0,impulseX=0,lean=0,vertical=0,shakeRoll=0,stair=0,marks=[],fall=[],timeAimed=0
 let contact=null,recoilRate=30
-let wallLean=0,wallPulse=0,glide=0,burstFov=0
+let wallLean=0,wallPulse=0,glide=0,burstFov=0,climbView=0
 const smooth=n=>n*n*(3-2*n)
 const adsFov={pistol:48,shotgun:55,rocket:44,smg:57,rifle:41,sniper:17,crossbow:34,elephant:38}
 function clearMotion(){
@@ -308,7 +308,7 @@ function clearMotion(){
  motion=reaction();punch=sideKick=impulseY=impulseX=lean=vertical=shakeRoll=stair=timeAimed=0
  soundTracks.clear();nextProbe=0;hitBearings.length=0;threat=null;nextWarning=nextScan=0
  waves=[];shock=heat=chill=0
- wallLean=wallPulse=glide=burstFov=0
+ wallLean=wallPulse=glide=burstFov=climbView=0
  contact=null;recoilRate=30
  confirmation=null;flashes=[];react=[];marks=[];fall=[]
 }
@@ -1039,10 +1039,15 @@ function events(list){
      if(particles.length<108)burst([x,y,z],10,e.playerKick?'#ffaf64':'#6fffe9',4)
      if(local){
        if(e.playerKick){shock=6;shake=.025}
-       if(e.mantle)dip=.073
+       if(e.mantle)dip=e.climb?.11:.073
        if(e.chain)shock=4
-       if(hintsOn())toast(e.playerKick?'Rebound':e.mantle?'Mantle':'Wall chain',.47)
+       if(hintsOn())toast(e.playerKick?'Rebound':e.climb?'Climb':e.mantle?'Mantle':'Wall chain',.47)
      }
+   }
+   // The second jump puffs a ring of air under the feet.
+   if(type==='jump'&&e.air){
+     if(particles.length<120)burst([x,y+.1,z],14,'#83eeff',5)
+     if(local)dip=.05
    }
  }
  if(hits.size)confirmHits(hits)
@@ -2118,6 +2123,9 @@ function frame(dt){
  motion.raise=vertical+(live?clamp(-vp.vy*.0031,-.038,.042):0)+force*(-dip*.48+back*.049-glide*.056+wallPulse*.021+glide*.005*sin(clock*93))
  motion.tilt=-look*1.62+force*(sideways*.005+side*rush*.19-wallLean*.145+glide*.36)
  if(live&&vp.mantle){motion.raise-=force*.108*sin(PI*vp.mantle/.28);motion.tilt+=force*vp.mantle*.61}
+ // Lower the weapon out of the way while both hands haul up a ledge.
+ climbView+=((live&&vp.climbing?1:0)-climbView)*(1-Math.exp(-dt*18))
+ if(climbView>.001){motion.raise-=force*.3*climbView;motion.tilt+=force*.5*climbView}
  if(live&&vp.kickTime)motion.tilt-=force*vp.kickTime*.7
  motion.clash=max(0,motion.clash-dt*5)
  if(!vp.grunt)advanceSwing(vp,dt)

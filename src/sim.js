@@ -381,12 +381,12 @@ const Sim = (() => {
   }
   // Gear offered on each arena, by map index. Every item appears somewhere.
   const gearThemes=[
-    ['armor'],                // Bell Foundry
+    ['armor','air'],          // Bell Foundry
     ['boots','leash'],        // Last Train
     ['shield','armor'],       // Crownfall
     ['jet','ember'],          // Afterburn
     ['boots','spikes'],       // Frostline
-    ['stealth','jet'],        // Night Market
+    ['stealth','air'],        // Night Market
     ['mirror','bubble'],      // Sunken Choir
     ['jet','recall'],         // Switchback
     ['dynamo','shrink'],      // Parallax
@@ -398,11 +398,13 @@ const Sim = (() => {
     ['armor','boots'],        // Cold Storage
     ['ember','grow'],         // Inferno
     ['spikes','shield'],      // The Pit
-    ['leash','bubble'],       // Hexspire
+    ['leash','air'],          // Hexspire
     ['stealth','spikes']      // Mirewood
   ];
-  // Pickups that expire if unused. Draft perks stay for the whole round.
-  const gearTimers={leash:40,mirror:40,ember:40};
+  // Pickups that expire, in seconds. Leash, mirror and cinder boots last until
+  // used or timed out; double jump works for its whole duration. Draft perks
+  // hold `true` and stay for the whole round.
+  const gearTimers={leash:40,mirror:40,ember:40,air:60};
   const JET_DRAIN=.2; // A full tank gives about 5 seconds of thrust and never refills.
   function grantGear(p,type,at=p,perk=false){
     if(gearTimers[type]&&!perk){p[type]=gearTimers[type];return;}
@@ -415,7 +417,7 @@ const Sim = (() => {
       case 'stealth':p.stealth=7;break;
       case 'grow':case 'shrink':
         p.grow=p.shrink=0;p[type]=12;break;
-      case 'leash':case 'boots':case 'ember':case 'mirror':case 'dynamo':case 'bubble':
+      case 'leash':case 'boots':case 'ember':case 'mirror':case 'dynamo':case 'bubble':case 'air':
         p[type]=true;break;
     }
   }
@@ -681,24 +683,71 @@ const Sim = (() => {
     p.sprintDelay=sprint.delay;p.strain=.4;
     if(p.stamina<EPS){p.stamina=0;p.winded=true;}
   }
-  // Catch a reachable lip near the jump crest. Give the player a lift,
-  // never a position change: ceilings, corners and overhangs still collide.
-  function catchLedge(p,dx,dz,height,events){
-    const scale=p.scale||1,rad=R*scale;
-    const ahead={x:p.x+dx*(rad+.33),z:p.z+dz*(rad+.33),scale};
+  // Catch a reachable lip near the jump crest. A lip at waist height gets a
+  // lift, never a position change: ceilings, corners and overhangs still
+  // collide. A lip above that but within arm's reach starts a climb instead.
+  const ledge={vault:1.32,reach:2.05,rate:5.6,cost:.14,limit:.9};
+  // Probe from the capsule surface outward, along the view, the direction of
+  // travel and either side of the view, so glancing or early approaches catch.
+  const ledgeProbes=[.12,.33,.58],ledgeTurns=[0,-.4,.4];
+  function catchLedge(p,sy,cy,height,events){
+    const scale=p.scale||1,rad=R*scale,speed=hypot(p.vx,p.vz);
+    const dirs=ledgeTurns.map(a=>[sy*cos(a)+cy*sin(a),cy*cos(a)-sy*sin(a)]);
+    if(speed>1&&(p.vx*sy+p.vz*cy)/speed>.5)dirs.splice(1,0,[p.vx/speed,p.vz/speed]);
+    for(const [dx,dz] of dirs)for(const reach of ledgeProbes){
+      const ahead={x:p.x+dx*(rad+reach),z:p.z+dz*(rad+reach),scale};
+      if(grabLedge(p,ahead,dx,dz,height,events))return;
+    }
+  }
+  function grabLedge(p,ahead,dx,dz,height,events){
+    const scale=p.scale||1;
     for(const b of Arena.boxes){
-      const top=b.y+b.h/2,rise=top-p.y;
-      if(rise<.06||rise>1.32*scale||top+height>Arena.ceiling)continue;
+      const top=b.y+b.h/2,rise=top-p.y,climb=rise>ledge.vault*scale;
+      if(rise<.06||rise>ledge.reach*scale||top+height>Arena.ceiling)continue;
       if(abs(ahead.x-b.x)>b.w/2||abs(ahead.z-b.z)>b.d/2)continue;
       if(b.r&&hypot(ahead.x-b.x,ahead.z-b.z)>b.r)continue;
+      // Still rising fast enough to clear the lip unaided: let the jump carry.
+      if(p.vy>3&&p.vy*p.vy/84>rise+.12)continue;
       // Require both the lift and the stand-up space over the landing.
       if(!room(p,p.y,height+rise)||!room(ahead,top,height))continue;
-      p.vy=Math.sqrt(84*(rise+.12))+.35;
-      p.mantle=.28;p.mantled=true;p.wall=p.wallGrace=p.jumpQueue=0;
+      if(climb&&!afford(p,ledge.cost))continue;
+      p.mantled=true;p.wall=p.wallGrace=p.jumpQueue=0;
       p.wallDelay=.28;
-      fx(events,'jump',p,{x:ahead.x,y:top,z:ahead.z},{mantle:true});
+      if(climb){
+        // Hang on the lip, then haul up. Climb owns velocity until the feet clear it.
+        spend(p,ledge.cost);
+        p.climbing=ledge.limit;p.ledgeY=top;p.ledgeX=dx;p.ledgeZ=dz;
+        p.vx=p.vz=p.vy=0;
+        if(p.thrust)p.thrust=false;
+      }else{
+        p.vy=max(p.vy,Math.sqrt(84*(rise+.12))+.35);
+        p.mantle=.28;
+        // Steer onto the lip that was found, even from a glancing approach.
+        const along=p.vx*dx+p.vz*dz;
+        if(along<4){p.vx+=dx*(4-along);p.vz+=dz*(4-along);}
+      }
+      fx(events,'jump',p,{x:ahead.x,y:top,z:ahead.z},{mantle:true,climb});
+      return true;
+    }
+    return false;
+  }
+  // Rise up the face at a steady rate, then roll over the lip with a short
+  // forward push. Knockback, stuns and lost footing let go of the ledge.
+  function climbLedge(p,dt){
+    p.climbing=max(0,p.climbing-dt);
+    if(p.stun>0||p.impulse>0||p.zeroG||!p.climbing){endClimb(p);return;}
+    p.wallDelay=max(p.wallDelay,.1);
+    if(p.y<p.ledgeY+.02){
+      p.vy=min(ledge.rate,(p.ledgeY+.03-p.y)/dt);
+      p.vx=p.ledgeX*3;p.vz=p.ledgeZ*3;
       return;
     }
+    p.vy=2.2;p.vx=p.ledgeX*6;p.vz=p.ledgeZ*6;
+    p.mantle=.28;
+    endClimb(p);
+  }
+  function endClimb(p){
+    delete p.climbing;delete p.ledgeY;delete p.ledgeX;delete p.ledgeZ;
   }
   // Jump again facing an opponent to spring away. Snapshots are read-only
   // during prediction. Only the server applies the small return impulse.
@@ -800,7 +849,7 @@ const Sim = (() => {
     const blocking=input.alt&&stats[p.weapon].blade&&p.weapon!=='axe';
     const wasWall=p.wall; p.wall=0; p.climb=false;
     const fresh=p.stamina===undefined||!p.winded&&p.stamina>0;
-    if(wall&&fresh&&p.wallTime<sprint.wall[p.chainWall?1:0]&&!p.slide&&f>.2&&speed>3&&abs(wall.x*sy+wall.z*cy)<.72){
+    if(wall&&fresh&&!p.climbing&&p.wallTime<sprint.wall[p.chainWall?1:0]&&!p.slide&&f>.2&&speed>3&&abs(wall.x*sy+wall.z*cy)<.72){
       p.wall=Math.sign(wall.z*sy-wall.x*cy);
       p.wallTime+=dt;
       p.wallX=wall.x;p.wallZ=wall.z;p.wallGrace=.115;
@@ -809,15 +858,18 @@ const Sim = (() => {
       p.wallTime=0; p.airTime=0;p.wallGrace=0;
       if(p.airUsed)delete p.airUsed;
       if(p.mantled)delete p.mantled;
+      if(p.climbing)endClimb(p);
       if(p.kicked)delete p.kicked;
       if(p.chainWall)delete p.chainWall;
       if(p.slideCarry)p.slideCarry=0;
     }
     else p.airTime+=dt;
+    // Holding forward in the air is enough; jump need not be held.
     if(!p.grunt&&!p.ground&&!p.mantled&&!p.wall&&!p.stun&&!p.impulse&&!p.slide&&!p.dash&&
-        !blocking&&!p.guard&&!p.shieldUp&&!floating&&input.jump&&f>.35&&p.vy<=3&&p.vy>-10){
+        !blocking&&!p.guard&&!p.shieldUp&&!floating&&f>.2&&p.vy>-13){
       catchLedge(p,sy,cy,height,events);
     }
+    if(p.climbing)p.jumpQueue=0;
     if(p.jumpQueue>0&&p.stun<=0){
       if(p.ground||p.airTime<.09){
         if(p.slideTime&&speed>7)p.slideCarry=.38;
@@ -833,7 +885,7 @@ const Sim = (() => {
       }else if(!blocking){
         springOff(p,players,sy,cy,r,events);
         if(p.jumpQueue>0&&p.air&&!p.airUsed&&!floating){
-          p.vy=11.5;p.airUsed=true;p.jumpQueue=0;fx(events,'jump',p);
+          p.vy=11.5;p.airUsed=true;p.jumpQueue=0;fx(events,'jump',p,p,{air:true});
         }
       }
     }
@@ -855,7 +907,7 @@ const Sim = (() => {
     if(p.jet){
       // Ease from jump velocity into powered lift. Aim for a climb speed
       // instead of snapping the vertical speed or building infinite thrust.
-      const active=!!input.jump&&!p.ground&&p.airTime>.26&&p.fuel>0&&!p.stun&&!p.zeroG;
+      const active=!!input.jump&&!p.ground&&p.airTime>.26&&p.fuel>0&&!p.stun&&!p.zeroG&&!p.climbing;
       if(active){
         p.wall=0;
         p.fuel=max(0,p.fuel-dt*JET_DRAIN);
@@ -901,7 +953,8 @@ const Sim = (() => {
       }
     }
     const flow=cycleTime&&Arena.environment(p,cycleTime,dt,events);
-    if(floating){
+    if(p.climbing)climbLedge(p,dt);
+    else if(floating){
       // Weak steering leaves an escape route if no firearm is equipped.
       const thrust=clamp(3-(p.vx*dx+p.vz*dz),0,dt*2.5);
       p.vx+=dx*thrust;p.vz+=dz*thrust;
@@ -929,7 +982,7 @@ const Sim = (() => {
       const drag=p.ground?1-dt*(p.impulse?.86:1.22):1-.06*dt;
       p.vx=p.vx*drag+dx*gain; p.vz=p.vz*drag+dz*gain;
     }
-    if(flow&&!p.ground){
+    if(flow&&!p.ground&&!p.climbing){
       p.vx+=flow.x*dt*2.6;p.vz+=flow.z*dt*2.6;
     }
     // A draw brakes at arm's reach. A grapple lets go with momentum.
@@ -962,7 +1015,7 @@ const Sim = (() => {
           {weapon:'gravity',id:p.pusher,target:p.id,speed});
       }
     }
-    if(!p.zeroG&&!p.thrust){
+    if(!p.zeroG&&!p.thrust&&!p.climbing){
       p.vy=clamp(p.vy-(p.wall?9.5:p.vy>0?42:57)*dt*(p.mutation==='moon'?.5:1),p.wall?-2.4:-39,21);
     }
     const wasGround=p.ground;
@@ -2658,5 +2711,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay};
+  return {ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay};
 })();

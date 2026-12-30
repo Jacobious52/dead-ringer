@@ -12,7 +12,8 @@ const Wild=(()=>{
    recall:{name:'RECALL  /  REVIVE 25 HP',hint:'RECALL   /   RETURN HERE ON DEATH',color:'#f19aff'},
    armor:{name:'ARMOUR',hint:'+40 ARMOUR',color:'#60cfff'},
    boots:{name:'SPRINT BOOTS',hint:'SPRINT BOOTS',color:'#92ffa8'},
-   jet:{name:'JETPACK',hint:'JETPACK   HOLD [SPACE] IN THE AIR',color:'#ffbb39'}
+   jet:{name:'JETPACK',hint:'JETPACK   HOLD [SPACE] IN THE AIR',color:'#ffbb39'},
+   air:{name:'DOUBLE JUMP',hint:'DOUBLE JUMP   TAP [SPACE] IN THE AIR',color:'#83eeff'}
  }
  const iron='#293144',goldTrim='#ed9f44'
  const {add,mul,sub,unit,cross}=Graphics
@@ -159,6 +160,14 @@ const Wild=(()=>{
      }
      m.box(0,.013,-.279,.129,.158,.041,goldTrim,2,0,.785)
      m.box(0,.012,-.303,.076,.076,.034,iron,2,0,.785)
+   }else if(type==='air'){
+     // Two swept wings either side of a hub, three feathers each.
+     m.cyl(0,0,0,.11,.11,.2,8,iron,2,PI/2)
+     m.cyl(0,0,0,.125,.125,.05,8,goldTrim,2,PI/2)
+     for(const s of [-1,1])for(let j=0;j<3;j++)
+       m.box(s*(.16+j*.07),.05+j*.045,0,.26-j*.05,.055,.05,j?c:goldTrim,j?4:2,0,0,s*(.5+j*.22))
+     // Twin chevrons underneath point up.
+     for(const y of [-.16,-.27])for(const s of [-1,1])m.bar([.12*s,y,0],[0,y+.08,0],.045,.04,c,4)
    }else if(type==='boots'){
      for(const s of [-1,1]){
        m.box(s*.138,0,0,.181,.34,.2,iron,2)
@@ -339,6 +348,7 @@ const Wild=(()=>{
    RECALL:'M-8 0A8 8 0 1 1-5 6M-9-6L-8 1L-2-2M0-4V4M-4 0H4',
    ARMOUR:'M-9-6L-4-9Q0-2 4-9L9-6L6 8H-6ZM-4 1H4',
    SPRINT:'M-9-6L-3 0L-9 6M-2-6L4 0L-2 6M5-6L11 0L5 6',
+   AIR:'M-8 1L0-7L8 1M-8 9L0 1L8 9',
    FUSE:'M0-5A7 7 0 1 0 .1-5ZM0-5V-9H6M8-7L10-5',
    HEAT:'M-8 8Q-12 3-8 0Q-4-3-8-8M0 8Q-4 3 0 0Q4-3 0-8M8 8Q4 3 8 0Q12-3 8-8',
    STUN:'M0-10L3-3L10 0L3 3L0 10L-3 3L-10 0L-3-3Z',
@@ -451,7 +461,7 @@ const Wild=(()=>{
          for(let i=0;i<18;i++)if(i%3)g.bar(pt(i*PI/9),pt((i+1)*PI/9),.026,.024,equipment.bubble.color,4)
        }
      }
-     if(p.jet||p.boots||p.armor>0)g.group([p.x,p.y,p.z],p.yaw,0,0,p.scale||1,()=>{
+     if(p.jet||p.boots||p.air||p.armor>0)g.group([p.x,p.y,p.z],p.yaw,0,0,p.scale||1,()=>{
        if(p.jet)g.group([0,p.slide?.73:1.2,-.28],0,0,0,.88,()=>{
          g.instance('gear-jet',m=>item(m,'jet'))
          if(p.thrust)for(const s of [-1,1]){
@@ -461,6 +471,8 @@ const Wild=(()=>{
        })
        if(p.armor>0)for(const s of [-1,1])g.box(.33*s,p.slide?.98:1.385,0,.251,.099,.258,'#60cfff',4)
        if(p.boots)for(const s of [-1,1])g.box(s*.18,.095,(p.walk||0)*s*.34-(p.slide?.27:0),.237,.062,.375,'#92ffa8',4)
+       // Ankle fins, lit while the extra jump is ready.
+       if(p.air)for(const s of [-1,1])g.box(s*.31,.2,(p.walk||0)*s*.34-(p.slide?.27:0)-.08,.035,.15,.3,p.airUsed?'#3f6d78':equipment.air.color,p.airUsed?2:4,0,-.5,s*.35)
      })
      if(p.burn>0||p.frost>0)for(let i=0;i<8;i++){
        const a=i*2.4+clock*3,u=(i/8+clock*1.84)%1
@@ -606,7 +618,7 @@ const Wild=(()=>{
    }
  }
  // Timed pickups hold seconds left; perks and range gear hold `true`.
- const timeLeft=v=>v===true?1:v/(Sim.gearTimers?.leash||40)
+ const timeLeft=(v,key='leash')=>v===true?1:v/(Sim.gearTimers?.[key]||40)
  // Owned gear, as [glyph, fraction left, colour, active, short label].
  function gearList(p){
    const list=[],add=(glyph,amount,c,active=false,label=glyph)=>list.push([glyph,clamp(amount??1,0,1),c,active,label])
@@ -618,6 +630,8 @@ const Wild=(()=>{
    if(p.shrink)add(equipment.shrink.name,p.shrink/12,equipment.shrink.color)
    if(p.stealth)add(equipment.stealth.name,p.stealth/7,equipment.stealth.color)
    if(p.boots)add('SPRINT',1,equipment.boots.color,false,'BOOTS')
+   // Drains over the pickup's 60 s. Pulses in midair while the extra jump is ready.
+   if(p.air)add('AIR',timeLeft(p.air,'air'),equipment.air.color,!p.ground&&!p.airUsed)
    for(const key of ['bubble','recall'])if(p[key])add(key.toUpperCase(),1,equipment[key].color)
    if(p.mirror)add('MIRROR',timeLeft(p.mirror),equipment.mirror.color)
    if(p.ember)add('EMBER',p.hotStride>0?p.hotStride/1.7:timeLeft(p.ember),equipment.ember.color,p.hotStride>0,'CINDER')
@@ -678,6 +692,7 @@ const Wild=(()=>{
    ['shield','Shield','Hold [R] to block from the front.'],
    ['spikes','Spikes','Tap [R] to drop a trap. Two uses.'],
    ['boots','Sprint boots','Run 32% faster.'],
+   ['air','Double jump','Tap [Space] again in the air for a second jump. 60 s.'],
    ['grow','Giant','Bigger, slower, harder melee. 12 s.'],
    ['shrink','Mini','Smaller and faster. 12 s.'],
    ['stealth','Cloak','Invisible for 7 s. Attacking breaks it.'],

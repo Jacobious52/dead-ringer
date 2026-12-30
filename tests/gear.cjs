@@ -24,7 +24,49 @@ test('gear is rare and themed: one or two items per arena, one pad each, every i
     assert.deepEqual([...items].sort(),Sim.gearThemes[map].slice().sort())
     for(const key of items)seen.add(key)
   }
-  for(const key of ['jet','armor','bubble','mirror','recall','grow','shrink','boots','shield','spikes','stealth','leash','ember','dynamo'])assert.ok(seen.has(key),key)
+  for(const key of ['jet','armor','bubble','mirror','recall','grow','shrink','boots','shield','spikes','stealth','leash','ember','dynamo','air'])assert.ok(seen.has(key),key)
+})
+test('the double jump pickup grants one extra jump per airtime, refreshed on landing, for 60 seconds',()=>{
+  const s=Sim.create(1,{wild:true,map:0}),p=s.players[0]
+  s.pickups=[]
+  const pad=s.gear.find(g=>g.type==='air')
+  assert.ok(pad)
+  s.gear=[pad]
+  Object.assign(p,{x:pad.x,y:pad.y,z:pad.z})
+  const got=advance(s,1,[{}])
+  assert.ok(got.some(e=>e.type==='gear'&&e.gear==='air'))
+  assert.equal(p.air,60);assert.equal(s.gear.length,0)
+  // Jump, release, then tap again in the air for a second boost.
+  const peak=extra=>{
+    const t=Sim.create(1),q=t.players[0]
+    t.pickups=[];q.air=extra
+    let top=0,jumps=0
+    for(let i=0;i<120;i++){
+      const ev=advance(t,1,[{jump:i===0||i===20||i===40}])
+      jumps+=ev.filter(e=>e.type==='jump'&&e.air).length
+      top=Math.max(top,q.y)
+    }
+    return {top,jumps,q}
+  }
+  const plain=peak(false),boosted=peak(true)
+  assert.equal(plain.jumps,0);assert.equal(boosted.jumps,1)
+  assert.ok(boosted.top>plain.top+1.2)
+  assert.ok(boosted.q.ground&&!boosted.q.airUsed&&boosted.q.air)
+  // The pickup runs out after 60 seconds and takes the extra jump with it.
+  const t=Sim.create(1),q=t.players[0]
+  t.pickups=[];Sim.grantGear(q,'air')
+  advance(t,60*59)
+  assert.ok(q.air>0)
+  advance(t,60*1.2)
+  assert.ok(!q.air)
+  const ev=[]
+  for(let i=0;i<60;i++)ev.push(...advance(t,1,[{jump:i===0||i===20}]))
+  assert.ok(!ev.some(e=>e.air))
+  // The draft perk never expires.
+  Sim.grantGear(q,'air',q,true)
+  assert.equal(q.air,true)
+  advance(t,60*61)
+  assert.equal(q.air,true)
 })
 test('leash, mirror and cinder pickups expire after 40 seconds; draft perks do not',()=>{
   const s=arena(),p=s.players[0]
@@ -118,9 +160,10 @@ test('cloak breaks on attack or damage, expires and cancels bot targeting',()=>{
 })
 test('all new gear, cables, held shield and sprung spikes render finite triangles',()=>{
   const state=arena(),[a,b]=state.players
-  state.gear=['spikes','shield','stealth','grow','shrink','leash'].map((type,x)=>({type,x,y:0,z:0}))
+  state.gear=['spikes','shield','stealth','grow','shrink','leash','air'].map((type,x)=>({type,x,y:0,z:0}))
   state.traps=[{mod:'spikes',x:0,y:.03,z:0,arm:0,sprung:true,life:.28}]
   a.tether={id:1,life:1}
+  a.air=b.air=true;b.airUsed=true
   for(const p of [a,b]){Sim.grantGear(p,'shield');p.shieldUp=true}
   const mesh=new Function('state','Sim',`
     const me=0, clock=1, {min,max,sin,cos,hypot,abs,PI}=Math, clamp=(n,a,b)=>min(b,max(a,n))
