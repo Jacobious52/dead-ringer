@@ -37,7 +37,7 @@ function session(botInput,host){
    draws.push({cam,fov,gun:gun&&{emitter:!!gun.emitter,size:gun.packed().length}})
  }
  `+src('game')+`
- return {loop,events,get feed(){return feed},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
+ return {loop,events,get feed(){return feed},get roundKills(){return roundKills},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
  let i=0
  const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host','time',code)(doc,on,tones,draws,assert.ok,botInput,host,()=>i*1000/60)
@@ -410,6 +410,26 @@ test('kill feed shows killer, weapon, headshot skull and victim, tinted by your 
  assert.equal(labels.filter(l=>l==='ANVIL').length,3,'ANVIL kills twice, then the lava row names ANVIL once as victim only')
  run(60*5+30)
  assert.equal(api.feed.length,0,'rows expire')
+})
+test('the round results card lists every kill of that round and clears for the next',()=>{
+ const {api,run,click,elements,labels,move}=botMatch(()=>({yaw:Math.PI}))
+ elements.play.onclick();run(183)
+ const [p,q]=api.s.players
+ move(-p.yaw/.0022,0)
+ Object.assign(p,{x:0,z:-10,weapon:'pistol',ammo:18})
+ Object.assign(q,{x:0,z:-1.5})
+ const fire=()=>{click(0);run(2);click(0,false)}
+ fire();run(21);fire()
+ assert.equal(api.s.phase,'end')
+ assert.deepEqual(api.roundKills.map(f=>[f.killer,f.victim,f.head,f.tone]),[['YOU','CINDER',true,'kill']])
+ run(60);labels.length=0;run(1)
+ assert.ok(labels.includes('ROUND KILLS'))
+ assert.equal(labels.filter(l=>l==='YOU').length,2,'the score row and the recap row; no corner feed underneath')
+ run(60*21+200)
+ assert.equal(api.s.round,2)
+ assert.equal(api.roundKills.length,0)
+ labels.length=0;run(1)
+ assert.ok(!labels.includes('ROUND KILLS'))
 })
 test('in 2 vs 2 a teammate’s kills and deaths use duller shades of green and red',()=>{
  const {api,run,elements}=botMatch(()=>({}))
