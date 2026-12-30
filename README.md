@@ -25,6 +25,10 @@ The host sets **Twist** when creating the room or from lobby **Settings**. Local
 - **Roguelike draft** offers up to three perks between rounds. Press **1**, **2** or **3**, or click a card when the pointer is free. The first card locks in automatically after eight seconds. The next round starts early once everyone picks. Each perk lasts until the match ends. A rematch resets all builds.
 - **Draft + mutations** combines both. In a players-only duel, losing an opponent pauses the draft timer and preserves locked picks until play can resume.
 
+## Codex
+
+Select **Codex** on the main menu for a journal of every weapon, variant and piece of gear, grouped as Melee, Guns, Magic, Tools & throwables, Variants and Gear. The Gear section includes the three legendary items. Entries show the in-game weapon or legendary model, or the gear’s HUD icon, with a short note on how to use it. Entries stay as a black silhouette marked **???** until you carry that item in a match, online or in Practice. The Firing range doesn't count. New finds carry a **NEW** tag, and the menu button shows how many you haven't looked at yet. Finds are saved in this browser.
+
 ## Arenas and Wild arsenal
 
 Use **Practice → Maps → New maps → Done** for the latest seven arenas: the six below and Pharaoh’s Crypt. Select **In order** to open on Tilt City or **Last 13** to include the previous six, starting on Etcher’s Staircase. Hosts have the same choices in online rooms. All 38 arenas can rotate through a single playlist.
@@ -183,7 +187,7 @@ Scroll through every weapon in the firing range or use these keys. For a moving 
 
 Try catching a volley in an Hourglass, then shooting the field with the Tesla Fork to release the volley early. Lay a slick under a Drift Coil, then pull someone into the trap with Anchorline. Adjacent slicks can ignite each other.
 
-Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear. **Try equipment → Double jump** in the range pause menu grants the double jump pickup. Mirror reflects one projectile. Cinder Boots protect against fire and lava, and give a burst of speed in flames. Dynamo increases firing speed in the air. Mirror, Cinder Boots and Leash pickups expire after 40 seconds if unused. Gear is rare: in non-Classic rounds each arena offers one or two themed items with one pickup each. Press **P** and choose **Gear guide** for a one-line summary of each item. It highlights the current arena's items.
+Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear. **Try equipment → Double jump** in the range pause menu grants the double jump pickup. Mirror reflects one projectile. Cinder Boots protect against fire and lava, and give a burst of speed in flames. Dynamo increases firing speed in the air. Mirror, Cinder Boots and Leash pickups expire after 40 seconds if unused. Gear is rare: in non-Classic rounds each arena offers one or two themed items with one pickup each. Open **Codex** from the main menu for a one-line summary of each item.
 
 ### Grunts and healing
 

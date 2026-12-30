@@ -867,6 +867,17 @@ const Graphics=(()=>{
          gl.uniform2f(loc(p,'depthRange'),(far+near)/(far-near),2*near*far/(far-near))
        }
      }
+     // A backdrop replaces the sky and arena with one flat colour, for
+     // photographing the view pass alone (the Codex renders weapons this way).
+     if(cam.backdrop!=null){
+       const v=cam.backdrop
+       gl.clearColor(v,v,v,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST)
+       camera(main,viewCam,adsFov??weaponFov,true)
+       gl.uniform1i(loc(main,'pass'),2);gl.uniform1i(loc(main,'anchored'),1);gl.uniform1f(loc(main,'contact'),0);gl.uniform4fv(loc(main,'flash'),flash)
+       view.load(weapon)
+       gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);view.draw();gl.disable(gl.BLEND)
+       return
+     }
      gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST)
      camera(sky,cam,fov);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3)
      gl.enable(gl.DEPTH_TEST);camera(main,cam,fov)

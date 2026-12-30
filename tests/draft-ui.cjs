@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const src=n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')
-const code=['arena','sim','bots','render','looks','models','ragdoll','kit','wild'].map(src).join('\n;\n')
+const code=['arena','sim','bots','render','looks','models','ragdoll','kit','wild','codex'].map(src).join('\n;\n')
 
 // Drive the actual game listeners with a fake canvas, no pointer lock or network.
 function session(){
