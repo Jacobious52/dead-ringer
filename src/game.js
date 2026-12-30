@@ -1439,6 +1439,18 @@ function txt(text,x,y,size,color=cream,align='center',style='mono'){
  ctx.shadowColor='#040910df';ctx.shadowBlur=5;ctx.shadowOffsetY=2
  ctx.fillText(text,x,y);ctx.shadowBlur=ctx.shadowOffsetY=0
 }
+// Centre the ink itself on x,y. A 'middle' baseline centres the em box, which
+// leaves capitals sitting low, and an italic face leans right of its anchor.
+function inkTxt(text,x,y,size,color=cream,style='mono'){
+ // Bounds are measured against the alignment in force, so set it first.
+ font(size,style);ctx.textAlign='left';ctx.textBaseline='alphabetic'
+ const m=ctx.measureText(text)
+ if(!m||m.actualBoundingBoxAscent==null)return txt(text,x,y,size,color,'center',style)
+ ctx.fillStyle=color
+ ctx.shadowColor='#040910df';ctx.shadowBlur=5;ctx.shadowOffsetY=2
+ ctx.fillText(text,x+(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,y+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2)
+ ctx.shadowBlur=ctx.shadowOffsetY=0
+}
 function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
 // Make the visible scoreboard and personal state available to screen readers.
 let lastLabel=''
@@ -2183,7 +2195,8 @@ function results(W,H,X,Y,seconds){
  rect(X-span/2,top,span,4,tone.edge);rect(X-span/2,top+tall-4,span,4,tone.edge)
  const headline=draw?'DRAW':win?(over?'VICTORY':'ROUND WON'):(over?'DEFEAT':'ROUND LOST')
  ctx.save();ctx.translate(X,Y-60);const grow=1+.35*(1-pop);ctx.scale(grow,grow)
- ctx.globalAlpha=pop;txt(headline,0,over?-16:0,over?110:98,tone.text,'center','impact');ctx.globalAlpha=1
+ // At match end the title centres in the space above the MATCH OVER line.
+ ctx.globalAlpha=pop;inkTxt(headline,0,over?-10:0,over?110:98,tone.text,'impact');ctx.globalAlpha=1
  ctx.restore()
  if(over)txt(draw?'MATCH DRAWN':'MATCH OVER',X,top+tall-17,15,tone.edge)
  // Who took it, in plain words.
