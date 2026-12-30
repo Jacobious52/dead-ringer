@@ -3,6 +3,9 @@ const canvas=$('scene'),hud=$('overlay'),ctx=hud.getContext('2d'),render=Graphic
 const {sin,cos,abs,max,min,hypot,PI}=Math,clamp=(n,a,b)=>max(a,min(b,n))
 const {teams,names,tones}=Models
 names.lava='Molten vent'
+names.void='Ring out'
+names.plug='Magic Plug'
+names.puck='Slapshot'
 const colors=teams.slice()
 function setWorld(s){
  Arena.select(s.map,s.integrity)
@@ -54,10 +57,12 @@ let t=0
 // The menu shows the selected arena from its preview camera.
 function showcase(time,model=null){
  const cam={x:-6.2,y:(Arena.index?4.7:3)+.09*sin(time*.45),z:-12.8,yaw:.095+.025*sin(time*.19),pitch:Arena.index?-.085:.145}
- const preview=Arena.maps[Arena.index].preview
+ const map=Arena.maps[Arena.index],preview=map.preview
  if(preview)Object.assign(cam,preview,{y:preview.y+.09*sin(time*.45),yaw:preview.yaw+.036*sin(time*.19)})
  const scene=meshes.menu.reset()
- Arena.maps[Arena.index].animate?.(scene,time)
+ map.animate?.(scene,time)
+ if(map.floors)Arena.scenery(scene)
+ if(map.encore)Arena.weather(scene,{map:Arena.index,destructible:true,cycleTime:time,puck:map.puck})
  cam.bloom=$('bloom').checked
  render(cam,scene,model,time,[],[0,0,0,0],paused?baseFov:55,figureFov,undefined,figureCam)
 }
@@ -65,7 +70,9 @@ function showcase(time,model=null){
 // The copy is taken before the frame is presented, then the menu repaints.
 function photograph(){
  if(!mapsBuilt||$('maps').hidden||!canvas.width)return
- const i=Sim.mapOrder().find(k=>!mapPhotos.has(k))
+ if(mapPhotos.size===Arena.maps.length)return
+ const missing=k=>!mapPhotos.has(k)
+ const i=mapPool().find(missing)??Sim.mapOrder().find(missing)
  if(i==null)return
  const keep=Arena.index,thumb=mapThumbs[i],aspect=thumb.width/thumb.height
  Arena.select(i);showcase(4)
@@ -82,7 +89,7 @@ function backdrop(dressing=false){
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
-    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172','92,255,221','255,184,94','192,156,255','255,220,154','255,160,63','133,255,209','137,220,255','255,166,195','165,255,65','255,89,31','255,188,94','249,159,255','231,255,118','143,255,229'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
+    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172','92,255,221','255,184,94','192,156,255','255,220,154','255,160,63','133,255,209','137,220,255','255,166,195','165,255,65','255,89,31','255,188,94','249,159,255','231,255,118','143,255,229','255,196,66','88,255,220','200,241,255','170,255,83','255,138,50','255,88,214'][Arena.index]+','+(.45+.39*sin(t*2+i))+')'
     ctx.fillRect(x,y,1+i%3,1+i%4)
  }
 }
@@ -219,6 +226,14 @@ function resetSettings(){for(const [id] of fields)$(id).value=defaults[id]??choi
 // shuffled or in menu order. The hidden #arena input holds the link value.
 let mapHover=null,mapOrderPref='shuffle',mapsBuilt=false
 const mapThumbs=[],mapPhotos=new Set()
+const mapTips={
+ 20:'Match the portal colours to skip the stairs. Watch the glass above the clock court.',
+ 21:'Shoot the sundae when its sprinkles glow. Frosted rivals shatter on the next physical hit.',
+ 22:'Shoot the puck to bank a hit. Jump a fast red puck or slide into it to steal it.',
+ 23:'Stay on the branches. Use the updrafts to clear the nest or hook rivals off the walks.',
+ 24:'Shoot out the high bridge. Crouch to brace against the crosswind on the lower crossings.',
+ 25:'Use the matching portals. Jump when the drum flashes amber or wear socks to grip it.'
+}
 function mapPool(){
  const value=$('arena').value
  if(value==='none')return []
@@ -237,7 +252,11 @@ function renderMaps(){
  const order=mapOrderPref==='shuffle'?'Shuffle':'In order'
  $('mapSummary').textContent=!n?'No maps':n===1?Arena.maps[pool[0]].name:(n===Arena.maps.length?'All '+n:n+' maps')+' · '+order
  $('mapsCount').textContent=n+' of '+Arena.maps.length+' on'
- $('mapsHint').textContent=!n?'Turn on at least one map to play.':n===1?'One map plays every round. Turn on more to rotate.':'Moves to the next map each round and carries on through rematches.'
+ const tip=mapTips[mapHover??(n===1?pool[0]:null)]
+ $('mapsHint').textContent=!n?'Turn on at least one map to play.':tip||
+   (n===1?'One map plays every round. Turn on more to rotate.':
+   pool.every(i=>Arena.maps[i].encore)&&pool.some(i=>Arena.maps[i].voidY!=null)?n+' maps in rotation. On maps marked ↓ VOID, a fall can cost you the round.':
+   'Moves to the next map each round and carries on through rematches.')
  renderChoices($('mapOrder'),n<2,n<2?null:mapOrderPref)
  $('mapsAll').disabled=n===Arena.maps.length
  $('mapsNone').disabled=!n
@@ -255,11 +274,16 @@ function buildMaps(){
  for(const i of Sim.mapOrder()){
    const card=document.createElement('button'),thumb=document.createElement('canvas')
    const name=document.createElement('span'),mark=document.createElement('span')
-   card.type='button';card.className='mapCard';card.value=i
+   card.type='button';card.className=Arena.maps[i].encore?'mapCard newMap':'mapCard';card.value=i
    thumb.width=320;thumb.height=180;mapThumbs[i]=thumb
    name.className='mapLabel';name.textContent=Arena.maps[i].name
    mark.className='mapMark';mark.setAttribute('aria-hidden','true')
    card.append(thumb,name,mark)
+   if(Arena.maps[i].voidY!=null){
+     const flag=document.createElement('span')
+     flag.className='voidFlag';flag.textContent='↓ VOID'
+     card.append(flag)
+   }
    card.onclick=()=>{
      const pool=mapPool()
      setPool(pool.includes(i)?pool.filter(k=>k!==i):pool.concat(i))
@@ -283,6 +307,13 @@ function showMaps(open){
 }
 $('mapPick').onclick=()=>showMaps($('maps').hidden)
 $('mapsDone').onclick=()=>{showMaps(false);renderMenu()}
+$('mapsNew').onclick=()=>{
+ const pool=Sim.mapOrder().filter(i=>Arena.maps[i].encore)
+ mapHover=null
+ setPool(pool)
+ mapThumbs[pool[0]]?.parentElement.scrollIntoView?.({block:'start'})
+ SFX.play('click',null,.3)
+}
 $('mapsAll').onclick=()=>{setPool(Sim.mapOrder());SFX.play('click',null,.3)}
 $('mapsNone').onclick=()=>{setPool([]);SFX.play('click',null,.3)}
 for(const button of $('mapOrder').children)button.onclick=()=>{setPool(mapPool(),button.value);SFX.play('click',null,.3)}
@@ -522,7 +553,7 @@ function home(){
 }
 let dislodged=false,range=false,mode=0,respawn=0,rangeKills=0,chosen='pistol',confirmation=null,flashes=[]
 let targetSpawn,targetBorn=0
-const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand','bloom']
+const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand','bloom','bass','whip','rapier','guitar','rings','camera']
 $('rangeGun').innerHTML=loadout.map(key=>'<option value="'+key+'">'+Wild.name(key)+'</option>').join('')
 $('rangeGun').onchange=()=>{if(range)equipRange($('rangeGun').value)}
 $('rangeKit').onchange=()=>{
@@ -618,12 +649,13 @@ function practice(input){
     state.players[1]={...targetSpawn,kills:last.kills,deaths:last.deaths}
     targetBorn=state.elapsed
     dislodged=false
+    delete p.photo
     fall[1]=react[1]=prevPose[1]=null;glint[1]=0
  }
  const q=state.players[1],age=state.elapsed-targetBorn
  const u={yaw:Math.atan2(p.x-q.x,p.z-q.z),pitch:0}
  if(mode===5){
-    q.weapon=['sword','fish','flail','hammer'].includes(p.weapon)?p.weapon:'sword'
+    q.weapon=['sword','fish','flail','hammer','rapier'].includes(p.weapon)?p.weapon:'sword'
     u.alt=age%2.5<1.76
  }
  if(mode===1)u.strafe=.4*Math.sin(age*1.9)
@@ -640,7 +672,7 @@ function practice(input){
  state.time=90
  if(!p.bloom&&p.ammo===0)p.ammo=Sim.stats[p.weapon].ammo
  const ev=Sim.step(state,[input,u])
- if(p.tether||ev.some(e=>e.type==='magic'&&e.mod==='warp'||e.type==='deploy'&&['orbit','spring','tar'].includes(e.weapon)||e.target===1&&(e.type==='pressure'||e.type==='field'||e.type==='hit'&&(e.mod||['shotgun','tow','mortar','fish','hammer','blower','scroll','elephant'].includes(e.weapon)))))dislodged=true
+ if(p.tether||ev.some(e=>e.type==='magic'&&e.mod==='warp'||e.type==='deploy'&&['orbit','spring','tar'].includes(e.weapon)||e.target===1&&(e.type==='pressure'||e.type==='field'||e.type==='hit'&&(e.mod||['shotgun','tow','mortar','fish','hammer','blower','scroll','elephant','whip','bass','guitar','rings','plug'].includes(e.weapon)))))dislodged=true
  events(ev)
  if(ev.some(e=>e.type==='death'&&e.target===1))rangeKills++
  if(!p.hp)respawn=1.13
@@ -753,7 +785,7 @@ addEventListener('keydown',e=>{
    if((e.code==='KeyR'&&!state.players[0].shield&&!state.players[0].spikes)||e.code==='Backspace'){resetRange();return}
    if(e.code==='KeyL'){
      mode=mode===5?0:5
-     if(mode===5&&!['sword','fish','flail','hammer'].includes(chosen))chosen='sword'
+     if(mode===5&&!['sword','fish','flail','hammer','rapier'].includes(chosen))chosen='sword'
      resetRange();return
    }
    if(e.code==='KeyG'){mode=mode===4?0:4;chosen='gravity';resetRange();return}
@@ -975,6 +1007,10 @@ function stepMaterial(a){
    return map.name==='Mirewood'?'water':'ice'
  const support=Arena.boxes.find(b=>abs(b.y+b.h/2-a.y)<.15&&abs(a.x-b.x)<b.w/2+.22&&abs(a.z-b.z)<b.d/2+.22)
  const kind=support?.kind
+ if(kind==='planks'||state.map===23)return 'wood'
+ if(state.map===21)return 'earth'
+ if(state.map===22||state.map===24)return 'ice'
+ if(state.map===25)return 'metal'
  if(kind==='kit'&&!['roof','step','wall','sill'].includes(support.part))return 'metal'
  if(kind==='stall'||kind==='timber'||kind==='hut'||kind==='shelf'||kind==='rack'&&map.name==='Crownfall')return 'wood'
  if(map.name==='Hollow House'||map.name==='Night Market'&&a.y>.1)return 'wood'
@@ -1004,11 +1040,11 @@ function spatialSteps(vp,live,prev,phase,dt){
    }
    SFX.enclosure?.(enclosure)
  }
- if(Math.floor(prev/PI)!==Math.floor(phase/PI))
+ if(!vp.socks&&Math.floor(prev/PI)!==Math.floor(phase/PI))
    SFX.play('step',null,vp.sprinting?.46:.38,0,{material:stepMaterial(vp),local:true,grunt:vp.grunt,sprinting:vp.sprinting})
  const heading=vp.id===me||vp.grunt?yaw:vp.yaw
  function remote(a){
-   if(a===vp||!a.hp||!a.ground||a.slide||a.dash||a.stealth||a.waiting||a.absent){
+   if(a===vp||!a.hp||!a.ground||a.slide||a.dash||a.stealth||a.socks||a.waiting||a.absent){
      soundTracks.delete(a.id);return
    }
    const x=a.x-vp.x,z=a.z-vp.z,y=a.y-vp.y,d=hypot(x,z,y)
@@ -1043,7 +1079,11 @@ function events(list){
    const head=e.zone==='head'
    let r=hypot(x-ear.x,z-ear.z),pan=((x-ear.x)*cos(heading)-(z-ear.z)*sin(heading))/(r+.1)
    if(type==='environment'){
-     if(e.kind==='train'||e.kind==='tide'){
+     if(e.kind==='puck'){
+       burst([x,y,z],12,'#8aefff',5)
+       SFX.play('impact',null,.76,pan,{material:'metal',distance:r})
+       if(target===me){shake=.028;chill=.65}
+     }else if(e.kind==='train'||e.kind==='tide'){
        burst([x,y+.37,z],10,e.kind==='train'?'#ffeeab':'#68ecff',4)
        SFX.play(e.kind==='train'?'slam':'step',null,.78,pan,{material:'water',distance:r})
        if(local&&e.kind==='train')shake=.032
@@ -1148,7 +1188,7 @@ function events(list){
      if(local){
        motion.age=0;motion.heavy=!!e.alt;motion.roll=(Math.random()-.5)*1.35
        if(!melee){
-         const power=({elephant:3.39,microwave:.18,blower:-.19,crossbow:.77,minigun:.27,wand:-.53,staff:1.16,scroll:-.9,chrono:-.64,spring:.5,storm:e.alt?1.37:.37,tow:-1.23,tar:.49,mortar:2.68,smg:.24,rifle:.48,sniper:2.61,bomb:.59,knife:.29,tome:e.alt?-1.45:-.9,pistol:.72,shotgun:2.46,rocket:2.08,gravity:e.alt?-.55:1.35}[weapon]||1)*(1-.42*(e.brace??motion.ads))*(e.airborne?1.12:1)
+         const power=({bass:2.12,camera:.14,elephant:3.39,microwave:.18,blower:-.19,crossbow:.77,minigun:.27,wand:-.53,staff:1.16,scroll:-.9,chrono:-.64,spring:.5,storm:e.alt?1.37:.37,tow:-1.23,tar:.49,mortar:2.68,smg:.24,rifle:.48,sniper:2.61,bomb:.59,knife:.29,tome:e.alt?-1.45:-.9,pistol:.72,shotgun:2.46,rocket:2.08,gravity:e.alt?-.55:1.35}[weapon]||1)*(1-.42*(e.brace??motion.ads))*(e.airborne?1.12:1)
          recoilRate=e.recoil?(weapon==='sniper'?24:weapon==='rocket'?21:26):30
          // Integrate an angular spring. The shot and camera use the same axis.
          impulseY+=3.43*power;impulseX+=1.04*motion.roll*power
@@ -2103,7 +2143,9 @@ function display(p,vp,viewAngle){
     if(hintsOn()&&p.swing?.weapon==='axe'){
       txt(['','I   SWEEP','II   RISING CUT','III   SUNDER','LEAP SLAM'][p.swing.index],X,Y+111,13,Wild.color(vp.weapon,vp.mod))
     }else if(!p.counter&&hintsOn()&&!p.bind&&(p.guard||Sim.stats[p.swing?.weapon]?.blade)){
-      const call=p.guard?'GUARD':p.swing.counter?'RIPOSTE':p.swing.heavy?'III   CLEAVE':p.swing.index===2?'II   BACKHAND':'I   CUT'
+      const call=p.guard?'GUARD':p.swing.counter?'RIPOSTE':p.weapon==='rapier'?'THRUST':
+        p.weapon==='whip'?'CRACK':p.weapon==='rings'?['','I   JAB','II   CROSS','III   UPPERCUT'][p.swing.index]:
+        p.weapon==='guitar'?'CHOP':p.swing.heavy?'III   CLEAVE':p.swing.index===2?'II   BACKHAND':'I   CUT'
       txt(call,X,Y+111,13,Wild.color(vp.weapon,vp.mod))
     }
     motionHud(p,W,H,X,Y)
@@ -2672,7 +2714,7 @@ function nextArena(){
 function upcoming(){
  const map=nextArena()
  if(map==null)return
- SFX.prefetch?.(map)
+ SFX.prefetch?.(Arena.maps[map]?.track??map)
  render.prepare?.(map,state.integrity)
 }
 let lastMenu=-100
@@ -2692,7 +2734,7 @@ function loop(now){
  SFX.flight?.(flying?(pilot.thrust?2:pilot.glide?1:0):0,pilot?.vy)
  const match=playing&&!range&&state&&(state.phase==='live'||state.phase==='end'||state.phase==='countdown')
  const mix=paused ? .15 : state?.phase==='end'||state?.phase==='countdown' ? .32 : 1
- const cue=!playing ? 'menu' : match ? state.map : null
+ const cue=!playing ? 'menu' : match ? Arena.maps[state.map].track??state.map : null
  SFX.music(cue,+$('music').value/100*mix)
  upcoming()
  requestAnimationFrame(loop)

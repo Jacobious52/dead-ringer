@@ -173,7 +173,7 @@ test('a missed cast cannot be swapped away and expires even if the trigger is he
 })
 test('only selected high pads have one wand and its 60 second restock waits for release',()=>{
  const maps=[]
- for(let map=0;map<20;map++){
+ for(let map=0;map<Arena.maps.length;map++){
    const s=Sim.create(2,{map,loot:'wild'})
    const rods=s.pickups.filter(q=>q.type==='bloom')
    if(!rods.length)continue

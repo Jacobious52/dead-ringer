@@ -897,7 +897,7 @@ test('the map grid toggles maps, selects all or none and rotates only the chosen
  assert.equal(elements.mapSummary.textContent,'Bell Foundry')
  elements.mapsAll.onclick()
  assert.equal(elements.arena.value,'shuffle')
- assert.equal(elements.mapSummary.textContent,'All 20 · Shuffle')
+ assert.equal(elements.mapSummary.textContent,'All 26 · Shuffle')
  elements.mapOrder.children[1].onclick()
  assert.equal(elements.arena.value,'rotate')
  elements.mapsNone.onclick()
@@ -911,6 +911,46 @@ test('the map grid toggles maps, selects all or none and rotates only the chosen
  elements.play.onclick();run(186)
  assert.deepEqual(api.s.route,[3,9])
  assert.equal(api.s.map,3)
+})
+
+test('New maps works in both orders and the menu opens the six-map tour with a local cue',()=>{
+ const {api,run,elements}=botMatch(()=>({}))
+ elements.mapsNew.onclick()
+ assert.equal(elements.arena.value,'shuffle.20.21.22.23.24.25')
+ assert.match(elements.mapsHint.textContent,/6 maps in rotation/)
+ elements.arena.value='shuffle.23.24'
+ elements.arena.onchange()
+ assert.match(elements.mapsHint.textContent,/2 maps in rotation.*VOID/)
+ elements.arena.value='shuffle.21.22'
+ elements.arena.onchange()
+ assert.doesNotMatch(elements.mapsHint.textContent,/VOID/)
+ elements.mapsNew.onclick()
+ elements.mapOrder.children[1].onclick()
+ assert.equal(elements.arena.value,'rotate.20.21.22.23.24.25')
+ assert.equal(elements.mapsCount.textContent,'6 of 26 on')
+ elements.play.onclick();run(3)
+ assert.deepEqual(api.s.route,[20,21,22,23,24,25])
+ assert.equal(api.s.map,20)
+ assert.equal(api.track.map,8)
+})
+
+test('the range picker grants Four Arms and holds the new kit through a target respawn',()=>{
+ const {elements,api,tap,run,click}=session()
+ elements.range.onclick();run(14);tap('KeyP')
+ for(const name of ['bass','whip','rapier','guitar','rings','camera']){
+   assert.ok(elements.rangeGun.innerHTML.includes('value="'+name+'"'))
+   elements.rangeGun.value=name;elements.rangeGun.onchange()
+   assert.equal(api.s.players[0].weapon,name)
+ }
+ elements.rangeKit.value='arms';elements.rangeKit.onchange()
+ const p=api.s.players[0]
+ assert.ok(!api.paused&&p.arms===9)
+ run(13)
+ click(0);run(2);click(0,false)
+ assert.equal(api.s.players[1].hp,0)
+ run(35)
+ assert.ok(p.arms>8&&p.weapon==='camera'&&!p.photo)
+ assert.equal(api.s.players[1].hp,100)
 })
 
 test('a possessed swipe starts on input and is never restarted by network snapshots',()=>{

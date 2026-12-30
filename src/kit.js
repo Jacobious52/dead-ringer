@@ -1,11 +1,20 @@
 // Client presentation of field tools. Simulation state alone determines area and life.
 const Kit=(()=>{
   const equipment={
+    plug:{name:'MAGIC PLUG',color:'#db91ff',hint:'MAGIC PLUG  /  FALL RESCUE OR [C] + [SPACE] TO POP'},
+    socks:{name:'SOCKS',color:'#7affc4',hint:'SOCKS  /  SILENT STEPS + LONG SLIDES'},
+    arms:{name:'FOUR ARMS',color:'#ffcb45',hint:'GENERAL KENOBI  /  FOUR ARMS FOR 9 SECONDS'},
     ember:{name:'CINDER BOOTS',color:'#ff8449',hint:'FIREPROOF  /  SPRINT THROUGH FLAMES'},
     mirror:{name:'MIRROR',color:'#c7a2ff',hint:'MIRROR  /  REFLECT NEXT PROJECTILE'},
     dynamo:{name:'DYNAMO',color:'#ffec64',hint:'DYNAMO  /  FASTER FIRE IN THE AIR'}
   }
   const glyphs={
+    bass:'M3 12H34L45 6H52V32H45L34 25H21L16 37H8L12 25H3ZM56 9Q65 19 56 29L59 32Q71 19 59 6ZM63 4Q76 19 63 34L66 37Q80 19 66 1Z',
+    whip:'M3 33L24 19L29 26L7 40ZM25 20Q47-11 64 7Q77 27 53 35Q34 40 32 27Q31 15 53 13L56 17Q36 18 36 26Q38 36 55 30Q71 23 60 9Q47-3 28 24Z',
+    rapier:'M3 32L20 24Q12 14 22 12L28 19L70 1L31 24L35 34Q26 38 23 28L5 38ZM9 30Q15 42 24 31L22 28Q16 36 12 29Z',
+    guitar:'M2 32L9 25L15 26L42 14L34 8L50 10L63 1L56 15L71 29L48 22L39 33L41 20L16 31L12 36L5 37Z',
+    rings:'M3 12H10V32H3ZM13 9H21V34H13ZM24 7H32V35H24ZM35 6H45L55 12V7H64V23L56 30H35ZM46 11V15H51V11Z',
+    camera:'M4 8H22L25 2H44L47 8H68V36H4ZM23 22A13 13 0 1 0 49 22A13 13 0 1 0 23 22ZM28 22A8 8 0 1 0 44 22A8 8 0 1 0 28 22ZM52 12H62V17H52Z',
     flail:'M4 31L33 8L39 15L10 38ZM40 8L57 12L56 16L39 12ZM58 15L63 18L70 17L68 24L72 30L65 31L59 38L55 33L47 34L49 27L45 21L54 20Z',
     hammer:'M9 33L40 15L35 7L51 1L65 24L49 34L44 25L14 40ZM47 10L58 26L53 28L43 12Z',
     fish:'M1 5L18 15Q40-6 71 17Q48 45 18 25L1 36L6 19ZM52 11V17H58V11Z',
@@ -29,7 +38,31 @@ const Kit=(()=>{
     const c=equipment[type]?.color
     if(!c)return false
     const iron='#252136',brass='#d18653',silver='#c4d2f1'
-    if(type==='mirror'){
+    if(type==='plug'){
+      m.cyl(0,-.09,0,.165,.215,.245,10,iron,2)
+      m.cyl(0,.02,0,.246,.246,.059,10,c,4)
+      m.cyl(0,-.19,0,.18,.18,.041,10,brass,2)
+      for(let i=0;i<12;i++){
+        const pt=j=>[.108*Math.sin(j*Math.PI/6),.161+.107*Math.cos(j*Math.PI/6),0]
+        m.bar(pt(i),pt(i+1),.047,.042,brass,2)
+      }
+    }else if(type==='socks'){
+      for(const s of [-1,1])m.group([s*.14,0,0],s*.41,0,s*.16,1,()=>{
+        m.box(0,.07,0,.185,.39,.17,silver)
+        for(let j=0;j<3;j++)m.box(0,.24-j*.049,0,.198,.026,.18,j%2?iron:c,4)
+        m.box(0,-.14,.076,.194,.164,.33,silver)
+        m.box(0,-.14,.24,.2,.154,.096,c,4)
+        m.box(0,-.136,-.062,.2,.171,.111,'#f75076',2)
+      })
+    }else if(type==='arms'){
+      m.cyl(0,0,0,.154,.154,.42,8,iron,2)
+      for(const a of [-1,1])for(const s of [-1,1]){
+        const fist=[s*.35,.22*a,.095]
+        m.bar([s*.084,.11*a,0],fist,.115,.115,brass,2)
+        m.box(...fist,.161,.163,.165,c,4)
+        for(let i=-1;i<=1;i++)m.box(.35*s+i*.05,.22*a,.19,.04,.14,.052,iron,2)
+      }
+    }else if(type==='mirror'){
       m.cyl(0,0,0,.31,.31,.104,8,brass,2,Math.PI/2)
       for(const a of [-1,1]){
         m.cyl(0,0,.057*a,.268,.268,.022,8,c,4,Math.PI/2)

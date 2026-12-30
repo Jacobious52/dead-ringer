@@ -143,11 +143,13 @@ input{accent-color:var(--gold)}
 #mapTools .choices button{padding:0 12px}
 #mapTools .choices[aria-disabled="true"]{opacity:.45}
 #mapGrid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(150px,13vw,210px),1fr));grid-auto-rows:max-content;align-content:start;gap:10px;padding:3px;scrollbar-width:thin}
-.mapCard{position:relative;display:flex;flex-direction:column;padding:0;background:linear-gradient(135deg,#2a3a4f,#111a26);border:2px solid #ffffff2a;text-transform:none;overflow:hidden}
+.mapCard{position:relative;container-type:inline-size;display:flex;flex-direction:column;padding:0;background:linear-gradient(135deg,#2a3a4f,#111a26);border:2px solid #ffffff2a;text-transform:none;overflow:hidden}
+.mapCard:not(.newMap)+.newMap{grid-column-start:1}
+.voidFlag{position:absolute;top:7px;left:7px;background:#25152bee;color:#ffb574;border-radius:3px;padding:3px 6px;font:800 11px system-ui;letter-spacing:1px}
 .mapCard canvas{position:static;inset:auto;flex:none;display:block;width:100%;aspect-ratio:16/9;height:auto;opacity:0;transition:opacity .3s,filter .15s}
 .mapCard.shot canvas{opacity:1}
-.mapLabel{flex:none;padding:8px 34px 8px 10px;font:italic 900 clamp(14px,1.9vh,19px) var(--impact);letter-spacing:.04em;text-transform:uppercase;text-align:left;background:#0b111a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mapMark{position:absolute;right:8px;bottom:8px;width:20px;height:20px;border:2px solid #becbdd;background:#0b111a}
+.mapLabel{flex:none;padding:8px;font:italic 900 clamp(13px,9cqw,19px) var(--impact);letter-spacing:.025em;text-transform:uppercase;text-align:left;background:#0b111a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mapMark{position:absolute;right:7px;top:7px;width:20px;height:20px;border:2px solid #becbdd;background:#0b111a;box-shadow:0 1px 4px #0009}
 .mapCard[aria-pressed="true"]{border-color:var(--gold)}
 .mapCard[aria-pressed="true"] .mapMark{background:var(--gold);border-color:var(--gold)}
 .mapCard[aria-pressed="true"] .mapMark:after{content:'';position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #161e28;border-width:0 3px 3px 0;transform:rotate(45deg)}
@@ -208,7 +210,7 @@ input{accent-color:var(--gold)}
 <div id="setup" hidden>
 <header><button class="small" id="modeBack">← Back</button><span class="micro" id="setupTitle"></span></header>
 <div id="matchSettings">
-<div class="row"><span>Maps</span><button type="button" id="mapPick" aria-controls="maps" aria-expanded="false"><span id="mapSummary">All 19 · Shuffle</span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button><input type="hidden" id="arena" value="shuffle"></div>
+<div class="row"><span>Maps</span><button type="button" id="mapPick" aria-controls="maps" aria-expanded="false"><span id="mapSummary">All 26 · Shuffle</span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button><input type="hidden" id="arena" value="shuffle"></div>
 <div class="row"><span>Bots</span><div class="choices" id="level" role="group" aria-label="Bots"><button value="off">Off</button><button value="0">Easy</button><button value="1">Normal</button><button value="2">Hard</button></div></div>
 <div class="row"><span>Game mode</span><div class="choices" id="rules" role="group" aria-label="Game mode"><button value="ffa">Free for all</button><button value="teams">Teams · 2v2</button></div></div>
 <div class="row"><span>Lobby size</span><div class="choices" id="count" role="group" aria-label="Lobby size"><button value="2">2</button><button value="3">3</button><button value="4">4</button></div></div>
@@ -229,7 +231,7 @@ input{accent-color:var(--gold)}
 </div></div>
 <aside id="maps" hidden aria-labelledby="mapsTitle">
 <header><h2 id="mapsTitle">Maps</h2><span class="micro" id="mapsCount"></span><button class="small" id="mapsDone">Done</button></header>
-<div id="mapTools"><button class="small" id="mapsAll">Select all</button><button class="small" id="mapsNone">Deselect all</button><div class="choices" id="mapOrder" role="group" aria-label="Map order"><button value="shuffle">Shuffle</button><button value="rotate">In order</button></div></div>
+<div id="mapTools"><button class="small" id="mapsAll">Select all</button><button class="small" id="mapsNew">New maps</button><button class="small" id="mapsNone">Deselect all</button><div class="choices" id="mapOrder" role="group" aria-label="Map order"><button value="shuffle">Shuffle</button><button value="rotate">In order</button></div></div>
 <div id="mapGrid" role="group" aria-label="Maps in play"></div>
 <p id="mapsHint" role="status"></p>
 </aside>
@@ -254,7 +256,7 @@ input{accent-color:var(--gold)}
 <header><h2 id="panelTitle">Field guide</h2><span id="panelMap"></span></header>
 <div class="columns" id="settingsColumns"><div>
 <h3 class="micro">Controls</h3>
-<div id="rangePicker" hidden><label class="row">Range weapon<select id="rangeGun"></select></label><label class="row">Try equipment<select id="rangeKit"><option value="">Choose gear</option><option value="grow">Grow</option><option value="shrink">Shrink</option><option value="shield">Held shield</option><option value="leash">Leash</option><option value="spikes">Spikes</option><option value="stealth">Cloak</option><option value="air">Double jump</option></select></label></div>
+<div id="rangePicker" hidden><label class="row">Range weapon<select id="rangeGun"></select></label><label class="row">Try equipment<select id="rangeKit"><option value="">Choose gear</option><option value="arms">Four Arms · General Kenobi</option><option value="plug">Magic Plug</option><option value="socks">Socks</option><option value="grow">Grow</option><option value="shrink">Shrink</option><option value="shield">Held shield</option><option value="leash">Leash</option><option value="spikes">Spikes</option><option value="stealth">Cloak</option><option value="air">Double jump</option></select></label></div>
 <div class="row">Shield / spike trap<span class="keys">hold <kbd>R</kbd> / tap <kbd>R</kbd></span></div>
 <div class="row">Blade lock / possess grunt<span class="keys">tap <kbd>LMB</kbd> / <kbd>G</kbd></span></div>
 <div class="row">Move / sprint<span class="keys"><kbd>WASD</kbd> / <kbd>SHIFT</kbd></span></div>

@@ -194,8 +194,8 @@ test('teammates do not absorb a shot or take blast damage, and team timeouts cou
 
 test('arsenal rules hold on every layout and keep the four opening pads offensive',()=>{
  const pools={
-   melee:'axe sword hammer fish flail',magic:'gravity tome bloom wand scroll staff storm orbit chrono',
-   guns:'rifle pistol shotgun smg rocket crossbow sniper minigun microwave mortar elephant'
+   melee:'axe sword hammer fish flail whip rapier rings guitar',magic:'gravity tome bloom wand scroll staff storm orbit chrono',
+   guns:'rifle pistol shotgun smg rocket crossbow sniper minigun microwave mortar elephant bass camera'
  }
  const seen=new Set()
  for(const loot of ['melee','magic','guns','all','wild']){
@@ -305,7 +305,8 @@ test('ordered and shuffled arenas continue through first-to-five rematches witho
    const opts={rotate:true,map:1,shuffle,seed:1095,loot:'wild'}
    let s=Sim.create(2,opts)
    const visited=[]
-   for(let i=0;i<41;i++){
+   const n=Arena.maps.length
+   for(let i=0;i<2*n+1;i++){
      assert.equal(s.stop,i%Arena.maps.length)
      if(!shuffle)assert.equal(s.map,(i+1)%Arena.maps.length)
      if(i)assert.notEqual(s.map,visited.at(-1))
@@ -317,6 +318,6 @@ test('ordered and shuffled arenas continue through first-to-five rematches witho
      if(s.phase==='over')s=Sim.create(2,{...opts,resume:s})
      else {s.time=0;Sim.step(s,[]);s.time=0;Sim.step(s,[])}
    }
-   for(const i of [0,20])assert.equal(new Set(visited.slice(i,i+20)).size,20)
+   for(const i of [0,n])assert.equal(new Set(visited.slice(i,i+n)).size,n)
  }
 })

@@ -179,11 +179,20 @@ const Bots = (() => {
   let nav;
   const paths=new Map();
   function route(){
-    if(!paths.has(Arena.index)){
-      if(typeof document!=='undefined'&&paths.size>=3)paths.delete(paths.keys().next().value);
-      paths.set(Arena.index,bake(Arena.maps[Arena.index].whole||Arena.maps[Arena.index].boxes));
+    const map=Arena.maps[Arena.index];
+    // A broken sky bridge can cut a route in two. Rooms can be playing
+    // different rounds at once, so keep the intact and broken grids apart.
+    let key=Arena.index;
+    if(map.voidY!=null&&map.floors){
+      const open=map.props.filter(b=>b.floor&&!Arena.boxes.includes(b));
+      if(open.length)key+=':'+open.map(b=>b.slot).join(',');
     }
-    nav=paths.get(Arena.index);
+    if(!paths.has(key)){
+      if(typeof document!=='undefined'&&paths.size>=3)paths.delete(paths.keys().next().value);
+      const terrain=map.whole||map.boxes;
+      paths.set(key,bake(key===Arena.index?terrain:terrain.filter(b=>!b.floor||Arena.boxes.includes(b))));
+    }
+    nav=paths.get(key);
   }
   function create(difficulty=1) {
     route();
@@ -206,7 +215,7 @@ const Bots = (() => {
     for (const q of s.players) {
       if (q.id===p.id || q.hp<=0 || q.stealth || (s.teams&&q.team===p.team)) continue;
       const dx=q.x-p.x,dz=q.z-p.z, d=hypot(dx,dz);
-      if (d<earshot && (hypot(q.vx,q.vz)>2 || q.cd>.05 || d<5)) {
+      if (d<earshot && (!q.socks&&hypot(q.vx,q.vz)>2 || q.cd>.05 || d<5)) {
         heard={x:Math.round(q.x/2)*2,z:Math.round(q.z/2)*2,y:q.y};
         earshot=d;
       }
@@ -286,10 +295,11 @@ const Bots = (() => {
     b.clear=!!foe && nav.clear(p,foe.x-p.x,foe.z-p.z);
   }
 
-  const spacing = {flail:3.6,hammer:3.1,fish:1.7,elephant:15,crossbow:13,blower:6,microwave:10,minigun:11,scroll:9,bloom:16,wand:10,staff:14,fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
+  const spacing = {bass:8,whip:6.1,rapier:3,guitar:2.5,rings:1.8,camera:12,flail:3.6,hammer:3.1,fish:1.7,elephant:15,crossbow:13,blower:6,microwave:10,minigun:11,scroll:9,bloom:16,wand:10,staff:14,fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
   function suitability(weapon,range,foe,favorite) {
     const preferred=weapon===favorite;
     switch(weapon){
+      case 'whip': case 'rapier': case 'guitar': case 'rings': case 'bass': case 'camera':
       case 'fish': case 'flail': case 'hammer': return range<Sim.stats[weapon].range?10:2;
       case 'elephant': case 'crossbow': return range>9?9:6;
       case 'minigun': case 'microwave': case 'staff': return range<Sim.stats[weapon].range?8:2;
@@ -344,17 +354,18 @@ const Bots = (() => {
     if (w==='sword' && d>3.3 && d<12 && b.sign>0 && q.weapon!=='fists') out.alt=true;
     out.aim=skill.lead>.5&&d>6&&lined&&!b.cover&&Sim.stats[w].ads===true && w!=='rocket';
     if(w==='minigun')out.alt=true;
-    if(Sim.stats[w].blade&&w!=='axe'&&lined&&d<3.6&&skill.lead>.5&&b.sign>0&&!p.counter&&
+    if(Sim.stats[w].blade&&!Sim.stats[w].special&&lined&&d<3.6&&skill.lead>.5&&b.sign>0&&!p.counter&&
        q.swing&&!q.swing.blocked&&q.swing.t>=skill.lag&&q.swing.t<q.swing.windup+q.swing.active){
       out.alt=true;
       return;
     }
     if (!ready || !lined || p.cd>0 || out.swap) return;
     if ((w==='rocket'||w==='mortar'||w==='bomb'||w==='flask') && d<4.8) return;
-    const range = w==='hammer'?7.6:w==='flail'?4.7:w==='flask'||w==='orbit'?17:w==='bomb'?20:w==='axe'?4.2:w==='sniper'?75:close ? (w==='fists'?2:3.28) : (w==='gravity'?14.9:w==='shotgun'?14:50);
+    const range = w==='whip'?8:w==='hammer'?7.6:w==='flail'?4.7:w==='flask'||w==='orbit'?17:w==='bomb'?20:w==='axe'?4.2:w==='sniper'?75:close ? (w==='fists'?2:3.28) : (w==='gravity'?14.9:w==='shotgun'?14:50);
     if (d>Math.min(range,w==='hammer'?8:Sim.stats[w].range+1)) return;
     b.burst++;
-    if ((w==='staff'&&q.frost>0)||(w==='microwave'&&q.cooked>4)||(w==='storm'&&d<5)||(w==='mortar'&&d>10&&d<13)||(w==='tome' && d<4.7)||(w==='axe' && (d>3 || b.burst%3===0))||
+    if ((w==='bass'&&d<4)||(w==='guitar'&&p.amp)||(w==='camera'&&p.photo?.id===q.id)||
+        (w==='whip'&&d>6&&b.sign>0)||(w==='rings'&&b.burst%4===0)||(w==='staff'&&q.frost>0)||(w==='microwave'&&q.cooked>4)||(w==='storm'&&d<5)||(w==='mortar'&&d>10&&d<13)||(w==='tome' && d<4.7)||(w==='axe' && (d>3 || b.burst%3===0))||
         ((w==='knife'||w==='disc') && d<6 && p.ammo>=3)||
         (w==='gravity' && d>9 && b.sign>0)) out.alt=true;
     else {out.alt=false; out.fire=true;}
@@ -432,6 +443,16 @@ const Bots = (() => {
       b.scan=0;
     }
     if (b.escape>0) [dx,dz]=[dx+dz*b.sign,dz-dx*b.sign];
+    // Walk into a crosswind. Reverse the drift in world space before
+    // converting to the fighter's yaw-relative controls.
+    if(s.map===24&&Math.abs(p.x)<11.4){
+      const cross=s.cycleTime?Arena.crosswind(s.cycleTime):0;
+      const lane=Math.abs(p.z)<7?0:Math.sign(p.z)*15;
+      const n=Math.max(.5,hypot(dx,dz));
+      dx=dx/n*.88;
+      dz=clamp(dz/n*.24+(lane-p.z)*.55-p.vz*.034-cross/Sim.sprint.base);
+      out.jump=false;b.slideTime=0;
+    }
     const len=Math.max(.5,hypot(dx,dz));
     const cos=Math.cos(out.yaw),sin=Math.sin(out.yaw);
     out.forward=(dx*sin+dz*cos)/len;
@@ -450,6 +471,31 @@ const Bots = (() => {
     // Close open ground, but save a reserve for the next chase.
     out.sprint=out.forward>.8&&!out.slide&&!out.jump&&!out.alt&&!out.fire&&
       (len>4||d>8&&d<Infinity&&b.clear)&&p.stamina>(p.sprinting?.3:.65);
+    if(Arena.maps[s.map].voidY!=null&&p.ground){
+      // Brake before an exposed edge. Leave forced movement to the sim.
+      const ux=dx/len,uz=dz/len;
+      if(!nav.clear(p,ux*6,uz*6))out.slide=out.jump=out.sprint=false;
+      // A blocked route can just be a stair or a prop. Brake only at a
+      // real drop, and route around it instead of waiting at the lip.
+      const supported=(x,z)=>Arena.boxes.some(v=>v.y+v.h/2<=p.y+.48&&
+        Math.abs(x-v.x)<=v.w/2&&Math.abs(z-v.z)<=v.d/2);
+      const drifting=s.map===24&&Math.abs(p.x)<11&&s.cycleTime&&Arena.crosswind(s.cycleTime);
+      if(!supported(p.x+ux*1.1+p.vx*.06,p.z+uz*1.1+p.vz*.06+(drifting||0)*.13)){
+        b.scan=0;out.sprint=out.jump=out.slide=false;
+        const ax=b.goal.x-p.x,az=b.goal.z-p.z,n=Math.max(.5,hypot(ax,az));
+        const x=ax/n,z=az/n;
+        if(supported(p.x+x,p.z+z)){
+          out.forward=.66*(x*sin+z*cos);out.strafe=.66*(x*cos-z*sin);
+        }else{
+          out.forward=out.strafe=0;
+        }
+      }
+      if(out.fire&&['shotgun','sniper','elephant','rocket','bass','mortar'].includes(p.weapon)&&
+          !supported(p.x-sin*2.5,p.z-cos*2.5)){
+        if(Sim.stats[p.weapon].ads)out.aim=true;
+        if(out.forward<.5&&nav.clear(p,sin*1.3,cos*1.3))out.forward=.7;
+      }
+    }
     return out;
   }
   const timers=['scan','memory','attackTime','strafeTime','patrolTime','evadeTime','slideTime','grabTime','noiseTime','swapTime','escape','regroup','retreat','flankTime','peek'];

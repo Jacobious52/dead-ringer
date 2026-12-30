@@ -447,6 +447,15 @@ const Graphics=(()=>{
    vec3 glow=vec3(0);
    if(pass==0){
      vec3 lamp=theme==1?vec3(.12,.64,1.):theme==2?vec3(.13,1.,.66):vec3(1.,.34,.07);
+     if(theme==20){
+       light*=vec3(.96,.94,1.09);lamp=vec3(1.,.68,.23);
+       if(an.y>.95&&abs(P.y)<.05)tex*=mix(.49,1.22,mod(floor(P.x*.53)+floor(P.z*.53),2.));
+     }
+     if(theme==21){light*=vec3(1.12,.94,.8);lamp=vec3(.17,1.,.93);}
+     if(theme==22){light*=vec3(.74,.91,1.16);lamp=vec3(1.,.53,.13);}
+     if(theme==23){light*=vec3(1.01,1.08,.83);lamp=vec3(.43,1.,.33);}
+     if(theme==24){light*=vec3(.89,.92,1.09);lamp=vec3(1.,.38,.18);}
+     if(theme==25){light*=vec3(.96,.81,1.14);lamp=vec3(1.,.19,.61);}
      if(theme==4){light*=vec3(.86,.98,1.13);lamp=vec3(.19,.72,1.);}
      if(theme==5){light*=vec3(.98,.79,1.15);lamp=vec3(1.,.09,.47);}
      if(theme==6){
@@ -506,6 +515,12 @@ const Graphics=(()=>{
    if(M==10.)color=K*(.93+.54*sin(time*8.-abs(P.x)*17.));
    float dist=distance(eye,P);
    vec3 fog=theme==1?vec3(.29,.45,.61):theme==2?vec3(.46,.66,.59):theme==3?vec3(.56,.24,.19):vec3(.43,.44,.53);
+   if(theme==20)fog=vec3(.71,.68,.69);
+   if(theme==21)fog=vec3(.95,.49,.26);
+   if(theme==22)fog=vec3(.33,.6,.89);
+   if(theme==23)fog=vec3(.58,.83,.75);
+   if(theme==24)fog=vec3(.82,.58,.69);
+   if(theme==25)fog=vec3(.36,.15,.62);
    if(theme==4)fog=vec3(.55,.74,.94);
    if(theme==5)fog=vec3(.36,.15,.47);
    if(theme==6)fog=vec3(.09,.52,.56);
@@ -607,8 +622,22 @@ const Graphics=(()=>{
       if(theme==16){haze=vec3(1.000,0.671,0.384);zenith=vec3(0.502,0.235,0.412);}
       if(theme==17){haze=vec3(0.667,0.373,0.871);zenith=vec3(0.133,0.082,0.278);}
       if(theme==18){haze=vec3(0.314,0.545,0.404);zenith=vec3(0.090,0.180,0.216);}
+      if(theme==20){haze=vec3(.93,.83,.69);zenith=vec3(.23,.23,.38);}
+      if(theme==21){haze=vec3(1.,.55,.23);zenith=vec3(.07,.55,.68);}
+      if(theme==22){haze=vec3(.44,.64,.86);zenith=vec3(.024,.07,.22);}
+      if(theme==23){haze=vec3(.64,.97,.87);zenith=vec3(.08,.4,.71);}
+      if(theme==24){haze=vec3(.96,.64,.54);zenith=vec3(.22,.28,.61);}
+      if(theme==25){haze=vec3(.38,.14,.62);zenith=vec3(.04,.014,.14);}
       col=mix(haze,zenith,smoothstep(.01,.72,r.y));
-      if(theme==12||theme==17||theme==14){
+      if(theme>=23&&r.y<0.){
+        float mist=noise(r.xz/(.16-r.y)*6.+time*.029);
+        col=mix(haze,zenith*.3,smoothstep(.0,.69,-r.y))+.21*mist;
+      }
+      if(theme==22){
+        float curtain=r.y-.53-.22*sin(6.*r.x+time*.17+cloud);
+        col+=vec3(.09,.68,.49)*exp(-abs(curtain)*9.)*(.6+.4*noise(uv*vec2(92.,8.)));
+      }
+      if(theme==12||theme==17||theme==14||theme==25){
         vec2 st=r.xz/(1.2+r.y)*173.;
         float seed=hash(floor(st));
         col+=step(.966,seed)*(1.-smoothstep(.02,.205,length(fract(st)-.5)))*vec3(.87,.96,1.);

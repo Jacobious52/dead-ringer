@@ -198,6 +198,7 @@ const Online = (() => {
       if(cycleTime!=null)visual.cycleTime=predicted.hp?cycleTime+((fraction??1)-1)*dt:
         state.cycleTime+(at-frame.tick)*dt;
       if(state.grunts?.length)visual.grunts=state.grunts.map((g,i)=>remote(g,i,'grunts'));
+      if(state.puck)visual.puck=sample(state.puck,left.state.puck,right.state.puck,t,0,true);
       if(state.rockets?.length)visual.rockets=state.rockets.map(r=>{
         if(r.uid==null)return r;
         const match=q=>q.uid===r.uid&&q.id===r.id;

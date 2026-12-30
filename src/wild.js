@@ -37,7 +37,13 @@ const Wild=(()=>{
  }
  function event(e,pan=0,distance=0){
    const local=e.id===me,point=[e.x,e.y,e.z],tint=color(e.weapon,e.mod)
+   if(e.type==='wave'){
+     if(local){shock=e.radial?7:4;shake=.028}
+     spells.push({point,end:[e.tx,e.ty,e.tz],area:e.radial,tint,mod:'wave',radius:e.reach,at:clock,life:.36})
+     return
+   }
    if(e.type==='gearPulse'){
+     if(e.gear==='plug'&&local){shock=8;toast(e.rescue?'PLUG SAVED YOU':'POP!',.82)}
      const c=equipment[e.gear].color
      burst(point,e.broken||e.sprung?24:8,c,6)
      SFX.play(e.broken?'fragment':e.sprung?'chop':e.gear==='leash'?'grapple':'guard',null,local?.8:4/(4+distance),local?0:pan)
@@ -69,6 +75,11 @@ const Wild=(()=>{
    }
    if(e.type!=='magic'||!Sim.modInfo[e.mod])return
    const end=Number.isFinite(e.tx)?[e.tx,e.ty,e.tz]:point
+   if(e.combo==='sundae'){
+     burst([0,5,0],25,'#ff729d',8)
+     spells.push({point,end,area:true,tint,mod:'frost',radius:e.radius,at:clock,life:.55})
+     return
+   }
    if(reactions[e.combo]){
      if(local||e.target===me||e.affected?.includes(me))reaction={data:reactions[e.combo],at:clock}
      if(e.combo==='shatter'||e.combo==='rupture'){
@@ -343,6 +354,11 @@ const Wild=(()=>{
    SPIKES:'M-9 6L-6-4L-3 6L0-9L3 6L6-4L9 6Z',
    MIRROR:'M0-10L8 0L0 10L-8 0ZM-3 0L0-4M0 4L3 0',
    EMBER:'M-1-9L-5-2L-9 2L-6 8H6L9 0L3 2ZM-4 6L0 2L3 6',
+   ARMS:'M-9-9V-4L0 1L9-4V-9M-9 0V5L0 10L9 5V0M0-5V10',
+   SOCKS:'M-6-9H3V1L9 5Q9 11 3 9L-6 4ZM-6-5H3',
+   PLUG:'M-9-2H9L5 8H-5ZM-4-6A4 4 0 1 0 4-6A4 4 0 1 0-4-6Z',
+   AMP:'M-8-3V3M-4-7V7M0-4V4M4-9V9M8-3V3',
+   PHOTO:'M-9-3V-8H-4M4-8H9V-3M9 3V8H4M-4 8H-9V3M-4 0A4 4 0 1 0 4 0A4 4 0 1 0-4 0Z',
    DYNAMO:'M2-10L-7 2H-1L-3 10L8-3H2Z',
    JET:'M-7 7V-4L0-10L7-4V7L0 1ZM0 5V10',
    BUBBLE:'M0-9L8-6V0Q6 7 0 10Q-6 7-8 0V-6ZM-4-3H4',
@@ -365,7 +381,7 @@ const Wild=(()=>{
    const eye=[cam.x||0,cam.y||0,cam.z||0],axis=sub(end,start),length=hypot(...axis)
    if(length<.025)return
    const dir=unit(axis),right=unit(cross(dir,abs(dir[1])>.94?[0,0,1]:[0,1,0])),up=cross(right,dir)
-   const bloom=w.weapon==='bloom'
+   const bloom=w.weapon==='bloom'&&w.aim
    const zap=bloom||w.mod==='arc'||w.mod==='storm',heat=w.weapon==='microwave',fade=1-u
    const tint=heat?(w.mod==='nova'?'#ff9528':'#baff32'):w.tint
    const radial=(p,r,a)=>add(p,add(mul(right,r*cos(a)),mul(up,r*sin(a))))
@@ -431,6 +447,14 @@ const Wild=(()=>{
        g.box(hit.x+.48*u*cos(a),hit.y+.4*u*sin(i*9)-u*u*.18,hit.z+.48*u*sin(a),
          .031,.031,.144,i%3?'#31ff69':'#deffcb',4,a,0,sin(i*9))
      }
+   }
+   // The cyan frame shows exactly where a marked rival will rewind.
+   const photo=state.players[me]?.photo
+   if(photo&&state.players[me].hp&&state.players[photo.id]?.hp){
+     const {x,y,z}=photo
+     const pt=i=>[x+.63*sin(i*PI/8),y+.04,z+.63*cos(i*PI/8)]
+     for(let i=0;i<16;i++)if(i%4!==3)g.bar(pt(i),pt(i+1),.038,.038,Models.tones.camera,4)
+     for(const s of [-1,1])g.box(x+s*.54,y+.41,z,.046,.64,.046,Models.tones.camera,4)
    }
    for(const q of state.gear||[]){
      if(!equipment[q.type])continue
@@ -504,6 +528,17 @@ const Wild=(()=>{
    spells=spells.filter(w=>clock-w.at<w.life).slice(-16)
    for(const w of spells){
      const {point,end,area,tint,mod}=w,u=(clock-w.at)/w.life,v=1-u
+     if(mod==='wave'&&!area){
+       const dir=unit(sub(end,point)),side=unit(cross(dir,[0,1,0])),up=cross(side,dir)
+       for(let j=0;j<3;j++){
+         const f=clamp(1-v*v-j*.14,0,1)
+         if(f<=0)continue
+         const r=.24+f*2.9,center=add(point,mul(sub(end,point),f))
+         const pt=i=>add(center,add(mul(side,r*sin(i*PI/10)),mul(up,r*cos(i*PI/10))))
+         for(let i=0;i<20;i++)if((i+j)%5)g.bar(pt(i),pt(i+1),.055*v,.062*v,j===1?'#8afcff':tint,4)
+       }
+       continue
+     }
      if(area){
        if(mod==='shatter'){
          for(let i=0;i<10;i++){
@@ -643,6 +678,11 @@ const Wild=(()=>{
  // Owned gear, as [glyph, fraction left, colour, active, short label].
  function gearList(p){
    const list=[],add=(glyph,amount,c,active=false,label=glyph)=>list.push([glyph,clamp(amount??1,0,1),c,active,label])
+   if(p.arms)add('ARMS',timeLeft(p.arms,'arms'),equipment.arms.color,true,'×4')
+   if(p.socks)add('SOCKS',timeLeft(p.socks,'socks'),equipment.socks.color)
+   if(p.plug)add('PLUG',1,equipment.plug.color)
+   if(p.amp&&p.weapon==='guitar')add('AMP',p.amp/3,Models.tones.guitar,true)
+   if(p.photo&&p.weapon==='camera')add('PHOTO',p.photo.life/4,Models.tones.camera,true)
    if(p.jet)add('JET',p.fuel??1,p.glide?'#b9e5ff':equipment.jet.color,!!(p.thrust||p.glide),p.glide?'GLIDE':'JET')
    if(p.armor>0)add('ARMOUR',p.armor/40,equipment.armor.color)
    if(p.tether)add('LEASH',p.tether.life/3.6,equipment.leash.color,true,'REEL')
@@ -706,6 +746,9 @@ const Wild=(()=>{
  }
  // Brief descriptions for the field guide, in the order shown there.
  const guide=[
+   ['arms','Four Arms · General Kenobi','Four copies of your active weapon fire together for 9 s. One ammo cost.'],
+   ['plug','Magic Plug','Rescues one fall. Or crouch and jump with [C] + [Space] to blast off.'],
+   ['socks','Socks','Silent steps, longer slides and grip on ice, oil and the spin drum for 35 s.'],
    ['jet','Jetpack','Hold [Space] in the air for 5 seconds of thrust. Empty, it glides you down, then it is gone.'],
    ['armor','Armour','Absorbs 40 damage.'],
    ['bubble','Bubble','Blocks the next hit.'],

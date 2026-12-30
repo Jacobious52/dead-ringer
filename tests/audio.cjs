@@ -26,7 +26,7 @@ for(const material of ['wood','metal','glass'])cues.push(['breakProp',null,{mate
 for(const material of ['stone','metal','wood','water','earth','ice'])cues.push(['step',null,{material}])
 cues.push(['danger',null],['jump',null,{mantle:true}])
 for(const w of 'elephant microwave crossbow minigun blower flail fish hammer scroll wand staff'.split(' '))cues.push(['shoot',w])
-for(const w of ['storm','chrono','spring','tar','mortar','tow'])cues.push(['shoot',w])
+for(const w of ['bass','guitar','whip','rapier','rings','camera','storm','chrono','spring','tar','mortar','tow'])cues.push(['shoot',w])
 for(const w of ['chrono','spring','tar'])cues.push(['deploy',w])
 for(const travel of ['boost','stream','portal'])cues.push(['jump',null,{travel}])
 for(const kill of [false,true])for(const headshot of [false,true])cues.push(['confirm','pistol',{kill,headshot,local:true}])

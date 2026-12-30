@@ -234,7 +234,7 @@ test('HTTPS lobbies isolate rules, transfer host and start together with mixed t
  assert.equal(b.packet.state.gear.length,2) // Last Train's themed gear
  assert.equal(c.packet.state.map,18)
  assert.equal(c.packet.state.loot,'melee')
- assert.equal(c.packet.state.pickups.length,5)
+ assert.equal(c.packet.state.pickups.length,9)
  assert.equal(b.packet.state.loot,'wild')
  assert.equal(c.packet.state.teams,false)
  assert.deepEqual(a.packet.state.players.map(p=>p.team),[0,1,0,1])
@@ -251,9 +251,31 @@ test('HTTPS lobbies isolate rules, transfer host and start together with mixed t
  assert.equal(b.packet.state.map,1)
  assert.equal(c.packet.state.map,18)
  assert.equal(c.packet.state.loot,'melee')
- assert.equal(c.packet.state.pickups.length+c.packet.state.restock.length,5)
+ assert.equal(c.packet.state.pickups.length+c.packet.state.restock.length,9)
  assert.equal(b.packet.state.loot,'wild')
  for(const p of b.packet.state.players)assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.z))
+})
+test('a host and guest share a bottomless tour, its gear and the result of walking off an edge',async t=>{
+ const {add,play}=harness(t)
+ const host=await add('SKY',{lobby:1,skill:'off',map:'rotate.23.24.25',loot:'wild',name:'HOST'})
+ const guest=await add('SKY',{lobby:1,name:'GUEST'})
+ await play(6,()=>({}))
+ for(const c of [host,guest]){
+   assert.deepEqual(c.state.route,[23,24,25])
+   assert.equal(c.state.map,23)
+   assert.deepEqual(c.state.gear.map(g=>g.type),['plug','jet'])
+ }
+ host.net.begin()
+ await play(160,()=>({}))
+ assert.equal(host.state.phase,'live')
+ const yaw=host.state.players[host.id].z>0?0:Math.PI
+ await play(123,c=>c===host?{forward:1,yaw}:{})
+ for(const c of [host,guest]){
+   assert.equal(c.state.phase,'end')
+   assert.equal(c.state.players[guest.id].score,1)
+   assert.equal(c.state.players[host.id].deaths,1)
+   assert.equal(c.events.filter(e=>e.type==='death'&&e.weapon==='void').length,1)
+ }
 })
 test('live online clients can host, wait and start from an invite',async t=>{
  const {add,play}=harness(t)
@@ -458,7 +480,7 @@ test('an online shuffle is owned by the host, independent of the arsenal and sha
  assert.ok(a.state.shuffle&&b.state.rotate)
  assert.equal(a.state.loot,'classic')
  assert.deepEqual(a.state.route,b.state.route)
- assert.equal(new Set(a.state.route).size,20)
+ assert.equal(new Set(a.state.route).size,26)
  assert.equal(b.state.map,a.state.route[0])
 })
 

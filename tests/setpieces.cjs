@@ -155,10 +155,18 @@ function openness(map){
   let n=0,sum=0,open=0
   for(let x=-E+1;x<E;x+=2)for(let z=-E+1;z<E;z+=2){
     const p={x,y:0,z}
+    // Sky across a chasm is not open ground. Only measure uninterrupted
+    // runs across the walkable floor when the map has exposed edges.
+    const floor=(x,z)=>m.boxes.some(b=>b.y<0&&Math.abs(x-b.x)<=b.w/2&&Math.abs(z-b.z)<=b.d/2)
+    if(m.voidY!=null&&!floor(x,z))continue
     if(Math.abs(nav.height(p))>.05||nav.range(p)===Infinity)continue
     let tot=0,far=0
     for(let k=0;k<16;k++){
-      const hit=Sim.mapRay({x,y:1.55,z},k*Math.PI/8,0,40),d=hit?hit.distance:40
+      const hit=Sim.mapRay({x,y:1.55,z},k*Math.PI/8,0,40)
+      let d=hit?hit.distance:40
+      if(m.voidY!=null)for(let j=.5;j<d;j+=.5){
+        if(!floor(x+j*Math.sin(k*Math.PI/8),z+j*Math.cos(k*Math.PI/8))){d=j;break}
+      }
       tot+=d;if(d>18)far++
     }
     n++;sum+=tot/16;if(far>=8)open++

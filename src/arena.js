@@ -2882,6 +2882,482 @@ const Arena = (() => {
     }
   }
 
+  // Encore. Only the slabs placed here support a fighter. Scenery below the
+  // islands is deliberately outside the playable volume.
+  function encore(id){
+    const {sin,cos,PI,abs,hypot,min,max}=Math
+    const [name,extent,track,wall,trim,dark,glow,floor,preview]=[
+      ["Etcher's Staircase",30,8,'#ede4ca','#413d56','#191c35','#ffb82e','#aba7a4',[-10,8.5,-3,1.2,-.13]],
+      ['Sugar Badlands',32,7,'#d37242','#611f39','#30233b','#44ffeb','#f0ae5b',[-6,5.5,-8,.62,-.19]],
+      ['Powder Keg',31,4,'#933947','#23416c','#151e43','#ffba4b','#d8eeff',[-6,3.1,-7,.74,-.14]],
+      ["Bird's Nest",33,18,'#925236','#542b39','#291e35','#abff69','#db9a51',[-11,7,-16,.58,-.29]],
+      ['Knife Edge',34,9,'#68718e','#303254','#191b3b','#ff683c','#e5c29e',[-11,7.4,-17,.69,-.25]],
+      ['Spin Cycle',32,12,'#55c6cf','#522174','#1b1540','#ff50b4','#a9a0e1',[-7,5,-12,.51,-.23]]
+    ][id-20]
+    const [x,y,z,yaw,pitch]=preview
+    const map={name,extent,track,encore:true,ceiling:17,preview:{x,y,z,yaw,pitch},draw,animate,
+      boxes:[],hazards:[],spawns:[],pickups:[],lights:[]}
+    const nest=id===23,pass=id===24,wash=id===25,voidMap=nest||pass||wash
+    const K=kit(map,{wall,trim,dark,glow,floor,mat:nest?3:2})
+    const block=(kind,x,z,w,d,h,base=0,r)=>map.boxes.push({kind,x,z,w,d,h,y:base+h/2,r})
+    const drum=(kind,x,z,r,h,base=0)=>block(kind,x,z,r*2,r*2,h,base,r)
+    const pad=(type,x,z,y=0)=>map.pickups.push({x,z,y,type})
+    const light=(x,z,y=3,r=9)=>map.lights.push({x,z,y,r})
+    const field=(type,x,z,r,y=0,extra)=>map.hazards.push({type,x,z,r,y,...extra})
+    const gate=(x,z,a,b,h,color)=>{
+      const n=map.hazards.length
+      field('portal',x,z,1.28,0,{color,to:n+1})
+      field('portal',a,b,1.28,h,{color,to:n})
+    }
+    const slab=(x,z,w,d,kind='land')=>block(kind,x,z,w,d,1,-1)
+    if(voidMap)map.voidY=-10
+    else{
+      slab(0,0,extent*2,extent*2)
+      for(const s of sides){
+        block('rim',s*(extent+.5),0,1,extent*2,7)
+        block('rim',0,s*(extent+.5),extent*2,1,7)
+      }
+    }
+    // Sheltered starts. The end cap hides the opposite opening while the
+    // inner screen masks diagonal fire. Leave two exits around each screen.
+    for(const [a,b] of corners){
+      const turn=wash||id===22
+      const at=(u,v)=>turn?[b*v,a*u]:[a*u,b*v]
+      const [x,z]=at(23,25)
+      map.spawns.push({x,z,y:0,yaw:turn?a>0?PI:0:-a*PI/2})
+      pad('pistol',...at(20,25))
+      block('screen',...at(18,21),turn?2:11,turn?11:2,3.6)
+      // The outer islands start at 11 m. Leave a full passing lane on
+      // their inside edge so two fighters can get around this wall.
+      block('end',...at(nest||wash?14:12.5,25),turn?5:1.5,turn?1.5:5,4.5)
+      light(...at(15,22.5))
+      if(nest||wash)slab(...at(20,20),18,18)
+    }
+    if(id===20){
+      // A square spiral made of four offset flights. A second set of
+      // stairs climbs in the opposite direction above the narrow alleys.
+      for(const s of sides){
+        for(const j of sides){
+          block('tower',s*9,j*9,3,3,11)
+          block('tower',s*15,j*15,3,3,7.2)
+          block('wall',s*23,j*12,3,10,6)
+          block('wall',s*8,j*23,2,9,6)
+          K.stairs(18*s,12*j,j>0?'s':'n',12,2.8)
+
+          pad('shotgun',s*18,j*13)
+        }
+        K.catwalk(18*s,0,3,12,3.6,'',false)
+        K.stairs(7*s,12*s,s>0?'w':'e',12,3)
+        K.catwalk(-4*s,12*s,10,3,3.6,'',false)
+        K.stairs(-10.5*s,13.5*s,s>0?'s':'n',12,3,3.6)
+        K.glass(-10.5*s,0,3,15,7.2)
+        pad('rocket',-10.5*s,4*s,7.2)
+        pad('sword',-5*s,12*s,3.6)
+        pad('gravity',s*18,0,3.6)
+        gate(s*4,s*23,-s*10.5,-s*4,7.2,s>0?glow:'#51ecff')
+        block('wall',0,s*18,11,2,5)
+        block('wall',s*15,0,2,14,5.5)
+        block('wall',s*24,0,5,3,5)
+        block('tower',s*5,-s*4,1.6,1.6,6)
+        light(0,s*10,5)
+      }
+      pad('gravity',0,0)
+    }else if(id===21){
+      // A roadside soft serve stand between two opposing drag strips.
+      drum('cone',0,0,2.35,7)
+      for(const s of sides){
+        field('boost',s*11,-s*13,1.65,0,{dx:0,dz:s})
+        K.room({x:s*19,z:0,w:8,d:12,open:[['n',0,3,'door'],['s',0,3,'door'],[s>0?'w':'e',0,4,'window']]}).stair(s>0?'e':'w',-s,2)
+        K.catwalk(s*14,0,2,4,3.6,'',false)
+        pad('rocket',s*18,0,3.6)
+        pad('shotgun',s*18,0)
+        pad('gravity',0,s*9)
+        block('bus',s*5,s*11,3,10,3)
+        block('bus',-s*5,s*19,3,7,3)
+        block('bus',0,s*28,9,3,3)
+        for(const j of sides){
+          drum('mesa',s*19,j*13,3,5+j)
+          drum('mesa',s*28,j*7,2.5,6)
+          drum('mesa',s*7,j*2,1.55,3.7)
+          pad('sword',s*11,j*6)
+        }
+        light(s*6,0)
+      }
+    }else if(id===22){
+      // Ice rink, two alpine lodges with a clear route across the rafters.
+      map.puck={x:0,y:.24,z:-2.8,r:.66,h:.41,vx:0,vy:0,vz:0,id:-1,contact:0}
+      K.catwalk(0,0,3,10,3.6,'',false)
+      field('ice',0,0,6.7)
+      pad('rocket',0,0)
+      for(const s of sides){
+        K.room({x:0,z:15*s,w:14,d:8,open:[['e',0,3,'door'],['w',0,3,'door'],[s>0?'s':'n',0,5,'window'],[s>0?'n':'s',0,3,'shutter']]}).stair(s>0?'n':'s',-s,2)
+        K.glass(0,s*8,3,6,3.6)
+
+        pad('gravity',0,s*14,3.6)
+        pad('sword',0,s*14)
+        pad('shotgun',s*17,0)
+        field('jump',s*9,0,1.42)
+        block('bank',s*14,0,2,13,3.3)
+        block('bank',0,s*26,11,3,2.5)
+        for(const j of sides){
+          drum('pine',s*10,j*9,1.9,7)
+          drum('pine',s*14,j*18,2.17,9)
+          block('bank',s*22,j*5,7,3,2.4)
+          pad('shotgun',s*18,j*13)
+        }
+        light(0,s*8,5)
+      }
+    }else if(nest){
+      slab(0,0,16,16)
+      for(const s of sides){
+        slab(0,16*s,9,16)
+        slab(16*s,0,16,9)
+        for(const j of sides){
+          slab(s*7.75,j*17,6.5,4,'planks')
+          slab(s*17,j*7.75,4,6.5,'planks')
+          drum('trunk',20*s,15*j,2.2,10)
+          pad('shotgun',s*14,j*14)
+        }
+        drum('trunk',s*2.5,15*s,1.25,7)
+        drum('trunk',s*11,-s*2.76,1.24,6)
+        drum('egg',s*3,s*2,1.65,4.4)
+        drum('egg',s*4,s*-.85,1.15,3)
+        field('stream',0,10*s,1.65,0,{top:6})
+        K.stairs(s*21,0,s>0?'w':'e',14,3)
+        K.catwalk(s*11,0,6,3,4.2,'',false)
+        pad('rocket',s*10,0,4.2)
+        pad('gravity',0,s*18)
+        pad('sword',s*10,0)
+        light(0,s*6,4)
+      }
+      pad('gravity',0,0)
+    }else if(pass){
+      // Three crossings. The centre one is an exposed high road.
+      for(const s of sides){
+        slab(20*s,0,18,58)
+        slab(0,s*15,22,5.2,'planks')
+        block('cliff',s*6,s*16.37,2,1.26,2.1)
+        block('cliff',s*24,0,2.2,5,3.8)
+        K.stairs(19*s,0,s>0?'w':'e',16,4.6)
+        pad('rocket',s*7,0,4.8)
+        pad('gravity',0,s*15)
+        pad('sword',s*22,0)
+        for(const j of sides){
+          block('cliff',s*16,j*8,8,5,6)
+          block('cliff',s*26,j*14,4,7,9)
+          field('stream',s*22,j*8,1.35,0,{top:6.4})
+          pad('shotgun',s*15,j*15)
+          light(s*10,j*15)
+        }
+      }
+      // Both prize pads have a permanent landing. Shatter the centre
+      // pane to cut the fast route, leaving both lower bridges intact.
+      for(const s of sides)K.catwalk(7.25*s,0,7.5,4.6,4.8,'',false)
+      K.glass(0,0,7,4.6,4.8)
+    }else{
+      // A laundromat in orbit. The washers flank a spinning centre.
+      for(const s of sides){
+        slab(s*15,0,7,22)
+        slab(0,s*15,22,7)
+        slab(0,s*7.75,5,7.5,'planks')
+        slab(s*7.75,0,7.5,5,'planks')
+        K.stairs(0,17*s,s>0?'s':'n',12,3.2)
+        K.glass(0,7.5*s,3.2,7,3.6)
+        pad('rocket',0,6*s,3.6)
+        block('screen',s*13.3,3*s,3,1.5,2.6)
+        block('screen',s*6,s*16,1.5,3,2.6)
+        pad('gravity',s*15,0)
+        if(s>0)gate(15,-9,-15,9,0,glow)
+        else gate(9,15,-9,-15,0,'#61fff8')
+        for(const j of sides){
+          block('washer',s*15,j*15,6,6,6.6)
+          pad('sword',s*19.3,j*14)
+          pad('shotgun',s*14,j*21,3.6)
+          K.stairs(s*14,j*27,j>0?'s':'n',12,2.5)
+          K.catwalk(s*14,j*19.75,2.5,2.5,3.6,'',false)
+        }
+        light(s*5,0,4)
+      }
+      slab(0,0,8,8)
+      pad('sword',0,0)
+    }
+    // Remote Classic pads reward players taking the outside routes.
+    const outer=[
+      [['sword',-1,-27],['rocket',1,27],['shotgun',-5,-15]],
+      [['gravity',-3,-25],['sword',-3,25],['rocket',-29,-11],['shotgun',-29,11]],
+      [['sword',-10,-28],['rocket',-10,28],['shotgun',10,-28]],
+      [['sword',-28,-12],['rocket',-28,12],['shotgun',28,-12]],
+      [['gravity',-27,-9],['sword',-27,9],['rocket',27,-9],['shotgun',27,9]],
+      [['shotgun',-3,-17]]
+    ]
+    for(const args of outer[id-20])pad(...args)
+    map.traverse=travel(map)
+    return map
+
+    function draw(g){
+      const B=g.box.bind(g),C=g.cyl.bind(g),L=g.bar.bind(g)
+      const snow='#edfaff',cream='#fff1bd',pink='#ff528c'
+      for(const {x,y,z,w,h,d,r,kind} of map.boxes){
+        if(kind==='land'||kind==='planks'){
+          const long=w>d
+          B(x,y,z,w,h,d,kind==='land'?floor:trim,nest||pass?3:2)
+          if(!voidMap)continue
+          if(kind==='planks'){
+            const n=Math.ceil(max(w,d)/.65)
+            for(let i=0;i<n;i++){
+              const u=((i+.5)/n-.5)*max(w,d)
+              B(x+(long?u:0),-.067,z+(long?0:u),long?w/n-.042:w,.17,long?d:d/n-.042,i%3?floor:wall,wash?2:3)
+            }
+            if(pass)for(const s of sides){
+              // The cables dip below the deck, leaving the sides open.
+              const pt=j=>[j,-3.75+j*j*.019,z+s*2.51]
+              for(let j=-11;j<11;j+=2){
+                L(pt(j),pt(j+2),.14,.14,dark,2)
+                L(pt(j),[j,-.8,z+s*2.51],.09,.09,glow,4)
+              }
+            }
+          }else if(nest){
+            C(x,-6,z,min(w,d)*.21,min(w,d)*.48,10,9,trim,3)
+            for(let j=0;j<6;j++)L([x,-6,z],[x+w*.43*sin(j),-.9,z+d*.43*cos(j)],.8,.9,wall,3)
+          }else if(pass){
+            for(let j=-3;j<=3;j++)C(x,-9,z+8*j,10,8.5,16,7,j%2?trim:wall,1)
+          }else C(x,-1.65,z,min(w,d)*.29,min(w,d)*.48,1.3,8,dark,2)
+          for(const s of sides){
+            B(x+s*(w/2-.06),-.09,z,.13,.22,d,glow,4)
+            B(x,-.09,z+s*(d/2-.06),w,.22,.13,glow,4)
+          }
+        }else if(kind==='egg'){
+          const shell=x*z>0?'#8ef6de':cream
+          C(x,h*.21,z,r*.67,r,h*.42,12,shell)
+          C(x,h*.625,z,r,r*.69,h*.41,12,shell)
+          C(x,h*.915,z,r*.69,r*.24,h*.17,12,shell)
+          for(let i=0;i<13;i++){
+            const a=i*2.4,k=i%3
+            B(x+r*(.975-.093*k)*sin(a),h*(.4+.12*k),z+r*(.975-.093*k)*cos(a),.11+.09*k,.25,.07,trim,2,a,a)
+          }
+        }else if(kind==='trunk'||kind==='pine'){
+          C(x,y,z,r,r*.79,h,10,nest?wall:trim,3)
+          for(let j=0;j<4;j++){
+            if(nest){
+              const a=j*2.4
+              const u=x+sin(a)*r*.69,v=z+cos(a)*r*.69
+              const col=['#2f7442','#68a13b','#8cc83d','#accc47'][j]
+              C(u,h-1+j*.64,v,r*1.36,r*1.67,1.38,8,col)
+              C(u,h+.38+j*.64,v,r*1.67,r*.62,1.38,8,col)
+              continue
+            }
+            const size=r*(1.5-j*.29)
+            C(x,h*.6+j*1.5,z,size,.24,4,9,nest?j%2?'#469653':'#a3bc49':'#21606b')
+            if(!nest)C(x,h*.6+j*1.5+.48,z,size*.87,.1,3.51,9,snow)
+          }
+        }else if(kind==='cone'){
+          C(x,1.87,z,1.36,2.3,3.74,12,'#e98929',1)
+          for(let i=0;i<5;i++)C(x,.5+i*.71,z,1.65+i*.17,1.68+i*.17,.14,12,cream)
+          for(let i=0;i<6;i++){
+            const rad=2.45-i*.31
+            C(x+.2*sin(i*3),4+i*.5,z,rad,rad-.2,.76,12,i%2?cream:pink)
+          }
+          C(x,6.8,z,.5,.35,.7,9,'#fa2841',2)
+          L([0,7,0],[.35,7.76,0],.08,.08,trim,2)
+        }else if(kind==='mesa'){
+          for(let j=0;j<5;j++)C(x,(j+.5)*h/5,z,r*(j%2?1:.92),r*(j%2?.94:1),h/5,8,[wall,trim,'#ec7f33','#bb4736','#ffdb85'][j],1)
+          const s=Math.sign(x)
+          C(x,h+1.12,z,.35,.34,2.24,8,'#379576')
+          for(const a of sides){
+            L([x,h+1,z],[x+.84*a,h+1.35,z],.41,.36,'#379576')
+            C(x+.84*a,h+1.56,z,.21,.2,.6,6,'#379576')
+            B(x+.84*a,h+1.95,z,.44,.22,.4,pink,4,s)
+          }
+        }else if(kind==='bus'){
+          const long=w>d
+          B(x,y,z,w,h,d,Math.sign(x)===Math.sign(z)?'#ffba29':'#dd4551',2)
+          B(x,2,z,w+.042,1,d+.042,dark,2)
+          for(const s of sides)for(let j=-1;j<=1;j++){
+            B(x+(long?j*2.55:s*1.52),2,z+(long?s*1.52:j*2.55),long?2.1:.05,.7,long?.05:2.1,'#64baba',2)
+            if(j)C(x+(long?j*2.55:s*1.49),.58,z+(long?s*1.49:j*2.55),.63,.63,.22,9,dark,2,long?PI/2:0,long?0:PI/2)
+          }
+        }else if(kind==='washer'){
+          B(x,y,z,w,h,d,wall,2)
+          B(x,5.9,z,w+.06,1.1,d+.06,cream,2)
+          for(const s of sides)for(const turn of [0,PI/2]){
+            g.group([x,3,z],turn+(s>0?0:PI),0,0,1,()=>{
+              C(0,0,3,2.38,2.38,.17,16,trim,2,PI/2)
+              C(0,0,3.1,2.09,2.09,.06,16,glow,4,PI/2)
+              C(0,0,3.15,1.94,1.94,.06,16,dark,2,PI/2)
+              for(let i=0;i<3;i++)C(1.9-i*.61,2.9,3.08,.21,.21,.13,8,i?trim:glow,i?2:4,PI/2)
+            })
+          }
+        }else{
+          B(x,y,z,w,h,d,kind==='cliff'?trim:wall,nest?3:id===20?1:2)
+          B(x,h-.21,z,w+.1,.42,d+.1,id===22||pass?snow:trim,2)
+          B(x,.27,z,w+.07,.54,d+.07,dark,2)
+          if(kind==='cliff'||kind==='bank'){
+            for(let j=1;j<4;j++)B(x,h*j/4,z,w+.065,.19,d+.065,wall,1)
+          }else if(kind==='tower'){
+            for(const s of sides)for(const a of sides)
+              B(x+s*w*.45,y,z+a*d*.45,.22,h,.22,trim,2)
+            B(x,h-.63,z,w+.12,.12,d+.12,glow,4)
+          }else if(kind!=='rim')B(x,1.08,z,w+.084,.09,d+.084,glow,4)
+        }
+      }
+      if(id===20){
+        // Two stair flights wrapping inside-out around a suspended dial.
+        for(const s of sides)g.group([0,11,6.55*s],s>0?PI:0,0,0,1,()=>{
+          C(0,0,0,2.45,2.45,.24,24,dark,2,PI/2)
+          C(0,0,.15,2.26,2.26,.11,24,wall,2,PI/2)
+          for(let i=0;i<12;i++){
+            const a=i*PI/6
+            B(1.9*sin(a),1.9*cos(a),.236,.19,.47,.078,i%3?trim:glow,i%3?2:4,0,-a)
+          }
+          for(let j=0;j<12;j++){
+            B(2.8+j*.53,2.28-j*.353,0,.54,.32,2.14,j%2?dark:wall,2)
+            B(-2.8-j*.53,-2.28+j*.353,0,.54,.32,2.14,j%2?wall:dark,2)
+          }
+        })
+      }
+      if(id===21){
+        // Two rows of striped roadside awnings, with bulbs at the eaves.
+        for(const s of sides)for(const j of sides){
+          for(let i=-5;i<=5;i++){
+            B(s*19+i*.71,3.18,j*6.39,.72,.09,.88,i%2?cream:pink,2,0,0,j*.26)
+            B(s*19+i*.71,3,j*6.81,.72,.23,.09,i%2?cream:pink,2)
+            B(s*19+i*.71,2.91,j*6.87,.12,.12,.09,glow,4)
+          }
+        }
+        for(let i=0;i<12;i++){
+          const a=i*PI/6
+          B(2.33*sin(a),3.38,2.33*cos(a),.46,.18,.12,glow,4,a)
+        }
+      }
+      if(id===22){
+        // Hockey markings and warm windows under banks of snow.
+        for(const s of sides){
+          for(const k of sides){
+            const x=k*4.78,z=s*10.96
+            B(x,1.76,z,2.58,1.72,.11,trim,2)
+            for(const j of sides)for(const l of sides)B(x+.58*j,1.76+.36*l,z-.069*s,1.014,.59,.06,glow,4)
+          }
+          for(let j=-10;j<=10;j++)C(j*.66,3.19,s*10.91,.046,.127,.51+.31*sin(j*3.7),5,'#a9e8ff',2)
+          B(0,3.61,s*15,14.2,.14,8.17,snow)
+          B(0,.041,s*3.99,10.54,.01,.116,'#c5244a',2)
+          for(let j=0;j<13;j++)B((j-6)*.93,.042,s*.23,.61,.011,.09,'#2953b6',2)
+        }
+      }
+      if(nest){
+        // Crossed willow twigs weave around the central clutch, below
+        // foot level at the four openings.
+        for(let i=0;i<68;i++){
+          const a=2*PI*i/68,r=7.15+.45*sin(i*2.4),h=.1+.31*abs(sin(a*2))-.17*(i%4)
+          const tip=k=>[r*sin(a+k*.29),h+k*.38,r*cos(a+k*.29)]
+          L(tip(-1),tip(1),.24,.18,i%3?trim:wall,3)
+        }
+      }
+      if(id===20){
+        // Upside-down steps recede into the ceiling, out of player reach.
+        for(let j=0;j<4;j++)g.group([0,0,0],j*PI/2,0,0,1,()=>{
+          for(let i=0;i<19;i++)B(7,17.6+i*.39,i*.72-6.48,3,.48,.72,i%2?wall:trim,1)
+        })
+      }
+      if(wash){
+        // Porthole, rivets and a perforated drum sunk into the dance floor.
+        C(0,.006,0,3.92,3.92,.027,32,trim,2)
+        C(0,.021,0,3.4,3.4,.026,32,dark,2)
+        for(let i=0;i<24;i++){
+          const a=i*PI/12
+          for(const r of [1.56,2.13,2.72,3.21])B(r*sin(a),.046,r*cos(a),.21,.018,.082,i%3?wall:glow,i%3?2:4,a)
+        }
+      }
+      if(pass)for(const a of sides)for(const s of sides){
+        // Hanging pennants and anchor chains frame the bridge mouths.
+        for(const k of sides){
+          const x=k*10.81,z=s*15+a*2.75
+          B(x,1.81,z,.36,5.3,.36,dark,2)
+          B(x,4.45,z,.49,.36,.49,glow,4)
+          for(let j=0;j<8;j++){
+            const pt=i=>[k*i*1.35,2.54+1.53*(i/8)**2,z]
+            L(pt(j),pt(j+1),.09,.09,dark,2)
+            if(j%2)L(pt(j),[k*j*1.35,.01,z],.051,.048,trim,2)
+          }
+        }
+        for(let j=0;j<11;j++){
+          const x=(j-5)*2,z=s*15+a*2.54
+          B(x,-1.58,z,.52,.84,.08,j%2?glow:'#21d7e2',4,0,.13*j)
+        }
+      }
+      // The horizon is outside the arena, so silhouettes cannot get in
+      // the way of wall runs or intercept shots.
+      for(let j=0;j<24;j++){
+        const a=j*2*PI/24,r=55+9*sin(44*j),x=r*sin(a),z=r*cos(a),h=10+8*cos(j*7.76)
+        if(pass||id===22){
+          C(x,h-19,z,14,4,30,6,wall,1)
+          C(x,h,z,4.3,.05,9,6,snow)
+        }else if(nest){
+          C(x,(h-25)/2,z,3.5,2,h+25,7,trim,3)
+          C(x,h-2,z,8,3,10,7,j%2?'#36988d':'#7dba5d')
+        }else if(!wash){
+          B(x,h*.5,z,9,h,9,j%2?trim:wall,1,a)
+          B(x,h,z,9.1,.18,9.1,glow,4,a)
+        }
+      }
+      for(const h of map.hazards){
+        const {x,y,z,r,color=glow,type}=h
+        if(type==='ice'){
+          C(x,.012,z,r,r,.02,28,'#7cbdeb',2)
+          for(let j=0;j<14;j++)L([r*.86*sin(j),.033,r*.86*cos(j)],[r*.52*sin(j+.46),.033,r*.52*cos(j+.46)],.074,.018,snow,4)
+          for(let j=0;j<48;j++){
+            const a=j*PI/24
+            B(r*sin(a),.042,r*cos(a),.79,.05,.095,j%6<3?'#254ba1':'#f44b62',2,a)
+          }
+        }else{
+          C(x,y+.022,z,r,r,.056,16,dark,2)
+          C(x,y+.055,z,r*.94,r*.94,.027,16,color,4)
+          C(x,y+.074,z,r*.83,r*.83,.027,16,trim,2)
+          if(type==='boost')for(let j=-1;j<=1;j++)for(const s of sides)
+            L([x+s*.8,y+.1,z+j*.56-.24*h.dz],[x,y+.1,z+j*.56+.24*h.dz],.13,.042,glow,4)
+        }
+      }
+    }
+    function animate(g,t){
+      for(const {x,y,z,type,color=glow,r} of map.hazards){
+        if(type==='ice')continue
+        for(let j=0;j<12;j++){
+          const a=j*PI/6+t*1.8,f=(t*.72+j*.618)%1
+          if(type==='boost')g.box(x+r*.81*sin(a),y+.13,z+r*.81*cos(a),.1,.1,.1,glow,4)
+          else g.box(x+r*.86*sin(a),y+.18+f*(type==='stream'?4.8:2),z+r*.86*cos(a),.078,.42*(1-f)+.08,.08,color,4,a,.38)
+        }
+      }
+      if(id===22||pass){
+        for(let i=0;i<134;i++){
+          const x=(i*17.11+t*(pass?4:1))%60-30,z=i*31.24%60-30
+          g.box(x,13-(i*7.93+t*2)%15,z,.059,.065,.059,'#dbffff',4,t+i)
+        }
+      }else if(nest){
+        for(let j=0;j<9;j++){
+          const a=t*.27+j*5.3,x=20*sin(a),z=22*cos(a),y=11+2*sin(j+t)
+          for(const s of sides)g.bar([x,y,z],[x+s*sin(a)*.93,y+.58*sin(t*7+j),z+s*cos(a)*.93],.14,.12,dark,2)
+        }
+      }else if(wash){
+        for(const a of sides)for(const b of sides)for(let j=0;j<9;j++){
+          const u=t*a*b*2+j*.698,r=1.48+.17*sin(3*u),c=j%3?glow:'#71ffff'
+          for(const k of sides){
+            g.box(15*a+3.2*k,3+r*sin(u),15*b+r*cos(u),.07,.26,.47,c,4,0,0,-u)
+            g.box(15*a+r*cos(u),3+r*sin(u),15*b+3.2*k,.47,.26,.07,c,4,0,u)
+          }
+        }
+      }else if(id===20){
+        for(const s of sides)for(const j of [1,2]){
+          const a=t*(j===1?.38:-.16)*s
+          g.bar([0,11,s*6.25],[(2.08-j*.46)*sin(a),11+(2.08-j*.46)*cos(a),s*6.25],.13,.091,j===1?dark:'#ee3b29',2)
+        }
+        for(let i=0;i<12;i++){
+          const a=t*.48+i*PI/6
+          g.box(2.2*sin(a),7.3+sin(a*3),2.2*cos(a),.56,.56,.56,i%2?glow:dark,i%2?4:2,a,t)
+        }
+      }
+    }
+  }
+  for(let id=20;id<=25;id++)maps.push(encore(id))
+
   // Collision templates are immutable. Only the remaining hit points travel on the wire.
   // [kind, x, z, quarter turn, width]. Doors and panes are cut to the doorway
   // they close. Crates, boxes, stacks and barrels sit flush to a wall or well clear.
@@ -2910,6 +3386,12 @@ const Arena = (() => {
       ['crate',8,16,0],['crate',-8,-16,0],['barrel',8,-16,0],['barrel',-8,16,0],
       ['stack',20,-16,0],['stack',-20,16,0]
     ], // The Press
+    [['barrel',2,0,0],['stack',-6.5,13.5,0],['crate',10.5,13.5,0],['box',10.5,-13.5,0],['barrel',-13.5,-10,0],['stack',2,-26,0],['crate',3,26.5,0],['box',-10,1.5,0],['barrel',2,-9.5,0],['stack',11,-2,0],['crate',-5,-4.5,0],['box',2,7.5,0],['barrel',-13.5,10,0],['stack',1,-4.5,0]], // Etcher's Staircase
+    [['barrel',2,-5.5,0],['stack',-6.5,7,0],['crate',10.5,8,0],['box',-6.5,-19,0],['barrel',1.5,20,0],['stack',11.5,-17,0],['crate',19.5,-2.5,0],['box',-18,-3,0],['barrel',27,12.5,0],['stack',-25,12.5,0],['crate',27,-15.5,0],['box',-25,-16.5,0],['barrel',-13,17,0],['stack',11,-8,0]], // Sugar Badlands
+    [['barrel',2,8,0],['stack',2,-8,0],['crate',-15,9.5,0],['box',-15,-9.5,0],['barrel',19,0,0],['stack',10.5,23.5,0],['crate',10.5,-23.5,0],['box',-15,24.5,0],['barrel',-15,-24.5,0],['stack',-24.5,0,0],['crate',-7.5,3.5,0],['box',10,3,0],['barrel',15.5,-12,0],['stack',17,11,0]], // Powder Keg
+    [['barrel',2,-5,0],['stack',-7,7,0],['crate',-16,-5.5,0],['box',-6.5,-17.5,0],['barrel',2,19,0],['stack',18,5.5,0],['crate',9.5,-18,0],['box',-25,12,0],['barrel',27,-14,0],['stack',5.5,7,0],['crate',27,17.5,0],['box',-25,-17,0],['barrel',17.5,-6.5,0],['stack',-14,17,0]], // Bird's Nest
+    [['barrel',2,14,0],['stack',2,-14,0],['crate',-13.5,-13.5,0],['box',-13.5,13.5,0],['barrel',19,13.5,0],['stack',19,-13.5,0],['crate',-25,5.5,0],['box',-24,-7,0],['barrel',27,5.5,0],['stack',27,-5.5,0],['crate',10,14,0],['box',-6,16,0],['barrel',10,-14,0],['stack',-21,-17,0]], // Knife Edge
+    [['barrel',2,0,0],['stack',-6.5,12.5,0],['crate',-14.5,-7,0],['box',9,-13.5,0],['barrel',17.5,-0.5,0],['stack',-16,5,0],['crate',-7.5,0.5,0],['box',18,27,0],['barrel',18,-27,0],['stack',12.5,9,0],['crate',1.5,8,0],['box',-18,27,0],['barrel',-18,-27,0],['stack',1.5,-8,0]], // Spin Cycle
   ];
   const floorHp=160
   const profile={glass:[2,2.3,.12,9,'glass'],door:[1.93,2.48,.22,54,'wood'],
@@ -2942,10 +3424,27 @@ const Arena = (() => {
     const phase=t%12;
     return Math.max(0,Math.min(1,(phase-4.5)*2,(8.5-phase)*2));
   }
+  function spinCycle(t){
+    const phase=t%9;
+    return (Math.floor(t/9)%2?-1:1)*Math.max(0,Math.min(4,(phase-4)*4,(8-phase)*4));
+  }
+  function crosswind(t){
+    const phase=t%12;
+    return (Math.floor(t/12)%2?-1:1)*4.8*Math.max(0,Math.min(1,(phase-8)*3,(11-phase)*3));
+  }
   function environment(p,t,dt,events){
     if(!(t>0))return;
     const x=Math.abs(p.x),z=Math.abs(p.z);
     const cue=kind=>events?.push({type:'environment',kind,id:p.id,x:p.x,y:p.y,z:p.z});
+    // Prayer flags and snow streamers show the direction of the next
+    // crosswind. Crouch to shelter on the bridges.
+    if(index===24&&x<11&&!p.slide)return {x:0,z:crosswind(t)};
+    // The washer spins up beneath the central prize. Grip socks cancel
+    // the tangential force. Jumping clears it, but preserves the takeoff.
+    if(index===25&&p.ground&&!p.socks&&p.y<.15&&x*x+z*z<15.21){
+      const speed=spinCycle(t);
+      return {x:p.z*speed,z:-p.x*speed};
+    }
     if(index===1&&z>26&&x<expressDark){
       const side=Math.sign(p.z),car=train(t,side);
       if(car.warning&&p.trainAlarm!==car.pass){
@@ -2981,6 +3480,43 @@ const Arena = (() => {
     if(!s.destructible||s.training||s.cycleTime==null)return;
     const t=Math.max(0,s.cycleTime+offset),B=(...a)=>g.box(...a);
     const aqua='#66e7ff',amber='#ffc443',red='#ff5231',dark='#243147';
+    if(s.puck){
+      const {x,y,z,vx,vz,r,h}=s.puck,fast=Math.hypot(vx,vz)>=8,c=fast?red:aqua;
+      g.cyl(x,y,z,r,r,h,20,'#101c38',2);
+      g.cyl(x,y,z,r+.012,r+.012,.091,20,c,4);
+      g.cyl(x,.457,z,.48,.48,.032,16,c,4);
+      g.cyl(x,.478,z,.39,.39,.025,16,dark,2);
+      for(const k of [-1,1])B(x,.496,z,.54,.016,.12,c,4,k*.78);
+      if(fast)for(let i=1;i<=6;i++){
+        B(x-vx*i*.017,.16,z-vz*i*.017,1-i*.12,.055,.19,i%2?red:aqua,4,Math.atan2(vx,vz));
+      }
+    }
+    if(s.map===25){
+      const speed=spinCycle(t),warn=t%9>2.7&&t%9<4;
+      for(let i=0;i<32;i++){
+        const a=i*Math.PI/16;
+        const lit=(i-Math.floor(t*5*(speed||1)))&7;
+        B(3.73*Math.sin(a),.049,3.73*Math.cos(a),.62,.047,.19,warn?amber:lit<4?aqua:'#ff52bf',4,a);
+        if(speed&&i%2){
+          const f=(i*.41+t*.8)%1,b=a+speed*.24;
+          B((3-f)*Math.sin(b),.2+2*f,(3-f)*Math.cos(b),.13,.16,.14,i%4?aqua:'#ff52bf',4,b,t*4);
+        }
+      }
+    }
+    if(s.map===21){
+      const ready=!(s.sundaeUntil>s.elapsed);
+      for(let j=0;j<18;j++){
+        const a=j*Math.PI/9+t*.5;
+        B(2.52*Math.sin(a),4.06+.09*Math.sin(t*5+j),2.52*Math.cos(a),.12,.39,.09,ready?j%2?aqua:'#ffffff':dark,ready?4:2,a,.65);
+      }
+    }
+    if(s.map===24&&t%12>6&&t%12<11){
+      const sign=Math.floor(t/12)%2?-1:1,power=Math.abs(crosswind(t));
+      for(const s of [-1,0,1])for(let i=0;i<18;i++){
+        const z=s*15+sign*((t*(power?7:2)+i*4.27)%10-5);
+        B(i*1.16-10,(s?0:4.8)+.45+i%4*.4,z,.036,.036,.45+power*.24,power?aqua:amber,4);
+      }
+    }
     if(s.map===1)for(const side of sides){
       const z=side*expressTrack,{x,dir,warning}=train(t,side);
       const flash=warning?(Math.sin(t*14)>0?amber:red):'#567782';
@@ -3419,7 +3955,7 @@ const Arena = (() => {
     }
   }
   return {
-    maps,select,bell,build,scenery,environment,weather,floodHeight,inFlood,
+    maps,select,bell,build,scenery,crosswind,environment,weather,floodHeight,inFlood,
     get extent(){return maps[index].extent||18},get ceiling(){return maps[index].ceiling||10},
     get index(){return index},get boxes(){return activeBoxes},get spawns(){return maps[index].spawns},
     get pickups(){return maps[index].pickups},get lights(){return maps[index].lights},

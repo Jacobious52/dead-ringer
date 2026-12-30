@@ -18,7 +18,7 @@ test('map snapshots identify the first active collider under the crosshair',()=>
 })
 
 test('each arena has four unobstructed openings, accessible pads and a complete finite mesh',()=>{
-  assert.equal(Arena.maps.length,20)
+  assert.equal(Arena.maps.length,26)
   const layouts=new Set()
   for(const [map,world] of Arena.maps.entries()){
     const s=Sim.create(4,{map})
@@ -42,7 +42,7 @@ test('each arena has four unobstructed openings, accessible pads and a complete 
       assert.ok(Math.hypot(spawn.x-p.x,spawn.z-p.z)>7.8)
     }
   }
-  assert.equal(layouts.size,20)
+  assert.equal(layouts.size,26)
 })
 
 test('Afterburn launch pads carry fighters onto upper decks',()=>{
