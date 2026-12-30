@@ -294,8 +294,8 @@ const Wild=(()=>{
      }
      ctx.restore()
    }
-   if(p.jet&&(p.thrust||p.glide)||zero){
-     const c=zero?'#79ecff':p.glide?'#b9e5ff':'#ffbe55'
+   if(p.jet&&p.thrust||zero){
+     const c=zero?'#79ecff':'#ffbe55'
      ctx.save()
      for(const side of [-1,1]){
        ctx.save();ctx.translate(X+side*54,Y+9)
@@ -304,18 +304,17 @@ const Wild=(()=>{
          ctx.beginPath();ctx.arc(0,-6,11,0,2*PI);ctx.stroke()
          rect(11*cos(clock*2)-2,11*sin(clock*2)-8,4,4,c)
        }else{
-         const sign=p.glide?1:-1
          for(let i=0;i<3;i++){
            const u=(i/3+clock*.84)%1
            ctx.globalAlpha=1-u*.75
-           ctx.beginPath();ctx.moveTo(-6,sign*24*u-14);ctx.lineTo(0,sign*(24*u+5)-14);ctx.lineTo(6,sign*24*u-14);ctx.stroke()
+           ctx.beginPath();ctx.moveTo(-6,-24*u-14);ctx.lineTo(0,-24*u-19);ctx.lineTo(6,-24*u-14);ctx.stroke()
          }
        }
        ctx.restore()
        ctx.globalAlpha=.29
        for(let j=0;j<12;j++){
-         const u=(j*.39+clock*(zero?.16:p.glide?.42:.86))%1
-         rect(X+side*(X-18-j*3.8),H*(p.glide?1-u:u),1.6,zero?4:18,c)
+         const u=(j*.39+clock*(zero?.16:.86))%1
+         rect(X+side*(X-18-j*3.8),H*u,1.6,zero?4:18,c)
        }
        ctx.globalAlpha=1
      }
@@ -455,9 +454,9 @@ const Wild=(()=>{
      if(p.jet||p.boots||p.armor>0)g.group([p.x,p.y,p.z],p.yaw,0,0,p.scale||1,()=>{
        if(p.jet)g.group([0,p.slide?.73:1.2,-.28],0,0,0,.88,()=>{
          g.instance('gear-jet',m=>item(m,'jet'))
-         if(p.thrust||p.glide)for(const s of [-1,1]){
-           const f=p.glide?.18:.65+.14*sin(clock*86+4*s)
-           g.cyl(s*.165,-.3-f/2,0,.002,.094,f,7,p.glide?'#94faff':'#ff9d32',p.glide?4:7)
+         if(p.thrust)for(const s of [-1,1]){
+           const f=.65+.14*sin(clock*86+4*s)
+           g.cyl(s*.165,-.3-f/2,0,.002,.094,f,7,'#ff9d32',7)
          }
        })
        if(p.armor>0)for(const s of [-1,1])g.box(.33*s,p.slide?.98:1.385,0,.251,.099,.258,'#60cfff',4)
@@ -611,7 +610,7 @@ const Wild=(()=>{
  // Owned gear, as [glyph, fraction left, colour, active, short label].
  function gearList(p){
    const list=[],add=(glyph,amount,c,active=false,label=glyph)=>list.push([glyph,clamp(amount??1,0,1),c,active,label])
-   if(p.jet)add('JET',p.fuel??1,p.glide?'#b9e5ff':equipment.jet.color,!!(p.thrust||p.glide),p.glide?'GLIDE':'JET')
+   if(p.jet)add('JET',p.fuel??1,equipment.jet.color,!!p.thrust)
    if(p.armor>0)add('ARMOUR',p.armor/40,equipment.armor.color)
    if(p.tether)add('LEASH',p.tether.life/3.6,equipment.leash.color,true,'REEL')
    else if(p.leash)add('LEASH',timeLeft(p.leash),equipment.leash.color)
@@ -674,7 +673,7 @@ const Wild=(()=>{
  }
  // Brief descriptions for the field guide, in the order shown there.
  const guide=[
-   ['jet','Jetpack','Hold Space in the air. No refuel; glides when empty.'],
+   ['jet','Jetpack','Hold Space in the air for 5 seconds of thrust. The pack disappears when empty.'],
    ['armor','Armour','Absorbs 40 damage.'],
    ['bubble','Bubble','Blocks the next hit.'],
    ['recall','Recall','On death, revive here with 25 HP.'],

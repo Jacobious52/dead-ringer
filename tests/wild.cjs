@@ -94,12 +94,25 @@ test('armor absorbs damage, thrust consumes fuel, and predictive jet motion matc
     assert.equal(predicted.y,p.y)
   }
   assert.ok(p.thrust&&p.fuel<1)
-  // Fuel never refills on landing. Once empty, the pack only glides.
+  // Fuel never refills on landing.
   const left=p.fuel
   for(let i=0;i<240&&!p.ground;i++)run(s,1)
   run(s,60);assert.ok(p.ground);assert.equal(p.fuel,left)
-  p.fuel=0;p.vy=6;p.y+=3;p.ground=false;run(s,40,{jump:true})
-  assert.ok(!p.thrust&&p.glide)
+  Object.assign(p,{fuel:.001,vy:6,y:p.y+3,ground:false,airTime:.5,thrust:true})
+  const before=p.y,emptying={...p}
+  Sim.predict(emptying,{jump:true})
+  run(s,1,{jump:true})
+  assert.equal(p.fuel,0)
+  assert.equal(p.jet,false)
+  assert.equal(p.thrust,false)
+  assert.ok(p.y<before&&p.vy<0)
+  for(const key of ['y','vy','fuel','jet','thrust'])assert.equal(emptying[key],p[key])
+  run(s,40,{jump:true})
+  assert.ok(p.ground&&!p.jet)
+  s.gear=[{x:p.x,y:p.y,z:p.z,type:'jet'}]
+  run(s,1)
+  assert.ok(p.jet)
+  assert.equal(p.fuel,1)
 })
 test('a warp stops before solid cover, a web slows enemies, and a nova hits behind',()=>{
   const s=duel('warp'),[p,q]=s.players

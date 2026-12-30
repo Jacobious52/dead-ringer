@@ -403,11 +403,11 @@ const Sim = (() => {
   ];
   // Pickups that expire if unused. Draft perks stay for the whole round.
   const gearTimers={leash:40,mirror:40,ember:40};
-  const JET_DRAIN=.3; // A full tank gives about 3.3 seconds of thrust and never refills.
+  const JET_DRAIN=.2; // A full tank gives about 5 seconds of thrust and never refills.
   function grantGear(p,type,at=p,perk=false){
     if(gearTimers[type]&&!perk){p[type]=gearTimers[type];return;}
     switch(type){
-      case 'jet':p.jet=true;p.fuel=1;p.dry=false;break;
+      case 'jet':p.jet=true;p.fuel=1;break;
       case 'armor':p.armor=40;break;
       case 'recall':p.recall=point(at);break;
       case 'shield':p.shield=90;p.spikes=0;break;
@@ -853,21 +853,23 @@ const Sim = (() => {
       p.frost=max(0,p.frost-dt);
     }
     if(p.jet){
-      if(p.ground)p.dry=false;
       // Ease from jump velocity into powered lift. Aim for a climb speed
       // instead of snapping the vertical speed or building infinite thrust.
       const active=!!input.jump&&!p.ground&&p.airTime>.26&&p.fuel>0&&!p.stun&&!p.zeroG;
       if(active){
-        if(!p.thrust)fx(events,'jet',p);
-        p.fuel=max(0,p.fuel-dt*JET_DRAIN);
-        if(!p.fuel)p.dry=true;
         p.wall=0;
+        p.fuel=max(0,p.fuel-dt*JET_DRAIN);
+      }
+      if(p.fuel===0){
+        p.jet=p.thrust=false;
+        p.vy=min(0,p.vy);
+      }else if(active){
+        if(!p.thrust)fx(events,'jet',p);
         if(p.vy<8.6)p.vy+=min(52,(8.6-p.vy)*7.2)*dt;
         const drive=clamp(12-(dx*p.vx+dz*p.vz),0,16*dt);
         p.vx+=dx*drive;p.vz+=dz*drive;
-      }
-      p.thrust=active;
-      p.glide=!p.zeroG&&!p.ground&&!p.wall&&!p.stun&&!active&&p.vy<=0&&(p.dry||p.fuel<=0);
+        p.thrust=true;
+      }else p.thrust=false;
     }
     if(p.wall&&!p.impulse){
       // Project intent onto the wall, leaving the run when steering away.
@@ -961,8 +963,7 @@ const Sim = (() => {
       }
     }
     if(!p.zeroG&&!p.thrust){
-      if(p.glide)p.vy+=clamp(-5.2-p.vy,-15*dt,28*dt);
-      else p.vy=clamp(p.vy-(p.wall?9.5:p.vy>0?42:57)*dt*(p.mutation==='moon'?.5:1),p.wall?-2.4:-39,21);
+      p.vy=clamp(p.vy-(p.wall?9.5:p.vy>0?42:57)*dt*(p.mutation==='moon'?.5:1),p.wall?-2.4:-39,21);
     }
     const wasGround=p.ground;
     p.ground=false;
@@ -985,7 +986,7 @@ const Sim = (() => {
     }
     if(p.ground){
       p.wall=0;
-      if(p.jet){p.thrust=p.glide=p.dry=false;}
+      if(p.jet)p.thrust=false;
       if(!wasGround&&p.vy<-7) fx(events,'land',p,p,{force:-p.vy});
       p.vy=0;
     }else if(p.y+height>=(Arena.ceiling||10)){p.y=(Arena.ceiling||10)-height; p.vy=min(p.vy,0);}
