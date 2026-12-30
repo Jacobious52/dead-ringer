@@ -5,7 +5,7 @@
 const {createRoom}=require('../server.cjs'),{EventEmitter}=require('node:events')
 const test=require('node:test'),assert=require('node:assert/strict')
 const {load}=require('./support/load.cjs')
-function duel(rtt=100,jitter=0){
+function match(rtt=100,jitter=0,count=2){
   const room=createRoom(()=>{},{noBots:true,lobby:true}),players=[]
   let now=0,seed=7
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -18,7 +18,7 @@ function duel(rtt=100,jitter=0){
       flush(){while(queue[0]?.due<=now)queue.shift().fn()}
     }
   }
-  for(let id=0;id<2;id++){
+  for(let id=0;id<count;id++){
     const up=pipe(),down=pipe(),peer=new EventEmitter(),c={up,down,frames:[]}
     let socket
     class PipeSocket{
@@ -38,20 +38,20 @@ function duel(rtt=100,jitter=0){
     room.joinRoom(peer)
     players.push(c)
   }
-  return {players,room,run(ticks,input,frames=()=>1){
+  return {players,room,run(ticks,input,frames=()=>1,stall=false){
     for(const end=now+ticks;now<end;now++){
       for(const [id,c] of players.entries()){
         c.down.flush()
         // A client may run several ticks in one frame after a hitch.
         for(let n=c.frames.length?frames(id,c):0;n>0;n--)c.net.tick(input(id,c,now))
       }
-      for(const c of players)c.up.flush()
+      if(!stall)for(const c of players)c.up.flush()
       room.advance()
     }
   },close(){for(const c of players)c.net.close()}}
 }
 test('GO keeps the camera and held keys and predicts off the line',()=>{
-  const d=duel()
+  const d=match()
   try{
     d.run(400,(id,c)=>{
       if(!id&&c.frames.at(-1).phase==='lobby')c.net.begin()
@@ -72,7 +72,7 @@ test('GO keeps the camera and held keys and predicts off the line',()=>{
   }finally{d.close()}
 })
 test('jitter and a frame hitch just after GO never pull a runner back',()=>{
-  const d=duel(100,3)
+  const d=match(100,3)
   try{
     // Player 0 freezes for six ticks just after GO, then catches up at once.
     d.run(500,(id,c)=>{
@@ -93,4 +93,26 @@ test('jitter and a frame hitch just after GO never pull a runner back',()=>{
       assert.ok(live.every(f=>f.correction===0),'prediction matched the server')
     }
   }finally{d.close()}
+})
+test('four sprinting players keep turning through a 333 ms input stall without double travel or snapback',t=>{
+  const d=match(67,0,4)
+  t.after(()=>d.close())
+  const run=(id,c,now)=>{
+    if(!id&&c.frames.at(-1).phase==='lobby')c.net.begin()
+    return {forward:1,sprint:true,yaw:(id%2?Math.PI:0)+now*.0001,pitch:now*.002}
+  }
+  d.run(152,run)
+  d.run(20,run,undefined,true)
+  d.run(22,run)
+  for(const [id,c] of d.players.entries()){
+    const frames=c.frames.filter(f=>f.now>=152)
+    assert.ok(frames.length>=42&&frames.every(f=>f.phase==='live'))
+    assert.equal(c.net.status().snaps,0)
+    const sign=id%2?-1:1
+    assert.ok((frames.at(-1).p.z-frames[0].p.z)*sign>6)
+    for(let i=1;i<frames.length;i++){
+      const dz=(frames[i].p.z-frames[i-1].p.z)*sign
+      assert.ok(dz>=-.02&&dz<.3,'one sprint step at most, got '+dz)
+    }
+  }
 })

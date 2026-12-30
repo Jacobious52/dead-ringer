@@ -24,27 +24,28 @@ function command(packet,p){
 
 const buttons=['fire','alt','jump','slide','use','swap','possess','gear','relic','spot'];
 // Commands per input packet, and queued commands kept against jitter.
-const maxBatch=12,buffered=2;
+const maxBatch=12,buffered=2,maxQueued=8;
 // Rewind at most 15 ticks (250ms) from when a command arrives, scoped to one
 // room and round. History covers that plus time spent in the input queue.
 // Rewind only hitscan targets. Damage, parries, ammunition and motion stay live.
 const rewind=15;
 function poseBuffer(){
-  const history=new Map(),limit=rewind+8;
+  // Paused rooms skip ticks, so use a fixed ring even across gaps.
+  const limit=rewind+maxQueued,history=new Array(limit+1);
   return {
-    clear(){history.clear();},
+    clear(){history.fill(undefined);},
     record(tick,players,grunts){
       const poses=players.map(({x,y,z,yaw,wall,slide,walk,hp,recalled,scale,mutation})=>({x,y,z,yaw,wall,slide,walk,hp,recalled,scale,mutation}));
       if(grunts)for(const g of grunts)if(g.hp){
         const {x,y,z,yaw,scale,kind,stride,vx,vz,ground,wind,cd,hp,serial,tell,cool}=g;
         poses[g.id]={id:g.id,x,y,z,yaw,scale,kind,stride,vx,vz,ground,wind,cd,hp,serial,tell,cool,grunt:true};
       }
-      history.set(tick,poses);
-      history.delete(tick-limit-1);
+      history[tick%history.length]={tick,poses};
     },
     get(tick,viewTick){
       if(!Number.isSafeInteger(viewTick)||viewTick<0||viewTick>tick)return;
-      return history.get(Math.max(tick-limit,viewTick));
+      const at=Math.max(tick-limit,viewTick),frame=history[at%history.length];
+      if(frame?.tick===at)return frame.poses;
     }
   };
 }
@@ -306,6 +307,9 @@ function createRoom(onEmpty=()=>{},settings={}){
     // late stand in for them, so a late batch does not add latency. Keep one
     // to play next tick.
     for(;c.debt>0&&c.queue.length>1;c.debt--)skip(c);
+    // A long stall can release many batches before the next tick. Keep
+    // only the window covered by hit history, carrying taps forward.
+    while(c.queue.length>maxQueued)skip(c);
     return 204;
   }
   // Drop the oldest queued command. A tap it carried lands next tick.
@@ -562,7 +566,7 @@ function createServer(room,options={}){
         if(status===400||ws.bufferedAmount>256*1024)return ws.terminate();
         // Receipt measures transport RTT without adding the snapshot interval.
         // Snapshot ack is distinct and means the server simulated the input.
-        ws.send(JSON.stringify({receipt:packet.seq,status}));
+        ws.send(JSON.stringify({receipt:packet.seq,status}),{compress:false});
       });
       joinPlayer(room,ws,code,params,options.version);
     });
@@ -576,9 +580,21 @@ if(require.main===module){
   const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||8080);
   server.listen(port,host,()=>{
     console.log('Dead Ringer: http://'+host+':'+port+'/?online · version '+version);
-    let last=performance.now(),rest=0;
+    let last=performance.now(),rest=0,maxGap=0;
+    // Keep enough context in the runtime log to distinguish a server stall
+    // from a slow connection. No names, room codes or per-player data.
+    setInterval(()=>{
+      if(room.humans||maxGap>=100){
+        const {heapUsed,arrayBuffers,rss}=process.memoryUsage();
+        const mib=bytes=>Math.round(bytes/1048576);
+        console.info('Game health',JSON.stringify({humans:room.humans,grids:Bots.gridCount,
+          heapMiB:mib(heapUsed),buffersMiB:mib(arrayBuffers),rssMiB:mib(rss),maxLoopGapMs:Math.round(maxGap)}));
+      }
+      maxGap=0;
+    },60000).unref();
     setInterval(()=>{
       const now=performance.now();
+      maxGap=Math.max(maxGap,now-last);
       rest+=Math.min(.12,(now-last)/1000);last=now;
       while(rest>=DT){room.advance();rest-=DT;}
     },5);

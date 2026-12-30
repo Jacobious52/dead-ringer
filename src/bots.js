@@ -31,8 +31,11 @@ const Bots = (() => {
         }
     }
     // Merge touching solids, then keep each top with room to stand on it.
-    const cells=[], heights=[], heads=[], stacks=Array.from({length:plane}, () => []);
+    // Surfaces are already emitted in cell order. Store offsets into flat
+    // arrays instead of retaining a JS array for every cell and every node.
+    const cellList=[], tops=[], ceilings=[], first=new Uint32Array(plane+1);
     for (let c=0; c<plane; ++c) {
+      first[c]=cellList.length;
       const list=spans[c].sort((a,b)=>a[0]-b[0]), merged=[];
       for (const [lo,hi] of list) {
         const last=merged[merged.length-1];
@@ -42,11 +45,12 @@ const Bots = (() => {
       for (let k=0; k<merged.length; ++k) {
         const top=merged[k][1], head=k+1<merged.length?merged[k+1][0]:Infinity;
         if(head-top<tall) continue;
-        stacks[c].push(cells.length);
-        cells.push(c);heights.push(top);heads.push(head);
+        cellList.push(c);tops.push(top);ceilings.push(head);
       }
     }
-    const n=cells.length;
+    const n=cellList.length;
+    first[plane]=n;
+    const cells=new Uint32Array(cellList),heights=new Float64Array(tops),heads=new Float64Array(ceilings);
     const X = i => (cells[i]%width-extent)*size;
     const Z = i => (Math.floor(cells[i]/width)-extent)*size;
     // Horde rooms can share a grid even when different crates are intact.
@@ -64,34 +68,37 @@ const Bots = (() => {
     // The highest surface in a cell a fighter at height y can step or drop
     // to, with standing room through the move. A roof cannot be dropped through.
     function landing(c,y,head=Infinity) {
-      const stack=stacks[c];
-      if(!stack) return -1;
-      for (let k=stack.length-1; k>=0; --k) {
-        const j=stack[k];
+      if(c<0||c>=plane)return -1;
+      for (let j=first[c+1]-1; j>=first[c]; --j) {
         if(heights[j]>y+step) continue;
         if(intact&&(blocked[j]&intact))return -1;
         return Math.max(y,heights[j])+tall<=Math.min(head,heads[j]) ? j : -1;
       }
       return -1;
     }
-    const edge = Array.from({length:n}, () => []);
+    // At most one landing per compass direction, even on layered maps.
+    const edge=new Uint32Array(n*8),degree=new Uint8Array(n);
     for (let i=0; i<n; ++i) {
       const y=heights[i],cell=cells[i],head=heads[i];
       for (const dz of [-width,0,width]) for (const dx of [-1,0,1]) {
         if (!dx&&!dz) continue;
         const j=landing(cell+dx+dz,y,head);
         if(j<0 || (dx&&dz&&(landing(cell+dx,y,head)<0||landing(cell+dz,y,head)<0)))continue;
-        edge[i].push(j);
+        edge[i*8+degree[i]++]=j;
       }
     }
     function nearest(p) {
       const base = index(p), y = p.y||0;
       let best = -1, min = Infinity;
-      for (let z=-2; z<=2; ++z) for (let x=-2; x<=2; ++x) for (const j of stacks[base+z*width+x] ?? []) {
-        if (!edge[j].length||intact&&(blocked[j]&intact)) continue;
-        // Prefer the surface underfoot to one overhead at the same spot.
-        const d = (X(j)-p.x)**2+(Z(j)-p.z)**2 + (heights[j]-y)**2*(heights[j]>y+step?8:2);
-        if (d<min) { best=j; min=d; }
+      for (let z=-2; z<=2; ++z) for (let x=-2; x<=2; ++x) {
+        const c=base+z*width+x;
+        if(c<0||c>=plane)continue;
+        for(let j=first[c];j<first[c+1];j++){
+          if (!degree[j]||intact&&(blocked[j]&intact)) continue;
+          // Prefer the surface underfoot to one overhead at the same spot.
+          const d = (X(j)-p.x)**2+(Z(j)-p.z)**2 + (heights[j]-y)**2*(heights[j]>y+step?8:2);
+          if (d<min) { best=j; min=d; }
+        }
       }
       return best;
     }
@@ -107,7 +114,9 @@ const Bots = (() => {
       let end=1;
       for(let k=0; k<end; ++k) {
         const i=queue[k];
-        for(const j of edge[i] ?? []) if(cost[j]<0&&!(intact&&(blocked[j]&intact))) {
+        for(let e=i*8,endEdge=e+degree[i];e<endEdge;e++){
+          const j=edge[e];
+          if(cost[j]>=0||intact&&(blocked[j]&intact))continue;
           cost[j]=cost[i]+1;
           parent[j]=i;
           queue[end++]=j;
@@ -145,7 +154,7 @@ const Bots = (() => {
         const x=box.x+side*(box.w/2+(front?-.57:.92));
         const z=box.z+end*(box.d/2+(front?.92:-.57));
         const i=landing(index({x,z}),box.y-box.h/2);
-        if(i<0||used.has(i)||!edge[i].length||heights[i]>=box.y+box.h/2-1.26)continue;
+        if(i<0||used.has(i)||!degree[i]||heights[i]>=box.y+box.h/2-1.26)continue;
         used.add(i);
         corners.push({x:X(i),y:heights[i],z:Z(i),index:i});
       }
@@ -194,8 +203,11 @@ const Bots = (() => {
     {turn:5.3, reaction:.52, spread:.095, lead:.65, rest:.40, dodge:.92, lag:.145, opening:2.65},
     {turn:8.8, reaction:.31, spread:.049, lead:.87, rest:.15, dodge:1, lag:.084, opening:2.10}
   ];
-  let nav;
+  let nav,lastKey;
   const paths=new Map();
+  // A server shares these across ten rooms. Allow extra sizes for Horde,
+  // but never keep every past arena and broken-bridge combination forever.
+  const gridLimit=globalThis.document?3:16;
   function route(actor){
     const map=Arena.current;
     // A broken sky bridge can cut a route in two. Rooms can be playing
@@ -208,14 +220,20 @@ const Bots = (() => {
       if(open.length)key+=':'+open.map(b=>b.slot).join(',');
     }
     if(!paths.has(key)){
-      if(typeof document!=='undefined'&&paths.size>=3)paths.delete(paths.keys().next().value);
+      if(paths.size>=gridLimit)paths.delete(paths.keys().next().value);
       let terrain=map.whole||map.boxes;
       if(map.gates){
         // Only the Bellkeeper is too tall to pass under the clapper.
         if(size===2&&map.bell)terrain=terrain.concat({x:0,y:2.5,z:0,w:.6,h:.67,d:.6,r:.3});
         paths.set(key,bake(terrain,[.46,.6,.77][size],[1.8,1.95,2.6][size],map.props));
       }else paths.set(key,bake(key===Arena.index?terrain:terrain.filter(b=>!b.floor||Arena.boxes.includes(b))));
+    }else if(key!==lastKey){
+      // Keep active rooms hot as other rooms rotate to new arenas.
+      const grid=paths.get(key);
+      paths.delete(key);
+      paths.set(key,grid);
     }
+    lastKey=key;
     nav=paths.get(key);
     if(map.gates){
       let mask=0;
@@ -224,7 +242,8 @@ const Bots = (() => {
     }
   }
   function create(difficulty=1) {
-    route();
+    // Online seats can all be human by kickoff. Only think() needs a grid.
+    if(globalThis.document)route();
     return {skill:levels[difficulty] ?? levels[1], round:0};
   }
   function reset(b,s,id) {
@@ -690,5 +709,5 @@ const Bots = (() => {
     out.fire=!r.held&&Math.abs(wrap(angle-out.yaw))<.16&&Math.abs(pitch-out.pitch)<.15;
     return out;
   }
-  return {create,think:drive,waypoint,navigation};
+  return {create,think:drive,waypoint,navigation,get gridCount(){return paths.size;}};
 })();

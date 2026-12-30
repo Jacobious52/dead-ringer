@@ -30,8 +30,11 @@ test('pose history is bounded, rejects invalid ticks and clears on a round chang
   assert.equal(h.get(30,0)[0].x,7)
   assert.equal(h.get(30,29)[0].x,29)
   for(const t of [-1,31,24.2,null,undefined,'26'])assert.equal(h.get(30,t),undefined)
+  h.record(63,[{x:63}])
+  assert.equal(h.get(63,54),undefined,'no stale target in a skipped tick after a pause')
+  assert.equal(h.get(63,63)[0].x,63)
   h.clear()
-  assert.equal(h.get(30,30),undefined)
+  assert.equal(h.get(63,63),undefined)
 })
 test('history cannot bypass cover, death, recall or team protection',()=>{
   const cover=duel(9.55,-13,-4)

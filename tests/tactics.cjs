@@ -3,6 +3,20 @@ const {load}=require('./support/load.cjs')
 const math=Object.create(Math)
 math.random=()=>.5
 const {Sim,Bots}=load(['arena','sim','bots'],{globals:{Math:math}})
+test('server navigation stays bounded across versus rotations and co-op while keeping active rooms hot',()=>{
+  const {Arena,Bots}=load(['horde-maps','arena','horde','sim','bots'])
+  const grid=id=>{Arena.select(id);return Bots.navigation()}
+  Bots.create()
+  assert.equal(Bots.gridCount,0,'unoccupied bot seats do not build a grid in the lobby')
+  const hot=grid(0),cold=grid(1)
+  for(const id of [...Arena.maps.keys(),...Arena.hordeRoute].slice(2)){
+    const nav=grid(id)
+    assert.ok(Number.isFinite(nav.height(Arena.current.spawns[0])))
+    assert.equal(grid(0),hot)
+    assert.ok(Bots.gridCount<=16)
+  }
+  assert.notEqual(grid(1),cold)
+})
 function duel() {
   const s=Sim.create(2),[p,q]=s.players,b=Bots.create()
   s.pickups=[]

@@ -86,6 +86,21 @@ test('a tap resent in a later batch survives a reordered POST and a blocked stre
   assert.equal(b.packet.events.filter(e=>e.id===0&&e.type==='jump').length,0);
   a.close();b.close();
 });
+test('a burst after a stall keeps at most eight commands and delivers a skipped tap once',t=>{
+  const {lobby,send}=harness(t),a=send('/events');
+  const {token,epoch}=a.packet;
+  for(let n=0;n<30;n+=6){
+    const cmds=Array.from({length:6},(_,i)=>({seq:n+i+1,input:{jump:n+i===0}}));
+    assert.equal(send('/input',{token,epoch,seq:n+6,cmds}).code,204);
+  }
+  for(let i=0;i<3;i++)lobby.advance();
+  assert.equal(a.packet.ack,25);
+  assert.equal(a.packet.events.filter(e=>e.id===0&&e.type==='jump').length,1);
+  for(let i=0;i<6;i++)lobby.advance();
+  assert.equal(a.packet.ack,30);
+  assert.ok(!a.packet.events.some(e=>e.id===0&&e.type==='jump'));
+  a.close();
+});
 test('two clients recover from a temporary stream failure with no inherited trigger state',async t=>{
   const {add,streams,play}=harness(t);
   const a=await add('TEST'),b=await add('TEST');
