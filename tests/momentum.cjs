@@ -22,13 +22,13 @@ test('sprint accelerates forward only, respects aim and yields to evasions in pr
    }
  }
  advance(6,{forward:1})
- assert.ok(p.sprinting&&Math.abs(speed()-12.75)<.001&&!p.skid)
+ assert.ok(p.sprinting&&Math.abs(speed()-Sim.sprint.base*Sim.sprint.boost)<.001&&!p.skid)
  advance(12,{forward:1,aim:true})
  assert.ok(!p.sprinting&&speed()<7)
  advance(12,{strafe:1})
- assert.ok(!p.sprinting&&speed()===8.5)
+ assert.ok(!p.sprinting&&speed()===Sim.sprint.base)
  advance(12,{strafe:1,forward:1})
- assert.ok(p.sprinting&&Math.abs(speed()-12.75)<.001)
+ assert.ok(p.sprinting&&Math.abs(speed()-Sim.sprint.base*Sim.sprint.boost)<.001)
  advance(1,{forward:1,slide:true})
  assert.ok(!p.sprinting&&p.slide&&p.vz>15)
  advance(1,{forward:1,jump:true})
@@ -46,11 +46,11 @@ test('a sustained sprint runs out, recovers without stutter and auto-resumes on 
      assert.ok(p.stamina>=0&&p.stamina<=1)
    }
  }
- run(359);assert.ok(p.sprinting&&p.stamina>0)
+ run(Sim.sprint.duration*60-1);assert.ok(p.sprinting&&p.stamina>0)
  run(1);assert.equal(p.stamina,0);assert.ok(p.winded)
- run(30);assert.equal(p.vz,8.5);assert.equal(p.stamina,0)
+ run(30);assert.equal(p.vz,Sim.sprint.base);assert.equal(p.stamina,0)
  run(50);assert.ok(p.stamina>.25&&p.winded&&!p.sprinting)
- run(15);assert.ok(!p.winded&&p.sprinting&&p.vz===12.75)
+ run(15);assert.ok(!p.winded&&p.sprinting&&p.vz===Sim.sprint.base*Sim.sprint.boost)
  run(200,false);assert.equal(p.stamina,1)
  run(12);Sim.reset(s);assert.equal(s.players[0].stamina,1)
 })
@@ -92,7 +92,7 @@ test('slide steering curves a run without spinning or accelerating past its boos
  const {s,p}=runner()
  for(let i=0;i<10;i++)Sim.step(s,[{forward:1,strafe:1,slide:true}])
  assert.ok(p.vx>2&&p.vz>8)
- assert.ok(Math.hypot(p.vx,p.vz)<=12.5)
+ assert.ok(Math.hypot(p.vx,p.vz)<=18)
 })
 test('wall runs build horizontal speed and wall kicks work just after losing contact',()=>{
  const {s,p}=runner()

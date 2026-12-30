@@ -20,13 +20,13 @@ function run(start,cmd,n){
   }
   return {p,events}
 }
-const approach={x:11,z:4.2,yaw:Math.PI/2,vx:8.5}
+const approach={x:11,z:4.2,yaw:Math.PI/2,vx:Sim.sprint.base}
 test('holding forward and jump catches the 3 m gallery once, restores running speed and stays in sync',()=>{
   const {p,events}=run(approach,()=>({forward:1,jump:true}),39)
   const grabs=events.filter(e=>e.mantle)
   assert.equal(grabs.length,1)
   assert.equal(grabs[0].y,3)
-  assert.ok(p.ground&&p.y===3&&p.x>14.4&&p.vx>8)
+  assert.ok(p.ground&&p.y===3&&p.x>14.4&&p.vx>Sim.sprint.base-.5)
   // A tapped jump with forward held still catches; letting go of forward does not.
   const tap=run(approach,i=>({forward:1,jump:i===0}),39)
   assert.ok(tap.p.ground&&tap.p.y===3)

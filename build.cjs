@@ -12,6 +12,11 @@ const marker="/* buildVersion */'dev'";
 let game=gameFiles.map(src).join('\n;\n');
 if(game.split(marker).length!==2)throw Error('Expected one build version marker in src/online.js');
 game=game.replace(marker,()=>JSON.stringify(version));
+// Keep short voice clips available offline and on hosted pages without extra requests.
+const takes=name=>['','-2','-3'].map(suffix=>fs.readFileSync('sfx/'+name+suffix+'.mp3','base64'));
+game=game.replace('/* embeddedVoices */{}',()=>JSON.stringify({
+  moan:takes('pained-moan'),scream:takes('death-scream')
+}));
 new Function(game);
 const hosted=process.argv.includes('--hosted');
 const client=hosted?game:game.replace('/* embeddedMusic */null',()=>JSON.stringify(

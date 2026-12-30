@@ -33,6 +33,18 @@ const SFX=(()=>{
     convolver.connect(bus)
     return convolver
   }
+  const recordings=/* embeddedVoices */{}
+  // Match integrated loudness within each group. Leave screams 3 dB louder.
+  const levels={moan:[.88,.71,1.35],scream:[.93,1.05,.62]}
+  async function decodeWail(key,encoded,index){
+    try{
+      const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
+      const buffer=await ctx.decodeAudioData(bytes.buffer)
+      cache.set(key+'-'+index,{buffer,level:levels[key][index],wet:key==='moan'?.46:.5})
+    }catch(error){
+      console.warn('Could not decode grunt sound',key,index,error)
+    }
+  }
   function init(){
     const Audio=window.AudioContext || window.webkitAudioContext
     if(!Audio)return
@@ -53,6 +65,9 @@ const SFX=(()=>{
       bus.connect(ceiling);ceiling.connect(master);master.connect(ctx.destination)
       roomSend=ctx.createGain()
       roomSend.connect(hall())
+      for(const [key,clips] of Object.entries(recordings)){
+        clips.forEach((data,i)=>decodeWail(key,data,i))
+      }
       // Avoid constructing every sound on the start-button gesture.
       const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal','smg','rifle','sniper','knife','bomb','tome','axe','chop','pin','fragment','nova']
       // Varied sounds pick one of three takes per play. Bake every take up front
@@ -867,7 +882,8 @@ const SFX=(()=>{
     if(!ctx||!volumeSetting||!gain)return
     const dist=opts.local&&kind!=='boom'?0:Math.max(0,opts.distance||0)
     let key=kind
-    if(kind==='breakProp')key=opts.material==='glass'?'glassBreak':opts.material==='wood'?'woodBreak':'metalBreak'
+    if(kind==='armorBreak')key='metalBreak'
+    else if(kind==='breakProp')key=opts.material==='glass'?'glassBreak':opts.material==='wood'?'woodBreak':'metalBreak'
     else if(kind==='step')key=({metal:'stepMetal',wood:'stepWood',ice:'stepIce',earth:'stepEarth',water:'stepWater'})[opts.material]||'step'
     else if(kind==='jump'&&opts.mantle)key='mantle'
     else if(kind==='jump'&&opts.playerKick!=null)key='kick'
@@ -883,6 +899,9 @@ const SFX=(()=>{
     else if(kind==='flyby')gain*=.37+.63*clamp(opts.strength??1,0,1)
     else if(kind==='dash'&&opts.direction==='back')key='backstep'
     else if(kind==='count')key='count'+clamp(opts.beat|0,1,3)
+    else if(kind==='wail')key=opts.scream?'scream':'moan'
+    // The Last Train track signal is a small crossing bell, not the foundry bell.
+    else if(kind==='signal')key='bell'
     else if(kind==='confirm')key=opts.kill?opts.headshot?'finishHead':'finish':opts.headshot?'critical':'tag'
     else if(kind==='shoot'){
       if(w==='sword')key=opts.heavy?'windHeavy':'windup'
@@ -906,11 +925,12 @@ const SFX=(()=>{
     else if(kind==='jump'&&opts.kick)key='kick'
     else if(kind==='land'&&opts.force)gain*=clamp(opts.force/12,.63,1.21)
     const varied=kind==='step'||['wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment'].includes(key)
-    const voice=sample(key,key==='knife'&&opts.alt?1:varied?Math.floor(Math.random()*3):0)
+    const voice=kind==='wail'?cache.get(key+'-'+opts.take):
+      sample(key,key==='knife'&&opts.alt?1:varied?Math.floor(Math.random()*3):0)
     if(!voice)return
     const src=ctx.createBufferSource(), g=ctx.createGain(), pos=ctx.createStereoPanner(), send=ctx.createGain()
     src.buffer=voice.buffer
-    let pitch=key==='bell'||kind==='count'||kind==='go'?1:kind==='step'?random(.82,1.19):random(.946,1.061)
+    let pitch=kind==='signal'?2.4:key==='bell'||kind==='wail'||kind==='count'||kind==='go'?1:kind==='step'?random(.82,1.19):random(.946,1.061)
     if(kind==='step')pitch*=opts.grunt?1.42:opts.sprinting?.91:1
     if(opts.mod&&(kind==='shoot'||kind==='slash')){
       pitch*=({arc:1.24,bank:1.1,leech:.85,fan:1.32,slug:.76,frost:1.18,dragon:.92,cyclone:.81,

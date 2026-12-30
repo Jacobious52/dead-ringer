@@ -35,7 +35,7 @@ test('each arena has four unobstructed openings, accessible pads and a complete 
       assert.ok(Arena.boxes.some(b=>Math.abs(b.y+b.h/2-q.y)<.001&&dist(b)===0))
       assert.ok(Arena.boxes.every(b=>b.y+b.h/2<=q.y+.001||b.y-b.h/2>=q.y+1.8||dist(b)>(q.r||.36)),JSON.stringify({map,q}))
     }
-    for(let i=0;i<60;i++)Sim.step(s,s.players.map(()=>({forward:1})))
+    for(let i=0;i<65;i++)Sim.step(s,s.players.map(()=>({forward:1})))
     for(const p of s.players){
       const spawn=world.spawns[p.id]
       assert.equal(p.weapon,'pistol')
@@ -62,10 +62,10 @@ test('Afterburn launch pads carry fighters onto upper decks',()=>{
 test('Last Train has a walk-through carriage and a separate roof route',()=>{
   const s=Sim.create(2,{map:1}),p=s.players[0]
   Object.assign(p,{x:-6,z:9,yaw:Math.PI/2})
-  for(let t=0;t<80;t++)Sim.step(s,[{forward:1}])
+  for(let t=0;t<86;t++)Sim.step(s,[{forward:1}])
   assert.ok(p.x>4.5&&p.y===0)
   Object.assign(p,{x:7.6,z:-10,yaw:0,vx:0,vz:0})
-  for(let t=0;t<67;t++)Sim.step(s,[{forward:1}])
+  for(let t=0;t<72;t++)Sim.step(s,[{forward:1}])
   assert.ok(p.ground&&p.y>3.5)
   assert.ok(!Sim.visible({x:0,y:1.55,z:0},{x:0,y:5.15,z:0}))
 })
@@ -128,8 +128,8 @@ test('cross the siege bridge or take the sheltered route underneath',()=>{
     assert.ok(p.ground&&Math.hypot(x-p.x,z-p.z)>10)
     return p
   }
-  assert.ok(run(2,16.75,-10.8,0,75).y>4.7)
-  const underneath=run(2,17.5,0,-Math.PI/2,123)
+  assert.ok(run(2,16.75,-10.8,0,81).y>4.7)
+  const underneath=run(2,17.5,0,-Math.PI/2,133)
   assert.equal(underneath.y,0)
   assert.equal(underneath.weapon,'sword')
 })
@@ -242,4 +242,13 @@ test('The Press has four walkable catwalk approaches and animated print lines',(
     return data
   }
   assert.notDeepEqual(frame(0),frame(.33))
+})
+test('no weapon pad sits on a gate, so a teleport never lands on a pickup',()=>{
+  Arena.maps.forEach((m,i)=>{
+    for(const p of m.pickups)for(const h of m.hazards){
+      if(h.type!=='portal')continue
+      const flat=Math.hypot(p.x-h.x,p.z-h.z),rise=Math.abs((p.y||0)-(h.y||0))
+      assert.ok(flat>h.r+1||rise>1.5,m.name+' '+p.type+' at '+p.x+','+p.z)
+    }
+  })
 })

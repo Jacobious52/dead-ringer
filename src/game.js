@@ -1030,6 +1030,14 @@ function drawContact(){
  }
  ctx.restore()
 }
+// One grunt kill in thirty makes it moan or scream. The roll hashes the death
+// event itself, so every client in a room hears the same kill do it.
+function gruntWail(e){
+ let h=Math.imul((e.target|0)+1,0x9e3779b1)
+ for(const v of [e.x,e.y,e.z,e.id])h=Math.imul(h^Math.round((v||0)*1000),0x85ebca6b)^h>>>13
+ h=Math.imul(h^h>>>16,0xc2b2ae35);h=(h^h>>>15)>>>0
+ return h%30?null:{scream:h%60!==0,take:Math.floor(h/60)%3}
+}
 // Each local tick or server snapshot contains every pellet of a shot.
 // Count only damage the simulation awarded, including overkill clamping.
 function recordHit(hits,e,head){
@@ -1160,7 +1168,7 @@ function events(list){
        burst([x,y+.37,z],10,e.kind==='train'?'#ffeeab':'#68ecff',4)
        SFX.play(e.kind==='train'?'slam':'step',null,.78,pan,{material:'water',distance:r})
        if(local&&e.kind==='train')shake=.032
-     }else if(local)SFX.play(e.kind==='signal'?'bell':'jet',null,.42)
+     }else if(local)SFX.play(e.kind==='signal'?'signal':'jet',null,e.kind==='signal'?.13:.42)
      continue
    }
    if(type==='recall'){
@@ -1190,7 +1198,11 @@ function events(list){
        if(!kill){react[target]??={};recordHit(hits,e,head)}
        else if(hits.has(target))hits.get(target).gruntKill=true
      }
-     if(kill)SFX.play('fragment',null,min(.62,6/(1+r)),pan)
+     if(kill){
+       SFX.play('fragment',null,min(.62,6/(1+r)),pan)
+       const wail=gruntWail(e)
+       if(wail)SFX.play('wail',null,min(1,11/(1+r)),pan,{distance:r,...wail})
+     }
      continue
    }
    if(type==='deploy'){
@@ -1399,6 +1411,11 @@ function events(list){
      const color=e.material==='metal'?'#ff8151':e.material==='wood'?'#f0aa68':'#91efff'
      if(particles.length<145)burst([x,y,z],type==='chip'?5:25,color,type==='chip'?3:8)
      if(type==='breakProp')waves.push({...e,at:clock,life:.67,color})
+   }
+   if(type==='armorBreak'){
+     // Plates fly off the vest. The model stops drawing it at zero armour.
+     burst([x,y,z],22,'#9fb3dd',6.5);burst([x,y,z],8,'#dc943b',4.5)
+     if(target===me)toast('Armour broken',1.1)
    }
    if(e.playerKick||e.mantle||e.chain){
      if(particles.length<108)burst([x,y,z],10,e.playerKick?'#ffaf64':'#6fffe9',4)
@@ -1846,6 +1863,10 @@ function inventory(p,W,H){
    const fraction=t<windup?t/windup:max(0,1-(t-windup)/stream)
    rect(-174,-65,150,8,'#213f34')
    rect(-174,-65,150*fraction,8,c)
+ }else if(type==='knife'&&p.windup){
+   // The throw charges like Abracadabra, so show the same bar.
+   rect(-174,-65,150,8,'#213f34')
+   rect(-174,-65,150*min(1,p.windup.t/Sim.stats.knife.windup),8,c)
  }else if(armed)txt(p.ammo<0?'∞':p.ammo,-16,-60,32,c,'right','impact')
  if(hintsOn()){
    const classic={pistol:'[RMB] aim',rocket:'[RMB] aim',shotgun:'[RMB] aim',sword:'[RMB] guard',gravity:'[RMB] pull / return',fists:'[LMB] punch   [RMB] shove'}
@@ -2495,9 +2516,9 @@ function deathCamera(cam,p,body){
  const dx=focus.x-best.x,dz=focus.z-best.z
  Object.assign(cam,best,{yaw:Math.atan2(dx,dz),pitch:Math.atan2(focus.y-best.y,hypot(dx,dz)),roll:0})
 }
+// The map name alone. A bare rotation count such as 15/20 read as a score.
 function arenaLabel(){
- const progress=state.route?'  '+(state.stop+1)+'/'+state.route.length:''
- return Arena.maps[state.map].name.toUpperCase()+progress
+ return Arena.maps[state.map].name.toUpperCase()
 }
 const perkPaths=Object.fromEntries(Object.entries({
  air:'M-15 -2L0 -15L15 -2M-15 12L0 -1L15 12M0 10V16',

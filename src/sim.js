@@ -1,12 +1,14 @@
 // Fixed-step, engine-independent arena simulation shared by the browser and server.
 // The only external dependency is Arena. State and commands are plain JSON values.
 const Sim = (() => {
-  const R=.36, H=1.8, STEP=.47, SPEED=8.5, EPS=.00001, TICK=1/60;
+  const R=.36, H=1.8, STEP=.47, SPEED=7.9, EPS=.00001, TICK=1/60;
   // One stamina reserve feeds every move. `drain` is seconds to empty a full bar
   // per tier, matching the HUD chevrons: 1 sprint, 2 wall run, 3 wall climb.
   // Evasions take a fixed chunk up front. `wall` caps one wall run (chained).
-  const sprint={base:SPEED,boost:1.5,duration:6,delay:.55,refill:3,resume:.3,
-    drain:[0,6,3.4,1.6],cost:{slide:.2,dash:.24},wall:[2.8,3.3]};
+  // Walking is a touch slow so sprinting is a real burst: 80% faster, but a
+  // full bar lasts four seconds of it.
+  const sprint={base:SPEED,boost:1.8,duration:4,delay:.55,refill:3,resume:.3,
+    drain:[0,4,3.4,1.6],cost:{slide:.2,dash:.24},wall:[2.8,3.3]};
   const stats = {
     coin:    { ammo:20, cd:.32, range:64, damage:33, alt:true, zones:{head:1.8,body:1,arm:.88,leg:.8} },
     balloon: { ammo:16, cd:.35, range:34, damage:21, alt:true },
@@ -50,7 +52,7 @@ const Sim = (() => {
     sniper:  { ammo:5, cd:1.23, range:130, damage:80, ads:true, zones:{head:2.1,body:1,arm:.75,leg:.68} },
     bomb:    { ammo:5, cd:.89, range:28, damage:72, speed:21 },
     // A throw winds up before release and slows the thrower while wound.
-    knife:   { ammo:6, cd:.3, windup:.25, windSpeed:.5, range:48, damage:65, speed:58, zones:{head:2.2,body:1,arm:.84,leg:.7} },
+    knife:   { ammo:6, cd:.3, windup:1.5, windSpeed:.4, range:48, damage:65, speed:58, zones:{head:2.2,body:1,arm:.84,leg:.7} },
     tome:    { ammo:18, cd:.71, range:35, damage:16, speed:20 },
     axe:     { blade:true, special:true, ammo:-1, cd:.67, range:3.85, damage:76 },
     orbit:   { ammo:3, cd:1.25, range:14, damage:0 },
@@ -1063,13 +1065,13 @@ const Sim = (() => {
       const direction=forward?'slide':back?'back':side<0?'left':'right';
       const angle=p.yaw+(forward?Math.atan2(sr,sf)*.45:back?Math.PI:side*Math.PI/2);
       const x=sin(angle),z=cos(angle),along=p.vx*x+p.vz*z;
-      const boost=forward?max(16,along):back?17:19;
+      const boost=forward?max(18,along):back?19.5:22;
       const carry=forward?.44:.16;
       p.vx=x*boost+(p.vx-x*along)*carry;
       p.vz=z*boost+(p.vz-z*along)*carry;
       speed=hypot(p.vx,p.vz);
-      p.slideTime=forward?(p.socks?.62:.36):0;
-      p.dash=forward?0:.185;p.evade=direction;
+      p.slideTime=forward?(p.socks?.72:.46):0;
+      p.dash=forward?0:.23;p.evade=direction;
       p.skid=.72;p.slideQueue=0;
       fx(events,forward?'slide':'dash',p,p,{direction,side});
     }
@@ -1130,7 +1132,7 @@ const Sim = (() => {
     // without adding another multiplier to wall runs, dashes or knockback.
     p.sprinting=!!input.sprint&&f>0&&p.ground&&!p.slide&&!p.dash&&!p.impulse&&
       !p.stun&&!p.aim&&!p.guard&&!blocking&&!p.shieldUp&&!p.winded&&!p.grunt&&!p.windup;
-    if(p.sprinting)target*=p.mutation==='haste'?1.86:sprint.boost;
+    if(p.sprinting)target*=p.mutation==='haste'?2.1:sprint.boost;
     if(p.shieldUp)target*=.55;
     if(p.shrink)target*=1.24;
     if(p.grow)target*=.87;
@@ -1197,7 +1199,7 @@ const Sim = (() => {
       p.vy=clamp(p.vy,-26,26);
     }else if(p.dash&&!p.impulse){
       // Fast push, then braking. Air time can carry a dash but cannot repeat it.
-      const drag=1-dt*(p.dash>.09?1.15:4.6);
+      const drag=1-dt*(p.dash>.11?1.15:4.6);
       p.vx*=drag;p.vz*=drag;
     }else if(p.ground&&!p.impulse&&p.slide&&speed>5){
       // Rotate the velocity vector without injecting energy through strafing.
@@ -1650,6 +1652,8 @@ const Sim = (() => {
       const absorbed=min(q.armor,Math.ceil(damage*.65));
       q.armor-=absorbed;damage-=absorbed;
       extra={...extra,absorbed};
+      // The last point of armour breaks the vest off the fighter.
+      if(q.armor<=0&&absorbed>0)fx(events,'armorBreak',q,point(q,1.25*(q.scale||1)),{target:q.id});
     }
     damage=min(q.hp,damage);
     q.hp-=damage;
@@ -1900,7 +1904,9 @@ const Sim = (() => {
           // crossing the same target count as a single arc.
           const struck=new Set();
           for(const n of [0,-1,1,-2,2]){
-            const bolt=trace(s,eye(p),dir(p.yaw+n*.23,p.pitch),p.id,a.heavy?17:10,.26);
+            const axis=dir(p.yaw+n*.23,p.pitch),bolt=trace(s,eye(p),axis,p.id,a.heavy?17:10,.26);
+            const held=stasis(s,eye(p),axis,bolt.t);
+            if(held!==undefined){magic(p,events,eye(p),add(eye(p),axis,held),p.mod,a.weapon,1);continue;}
             magic(p,events,eye(p),bolt.at,p.mod,a.weapon,1);
             if(bolt.victim&&!bolt.victim.guard&&!struck.has(bolt.victim)){
               struck.add(bolt.victim);
@@ -2130,7 +2136,7 @@ const Sim = (() => {
     if(!input.fire&&!(input.alt&&['bass','knife','disc','flask','bomb','tome','mortar','storm','wand','staff','blower'].includes(w))&&!(w==='rifle'&&p.burst))return;
     const d=dir(p.yaw,p.pitch);
     if(w==='gravity'&&secondary)return; // Pull depends on what the authoritative trace catches.
-    const push={elephant:21,mortar:13,shotgun:17,rocket:8.7,sniper:9.8,gravity:10.5}[w];
+    const push={elephant:21,mortar:13,shotgun:17,rocket:8.7,sniper:17,gravity:10.5}[w];
     if(w==='bass'){
       if(secondary)kick(p,dir(p.yaw,0),-5,14);
       else recoil(p,d,{},5,5,12);
@@ -2175,6 +2181,20 @@ const Sim = (() => {
   }
   // Clip the beam to the actual hit. A field visible through a doorway
   // still needs an unobstructed route from the beam to its centre.
+  // The hourglass holds every travelling attack, spells included. Return the
+  // distance at which a ray of length t enters a live stasis field, if it does.
+  function stasis(s,o,d,t){
+    let best;
+    for(const b of s.fields){
+      if(b.weapon!=='chrono'||!(b.life>0))continue;
+      const along=(b.x-o.x)*d.x+(b.y-o.y)*d.y+(b.z-o.z)*d.z;
+      const gap=distance(o,b)**2-along*along,r2=b.radius*b.radius;
+      if(gap>=r2)continue;
+      const entry=max(0,along-Math.sqrt(r2-gap));
+      if(entry<t&&(best===undefined||entry<best)&&visible(add(o,d,entry),b))best=entry;
+    }
+    return best;
+  }
   function beamContact(o,d,t,b){
     const at=add(o,d,clamp((b.x-o.x)*d.x+(b.y-o.y)*d.y+(b.z-o.z)*d.z,0,t));
     if(distance(at,b)<b.radius&&visible(at,b))return at;
@@ -2363,6 +2383,14 @@ const Sim = (() => {
         kick(a,unit(p,a),ice?10:15,9);
         hurt(p,a,w,power,events,point(a,1),'body',{heavy:true});
       }
+      return;
+    }
+    // The microwave is the counter: its rupture breaks the field instead.
+    const held=w==='microwave'?undefined:stasis(s,o,d,ray.t);
+    if(held!==undefined){
+      const at=add(o,d,held);
+      magic(p,events,o,at,mod,w,1);
+      magic(p,events,at,at,'void','chrono');
       return;
     }
     if(ray.wall)chip(s,p,propAt(s,ray.at),info.damage,events);
@@ -2911,7 +2939,8 @@ const Sim = (() => {
           if(p.burst)p.cd=5/60;
         }else{
           spread=.072*(1-p.aim);
-          if(!arm)recoil(p,d,shotFx,7.6,2.6,9.8);
+          // The bolt action shoves its shooter back, even scoped in.
+          if(!arm)recoil(p,d,shotFx,14,4.8,17);
         }
         const shot=spread?dir(p.yaw+noise(s)*spread,p.pitch+noise(s)*spread):d;
         fireRay(s,p,shot,info.damage,events,input.hitPoses,o);
@@ -2962,7 +2991,8 @@ const Sim = (() => {
       case 'rocket':
         for(const angle of p.mod==='swarm'?[-.11,0,.11]:[0]){
           const axis=angle?dir(p.yaw+angle,p.pitch):d;
-          const speed=p.mod==='seeker'?24:info.speed;
+          // Bloodhound flies slowly so a target can see it coming and outturn it late.
+          const speed=p.mod==='seeker'?15:info.speed;
           s.rockets.push({...o,id:p.id,vx:axis.x*speed,vy:axis.y*speed,vz:axis.z*speed,life:3,mod:p.mod||''});
         }
         if(!arm)recoil(p,d,shotFx,6.8,3.4,8.7);
@@ -3046,7 +3076,7 @@ const Sim = (() => {
           if(angle>best&&visible(r,at)){prey=aim;best=angle;}
         }
         if(prey){
-          const next=unit({x:0,y:0,z:0},add(d,prey,dt*(w==='hive'?18:w==='tome'?10:6)));
+          const next=unit({x:0,y:0,z:0},add(d,prey,dt*(w==='hive'?18:w==='tome'?10:9)));
           Object.assign(d,next);r.vx=d.x*v;r.vy=d.y*v;r.vz=d.z*v;
         }
       }
@@ -3185,7 +3215,8 @@ const Sim = (() => {
         deploy(s,p,origin,'orbit',events);
       }
       ignite(s,p,origin,events,4.8);
-      const scale=r.mod==='swarm'?.48:1;
+      // A Bloodhound trades punch for its lock: 74 direct, 56 at the centre of the blast.
+      const scale=r.mod==='swarm'?.48:r.mod==='seeker'?.62:1;
       fx(events,'boom',p,origin,{weapon:'rocket',mod:r.mod,dx:d.x,dy:d.y,dz:d.z});
       for(const t of actors(s)){
         if(!t.hp||sameTeam(p,t)) continue;

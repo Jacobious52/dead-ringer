@@ -23,7 +23,7 @@ test('map, weapon pickups, view models, guards and dead fighters produce finite 
 })
 test('every spawn runs through a pistol and clears cover without steering',()=>{
  const s=Sim.create(4)
- for(let i=0;i<60;i++)Sim.step(s,s.players.map(()=>({forward:1})))
+ for(let i=0;i<65;i++)Sim.step(s,s.players.map(()=>({forward:1})))
  for(const p of s.players){
    const start=Arena.spawns[p.id]
    assert.equal(p.weapon,'pistol')
