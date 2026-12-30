@@ -423,10 +423,28 @@ function mouseLock(){
  const fallback=()=>{if(playing&&!paused&&!locked){freeAim=true;toast('Mouse capture unavailable  /  Move mouse or hold arrow keys',4)}}
  try{canvas.requestPointerLock({unadjustedMovement:true})?.catch(()=>canvas.requestPointerLock())?.catch(fallback)}catch{fallback()}
 }
+// Connected people who are ready, and how many there are. Online only.
+function readiness(){
+ const flags=(state?.ready||[]).filter((f,i)=>f!=null&&humans.includes(i))
+ return {ready:flags.filter(Boolean).length,total:flags.length,mine:!!state?.ready?.[me]}
+}
+// The host can start before everyone readies, but the first press only warns.
+let startWarned=-9
 function launchRoom(){
- if(state?.phase==='lobby'&&state.host===me&&!state.waitingForPlayers&&!paused){mouseLock();net.begin()}
+ if(state?.phase!=='lobby'||state.host!==me||state.waitingForPlayers||paused)return
+ const others=(state.ready||[]).some((f,i)=>f===false&&i!==me&&humans.includes(i))
+ if(others&&clock-startWarned>4){startWarned=clock;toast('Not everyone is ready  /  Enter again to start anyway',4);return}
+ startWarned=-9;mouseLock();net.begin()
+}
+// Ready up in the lobby or between rounds. Offline, you are the only person
+// to wait for, so readying moves straight on.
+function toggleReady(){
+ if(state?.phase!=='lobby'&&state?.phase!=='end')return
+ if(!net){if(state.phase==='end'&&!range&&!state.solo)state.time=0;return}
+ net.ready(!readiness().mine)
 }
 $('beginMatch').onclick=launchRoom
+$('readyMatch').onclick=toggleReady
 $('inviteMatch').onclick=async()=>{await copyInvite();toast($('copyRoom').textContent)}
 $('menuMatch').onclick=panel
 function panel(){
@@ -677,11 +695,13 @@ addEventListener('keydown',e=>{
    return
  }
  if(e.code==='Enter'&&state?.phase==='over'&&!net){rematch();return}
+ if(e.code==='KeyR'&&state?.phase==='end'){if(!e.repeat)toggleReady();return}
  if(e.code==='Tab'){e.preventDefault();keys.Tab=true;return}
  if(net&&state?.phase==='lobby'){
    if(e.target===$('inviteFallback'))return
    e.preventDefault()
    if(e.code==='Enter'&&!e.repeat)launchRoom()
+   if(e.code==='KeyR'&&!e.repeat)toggleReady()
    if(e.code==='KeyI'&&!e.repeat)$('inviteMatch').onclick()
    return
  }
@@ -2072,7 +2092,7 @@ function results(W,H,X,Y,seconds){
  rect(0,0,W,H,'#040917b0')
  const rows=sides().sort((a,b)=>b.score-a.score||b.kills-a.kills||a.id-b.id)
  const tall=over?150:124,top=Y-60-tall/2,listed=top+tall+74+rows.length*30+18
- const bottom=listed+(roundKills.length?30+roundKills.length*28+10:0)+12
+ const bottom=listed+(roundKills.length?30+roundKills.length*28+10:0)+(over?12:42)
  const fit=min(1,(H-20)/(bottom-top))
  ctx.save()
  if(fit<1){ctx.translate(X,10);ctx.scale(fit,fit);ctx.translate(-X,-top)}
@@ -2108,7 +2128,14 @@ function results(W,H,X,Y,seconds){
    roundKills.forEach((f,i)=>feedRow(f,X,foot+18+i*28,'center'))
    foot+=30+roundKills.length*28+10
  }
- txt(over?(net?'NEXT MATCH SOON':'ENTER   /   REMATCH      •      ESC   /   MENU'):(state.builds?'DRAFT IN  ':'NEXT ROUND IN  ')+seconds,X,foot,14,'#c3cfdc')
+ if(over)txt(net?'NEXT MATCH SOON':'ENTER   /   REMATCH      •      ESC   /   MENU',X,foot,14,'#c3cfdc')
+ else{
+   // Between rounds everyone can ready up to skip the wait. Nobody, host
+   // included, can skip it alone while others are still reading.
+   const {ready,total,mine}=readiness()
+   txt((state.builds?'DRAFT IN  ':'NEXT ROUND IN  ')+seconds+(net?'      •      '+ready+' OF '+total+' READY':''),X,foot,14,'#c3cfdc')
+   hint(mine?'READY   /   [R] NOT READY':'[R]   READY UP',X,foot+30,15,mine?'#7dffa8':gold)
+ }
  ctx.restore()
 }
 // 3, 2, 1 while the round is frozen, then GO as play opens.
@@ -2299,8 +2326,9 @@ function lobbyScreen(){
  rect(0,0,X*2,Y*2,'#030a16a8')
  rect(X-316,Y-243,632,485,'#08101bed');rect(X-316,Y-243,632,4,gold)
  const host=state.host===me
- const room=$('code').value||'OPEN'
- const label='Lobby '+room+' · '+humans.length+' of 4 · '+(state.teams?'2 vs 2':'Free for all')+(state.noBots?' · Bots off':'')+' · '+(state.phase==='lobby'?state.waitingForPlayers?'Waiting for opponent':host?'Enter to start':'Waiting for host':'Starting')
+ const room=$('code').value||'OPEN',{ready,total,mine}=readiness()
+ const label='Lobby '+room+' · '+humans.length+' of 4 · '+(state.teams?'2 vs 2':'Free for all')+(state.noBots?' · Bots off':'')+' · '+(state.phase==='lobby'?state.waitingForPlayers?'Waiting for opponent':host?'Enter to start':'Waiting for host':'Starting')+
+   ' · '+ready+' of '+total+' ready · '+(mine?'You are ready':'Press R to ready up')
  if(lastLabel!==label){hud.setAttribute('aria-label',label);lastLabel=label}
  txt('DEAD RINGER    /    '+(state.teams?'2 VS 2':'FREE FOR ALL')+'    /    '+humans.length+' OF 4',X,Y-203,16,gold)
  txt(room,X,Y-151,51,cream,'center','impact')
@@ -2313,6 +2341,7 @@ function lobbyScreen(){
    txt(state.teams?faction(i):'0'+(i+1),X-246,y,15,c,'left')
    txt(!human&&state.noBots?'—':state.names[i]||humanName(i),X-154,y,17,cream,'left')
    txt((i===me?'YOU   ':'')+(state.host===i?'HOST':human?'ONLINE':state.noBots?'OPEN':'BOT'),X+247,y,14,human?gold:'#93a6b3','right')
+   if(human&&state.ready)txt(state.ready[i]?'READY':'NOT READY',X+60,y,14,state.ready[i]?'#7dffa8':'#93a6b3')
  })
  const link=net.status()
  const waiting=state.phase==='lobby'
@@ -2322,8 +2351,13 @@ function lobbyScreen(){
     bar.style.top=(h/2+scale*152)+'px'
     bar.style.transform='translate(-50%,-50%) scale('+scale+')'
     $('beginMatch').disabled=!host||state.waitingForPlayers||link.phase==='reconnecting'
+    const warned=clock-startWarned<=4
+    $('beginLabel').textContent=warned?'Start anyway':'Start match'
+    $('readyLabel').textContent=mine?'Not ready':'Ready'
+    $('readyMatch').classList.toggle('on',mine)
  }
- const status=link.phase==='reconnecting'?'RECONNECTING…':link.delayed?'NETWORK DELAY':state.waitingForPlayers?'WAITING FOR OPPONENT':host?'FIRST TO 5   [TAB] SCORE':'WAITING FOR HOST'
+ const count=ready+' OF '+total+' READY'
+ const status=link.phase==='reconnecting'?'RECONNECTING…':link.delayed?'NETWORK DELAY':state.waitingForPlayers?'WAITING FOR OPPONENT   /   '+count:host?count+'   /   [R] READY   [TAB] SCORE':count+'   /   [R] READY   /   WAITING FOR HOST'
  if(!waiting||locked)txt(waiting?'STARTING…':'STARTING IN  '+Math.ceil(state.time),X,Y+156,27,gold,'center','impact')
  hint(noticeTime>0?notice.toUpperCase():waiting?status:!locked?'CLICK TO CAPTURE MOUSE':'',X,Y+210,14,cream)
  scoreboard(X*2,Y*2)

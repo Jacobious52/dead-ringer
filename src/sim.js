@@ -310,8 +310,8 @@ const Sim = (() => {
   }
   // Every round opens on a frozen 3, 2, 1 before play goes live. The firing
   // range and solo exploration respawn straight into play.
-  // Three quick beats. Results hold long enough to read before the next round.
-  const BEAT=.65,COUNTDOWN=3*BEAT,RESULTS=20;
+  // Three quick beats. Results hold for 15 seconds, or until everyone readies.
+  const BEAT=.65,COUNTDOWN=3*BEAT,RESULTS=15;
   function countdown(s){
     if(s.training||s.solo)return;
     s.phase='countdown';s.time=COUNTDOWN;

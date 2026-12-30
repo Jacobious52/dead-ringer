@@ -256,6 +256,21 @@ test('duel controls auto-equip and hold right for aiming; release and fire',()=>
  assert.equal(api.ads,0)
  click(0);run(2);click(0,false);assert.equal(api.s.players[0].ammo,17)
 })
+test('pressing R on the round result readies up and skips the wait in a local match',()=>{
+ const {api,run,labels,elements,tap}=botMatch(()=>({}))
+ elements.play.onclick();run(130)
+ assert.equal(api.s.phase,'live')
+ tap('KeyR');run(2)
+ assert.equal(api.s.phase,'live')
+ api.s.players[0].hp=0;run(2)
+ assert.equal(api.s.phase,'end')
+ run(140)
+ assert.ok(labels.includes('ROUND LOST'))
+ assert.ok(labels.includes('   READY UP'))
+ tap('KeyR');run(2)
+ assert.equal(api.s.round,2)
+ assert.equal(api.s.phase,'countdown')
+})
 test('a lethal bot hit renders the countdown and starts the next round',()=>{
  const {api,run,labels,elements,draws,tones}=botMatch(()=>({yaw:Math.PI,pitch:0,fire:true}))
  elements.play.onclick()
@@ -293,10 +308,10 @@ test('a lethal bot hit renders the countdown and starts the next round',()=>{
  // Round over stays lean: no reason line or next-arena line.
  assert.ok(!labels.includes('LAST ONE STANDING'))
  assert.ok(labels.includes('1 / 5')&&labels.includes('0 / 5'))
- // The result holds for twenty seconds.
- run(1100)
+ // The result holds for fifteen seconds.
+ run(830)
  assert.deepEqual([...new Set(labels.filter(s=>String(s).startsWith('NEXT ROUND IN')))],
-   Array.from({length:20},(_,i)=>'NEXT ROUND IN  '+(20-i)))
+   Array.from({length:15},(_,i)=>'NEXT ROUND IN  '+(15-i)))
  assert.equal(api.s.round,2)
  // Each new round counts down again before play resumes.
  assert.equal(api.s.phase,'countdown')

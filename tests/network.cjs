@@ -527,3 +527,47 @@ test('a human-only draft holds votes and time across a disconnect and a map chan
   assert.deepEqual(back.packet.state.builds,a.packet.state.builds)
   assert.deepEqual(back.packet.state.integrity,a.packet.state.integrity)
 })
+test('players ready up in the lobby and between rounds, and the host cannot skip the break alone',t=>{
+  const {send,lobby}=harness(t)
+  const join='/events?room=READY&lobby=1&skill=off'
+  const a=send(join),b=send(join)
+  const step=n=>{while(n--)lobby.advance()}
+  let seq=0 // Shared by both players. The server only needs it to rise per player.
+  const input=(c,data)=>send('/input?room=READY',{token:c.packet.token,epoch:c.packet.epoch,seq:++seq,input:{},...data}).code
+  step(6)
+  assert.deepEqual(a.packet.state.ready,[false,false,null,null])
+  input(b,{ready:true});step(6)
+  assert.deepEqual(a.packet.state.ready,[false,true,null,null])
+  input(b,{ready:false});input(a,{ready:true});step(6)
+  assert.deepEqual(b.packet.state.ready,[true,false,null,null])
+  // The host may start before everyone is ready. Ready flags then clear.
+  assert.equal(input(a,{begin:true}),204);step(6)
+  assert.equal(a.packet.state.phase,'countdown')
+  assert.deepEqual(a.packet.state.ready,[false,false,null,null])
+  // Ready is ignored during play.
+  for(let i=0;i<7000&&a.packet.state.phase!=='end';i++){if(i===300)input(a,{ready:true});lobby.advance()}
+  assert.equal(a.packet.state.phase,'end')
+  assert.deepEqual(a.packet.state.ready,[false,false,null,null])
+  const round=a.packet.state.round
+  // One ready player, host included, does not cut the break short.
+  input(a,{ready:true});input(a,{begin:true});step(120)
+  assert.equal(a.packet.state.phase,'end')
+  assert.deepEqual(b.packet.state.ready,[true,false,null,null])
+  // Once everyone is ready the next round starts at once.
+  input(b,{ready:true});step(6)
+  assert.equal(a.packet.state.round,round+1)
+  assert.equal(a.packet.state.phase,'countdown')
+  assert.deepEqual(a.packet.state.ready,[false,false,null,null])
+})
+test('without everyone ready the break between rounds lasts fifteen seconds',t=>{
+  const {send,lobby}=harness(t)
+  const join='/events?room=WAIT&lobby=1&skill=off'
+  const a=send(join),b=send(join)
+  send('/input?room=WAIT',{token:a.packet.token,epoch:a.packet.epoch,seq:1,input:{},begin:true})
+  let ended=0
+  for(let i=0;i<7000&&a.packet.state.phase!=='end';i++)lobby.advance()
+  assert.equal(a.packet.state.phase,'end')
+  send('/input?room=WAIT',{token:b.packet.token,epoch:b.packet.epoch,seq:1,input:{},ready:true})
+  while(a.packet.state.phase==='end'&&ended<20*60){lobby.advance();ended++}
+  assert.ok(Math.abs(ended-15*60)<=6,'break lasted '+ended+' ticks')
+})

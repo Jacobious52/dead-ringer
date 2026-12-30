@@ -80,8 +80,9 @@ function createRoom(onEmpty=()=>{},settings={}){
     state.noBots=noBots;
     brains=noBots?null:state.players.map(()=>Bots.create(state.level));
     departed.clear();syncSeats();
-    tick=0;rematch=360;epoch++;poses.clear();poses.record(tick,state.players);
+    unready();tick=0;rematch=360;epoch++;poses.clear();poses.record(tick,state.players);
   }
+  function unready(){for(const c of clients.values())c.ready=false;}
   function send(c){
     if(c.res.writableEnded||c.res.destroyed||c.res.readyState>1)return;
     if(c.res.writableNeedDrain||c.res.bufferedAmount>128*1024){
@@ -99,6 +100,8 @@ function createRoom(onEmpty=()=>{},settings={}){
     state.names=state.players.map(p=>clients.get(p.id)?.name||'');
     // Bot seats send null so clients draw that seat's bot outfit.
     state.looks=state.players.map(p=>clients.has(p.id)?clients.get(p.id).look||'0-0-0-0':null);
+    // Ready flags for connected people. Bot and empty seats send null.
+    state.ready=state.players.map(p=>clients.has(p.id)?!!clients.get(p.id).ready:null);
     const message={id:c.id,token:c.token,humans:[...clients.keys()],state,epoch,tick,events:c.events,ack:c.ack,held:Math.max(0,tick-c.last-1)};
     emitPacket(c.res,message);
     c.events=[];
@@ -118,7 +121,7 @@ function createRoom(onEmpty=()=>{},settings={}){
       returns++;
       if(require.main===module)console.info('Client rejoined',state.phase,options.reason||'unknown','round',state.round);
     }
-    const c={id:slot.id,name:options.name,look:options.look,token:randomBytes(24).toString('hex'),res,events:[],stalls:0,ack:-1,seq:-1,last:tick,input:empty(slot),press:{}};
+    const c={id:slot.id,name:options.name,look:options.look,token:randomBytes(24).toString('hex'),res,events:[],stalls:0,ready:false,ack:-1,seq:-1,last:tick,input:empty(slot),press:{}};
     const wasWaiting=state.waitingForPlayers;
     clients.set(c.id,c);
     if(noBots){
@@ -177,10 +180,17 @@ function createRoom(onEmpty=()=>{},settings={}){
       if(packet.round===state.round&&packet.epoch===epoch&&Sim.choose(state,c.id,packet.pick))c.seq=seq;
       return 204;
     }
+    // Players ready up in the lobby and between rounds. The host may start
+    // the match without everyone ready, but only a full house of ready
+    // players cuts the between-round wait short.
+    if(packet.ready!==undefined){
+      if(state.phase==='lobby'||state.phase==='end'){c.ready=!!packet.ready;c.seq=seq;}
+      return 204;
+    }
     if(packet.begin&&state.phase==='lobby'){
       if(clients.keys().next().value!==c.id)return 403;
       if(state.waitingForPlayers)return 204;
-      Sim.countdown(state);state.kickoff=true;c.seq=seq;return 204;
+      Sim.countdown(state);state.kickoff=true;unready();c.seq=seq;return 204;
     }
     if(state.phase!=='live'||state.waitingForPlayers)return 204;
     const previous=c.seq;
@@ -229,7 +239,9 @@ function createRoom(onEmpty=()=>{},settings={}){
       return input;
     });
     const round=state.round;
+    if(state.phase==='end'&&[...clients.values()].every(c=>c.ready))state.time=0;
     const events=Sim.step(state,inputs,DT);
+    if(state.round!==round||state.phase!=='end')unready();
     if(state.round!==round){
       epoch++;poses.clear();departed.clear();syncSeats();
       if(noBots&&state.teams){

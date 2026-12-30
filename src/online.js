@@ -356,7 +356,14 @@ const Online = (() => {
       if(closed||phase!=='live'||frame?.state.phase!=='draft'||frame.state.votes[frame.id]!==-1)return;
       post({seq:++seq,input:{},pick:k,round:frame.state.round});
     }
-    return {tick,render,close,status,begin,pick};
+    // Ready up in the lobby or between rounds. The flag returns in each
+    // snapshot, so a lost request simply shows as not ready.
+    function ready(on){
+      const at=frame?.state.phase;
+      if(closed||phase!=='live'||(at!=='lobby'&&at!=='end'))return;
+      post({seq:++seq,input:{},ready:!!on});
+    }
+    return {tick,render,close,status,begin,pick,ready};
   }
   return {connect};
 })();
