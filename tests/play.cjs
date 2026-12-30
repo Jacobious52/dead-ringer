@@ -6,7 +6,7 @@ function session(botInput,host){
  const listeners={},elements={},tones=[],draws=[]
  const noop=()=>{},on=(key,fn)=>listeners[key]=fn
  const labels=[]
- const ctx=new Proxy({fillText:text=>labels.push(text),createRadialGradient:()=>({addColorStop:noop})},{get:(x,y)=>x[y]||noop})
+ const ctx=new Proxy({fillText:text=>labels.push(text),createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop})},{get:(x,y)=>x[y]||noop})
  function element(){
    let active=false
    return {parentElement:{},firstElementChild:{},hidden:true,classList:{toggle:(key,v)=>active=v,contains:()=>active},style:{},children:[],value:'10',setAttribute(k,v){this[k]=v},removeAttribute:noop,addEventListener:on,getContext:()=>ctx,requestPointerLock(){doc.pointerLockElement=this;listeners.pointerlockchange()}}
@@ -23,7 +23,7 @@ function session(botInput,host){
    doc.getElementById(id).children=Array.from(options.matchAll(/<option value="([^"]*)"/g),([,value])=>({value}))
  }
  doc.getElementById('fov').value=html.match(/id="fov"[^>]*value="(\d+)"/)[1]
- const code='const Path2D=class {};\n'+['arena','sim','bots','render','looks','models','ragdoll','kit','wild','codex'].map(read).join('\n;\n')+`
+ const code='const Path2D=class {};\n'+['arena','sim','bots','render','looks','models','ragdoll','kit','wild','codex','curtain'].map(read).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
  const history=host?.history,Online=host?.online,document=doc,localStorage=host?.storage||{getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>time()}

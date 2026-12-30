@@ -4,12 +4,12 @@
 // game's own scope after it boots and should return the test's handle.
 const {read}=require('./load.cjs');
 
-const code=['arena','sim','bots','render','looks','models','ragdoll','kit','wild','codex'].map(read).join('\n;\n');
+const code=['arena','sim','bots','render','looks','models','ragdoll','kit','wild','codex','curtain'].map(read).join('\n;\n');
 
 function page(body,{ctx={},height=930,args={}}={}){
   const noop=()=>{},listeners={},elements={};
   const on=(type,cb)=>listeners[type]=cb;
-  const context=new Proxy({createRadialGradient:()=>({addColorStop:noop}),...ctx},{get:(obj,key)=>key in obj?obj[key]:noop});
+  const context=new Proxy({createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop}),...ctx},{get:(obj,key)=>key in obj?obj[key]:noop});
   const document={addEventListener:on,getElementById:id=>elements[id]??={
     parentElement:{},style:{},children:[],setAttribute(name,value){this[name]=value},value:'0',addEventListener:on,getContext:()=>context
   }};

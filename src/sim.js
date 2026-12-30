@@ -4091,5 +4091,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue,decks,weaponOrder,weaponKind,gearOrder,lootChoice,lootValue};
+  return {botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,floorAt,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue,decks,weaponOrder,weaponKind,gearOrder,lootChoice,lootValue};
 })();

@@ -2067,6 +2067,18 @@ const Models=(()=>{
            b(...grip,.171,.183,.19,glove,glove===leather?0:2)
            continue
          }
+         if(p.pose==='proud'||p.pose==='hero'){
+           // Curtain call, left hand on the hip. The match winner punches the
+           // sky. The round winner holds their weapon low and out to the side,
+           // clear of the face from any angle.
+           const [elbow,fist]=s<0?[[-.55,1.07,-.03],[-.35,.95,.06]]:p.pose==='proud'?[[.43,1.57,.1],[.41,1.86,.16]]:[[.4,1.03,.08],[.42,.86,.25]]
+           g.bar([.33*s,1.28,.06],elbow,.165,.154,sleeve,2)
+           g.bar(elbow,fist,.153,.152,forearm,2)
+           b(...fist,.173,.191,.179,glove,glove===leather?0:2)
+           if(s>0&&p.pose==='hero'&&p.weapon!=='fists')
+             g.group([fist[0],fist[1]+.02,fist[2]],.55,.62,.12,Sim.stats[p.weapon]?.blade?1.22:1,()=>weapon(g,p.weapon,p.mod))
+           continue
+         }
          g.bar([.33*s,1.28,.06],[.29*s,1.01,.21],.165,.154,sleeve,2)
          if(p.weapon==='duo'){
            const firing=reaction.heavy||s===(p.leftGun?-1:1),age=reaction.shotAge??2
@@ -2116,7 +2128,7 @@ const Models=(()=>{
          }
        }
        // The weapon is slung while both hands are occupied.
-       if(climbing||p.cuffed||p.relic?.drawn){
+       if(climbing||p.cuffed||p.relic?.drawn||p.pose){
        }else if(p.arms){
          fourArms(g,p,t,reaction.shotAge??2,false,{sleeve,forearm,glove})
        }else if(p.weapon!=='rings'&&Sim.stats[p.weapon]?.blade){

@@ -2216,6 +2216,12 @@ function pingWarning(W,X){
    txt('HIGH PING  '+ms+' MS',W-29,123,12,'#ff8a5c','right')
  }
 }
+// A seat's head and hat. Draws nothing until the portrait has developed.
+function portrait(id,x,y,size){
+ const a=state.players[id]
+ const shot=a&&Curtain.head(Looks.of(a),teams[id])
+ if(shot)ctx.drawImage(shot,x,y,size,size)
+}
 function scoreboard(W,H){
  if(!keys.Tab||range)return
  const status=net?.status(),rows=roster().slice()
@@ -2238,8 +2244,9 @@ function scoreboard(W,H){
    const lagging=human&&net&&highPing[id]
    const name=state.names?.[id]||humanName(id)
    rect(12,y,636,48,self?'#29384c':'#15202f');rect(12,y,4,48,teams[id])
-   txt(name+(self&&name!=='YOU'?'  (YOU)':''),26,y+17,16,self?gold:cream,'left')
-   txt((state.teams?faction(id)+'  /  ':'')+(p.waiting?'NEXT ROUND':p.hp?'ALIVE':'OUT'),26,y+35,11,teams[id],'left')
+   portrait(id,20,y+2,44)
+   txt(name+(self&&name!=='YOU'?'  (YOU)':''),70,y+17,16,self?gold:cream,'left')
+   txt((state.teams?faction(id)+'  /  ':'')+(p.waiting?'NEXT ROUND':p.hp?'ALIVE':'OUT'),70,y+35,11,teams[id],'left')
    txt(p.score,339,y+24,23,gold,'right','impact')
    txt(p.kills,425,y+24,18,cream,'right');txt(p.deaths,524,y+24,18,cream,'right')
    if(lagging)lagIcon(548,y+31,1.1)
@@ -2558,7 +2565,8 @@ function display(p,vp,viewAngle,cam){
      }
    }
  }
- if(!watching){
+ // The curtain call is a third-person shot, so the fighter's own HUD steps aside.
+ if(!watching&&!cam.staged){
  let hpColor=vp.hp<30?'#ff583c':cream
  // Health panel: stamina runs underneath; gear, perks and conditions stack above.
  const top=panelTop(H)
@@ -2629,7 +2637,7 @@ function display(p,vp,viewAngle,cam){
  if(net&&!locked&&!freeAim&&!paused&&state.phase==='live'&&p.hp&&!state.waitingForPlayers){
    rect(X-145,Y-168,290,40,dark);txt('CLICK TO CAPTURE MOUSE',X,Y-148,17,gold)
  }
- if(state.teams)txt(faction(me)+'   /   2V2',24,showStats?78:56,15,teams[me],'left')
+ if(state.teams&&!cam.staged)txt(faction(me)+'   /   2V2',24,showStats?78:56,15,teams[me],'left')
  if(watching){
    const shot=fall[p.id],age=clock-shot.at
    const bars=smooth(clamp(age/.22,0,1))*H*.079
@@ -2664,7 +2672,7 @@ function display(p,vp,viewAngle,cam){
    }
  }
  if(state.solo&&state.phase==='end'){txt('RESPAWNING…',X,Y+55,18,gold)}
- else if(recap)results(W,H,X,Y,seconds)
+ else if(recap)results(W,H,X,Y,seconds,!!cam.staged&&Curtain.wide(w/h))
  if(!range&&!state.solo)roundStart(X,Y,W,H)
  if(state.waitingForPlayers&&state.phase==='live'){
    rect(X-220,Y-27,440,54,dark);txt('WAITING FOR AN OPPONENT',X,Y,21,gold)
@@ -2681,11 +2689,18 @@ function sides(){
 // Round and match results: a colour band that says won, lost or draw at a
 // glance, who took it, every side's progress to five and the round's kills.
 // A card too tall for the window shrinks to fit, as the scoreboard does.
-function results(W,H,X,Y,seconds){
+// With the curtain call on a wide screen the card moves right, clear of the
+// staged fighters on the left, and only that side of the arena dims.
+function results(W,H,X,Y,seconds,side=false){
  const over=state.phase==='over',win=won(state.winner),draw=state.winner<0
  const age=clamp(clock-endTime,0,9),pop=smooth(clamp(age/.24,0,1))
  const tone=draw?{band:'#26303ee8',edge:'#9fb0c4',text:cream}:win?{band:'#6b4a08ec',edge:gold,text:'#fff4d6'}:{band:'#5a1414ec',edge:'#ff5a4a',text:'#ffe7e2'}
- rect(0,0,W,H,'#040917b0')
+ if(side){
+   X=W*.7
+   const shade=ctx.createLinearGradient(W*.36,0,W*.56,0)
+   shade.addColorStop(0,'#04091700');shade.addColorStop(1,'#040917b8')
+   ctx.fillStyle=shade;ctx.fillRect(W*.36,0,W*.64,H)
+ }else rect(0,0,W,H,'#040917b0')
  const rows=sides().sort((a,b)=>b.score-a.score||b.kills-a.kills||a.id-b.id)
  const tall=over?150:124,top=Y-60-tall/2,listed=top+tall+74+rows.length*30+18
  const bottom=listed+(roundKills.length?30+roundKills.length*28+10:0)+(over?12:42)
@@ -2693,7 +2708,7 @@ function results(W,H,X,Y,seconds){
  const height=bottom-top,fit=min(1,H*.88/height)
  ctx.save()
  ctx.translate(X,(H-height*fit)*.43);ctx.scale(fit,fit);ctx.translate(-X,-top)
- const span=W*pop/fit
+ const span=(side?W*.6:W)*pop/fit
  rect(X-span/2,top,span,tall,tone.band)
  rect(X-span/2,top,span,4,tone.edge);rect(X-span/2,top+tall-4,span,4,tone.edge)
  const headline=draw?'DRAW':win?(over?'VICTORY':'ROUND WON'):(over?'DEFEAT':'ROUND LOST')
@@ -2712,7 +2727,10 @@ function results(W,H,X,Y,seconds){
  rows.forEach((r,i)=>{
    const y=top+tall+74+i*30,fresh=r.id===winnerSide,c=teams[r.id]
    rect(X-210,y-12,420,24,r.mine?'#1f2c3dd9':'#0b1220c4');rect(X-210,y-12,4,24,c)
-   txt(r.name+(r.mine&&r.name!=='YOU'&&!state.teams?'  (YOU)':''),X-196,y,14,r.mine?gold:cream,'left')
+   // One head per player, both teammates on a team's row.
+   const faces=state.teams?roster().filter(a=>a.team===r.id&&!a.absent).slice(0,2).map(a=>a.id):[r.id]
+   faces.forEach((id,j)=>portrait(id,X-205+j*19,y-16,30))
+   txt(r.name+(r.mine&&r.name!=='YOU'&&!state.teams?'  (YOU)':''),X-170+(faces.length-1)*19,y,14,r.mine?gold:cream,'left')
    for(let k=0;k<5;k++){
      const filled=k<r.score,flash=fresh&&k===r.score-1&&age<1.2&&Math.floor(age*8)%2===0
      rect(X-14+k*28,y-7,22,14,flash?'#ffffff':filled?(fresh?gold:'#c99a3c'):'#2b3646')
@@ -3013,6 +3031,10 @@ function frame(dt){
  if(editing){backdrop();return}
  if(!state){backdrop();txt(net?.status().phase==='reconnecting'?'RECONNECTING…':uiMessage,w/2,h/2,30);return}
  roundCues()
+ // Portraits develop before this frame's render paints over the scratch
+ // work: every seat between rounds, and only what the scoreboard asks for live.
+ if(state.phase!=='live')for(const a of roster())Curtain.head(Looks.of(a),teams[a.id])
+ Curtain.develop(render,canvas,t,state.phase==='live'?1:2)
  const p=state.players[me]
  let vp=p
  if(p.possessing!=null&&fall[p.id])fall[p.id].done=true
@@ -3089,6 +3111,8 @@ function frame(dt){
    yaw:(vp===p||vp.grunt?yaw+sideKick:vp.yaw),pitch:(vp===p||vp.grunt?pitch+punch:vp.pitch),roll:force*(lean+shakeRoll+shake*sin(clock*155))}
  if(vp.hp&&vp.relic?.drawn&&vp.relic.raise&&!watching)cam.pitch+=(1.168-cam.pitch)*smooth(vp.relic.raise)
  if(watching)deathCamera(cam,p,replay.body)
+ const call=curtainCall(watching),stage=call?.stage
+ if(stage)Curtain.camera(stage,cam,clock-call.at,w/h)
  practiceCamera=!net&&!range&&live&&p.hp&&vp===p?cam:null
  const g=meshes.world.reset()
  Arena.scenery(g,state.integrity)
@@ -3097,8 +3121,10 @@ function frame(dt){
  Arena.maps[state.map].animate?.(g,clock)
  Wild.encounters(g,vp,glint,fall,dt,$('breakup').checked)
  const shadows=state.players.slice()
- for(const a of state.players){
+ if(stage?.kind==='finale')finaleScene(g,call,shadows)
+ else for(const a of state.players){
     if(a.absent||a.waiting){shadows[a.id]=null;continue}
+    if(a.id===stage?.id){heroPose(g,a,stage);continue}
     if(cam.portrait&&a.id===replay.attacker.id){
        Models.enemy(g,replay.attacker,t,false,false,{age:4,shotAge:.1})
        shadows[a.id]=replay.attacker
@@ -3124,7 +3150,7 @@ function frame(dt){
 
        continue
     }
-    if(a===vp)continue
+    if(a===vp&&!stage)continue
     const r=react[a.id]??={}
     r.brace=(r.brace||0)+((a.guard?1:0)-(r.brace||0))*(1-Math.exp(-dt*24))
     const sample={brace:r.brace,drawAge:clock-(r.draw??-1),age:clock-(r.hit??-1),zone:r.zone,side:r.side,shotAge:clock-(r.shot??-1)}
@@ -3145,10 +3171,10 @@ function frame(dt){
  const shielded=!!vp.shieldUp&&!vp.grunt
  if(shieldRaised===vp.id&&!shielded)switching=1
  shieldRaised=shielded?vp.id:null
- const gun=vp.hp?vp.grunt?gruntHands(vp,walk):shielded?meshes.view.reset():Models.view(vp,stepPhase,walk,kick,switching,look,motion,meshes.view):null
+ const gun=stage?null:vp.hp?vp.grunt?gruntHands(vp,walk):shielded?meshes.view.reset():Models.view(vp,stepPhase,walk,kick,switching,look,motion,meshes.view):null
  if(gun&&shielded)Wild.shieldView(gun,vp)
  const fov=baseFov+min(13,max(0,speed-8)*.65+burstFov)*force
- const viewAngle=watching?(cam.zoom||72):shock*force+fov+((adsFov[vp.weapon]||baseFov)-fov)*aimed
+ const viewAngle=watching||stage?(cam.zoom||72):shock*force+fov+((adsFov[vp.weapon]||baseFov)-fov)*aimed
  // View models render with a narrower lens. Match the projected muzzle
  // on the world pass, including the actual swing, recoil, sway and roll.
  if(gun?.emitter&&!watching){
@@ -3172,6 +3198,34 @@ function frame(dt){
  flash[3]*=Math.exp(-dt*16);switching=max(0,switching-dt*6);damage=max(0,damage-dt*1.65)
  shake*=Math.exp(-dt*17);dip*=Math.exp(-dt*14);look*=Math.exp(-dt*10)
  noticeTime=max(0,noticeTime-dt)
+}
+// Curtain call. Once the results card is up, cut to the round winner in a
+// hero pose holding their last weapon, or at match point to the winners
+// standing over everyone they beat. Staging is chosen once per result.
+let curtain=null
+function curtainCall(watching){
+ if(range||state.solo||(state.phase!=='end'&&state.phase!=='over')||!(state.winner>=0)){curtain=null;return null}
+ if(curtain?.endTime!==endTime){
+   const stage=state.phase==='over'?Curtain.finale(state):Curtain.hero(state,state.winner)
+   curtain={endTime,stage,bodies:stage?.kind==='finale'?Curtain.fallen(stage):null,at:null}
+ }
+ // Let the death camera and the finishing blow play out first.
+ if(!curtain.stage||watching||clock-endTime<.55)return null
+ curtain.at??=clock
+ return curtain
+}
+function heroPose(g,a,stage){
+ const hero={...a,x:stage.x,y:stage.y,z:stage.z,yaw:stage.yaw,pitch:0,pose:a.relic?.drawn?null:'hero',arms:0,walk:0,wall:0,vx:0,vz:0,swing:null,guard:false,bind:null,
+   sprinting:false,slide:false,climbing:false,mantle:0,stealth:0,windup:null,spin:0,thrust:false,glide:false}
+ Models.enemy(g,hero,t,false,false,{drawAge:9,shotAge:9,age:9})
+}
+function finaleScene(g,{stage,bodies},shadows){
+ shadows.fill(null)
+ for(const w of stage.winners){
+   Models.enemy(g,{id:w.id,look:w.look,scale:w.scale,x:w.x,y:w.y,z:w.z,yaw:w.yaw,pitch:0,vx:0,vz:0,walk:0,wall:0,weapon:'fists',pose:'proud'},t,false,false,{})
+   shadows[w.id]=w
+ }
+ bodies.forEach((body,i)=>{Ragdoll.draw(g,body,0);shadows[stage.losers[i].id]=body.pelvis})
 }
 // The arena that plays next. Its music downloads and its static geometry
 // builds while players read results or draft, not when the countdown starts.

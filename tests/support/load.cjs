@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 
 const modules={arena:'Arena',sim:'Sim',bots:'Bots',render:'Graphics',looks:'Looks',models:'Models',
-  ragdoll:'Ragdoll',online:'Online',audio:'SFX',kit:'Kit',wild:'Wild',codex:'Codex'};
+  ragdoll:'Ragdoll',online:'Online',audio:'SFX',kit:'Kit',wild:'Wild',codex:'Codex',curtain:'Curtain'};
 const read=name=>readFileSync(join(__dirname,'..','..','src',name+(name.includes('.')?'':'.js')),'utf8');
 
 // `globals` become parameters of the wrapper, standing in for browser APIs.

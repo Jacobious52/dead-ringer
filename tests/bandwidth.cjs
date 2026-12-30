@@ -32,7 +32,7 @@ test('owners get their physics state, peers get a rounded visual subset',()=>{
 test('client code never reads a key that peers no longer receive',()=>{
   // Only the owner runs prediction, which lives in sim.js. Drawing, audio,
   // HUD and interpolation must not depend on dropped bookkeeping.
-  const client=['game','render','models','ragdoll','looks','audio','wild','online','kit','codex']
+  const client=['game','render','models','ragdoll','looks','audio','wild','online','kit','codex','curtain']
     .map(read).join('\n');
   for(const k of ownerOnly)assert.ok(!new RegExp('\\b'+k+'\\b').test(client),k+' is read by client code');
 });
