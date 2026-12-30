@@ -1021,6 +1021,14 @@ function drawContact(){
  }
  ctx.restore()
 }
+// One grunt kill in thirty makes it moan or scream. The roll hashes the death
+// event itself, so every client in a room hears the same kill do it.
+function gruntWail(e){
+ let h=Math.imul((e.target|0)+1,0x9e3779b1)
+ for(const v of [e.x,e.y,e.z,e.id])h=Math.imul(h^Math.round((v||0)*1000),0x85ebca6b)^h>>>13
+ h=Math.imul(h^h>>>16,0xc2b2ae35);h=(h^h>>>15)>>>0
+ return h%30?null:h%60?'scream':'moan'
+}
 // Each local tick or server snapshot contains every pellet of a shot.
 // Count only damage the simulation awarded, including overkill clamping.
 function recordHit(hits,e,head){
@@ -1176,7 +1184,11 @@ function events(list){
        if(!kill){react[target]??={};recordHit(hits,e,head)}
        else if(hits.has(target))hits.get(target).gruntKill=true
      }
-     if(kill)SFX.play('fragment',null,min(.62,6/(1+r)),pan)
+     if(kill){
+       SFX.play('fragment',null,min(.62,6/(1+r)),pan)
+       const wail=gruntWail(e)
+       if(wail)SFX.play('wail',null,min(1,11/(1+r)),pan,{distance:r,scream:wail==='scream'})
+     }
      continue
    }
    if(type==='deploy'){

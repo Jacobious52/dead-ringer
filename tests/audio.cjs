@@ -41,7 +41,7 @@ cues.push(['boom','rocket',{distance:19}],['boom','rocket',{distance:3,occluded:
 for(const mod of ['storm','arc','blink','warp','void','web','leech','blood','mine','dragon','quake','nova']){
   cues.push(['magic','sword',{mod}])
 }
-cues.push(['jet',null],['gear',null])
+cues.push(['jet',null],['gear',null],['wail',null],['wail',null,{scream:true}])
 for(const [kind,w,opts] of cues){
   const before=output.length
   SFX.play(kind,w,1,0,{distance:8,...opts})

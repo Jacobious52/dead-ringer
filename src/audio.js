@@ -1,7 +1,7 @@
 // Procedural foley and weapons. Bake each short mono voice once; at runtime
 // a shared stereo room, distance filtering and dynamics mix the instances.
 const SFX=(()=>{
-  const rate=32000, pi2=2*Math.PI, cache=new Map()
+  const rate=32000, pi=Math.PI, pi2=2*pi, cache=new Map()
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
   let ctx, master, bus, roomSend, volumeSetting=.56
   const random=(a,b)=>a+Math.random()*(b-a)
@@ -57,8 +57,8 @@ const SFX=(()=>{
       const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal','smg','rifle','sniper','knife','bomb','tome','axe','chop','pin','fragment','nova']
       // Varied sounds pick one of three takes per play. Bake every take up front
       // so a first footstep or shot mid-match never synthesizes on the frame.
-      const takes=['step','stepEarth','stepIce','stepMetal','stepWater','stepWood','wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment']
-      queue.push('headshot','cut','jump','land','kick','metal','clash','draw','empty',...takes.flatMap(k=>[k+':1',k+':2']),'knife:1')
+      const takes=['moan','scream','step','stepEarth','stepIce','stepMetal','stepWater','stepWood','wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment']
+      queue.push('moan','scream','headshot','cut','jump','land','kick','metal','clash','draw','empty',...takes.flatMap(k=>[k+':1',k+':2']),'knife:1')
       const warm=()=>{
         if(!queue.length)return
         const [key,take]=queue.shift().split(':')
@@ -145,7 +145,59 @@ const SFX=(()=>{
       air(t,.11,g,140,1300,.001,6,.27)
       ring(t,.15,g*.83,176,58,.011,.002)
     }
+    // A wet throat: a buzzing glottal pulse with jitter, a growl an octave
+    // down and breath noise, shaped by three moving formants. pitch and
+    // vowel are functions of 0..1 progress; vowel returns [[hz,width,gain]x3].
+    function throat(start,len,gain,pitch,vowel,{breath=.2,growl=0,wobble=5,depth=.02,jitter=.02,attack=.06,rattle=0}={}){
+      const offset=Math.round(start*rate), count=Math.round(len*rate)
+      const res=[[0,0],[0,0],[0,0]]
+      let phase=0,sub=0,drift=0,hum=0,lo=0
+      for(let i=0;i<count;i++){
+        const u=i/count, t=i/rate
+        drift+=(Math.random()*2-1-drift*.02)*jitter*.07
+        const f=pitch(u)*(1+depth*Math.sin(pi2*wobble*t)+drift*.25)
+        phase=(phase+f/rate)%1;sub=(sub+f*.5/rate)%1
+        // Sharp closing edge, like a glottal pulse, rather than a pure saw.
+        const pulse=phase<.72?Math.sin(pi*phase/.72)**2:-(1-(phase-.72)/.28)*.6
+        lo+=((Math.random()*2-1)-lo)*.35
+        let x=pulse+(sub<.5?growl:-growl)*.5+lo*breath*4
+        if(rattle)x*=1-rattle*.5*(1+Math.sin(pi2*(23+drift*40)*t))*u
+        const vs=vowel(u)
+        let y=0
+        for(let k=0;k<3;k++){
+          const [hz,bw,g]=vs[k], r=Math.exp(-pi*bw/rate), c=2*r*Math.cos(pi2*hz/rate)
+          const s=res[k], out=(1-r)*x+c*s[0]-r*r*s[1]
+          s[1]=s[0];s[0]=out;y+=out*g
+        }
+        hum+=(y-hum)*.5
+        const env=Math.min(1,t/attack)*Math.min(1,(count-i)/(rate*.18))
+        data[offset+i]+=Math.tanh(hum*2.2)*gain*env
+      }
+      end=Math.max(end,offset+count)
+    }
+    const mix=(a,b,u)=>a.map((f,k)=>f.map((v,j)=>v+(b[k][j]-v)*u))
     switch(key){
+      // Rare grunt deaths. Every take rolls its own contour.
+      case 'moan':{
+        level=.8;wet=.46
+        const base=random(78,104),len=random(1.5,2)
+        const oh=[[480,90,1],[820,110,.6],[2450,160,.18]],uh=[[620,110,1],[1180,130,.5],[2550,180,.14]]
+        throat(.02,len,.31,u=>base*(1+.34*Math.sin(pi*Math.min(1,u*1.6))-.42*u*u),
+          u=>mix(oh,uh,Math.min(1,u*1.3)),{breath:.34,growl:.35,wobble:4.3,depth:.035,jitter:.06,attack:.18,rattle:.9})
+        air(len*.55,len*.5,.04,180,1300,.12,4)
+        break
+      }
+      case 'scream':{
+        level=.86;wet=.5
+        const peak=random(640,860),len=random(1.05,1.4)
+        const aa=[[920,140,1],[1380,160,.8],[2900,220,.42]],ee=[[700,150,.9],[1950,180,.75],[3100,240,.5]]
+        throat(0,len,.36,u=>u<.12?peak*(.42+u/.12*.58):peak*(1-.55*Math.max(0,u-.62)/.38)*(1+.06*Math.sin(u*41)),
+          u=>mix(aa,ee,.5+.5*Math.sin(u*7)),{breath:.24,growl:.42,wobble:7.5,depth:.045,jitter:.12,attack:.035})
+        // A second, cracked voice a fraction off pitch makes it ugly.
+        throat(.07,len*.8,.15,u=>peak*1.06*(1-.5*u),u=>mix(ee,aa,u),{breath:.4,growl:.6,wobble:9.5,depth:.06,jitter:.2,attack:.05})
+        air(0,.09,.07,900,6200,.004)
+        break
+      }
       case 'chrono':
         level=.52;wet=.58
         air(0,.58,.5,240,4800,.16,4,.1)
@@ -822,6 +874,7 @@ const SFX=(()=>{
     else if(kind==='flyby')gain*=.37+.63*clamp(opts.strength??1,0,1)
     else if(kind==='dash'&&opts.direction==='back')key='backstep'
     else if(kind==='count')key='count'+clamp(opts.beat|0,1,3)
+    else if(kind==='wail')key=opts.scream?'scream':'moan'
     else if(kind==='confirm')key=opts.kill?opts.headshot?'finishHead':'finish':opts.headshot?'critical':'tag'
     else if(kind==='shoot'){
       if(w==='sword')key=opts.heavy?'windHeavy':'windup'
@@ -841,12 +894,12 @@ const SFX=(()=>{
     else if((kind==='pickup'||kind==='swap')&&['axe','knife','sword'].includes(w))key='draw'
     else if(kind==='jump'&&opts.kick)key='kick'
     else if(kind==='land'&&opts.force)gain*=clamp(opts.force/12,.63,1.21)
-    const varied=kind==='step'||['wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment'].includes(key)
+    const varied=kind==='step'||['moan','scream','wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment'].includes(key)
     const voice=sample(key,key==='knife'&&opts.alt?1:varied?Math.floor(Math.random()*3):0)
     if(!voice)return
     const src=ctx.createBufferSource(), g=ctx.createGain(), pos=ctx.createStereoPanner(), send=ctx.createGain()
     src.buffer=voice.buffer
-    let pitch=key==='bell'||kind==='count'||kind==='go'?1:kind==='step'?random(.82,1.19):random(.946,1.061)
+    let pitch=key==='bell'||kind==='wail'||kind==='count'||kind==='go'?1:kind==='step'?random(.82,1.19):random(.946,1.061)
     if(kind==='step')pitch*=opts.grunt?1.42:opts.sprinting?.91:1
     if(opts.mod&&(kind==='shoot'||kind==='slash')){
       pitch*=({arc:1.24,bank:1.1,leech:.85,fan:1.32,slug:.76,frost:1.18,dragon:.92,cyclone:.81,
