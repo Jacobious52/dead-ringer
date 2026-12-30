@@ -57,7 +57,7 @@ const Sim = (() => {
     tnt:     { ammo:2, cd:.45, range:3.2, damage:140, blast:7.5 },
     shuriken:{ ammo:18, cd:.2, range:36, damage:24, speed:66, zones:{head:1.8,body:1,arm:.85,leg:.75} },
     // A knife winds up before release and slows the thrower while wound.
-    knife:   { ammo:6, cd:.3, windup:1, windSpeed:.4, range:48, damage:65, speed:58, zones:{head:2.2,body:1,arm:.84,leg:.7} },
+    knife:   { ammo:6, cd:.3, windup:.3, windSpeed:.4, range:48, damage:65, speed:58, zones:{head:2.2,body:1,arm:.84,leg:.7} },
     tome:    { ammo:18, cd:.71, range:35, damage:16, speed:20 },
     axe:     { blade:true, special:true, ammo:-1, cd:.67, range:3.85, damage:76 },
     orbit:   { ammo:3, cd:1.25, range:14, damage:0 },

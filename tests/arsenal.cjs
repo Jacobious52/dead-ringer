@@ -306,7 +306,7 @@ test('TNT sticks to the wall under the crosshair and fizzles if its owner dies',
 })
 const wind=Math.round(Sim.stats.knife.windup*60)
 test('knives wind up while held, glint once drawn, then cover seven metres in eight ticks and a body hit deals 65',()=>{
-  assert.equal(wind,60)
+  assert.equal(wind,18)
   const s=duel('knife')
   const throwBlade={fire:true,pitch:-.055},letGo={pitch:-.055}
   const start=run(s,1,throwBlade)
