@@ -69,7 +69,7 @@ const SFX=(()=>{
         clips.forEach((data,i)=>decodeWail(key,data,i))
       }
       // Avoid constructing every sound on the start-button gesture.
-      const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal','smg','rifle','sniper','knife','bomb','tome','axe','chop','pin','fragment','nova']
+      const queue=['pistol','hit','tag','critical','finish','step','dash','slide','wall','wallStep','pickup','shotgun','rocket','boom','hurt','slash','bell','gravity','death','flyby','pull','slam','grapple','return','rumble','jet','gear','spark','fissure','siphon','portal','crystal','smg','rifle','sniper','knife','ready','bomb','tome','axe','chop','pin','fragment','nova']
       // Varied sounds pick one of three takes per play. Bake every take up front
       // so a first footstep or shot mid-match never synthesizes on the frame.
       const takes=['step','stepEarth','stepIce','stepMetal','stepWater','stepWood','wallStep','slide','pistol','hit','hurt','impact','slash','shotgun','smg','rifle','fragment']
@@ -417,6 +417,17 @@ const SFX=(()=>{
         ring(0,.205,.48,1278,78,.034,.002)
         air(.021,.387,.27,162,1071,.035,3,2.3)
         ring(.018,.44,.33,81,687,.15,.022)
+        break
+      case 'ready':
+        // Knife fully drawn: a quick rising scrape along the edge that
+        // blooms into a bright ringing "shing" with a high shimmer.
+        level=.5;wet=.42
+        air(0,.16,.3,1400,5000,.09,2,2.4)
+        air(.11,.06,.22,3200,11000,.002,5,.6)
+        metal(.12,.46,2490,.8)
+        ring(.125,.95,.2,3740,3770,.06,.003)
+        ring(.13,.8,.13,5610,5650,.05,.004)
+        for(let i=0;i<4;i++)ring(.15+i*.045,.32,.07/(1+i*.4),6200+i*410,6200+i*410,.04,.002)
         break
       case 'crystal':
         level=.37;wet=.38

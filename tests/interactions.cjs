@@ -32,7 +32,8 @@ test('physical hits shatter ice once, freeze sources and bubble blocks never do'
     q.z=-8;q.frost=1.8
     if(w==='shotgun')p.mod='frost'
     if(w==='pistol')q.bubble=true
-    const events=fire(s).concat(run(s,18+(w==='knife'?Math.round(Sim.stats.knife.windup*60):0)))
+    // Knives throw when the held button comes up after the windup.
+    const events=fire(s).concat(w==='knife'?run(s,Math.round(Sim.stats.knife.windup*60),{fire:true}):[],run(s,18))
     const shatters=!['shotgun','fish','pistol'].includes(w)
     assert.equal(magic(events,'shatter').length,shatters?1:0,w)
     if(w==='pistol')assert.equal(q.hp,100)

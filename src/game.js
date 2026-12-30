@@ -631,7 +631,7 @@ $('rangeKit').onchange=()=>{
  if(range&&gear){state.gear??=[];state.traps??=[];Sim.grantGear(state.players[0],gear);$('back').onclick()}
 }
 const reaction=()=>({age:3,roll:0,raise:0,tilt:0,ads:0,guard:0,clash:0,heavy:false,swing:null})
-let motion=reaction(),react=[],punch=0,sideKick=0,impulseY=0,impulseX=0,lean=0,vertical=0,shakeRoll=0,stair=0,marks=[],fall=[],timeAimed=0
+let motion=reaction(),react=[],punch=0,sideKick=0,impulseY=0,impulseX=0,lean=0,vertical=0,shakeRoll=0,stair=0,marks=[],fall=[],timeAimed=0,knifeDrawn=false
 let contact=null,recoilRate=30
 let wallLean=0,wallPulse=0,glide=0,burstFov=0,climbView=0
 const smooth=n=>n*n*(3-2*n)
@@ -1180,6 +1180,8 @@ function events(list){
  for(const e of list){
    const {type,id,target,x,y,z,weapon}=e,local=id===me,blade=!!Sim.stats[weapon]?.blade
    const head=e.zone==='head'
+   // The thrower already heard their own glint from prediction.
+   if(type==='ready'&&local)continue
    let r=hypot(x-ear.x,z-ear.z),pan=((x-ear.x)*cos(heading)-(z-ear.z)*sin(heading))/(r+.1)
    if(type==='environment'){
      const impact={bumper:['#fff256','bell'],toast:['#ffbe36','spring'],petals:['#ffa5da','portal'],nugget:['#ffcf34','pickup'],surge:['#5efffa','spark']}[e.kind]
@@ -1891,9 +1893,12 @@ function inventory(p,W,H){
    rect(-174,-65,150,8,'#213f34')
    rect(-174,-65,150*fraction,8,c)
  }else if(type==='knife'&&p.windup){
-   // The throw charges like Abracadabra, so show the same bar.
+   // The throw charges like Abracadabra, so show the same bar. Once the
+   // blade is drawn the full bar flashes white, then glows: release to throw.
+   const over=p.windup.t-Sim.stats.knife.windup
    rect(-174,-65,150,8,'#213f34')
-   rect(-174,-65,150*min(1,p.windup.t/Sim.stats.knife.windup),8,c)
+   rect(-174,-65,150*min(1,p.windup.t/Sim.stats.knife.windup),8,over<0?c:over<.12?'#ffffff':c)
+   if(over>=0)hint('RELEASE',-174,-74,11,over<.12?'#ffffff':cream,'left')
  }else if(armed)txt(p.ammo<0?'∞':p.ammo,-16,-60,32,c,'right','impact')
  if(hintsOn()){
    const classic={pistol:'[RMB] aim',rocket:'[RMB] aim',shotgun:'[RMB] aim',sword:'[RMB] guard',gravity:'[RMB] pull / return',fists:'[LMB] punch   [RMB] shove'}
@@ -2770,6 +2775,11 @@ function frame(dt){
  const aimed=smooth(vp.aim||0)
  if(aimed>.3&&timeAimed<=.3&&vp===p)SFX.play('aim',vp.weapon,.58)
  timeAimed=aimed
+ // Ring the knife's ready glint from the local, predicted windup so the
+ // "shing" lands on the frame the bar fills, not a round trip later.
+ const drawn=vp===p&&vp.weapon==='knife'&&!!vp.windup&&vp.windup.t+1e-6>=Sim.stats.knife.windup
+ if(drawn&&!knifeDrawn)SFX.play('ready','knife',.92)
+ knifeDrawn=drawn
  motion.ads=aimed
  const sideways=live?vp.vx*cos(vp.yaw)-vp.vz*sin(vp.yaw):0
  const age=.72-vp.skid

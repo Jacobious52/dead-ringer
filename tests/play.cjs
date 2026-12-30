@@ -37,7 +37,7 @@ function session(botInput,host){
    draws.push({cam,fov,gun:gun&&{emitter:!!gun.emitter,size:gun.packed().length}})
  }
  `+src('game')+`
- return {loop,events,get gore(){return gore},get feed(){return feed},get roundKills(){return roundKills},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
+ return {loop,events,Sim,get gore(){return gore},get feed(){return feed},get roundKills(){return roundKills},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
  let i=0
  const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host','time',code)(doc,on,tones,draws,assert.ok,botInput,host,()=>i*1000/60)
@@ -703,7 +703,8 @@ test('all seven Wild weapons fire through the range controller, including scope 
    assert.equal(api.s.players[0].weapon,type)
    if(type==='sniper'){click(2);run(24);assert.equal(draws.at(-1).fov,17)}
    const button=['tome','knife','axe'].includes(type)?2:0
-   click(button);run(6);click(button,false);click(2,false)
+   // Knives wind up while the button is held and throw on release.
+   click(button);run(type==='knife'?Math.round(api.Sim.stats.knife.windup*60)+6:6);click(button,false);click(2,false)
    run(90)
    assert.ok(tones.some(a=>a[0]==='shoot'&&a[1]===type),type)
  }

@@ -256,7 +256,7 @@ Start by moving forward for the Magnum. The Bellblade and double barrel are on t
 
 - **Empty hands** deal 29 damage per punch or 15 per shove.
 - **War Axe** chains 76, 66 and 100 damage. The leap deals 100 on direct contact.
-- **Throwing Knives** carry six blades, travel at 58 metres per second and deal 65 damage to the body. Each throw winds up for 1.5 seconds, as long as Abracadabra, and you walk at 40% speed and cannot sprint while wound. Right-click throws a fan of three.
+- **Throwing Knives** carry six blades, travel at 58 metres per second and deal 65 damage to the body. Hold left click to wind up for 1.2 seconds. When the blade is fully drawn it glints with a ringing *shing*, and it throws when you let go. Letting go early drops the throw without spending a blade. You walk at 40% speed and cannot sprint while wound. Hold right click the same way to throw a fan of three.
 - **Magnum** fires rapidly with 18 rounds. Hold the trigger to keep firing.
 - **Double Barrel** fires a spread of pellets. Aim down and fire as you jump for extra height.
 - **Bellblade** chains two cuts and a heavy cleave for 53, 56 and 92 damage. Walls stop a cut and blades can clash. A held frontal guard reduces bullet damage and blocks light strikes. A heavy finisher breaks a held guard for 20 damage. Raise your guard within 220 ms of contact to parry melee attacks or return a rocket. The window for reflecting bullets is 200 ms.

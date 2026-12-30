@@ -52,7 +52,7 @@ const Sim = (() => {
     sniper:  { ammo:5, cd:1.23, range:130, damage:80, ads:true, zones:{head:2.1,body:1,arm:.75,leg:.68} },
     bomb:    { ammo:5, cd:.89, range:28, damage:72, speed:21 },
     // A throw winds up before release and slows the thrower while wound.
-    knife:   { ammo:6, cd:.3, windup:1.5, windSpeed:.4, range:48, damage:65, speed:58, zones:{head:2.2,body:1,arm:.84,leg:.7} },
+    knife:   { ammo:6, cd:.3, windup:1.2, windSpeed:.4, range:48, damage:65, speed:58, zones:{head:2.2,body:1,arm:.84,leg:.7} },
     tome:    { ammo:18, cd:.71, range:35, damage:16, speed:20 },
     axe:     { blade:true, special:true, ammo:-1, cd:.67, range:3.85, damage:76 },
     orbit:   { ammo:3, cd:1.25, range:14, damage:0 },
@@ -2134,7 +2134,10 @@ const Sim = (() => {
       }
       if(p.weapon!=='knife'||p.stun>0||swap||ammo<=0){delete p.windup;return;}
       p.windup.t+=dt;
-      if(p.windup.t+EPS<stats.knife.windup)return;
+      const held=p.windup.alt?input.alt:input.fire;
+      if(p.windup.t+EPS<stats.knife.windup){if(!held)delete p.windup;return;}
+      p.windup.ready=true;
+      if(held)return;
       const secondary=p.windup.alt&&ammo>=3;
       delete p.windup;
       if(p.zeroG)thrustShot(p,dir(p.yaw,p.pitch),{},secondary);
@@ -2721,12 +2724,17 @@ const Sim = (() => {
     const triple=w==='knife'||w==='tome'||w==='disc'||w==='hive';
     let secondary;
     if(p.windup){
-      // A wound throw is committed. It releases along the current aim
-      // unless a stun, a swap or an empty hand interrupts it.
+      // Hold to wind, release to throw. Letting go before the peak drops
+      // the throw without spending a blade. At the peak the blade glints
+      // once and stays drawn until the button comes up. A stun, a swap or
+      // an empty hand interrupts it.
       const wound=p.windup;
       if(p.hp<=0||p.stun>0||w!=='knife'||p.ammo===0){delete p.windup;return;}
       wound.t+=dt;
-      if(wound.t+EPS<info.windup)return;
+      const held=wound.alt?input.alt:input.fire;
+      if(wound.t+EPS<info.windup){if(!held)delete p.windup;return;}
+      if(!wound.ready){wound.ready=true;fx(events,'ready',p,eye(p),{alt:wound.alt});}
+      if(held)return;
       delete p.windup;
       secondary=wound.alt&&p.ammo>=3;
     }else{

@@ -591,5 +591,14 @@ const Bots = (() => {
   }
   // The route grid a bot uses on the current map, for tests and tools.
   function navigation(){route();return nav;}
-  return {create,think,waypoint,navigation};
+  // Knives throw on release. Keep the button that started the windup held
+  // until the blade is drawn, then let go so the throw leaves.
+  function hold(p,out){
+    const w=p.weapon==='knife'&&p.hp>0&&p.windup;
+    if(!w||out.swap)return out;
+    const keep=!w.ready;
+    return {...out,fire:w.alt?false:keep,alt:w.alt?keep:false};
+  }
+  const drive=(b,s,id,dt)=>hold(s.players[id],think(b,s,id,dt));
+  return {create,think:drive,waypoint,navigation};
 })();

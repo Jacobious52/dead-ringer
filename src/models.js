@@ -1308,15 +1308,29 @@ const Models=(()=>{
    }
  }
  const windup=p=>p.weapon==='knife'&&p.windup?ease(p.windup.t/Sim.stats.knife.windup):0
+ // A fully drawn knife flares a star at its tip, then keeps a small
+ // twinkle while it is held ready, so the throw reads as charged.
+ function readyGlint(g,p,t){
+   const held=p.weapon==='knife'&&p.windup?p.windup.t-Sim.stats.knife.windup:-1
+   if(held<0)return
+   const flare=1-ease(held/.32),size=.026+.075*flare*Math.sin(Math.PI*Math.min(1,held/.32+.25))+.007*Math.sin(t*23)
+   g.group([0,0,.34],t*2.4,t*1.7,Math.PI/4,1,()=>{
+     g.box(0,0,0,size*2.2,.008,.008,'#ffffff',4)
+     g.box(0,0,0,.008,size*2.2,.008,'#ffffff',4)
+     g.box(0,0,0,.008,.008,size*1.4,'#d8fff0',4)
+     g.box(0,0,0,size*.7,size*.7,.008,'#bfffe2',4,0,Math.PI/4)
+   })
+ }
  function throwing(g,p,t,x,y,tilt,age,alt){
    const bomb=p.weapon==='bomb',flask=p.weapon==='flask',period=Sim.stats[p.weapon].cd
    const reach=ease(age/.073)*(1-ease((age-.084)/(period*.58)))
    const reset=ease((age/period-.27)/.27)*(1-ease((age/period-.54)/.46))
    // A short lob is underhand, the three-knife fan sweeps across the body.
    const lob=alt&&(bomb||flask),fan=alt&&!lob
-   // A wound knife is drawn back past the shoulder until it releases.
+   // A wound knife is drawn high and well back past the shoulder until it
+   // releases.
    const pull=windup(p)
-   const pos=[x+.247-(fan?.33:.158)*reach-.02*pull,y-.227+(lob?-.079:.142)*reach-.32*reset+.09*pull,
+   const pos=[x+.247-(fan?.33:.158)*reach+.05*pull,y-.227+(lob?-.079:.142)*reach-.32*reset+.17*pull,
      .537+(lob?.187:.327)*reach+.03*pull]
    const holding=(age>=period*.54||pull>0)&&p.ammo!==0
    if(!holding)hand(g,[pos[0],pos[1]-.089,pos[2]],1,0,reach,.3,tilt+(lob?1.12:fan?-.72:0)*reach)
@@ -1328,7 +1342,7 @@ const Models=(()=>{
      g.group(pos,-.38+.047*Math.sin(t*3),-.16+.29*reset,tilt,.795,()=>{weapon(g,'bomb');fuse(g,t)})
    }else{
      wrist(g,pos,[.46,-.51,.17],tilt-.33)
-     g.group(pos,-.26+.2*pull,-.91-.55*pull,-.45+tilt-.3*pull,1,()=>weapon(g,'knife'))
+     g.group(pos,-.26+.38*pull,-.91-1.35*pull,-.45+tilt-.25*pull,1,()=>{weapon(g,'knife');readyGlint(g,p,t)})
    }
    if(!flask&&!bomb&&p.ammo>1){
      const spare=[x-.258+.126*reset,y-.257+.06*reset,.572]
@@ -1694,8 +1708,8 @@ const Models=(()=>{
    const kick=(1-ease(age/(h===carry.short?.115:.25)))*(w==='elephant'||w==='mortar'?1.5:h===carry.short?.64:1)
    const cast=h===carry.magic||h===carry.thrown
    const reach=cast?ease(age/.072)*(1-ease((age-.072)/.25)):0,pull=windup(p)
-   const hold=[.07+.105*lift+.039*walk*run+.1*pull,1.275+.081*aim-.18*run-.32*lift+.065*reach+.3*pull,
-     .49-.085*kick+.22*reach-.36*pull]
+   const hold=[.07+.105*lift+.039*walk*run+.14*pull,1.275+.081*aim-.18*run-.32*lift+.065*reach+.52*pull,
+     .49-.085*kick+.22*reach-.62*pull]
    const yaw=h.cant*run+.44*lift,rx=-p.pitch-.154*kick+.26*run+.52*lift,rz=.44*lift+h.roll*run
    const point=v=>Graphics.add(hold,Graphics.rotate(v,yaw,rx,rz))
    const pump=w==='shotgun'?.123*Math.sin(Math.PI*ease((age-.19)/.41)):0
@@ -1844,7 +1858,7 @@ const Models=(()=>{
               if(p.bloom)(g.bloomTips??={})[p.id]=g.transform([0,0,.76])
             }else if(p.weapon==='tome')g.group([0,0,.051],0,-.51,0,1,()=>{weapon(g,'tome');g.group([0,.213,0],0,0,0,.69,()=>wisp(g,t,tones.tome))})
             else if(handling(p.weapon)===carry.thrown){
-              if((age>Sim.stats[p.weapon].cd*.54||p.windup)&&p.ammo!==0)g.group([.025,0,0],0,p.weapon==='knife'?-.733:0,0,1,()=>weapon(g,p.weapon))
+              if((age>Sim.stats[p.weapon].cd*.54||p.windup)&&p.ammo!==0)g.group([.025,0,0],0,p.weapon==='knife'?-.733:0,0,1,()=>{weapon(g,p.weapon);readyGlint(g,p,t)})
             }
             else if(p.weapon==='minigun'){
               g.instance('frame-minigun',m=>workshopGun(m,'minigun',true))
