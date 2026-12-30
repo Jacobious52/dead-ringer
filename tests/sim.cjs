@@ -248,6 +248,18 @@ test('a grounded blade lock rewards fresh attack presses and breaks on third par
  assert.ok(other.players.every(p=>!p.bind))
 })
 
+test('blades clash anywhere in the other swing, not just its contact frames',()=>{
+ // Online each fighter sees the other late, so a late answer must still lock.
+ for(const gap of [-9,-7,7,9]){
+   const s=duel('sword'),[p,q]=s.players
+   for(let t=0;t<40&&!p.bind;t++)Sim.step(s,[{fire:t===Math.max(0,-gap)},{fire:t===Math.max(0,gap)}])
+   assert.equal(p.bind?.other,1,'gap '+gap+' ticks locks blades')
+ }
+ // A swing that already landed on the attacker cannot be clashed.
+ const s=duel('sword'),[p,q]=s.players
+ for(let t=0;t<40;t++)Sim.step(s,[{fire:t===14},{fire:t===0}])
+ assert.ok(!p.bind&&p.hp<100)
+})
 test('map settings parse to one map, every map or a pool, and round-trip to the same link value',()=>{
  const all=Sim.mapOrder()
  assert.equal(all.length,Arena.maps.length)

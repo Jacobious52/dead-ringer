@@ -1678,7 +1678,10 @@ const Sim = (() => {
       if(!q||a.hit.includes(q.id)) continue;
       a.hit.push(q.id);
       const b=q.swing;
-      const clash=blade&&b&&stats[b.weapon].blade&&!b.blocked&&b.t+dt>=b.windup&&b.t<b.windup+b.active;
+      // Any live blade swing that has not already landed on this attacker
+      // clashes, from windup through recovery. Online, each fighter sees the
+      // other's swing late, so a contact-only window was nearly unreachable.
+      const clash=blade&&b&&stats[b.weapon].blade&&!b.blocked&&!b.hit.includes(p.id);
       if(defends(q,d)&&(q.guard||clash)){
         const perfect=q.guard&&q.guardTime<=.22;
         guard(p,q,perfect,ray.at,events,!!clash);
