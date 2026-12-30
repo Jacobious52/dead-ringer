@@ -52,8 +52,8 @@ test('pistol, reflected shot, simultaneous blades and parry',()=>{
 });
 test('shotgun jump, gravity push and pull',()=>{
   const s=duel('shotgun',6);
-  ticks(s,2,[{alt:true,pitch:-1.5}]);assert.ok(s.players[0].vy>10);
-  assert.equal(s.players[0].ammo,Sim.stats.shotgun.ammo-2);
+  ticks(s,2,[{fire:true,pitch:-1.5}]);assert.ok(s.players[0].vy>10);
+  assert.equal(s.players[0].ammo,Sim.stats.shotgun.ammo-1);
   for(const pull of [false,true]){
     const g=duel('gravity',6);ticks(g,1,[{fire:!pull,alt:pull}]);
     assert.ok(pull?g.players[1].vz<-10:g.players[1].vz>10);

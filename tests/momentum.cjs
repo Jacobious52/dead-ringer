@@ -116,7 +116,7 @@ test('death carries a reproducible weapon impulse for clients and late joiners',
  const s=Sim.create(2),[p,q]=s.players
  Object.assign(p,{x:0,z:-10,yaw:0,weapon:'shotgun',ammo:10})
  Object.assign(q,{x:0,z:-7.8,yaw:Math.PI})
- const e=Sim.step(s,[{alt:true},{}]).find(e=>e.type==='death')
+ const e=Sim.step(s,[{fire:true},{}]).find(e=>e.type==='death')
  assert.equal(e.target,1)
  assert.ok(e.impulse.z>5&&e.impulse.y>3)
  assert.deepEqual(JSON.parse(JSON.stringify(q)).death.impulse,e.impulse)

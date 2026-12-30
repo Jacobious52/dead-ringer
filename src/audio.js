@@ -382,14 +382,11 @@ const SFX=(()=>{
         bolt(.069,.33,1.38)
         metal(.292,.064,2640,.092);metal(.365,.032,3010,.065)
         break
-      case 'shotgun':
-      case 'double':{
-        const both=key==='double'
-        level=both?.98:.89;wet=.53
+      case 'shotgun':{
+        level=.89;wet=.53
         pressure(0,1.09,1.31)
         air(.008,.31,.69,190,3200,.006,5,.16)
         air(.023,.39,.49,80,690,.013)
-        if(both)pressure(.036,.96,1.55)
         // Receiver opening, extraction, slide and lock.
         bolt(.258,.56,.67); air(.274,.123,.26,500,3600,.031,3,.6)
         metal(.32,.22,1200,.15);bolt(.409,.56,.9);bolt(.437,.36,.62)
@@ -758,7 +755,6 @@ const SFX=(()=>{
       if(w==='sword')key=opts.heavy?'windHeavy':'windup'
       else if(w==='fists')key='punch'
       else if(w==='tome'&&opts.alt)key='nova'
-      else if(w==='shotgun'&&opts.alt)key='double'
       else if(w==='gravity'&&opts.alt)key='pull'
       else key=w
     }else if(kind==='slash'&&w==='axe')key='chop'

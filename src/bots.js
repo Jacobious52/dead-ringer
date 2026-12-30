@@ -331,7 +331,7 @@ const Bots = (() => {
     if (d>Math.min(range,w==='hammer'?8:Sim.stats[w].range+1)) return;
     b.burst++;
     if ((w==='staff'&&q.frost>0)||(w==='microwave'&&q.cooked>4)||(w==='storm'&&d<5)||(w==='mortar'&&d>10&&d<13)||(w==='tome' && d<4.7)||(w==='axe' && (d>3 || b.burst%3===0))||
-        ((w==='knife'||w==='disc') && d<6 && p.ammo>=3)||(w==='shotgun' && d<4.3 && p.ammo>=2 && Math.random()<.27) ||
+        ((w==='knife'||w==='disc') && d<6 && p.ammo>=3)||
         (w==='gravity' && d>9 && b.sign>0)) out.alt=true;
     else {out.alt=false; out.fire=true;}
     const rest=skill.rest*(.7+Math.random());

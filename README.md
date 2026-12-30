@@ -115,7 +115,7 @@ Walk over gear to equip it automatically. Armour absorbs up to 40 damage, boots 
 
 ## Heavy weapons and melee
 
-Aim with your feet planted to brace a heavy shot. Firing in midair pushes you back harder. Try jumping and firing both barrels at the ground with V to reach a ledge. Striking an opponent briefly holds the blade at contact, then carries the cut through. A parry or wall stops the cut short. The Camera effects slider controls the impact contrast and streaks. Set it to zero to disable them.
+Aim with your feet planted to brace a heavy shot. Firing in midair pushes you back harder. Try jumping and firing the Double Barrel at the ground to reach a ledge. Striking an opponent briefly holds the blade at contact, then carries the cut through. A parry or wall stops the cut short. The Camera effects slider controls the impact contrast and streaks. Set it to zero to disable them.
 
 ## Controls
 
@@ -130,7 +130,6 @@ Aim with your feet planted to brace a heavy shot. Firing in midair pushes you ba
 | Attack | Left mouse or F |
 | Aim down sights | Hold right mouse or X with the Magnum, Double Barrel, Hellfire, SMG, rifle or Longshot |
 | Guard, pull or shove | Hold right mouse or X to guard with the Bellblade, Rail Hammer, Iron Comet or Holy Mackerel. Gravity Well pulls, gauntlets shove and the War Axe leaps. |
-| Fire both barrels | Middle mouse or V |
 | Pick up | Walk through the first weapon. Press E close to subsequent weapons. |
 | Swap | Q or scroll the wheel |
 | Open or close the controls and options panels | Esc or P |
@@ -191,7 +190,7 @@ Start by moving forward for the Magnum. The Bellblade and double barrel are on t
 - **War Axe** chains 76, 66 and 100 damage. The leap deals 100 on direct contact.
 - **Throwing Knives** travel at 58 metres per second and deal 65 damage to the body. Right-click throws a fan of three.
 - **Magnum** fires rapidly with 18 rounds. Hold the trigger to keep firing.
-- **Double Barrel** fires one or both shells. Aim down and fire as you jump for extra height.
+- **Double Barrel** fires a spread of pellets. Aim down and fire as you jump for extra height.
 - **Bellblade** chains two cuts and a heavy cleave for 53, 56 and 92 damage. Walls stop a cut and blades can clash. A held frontal guard reduces bullet damage and blocks light strikes. A heavy finisher breaks a held guard for 20 damage. Raise your guard within 220 ms of contact to parry melee attacks or return a rocket. The window for reflecting bullets is 200 ms.
 - **Gravity Well** pushes harder up close. Knock fighters into a wall for up to 48 additional damage. Right-click pulls them into melee range or grapples toward a surface within 15 metres. An incoming rocket takes priority. Left-click redirects it along your aim and right-click sends it toward its shooter. A return travels in a straight line, so the shooter can still dodge.
 - **Hellfire** launches rockets at 32 metres per second. Direct hits are lethal. Splash damage falls off over 4.8 metres, with a weaker shove out to 6.5 metres. Cover stops both. Shoot at your feet for a rocket jump or behind you for a forward boost. Your own splash damage is reduced to 36%.

@@ -558,10 +558,10 @@ canvas.addEventListener('mousedown',e=>{
  if(state?.phase==='over'&&!net){if(clock-endTime>.9)rematch();return}
  if(!locked&&!freeAim){mouseLock();return}
  if(freeAim)mouseLock()
- let b=e.button===0?'fire':e.button===2?'right':'alt'
- keys[b]=press[b]=true
+ const b=e.button===0?'fire':e.button===2?'right':null
+ if(b)keys[b]=press[b]=true
 })
-addEventListener('mouseup',e=>keys[e.button===0?'fire':e.button===2?'right':'alt']=false)
+addEventListener('mouseup',e=>{if(e.button===0||e.button===2)keys[e.button?'right':'fire']=false})
 let scrolled=-500
 addEventListener('wheel',e=>{
  if(!playing||paused||state?.phase==='draft'||!state?.players[me]?.hp||performance.now()-scrolled<210||!e.deltaY)return
@@ -582,7 +582,7 @@ function commands(){
  evadeTap=null
  const firearm=!!Sim.stats[state.players[me].weapon].ads,right=k('right')||k('KeyX')
  const packet={forward:tap?tap[0]:k('KeyW')-k('KeyS'),strafe:tap?tap[1]:k('KeyD')-k('KeyA'),yaw:yaw+sideKick,pitch:clamp(pitch+punch,-1.55,1.55),aim:firearm&&right,
-  fire:k('fire')||k('KeyF'),alt:(!firearm&&right)||k('alt')||k('KeyV'),jump:k('Space'),sprint:k('ShiftLeft')||k('ShiftRight')||k('modifier'),slide:!!tap||k('KeyC'),swap:k('KeyQ'),use:k('KeyE'),gear:k('KeyR'),possess:!range&&k('KeyG')}
+  fire:k('fire')||k('KeyF'),alt:!firearm&&right,jump:k('Space'),sprint:k('ShiftLeft')||k('ShiftRight')||k('modifier'),slide:!!tap||k('KeyC'),swap:k('KeyQ'),use:k('KeyE'),gear:k('KeyR'),possess:!range&&k('KeyG')}
  press={}
  return packet
 }
@@ -904,7 +904,7 @@ function events(list){
      if(local){
        motion.age=0;motion.heavy=!!e.alt;motion.roll=(Math.random()-.5)*1.35
        if(!melee){
-         const power=({elephant:3.39,microwave:.18,blower:-.19,crossbow:.77,minigun:.27,wand:-.53,staff:1.16,scroll:-.9,chrono:-.64,spring:.5,storm:e.alt?1.37:.37,tow:-1.23,tar:.49,mortar:2.68,smg:.24,rifle:.48,sniper:2.61,bomb:.59,knife:.29,tome:e.alt?-1.45:-.9,pistol:.72,shotgun:e.alt?2.46:1.84,rocket:2.08,gravity:e.alt?-.55:1.35}[weapon]||1)*(1-.42*(e.brace??motion.ads))*(e.airborne?1.12:1)
+         const power=({elephant:3.39,microwave:.18,blower:-.19,crossbow:.77,minigun:.27,wand:-.53,staff:1.16,scroll:-.9,chrono:-.64,spring:.5,storm:e.alt?1.37:.37,tow:-1.23,tar:.49,mortar:2.68,smg:.24,rifle:.48,sniper:2.61,bomb:.59,knife:.29,tome:e.alt?-1.45:-.9,pistol:.72,shotgun:2.46,rocket:2.08,gravity:e.alt?-.55:1.35}[weapon]||1)*(1-.42*(e.brace??motion.ads))*(e.airborne?1.12:1)
          recoilRate=e.recoil?(weapon==='sniper'?24:weapon==='rocket'?21:26):30
          // Integrate an angular spring. The shot and camera use the same axis.
          impulseY+=3.43*power;impulseX+=1.04*motion.roll*power
@@ -913,7 +913,7 @@ function events(list){
            dip=max(dip,min(.085,e.recoil*.005))
            shakeRoll+=.012*power*(motion.roll>0?1:-1)
          }
-         if(weapon==='shotgun')shock=e.alt?6:3.6
+         if(weapon==='shotgun')shock=6
          if(weapon==='rocket')shock=5.4
          if(weapon==='mortar'){shock=7;shakeRoll+=.04;dip=.083}
          if(weapon==='tow')shock=-4.4
@@ -1318,6 +1318,20 @@ const icon=(weapon,x,y,size,tint)=>{
    ctx.fillStyle=tint;ctx.shadowColor='#030610';ctx.shadowBlur=5;ctx.shadowOffsetY=2
    ctx.fill(glyphs[weapon],'evenodd');ctx.restore()
  }
+const textWidth=text=>ctx.measureText(text)?.width||0
+// A keyboard key with its label, right-aligned to x and centred on y. Returns its left edge.
+function keycap(label,x,y,size=11){
+ ctx.font='bold '+size+'px "SF Mono",Consolas,monospace'
+ const h=Math.round(size*1.75),w=Math.max(h,Math.round(textWidth(label)+size*.95)),left=x-w,top=y-h/2
+ ctx.save()
+ ctx.beginPath();ctx.roundRect(left,top,w,h,3)
+ ctx.fillStyle='#0b1220e6';ctx.fill()
+ ctx.lineWidth=1.3;ctx.strokeStyle=cream;ctx.stroke()
+ rect(left+2,top+h-2.5,w-4,1.2,'#fff2d966') // keycap lip
+ ctx.restore()
+ txt(label,left+w/2,y-.5,size,cream)
+ return left
+}
 // Equipped weapon sits in a panel; the reserve is a small muted silhouette above it.
 function inventory(p,W,H){
  const type=p.weapon,backup=p.backup,carry=backup&&backup!=='fists'
@@ -1327,22 +1341,44 @@ function inventory(p,W,H){
  rect(-290,-87,290,panelHeight,glass)
  if(!range){
    ctx.globalAlpha=carry?.55:.3
-   if(carry)icon(backup,-52,-117,.62,'#9aa3b1')
+   if(carry){if(glyphs[backup])icon(backup,-52,-117,.62,'#9aa3b1')}
    else{
      ctx.strokeStyle='#9aa3b1';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.strokeRect(-46,-112,36,18);ctx.setLineDash([])
    }
-   if(hintsOn()&&carry)txt('Q',-60,-103,11,cream,'right')
    ctx.globalAlpha=1
+   // Swap key sits beside the stowed weapon whenever there is one to swap to.
+   if(carry)keycap('Q',-60,-104)
  }
- icon(type,-277,-67,1.12,c)
+ if(glyphs[type])icon(type,-277,-67,1.12,c)
  const armed=type!=='fists'
  txt(name,-16,armed?-27:-44,clamp(Math.floor(330/name.length),12,20),cream,'right','impact')
  if(armed)txt(p.ammo<0?'∞':p.ammo,-16,-60,32,c,'right','impact')
  if(hintsOn()){
-   const alt={pistol:'RMB  AIM',rocket:'RMB  AIM',shotgun:'RMB  AIM   V  DOUBLE',sword:'RMB  GUARD',gravity:'RMB  PULL / RETURN',fists:'LMB  PUNCH   RMB  SHOVE'}
+   const alt={pistol:'RMB  AIM',rocket:'RMB  AIM',shotgun:'RMB  AIM',sword:'RMB  GUARD',gravity:'RMB  PULL / RETURN',fists:'LMB  PUNCH   RMB  SHOVE'}
    txt((alt[type]||Sim.hints[type]).toUpperCase(),-4,10,12,cream,'right')
  }
  ctx.restore()
+}
+// Pickup prompt under the crosshair: the weapon, then a small key line saying
+// what E does. Mirrors Sim's pickup: same weapon tops up ammo, a free slot
+// stows the current one, otherwise the current weapon drops.
+function pickupPrompt(p,q,X,y){
+ const same=p.weapon===q.type&&(p.mod||'')===(q.mod||'')&&p.ammo>=0
+ const verb=same?'AMMO':p.backup==='fists'||p.backupAmmo===0?'TAKE':'SWAP'
+ const c=Wild.color(q.type,q.mod),name=Wild.name(q.type,q.mod).toUpperCase(),art=!!glyphs[q.type]
+ ctx.font='italic 900 18px Impact,"DIN Condensed",sans-serif';const nameW=textWidth(name)
+ const artW=art?36+8:0,top=artW+nameW
+ // The key line also names the dropped weapon when hints are on.
+ const action=verb==='SWAP'&&hintsOn()?verb+'  ·  DROPS '+Wild.name(p.weapon,p.mod).toUpperCase():verb
+ ctx.font='bold 10px "SF Mono",Consolas,monospace';const actionW=textWidth(action)
+ const key=18,bottom=key+6+actionW,width=Math.max(top,bottom)
+ rect(X-width/2-10,y-16,width+20,52,glass)
+ let x=X-top/2
+ if(art){icon(q.type,x,y-10,.5,c);x+=artW}
+ txt(name,x,y,18,c,'left','impact')
+ x=X-bottom/2
+ keycap('E',x+key,y+22,10)
+ txt(action,x+key+6,y+22,10,cream,'left')
 }
 // Permanent stamina strip. Chevrons in their own slot past the bar's end show
 // whether it is draining or refilling; the pause after sprinting shows none.
@@ -1698,13 +1734,8 @@ function display(p,vp,viewAngle){
  combatCues(p,X,Y)
  const near=state.pickups.filter(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1.55&&Sim.visible({x:p.x,y:p.y+p.eye,z:p.z},{...q,y:q.y+.55})).sort((a,b)=>hypot(a.x-p.x,a.z-p.z)-hypot(b.x-p.x,b.z-p.z))[0]
  if(p.hp&&state.phase==='live'){
-    if(!p.counter&&!hintsOn()&&near&&glyphs[near.type]&&p.weapon!=='fists'&&!lastHit?.kill&&noticeTime<=0){
-       const c=Wild.color(near.type,near.mod)
-       icon(near.type,X-8,Y+52,.57,c)
-       txt('⇄',X-18,Y+64,20,cream)
-    }else if(!p.counter&&hintsOn()&&near&&p.weapon!=='fists'&&!lastHit?.kill){
-       rect(X-150,Y+60,300,39,dark);txt('[E]   '+Wild.name(near.type,near.mod).toUpperCase(),X,Y+80,17,Wild.color(near.type,near.mod))
-    }else if(!p.counter&&noticeTime>0&&!lastHit?.kill&&!p.bind)txt(notice.toUpperCase(),X,Y+72,16,gold)
+    if(!p.counter&&near&&p.weapon!=='fists'&&!lastHit?.kill)pickupPrompt(p,near,X,Y+80)
+    else if(!p.counter&&noticeTime>0&&!lastHit?.kill&&!p.bind)txt(notice.toUpperCase(),X,Y+72,16,gold)
     if(hintsOn()&&!range&&p.weapon==='fists'&&warmup<=0&&clock-visibleSince<7)txt('WASD   /   RUN OVER A WEAPON',X,H-74,16,cream)
     if(hintsOn()&&p.swing?.weapon==='axe'){
       txt(['','I   SWEEP','II   RISING CUT','III   SUNDER','LEAP SLAM'][p.swing.index],X,Y+111,13,Wild.color(vp.weapon,vp.mod))

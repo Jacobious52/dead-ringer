@@ -211,14 +211,14 @@ test('a held trigger on the last round predicts just one impulse before the next
   assert.equal(q.ammo,0)
   assert.equal(copy.ammo,1)
 })
-test('one double barrel discharge launches an occupant clear of the field',()=>{
+test('one shotgun blast launches an occupant clear of the field',()=>{
   const s=duel('orbit'),[p,q]=s.players
   p.z=-7
   q.x=9
   run(s,1,{alt:true})
   assert.equal(s.fields[0].z,p.z)
   Object.assign(p,{weapon:'shotgun',ammo:10,cd:0})
-  run(s,1,{alt:true,yaw:0,pitch:-.11})
+  run(s,1,{fire:true,yaw:0,pitch:-.11})
   assert.ok(p.zeroG&&p.vz<-15)
   run(s,22)
   assert.ok(!p.zeroG&&p.z<-12)

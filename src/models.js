@@ -825,19 +825,18 @@ const Models=(()=>{
       previous={a,b,c}
     }
  }
- function flashCone(g,w,life,heavy,mod){
+ function flashCone(g,w,life,mod){
     if(life<=0)return
     let hotColor=Sim.modInfo[mod]?.color||(w==='gravity'?'#9bfaff':'#fff3ae'),z={minigun:1.03,elephant:1.23,mortar:.69,pistol:.404,shotgun:.876,rocket:.639,gravity:.644,smg:.523,rifle:.826,sniper:1.23}[w]
     if(!z)return
-    for(const x of w==='shotgun'&&heavy?[-.069,.069]:[w==='shotgun'?.069:0]){
-      const r=(w==='smg'?.062:w==='rifle'||w==='pistol'?.099:.185)*Math.sqrt(life)
-      for(let j=0;j<8;j++){
-        const a=j*.7854+.28*life
-        const tip=[x+Math.cos(a)*r*(j%2?.85:1.53),Math.sin(a)*r*(j%2?.85:1.53),z+r*(j%3+.66)]
-        g.tri([x,0,z],[x+Math.cos(a-.6)*r*.39,Math.sin(a-.6)*r*.39,z+.054],tip,j%2?hotColor:w==='gravity'?blue:'#ff962e',4)
-      }
-      g.cyl(x,0,z+.115,r*.47,.001,.235,7,hotColor,4,Math.PI/2)
+    const x=w==='shotgun'?.069:0
+    const r=(w==='smg'?.062:w==='rifle'||w==='pistol'?.099:.185)*Math.sqrt(life)
+    for(let j=0;j<8;j++){
+      const a=j*.7854+.28*life
+      const tip=[x+Math.cos(a)*r*(j%2?.85:1.53),Math.sin(a)*r*(j%2?.85:1.53),z+r*(j%3+.66)]
+      g.tri([x,0,z],[x+Math.cos(a-.6)*r*.39,Math.sin(a-.6)*r*.39,z+.054],tip,j%2?hotColor:w==='gravity'?blue:'#ff962e',4)
     }
+    g.cyl(x,0,z+.115,r*.47,.001,.235,7,hotColor,4,Math.PI/2)
  }
  // The breech vents while the support hand retracts the loading sleeve.
  function breech(g,age,cycle){
@@ -1195,7 +1194,7 @@ const Models=(()=>{
            g.box(0,.312,.1,.18,.019,.044,iron,2)
          }
        }
-       if(!pull)flashCone(g,w,1-age/(rocket?.095:shot?.064:.046),heavy,p.mod)
+       if(!pull)flashCone(g,w,1-age/(rocket?.095:shot?.064:.046),p.mod)
      })
      const grip=[0,-.135,0]
      if(knob){
@@ -1350,7 +1349,7 @@ const Models=(()=>{
               g.group([0,0,0],0,0,p.spin?t*22:0,1,()=>g.instance('spindle',spindle))
             }
             else weapon(g,p.weapon,p.mod)
-            if(k>.64&&p.weapon!=='fists')flashCone(g,p.weapon,k,false,p.mod)
+            if(k>.64&&p.weapon!=='fists')flashCone(g,p.weapon,k,p.mod)
          })
        }
      })

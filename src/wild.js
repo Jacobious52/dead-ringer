@@ -664,7 +664,7 @@ const Wild=(()=>{
    const size=26,top=bottom-size,spikes=!!p.spikes
    const c=equipment[spikes?'spikes':'shield'].color
    const amount=spikes?p.spikes/2:p.shield/90
-   const action=spikes?'DROP SPIKE TRAP   ×'+p.spikes:p.shieldUp?'BLOCKING':'HOLD TO BLOCK'
+   const action=spikes?'DROP TRAP  ×'+p.spikes:p.shieldUp?'BLOCKING':'HOLD TO BLOCK'
    tile(spikes?'SPIKES':'SHIELD',amount,c,!!p.shieldUp,x,top,size)
    const key=x+size+6,width=38+action.length*6.9
    rect(key,top,width,size,glass)

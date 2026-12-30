@@ -232,14 +232,13 @@ test('range lets held automatic fire continue during a target death and restarts
  p.hp=0;run(75);assert.equal(api.s.players[0].hp,100)
  assert.equal(api.s.players[0].weapon,'smg')
 })
-test('all five range weapons fire; double barrel consumes two, target movement and blade drill work',()=>{
+test('all five range weapons fire; target movement and blade drill work',()=>{
  const {api,run,click,tap,tones,elements}=session()
  elements.range.onclick()
  for(let digit=1;digit<=5;digit++){
    tap('KeyR');tap('Digit'+digit);run(14)
-   const b=digit===2?1:0
-   click(b);run(2);click(b,false)
-   if(digit===2)assert.equal(api.s.players[0].ammo,8)
+   click(0);run(2);click(0,false)
+   if(digit===2)assert.equal(api.s.players[0].ammo,9)
    run(34)
  }
  assert.equal(new Set(tones.filter(a=>a[0]==='shoot').map(a=>a[1])).size,5)
@@ -312,7 +311,7 @@ test('shotgun contact plays a single marker for actual damage, while misses play
  elements.range.onclick();tap('Digit2');run(13)
  const target=api.s.players[1]
  target.z=-7.5
- click(1);run(1);click(1,false)
+ click(0);run(1);click(0,false)
  const cues=()=>tones.filter(a=>a[0]==='confirm')
  assert.equal(cues().length,1)
  assert.equal(cues()[0][4].damage,100-target.hp)
@@ -463,7 +462,7 @@ test('impact frames require contact, decay quickly, and respect the camera effec
    elements.motion.value=String(effect)
    elements.range.onclick();tap('Digit2');run(16)
    Object.assign(api.s.players[1],{x:miss?6:0,z:-7.5})
-   click(1);run(2);click(1,false)
+   click(0);run(2);click(0,false)
    assert.equal(draws.some(d=>d.cam.contact>.3),!!effect&&!miss)
    assert.ok(api.s.players[0].vz<0)
    run(8)

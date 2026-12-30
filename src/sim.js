@@ -1607,17 +1607,17 @@ const Sim = (() => {
     if(ammo<=0)return;
     const w=p.weapon,info=stats[w];
     const triple=w==='knife'||w==='disc'||w==='tome';
-    const secondary=!!input.alt&&(w==='shotgun'?ammo>=2:triple?ammo>=3:true);
-    if(!input.fire&&!(input.alt&&['shotgun','knife','disc','flask','bomb','tome','mortar','storm','wand','staff','blower'].includes(w))&&!(w==='rifle'&&p.burst))return;
+    const secondary=!!input.alt&&(!triple||ammo>=3);
+    if(!input.fire&&!(input.alt&&['knife','disc','flask','bomb','tome','mortar','storm','wand','staff','blower'].includes(w))&&!(w==='rifle'&&p.burst))return;
     const d=dir(p.yaw,p.pitch);
     if(w==='gravity'&&secondary)return; // Pull depends on what the authoritative trace catches.
-    const push={elephant:21,mortar:13,shotgun:secondary?17:11.5,rocket:8.7,sniper:9.8,gravity:10.5}[w];
+    const push={elephant:21,mortar:13,shotgun:17,rocket:8.7,sniper:9.8,gravity:10.5}[w];
     if(w==='blower')kick(p,d,secondary?.53:-1.08);
     else if(push)recoil(p,d,{},push,push,push);
     else if(thrustPower[w])thrustShot(p,d,{},secondary);
     else return;
-    if(p.ammo>0)p.replaySpent=(p.replaySpent||0)+(secondary&&triple?3:secondary&&w==='shotgun'?2:1);
-    p.cd=secondary?({shotgun:info.cd*1.48,disc:.83,knife:.58,tome:1.47,storm:.91}[w]||info.cd):info.cd;
+    if(p.ammo>0)p.replaySpent=(p.replaySpent||0)+(secondary&&triple?3:1);
+    p.cd=secondary?({disc:.83,knife:.58,tome:1.47,storm:.91}[w]||info.cd):info.cd;
     if(w==='rifle'){
       p.burst=ammo>1?(p.burst||3)-1:0;
       if(p.burst)p.cd=5/60;
@@ -1874,7 +1874,7 @@ const Sim = (() => {
       p.spin=clamp((p.spin||0)+dt*(input.alt||input.fire?3.25:-1.4),0,1);
       if(p.spin<1||!input.fire)return;
     }else if(p.spin)p.spin=0;
-    const alt=!!input.alt&&['staff','wand','scroll','blower','microwave','chrono','tar','spring','storm','mortar','tow','gravity','fists','shotgun','axe','bomb','knife','tome','orbit','flask','disc'].includes(w);
+    const alt=!!input.alt&&['staff','wand','scroll','blower','microwave','chrono','tar','spring','storm','mortar','tow','gravity','fists','axe','bomb','knife','tome','orbit','flask','disc'].includes(w);
     const trigger=!!(input.fire||alt||w==='rifle'&&p.burst);
     if(p.heat)p.heat=max(0,p.heat-dt*1.2);
     p.buffer=max(0,p.buffer-dt);
@@ -1888,9 +1888,9 @@ const Sim = (() => {
     const secondary=(trigger?alt:p.bufferAlt)&&(!triple||p.ammo>=3);
     p.buffer=0;
     const d=dir(p.yaw,p.pitch),o=eye(p);
-    const shots=secondary&&w==='shotgun'&&p.ammo>=2?2:secondary&&triple?3:1;
+    const shots=secondary&&triple?3:1;
     if(p.ammo>0)p.ammo-=shots;
-    p.cd=info.cd*(shots===2?1.48:1);
+    p.cd=info.cd;
     if(info.blade||w==='fists'){
       let cut=w==='fists'?punch:w==='axe'?(secondary?axeLeap:axeCuts[p.combo]):counter?riposte:cuts[p.combo];
       if(['hammer','fish','flail'].includes(w)){
@@ -1912,7 +1912,7 @@ const Sim = (() => {
       fx(events,'shoot',p,o,{alt:secondary,index:cut.index,heavy:!!cut.heavy,counter});
       return;
     }
-    const shotFx=fx(events,'shoot',p,o,{alt:w==='shotgun'?shots===2:secondary});
+    const shotFx=fx(events,'shoot',p,o,{alt:secondary});
     if(p.zeroG)thrustShot(p,d,shotFx,secondary);
     switch(w){
       case 'blower': gust(s,p,o,d,secondary,events);break;
@@ -2014,18 +2014,17 @@ const Sim = (() => {
         }else fireRay(s,p,d,info.damage,events,input.hitPoses);
         break;
       case 'shotgun': {
-        if(shots===2)recoil(p,d,shotFx,14,7,17);
-        else recoil(p,d,shotFx,9,4.5,11.5);
+        recoil(p,d,shotFx,14,4.5,17);
         if(p.mod==='dragon'){
           const at=trace(s,o,d,p.id,6).at;
           if(distance(at,o)>3.6)deploy(s,p,floorAt(add(at,d,-.08)),'flask',events);
         }
         if(p.mod==='cyclone')trap(s,p,point(p,.7),'vortex','shotgun');
         if(p.mod==='slug'){
-          fireRay(s,p,d,shots===2?94:56,events,input.hitPoses);
+          fireRay(s,p,d,56,events,input.hitPoses);
           break;
         }
-        const count=info.pellets*shots,spread=info.spread+(info.tightSpread-info.spread)*p.aim;
+        const count=info.pellets,spread=info.spread+(info.tightSpread-info.spread)*p.aim;
         // Even disc in the tangent plane. Looking straight up/down must not collapse the pattern.
         const right=dir(p.yaw+Math.PI/2,0), up=dir(p.yaw,p.pitch+Math.PI/2);
         for(let j=0;j<count;j++){

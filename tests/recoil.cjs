@@ -46,16 +46,12 @@ test('midair recoil follows the barrel and retains the full boost even in ADS',(
   }
 })
 
-test('double barrel launch costs two shells, and a dry second barrel gives no bonus',()=>{
-  const single=range('shotgun',0,{pitch:-1.55})
-  const both=range('shotgun',0,{alt:true,pitch:-1.55})
-  assert.ok(both.p.vy>13&&both.p.vy>single.p.vy)
-  assert.equal(both.p.ammo,single.p.ammo-1)
-  const {p,s}=single
-  Object.assign(p,{cd:0,ammo:1,ground:true,vy:0})
-  const last=Sim.step(s,[{alt:true,pitch:-1.55}]).find(e=>e.type==='shoot')
-  assert.equal(last.alt,false)
-  assert.equal(last.recoil,single.shot.recoil)
+test('the shotgun fires one shell at a time and alternate fire does nothing',()=>{
+  const {p,s}=range('shotgun',0,{pitch:-1.55})
+  assert.equal(p.ammo,Sim.stats.shotgun.ammo-1)
+  Object.assign(p,{cd:0,ground:true,vy:0})
+  assert.ok(!Sim.step(s,[{alt:true,pitch:-1.55}]).some(e=>e.type==='shoot'))
+  assert.equal(p.ammo,Sim.stats.shotgun.ammo-1)
 })
 
 test('a launcher shot at the floor still adds a separate explosion impulse',()=>{
