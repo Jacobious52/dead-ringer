@@ -20,11 +20,31 @@ const Models=(()=>{
  // Runes are machined into the same attachment points on carried and dropped weapons.
  function weapon(g,type,mod){
    const variant=mod&&Sim.modInfo[mod]
-   if(mod!=='quake')g.instance(type,m=>makeWeapon(m,type))
+   // Quake Maul and Phase Dagger replace the Bellblade's silhouette outright.
+   if(!(type==='sword'&&(mod==='quake'||mod==='blink')))g.instance(type,m=>makeWeapon(m,type))
    if(variant)g.instance('rune-'+mod,m=>attachment(m,type,mod,variant.color))
+ }
+ // Phase Dagger: a short leaf blade with a rune-lit fuller, about half the Bellblade's length.
+ function dagger(g,c){
+   const b=g.box.bind(g),tube=(...args)=>barrel(g,...args)
+   tube(0,0,-.01,.039,.27,leather)
+   for(let i=-2;i<3;i++)tube(0,0,-.01+i*.05,.044,.015,bronze())
+   b(0,0,-.17,.074,.074,.074,gold,2,.785)
+   b(0,.03,-.17,.036,.02,.036,c,4,.785)
+   b(0,0,.14,.25,.058,.055,gold,2)
+   for(const s of [-1,1])b(.135*s,0,.168,.034,.05,.075,gold,2,s*.55)
+   b(0,.031,.14,.046,.012,.046,c,4,.785)
+   b(0,0,.39,.088,.03,.46,iron,2)
+   for(const s of [-1,1]){
+     b(.05*s,0,.385,.018,.022,.43,silver,2)
+     for(let j=0;j<2;j++)b(.078*s,0,.27+j*.16,.017,.016,.07,c,4,-s*.39)
+   }
+   b(0,0,.36,.016,.04,.33,c,4)
+   g.tri([-.059,0,.618],[0,0,.78],[.059,0,.618],silver,2)
  }
  function attachment(g,type,mod,c){
    const b=g.box.bind(g),tube=(...args)=>barrel(g,...args)
+   if(type==='sword'&&mod==='blink')return dagger(g,c)
    if(type==='sword'){
      if(mod==='quake'){
        tube(0,0,.46,.058,1.35,leather)
@@ -43,7 +63,6 @@ const Models=(()=>{
            const z=.335+.173*i
            if(mod==='storm')b(.088*s,0,z,.024,.034,.171,c,4,s*.44)
            if(mod==='blood')g.tri([s*.067,0,z],[s*.124,0,z+.145],[s*.067,0,z+.079],c,4)
-           if(mod==='blink')b(.106*s,0,z+.066,.015,.014,.1,c,4)
          }
        }
      }
@@ -59,8 +78,6 @@ const Models=(()=>{
          g.bar([a*.195,0,.2],[a*.215,0,.411],.045,.046,c,4)
        }
        for(let i=0;i<6;i++)b(0,.04,.32+i*.129,.089,.025,.088,i%2?c:gold,i%2?4:2,.785)
-     }else if(mod==='blink'){
-       for(const a of [-1,1])for(let j=0;j<4;j++)b(.134*a,0,.4+j*.187,.038,.045,.153,c,4,-a*.39)
      }
      b(0,0,.22,.094,.137,.094,c,4,.785)
    }else if(type==='pistol'){
@@ -872,7 +889,7 @@ const Models=(()=>{
       const at=(side,q)=>Graphics.add(Graphics.add([x,y,z],offset),Graphics.rotate([side,0,q],ry,rx-.13*jolt,rz+tilt))
       // The double axe's cutting surface lies to the side of the shaft.
       const edge=axe?(s.heavy?.309:-.309*(s.side||1)):mod==='quake'?-.26:-.043*(s.side||1)
-      const outer=axe?.85:mod==='quake'?1.021:1.218
+      const outer=axe?.85:mod==='quake'?1.021:mod==='blink'?.78:1.218
       const width=(axe?.194:.342)*(1-.94*u)*fade
       const a=at(edge,outer),b=at(edge,outer-.135*width),c=at(edge,outer-width)
       if(previous){
@@ -982,14 +999,18 @@ const Models=(()=>{
      g.box(palm[0]+Math.cos(a)*r,palm[1]+.091+Math.sin(a)*r,palm[2]+.156,.011,.027,.012,c,4,0,a)
    }
  }
+ const windup=p=>p.weapon==='knife'&&p.windup?ease(p.windup.t/Sim.stats.knife.windup):0
  function throwing(g,p,t,x,y,tilt,age,alt){
    const bomb=p.weapon==='bomb',flask=p.weapon==='flask',period=Sim.stats[p.weapon].cd
    const reach=ease(age/.073)*(1-ease((age-.084)/(period*.58)))
    const reset=ease((age/period-.27)/.27)*(1-ease((age/period-.54)/.46))
    // A short lob is underhand, the three-knife fan sweeps across the body.
    const lob=alt&&(bomb||flask),fan=alt&&!lob
-   const pos=[x+.247-(fan?.33:.158)*reach,y-.227+(lob?-.079:.142)*reach-.32*reset,.537+(lob?.187:.327)*reach]
-   const holding=age>=period*.54&&p.ammo!==0
+   // A wound knife is drawn back past the shoulder until it releases.
+   const pull=windup(p)
+   const pos=[x+.247-(fan?.33:.158)*reach-.02*pull,y-.227+(lob?-.079:.142)*reach-.32*reset+.09*pull,
+     .537+(lob?.187:.327)*reach+.03*pull]
+   const holding=(age>=period*.54||pull>0)&&p.ammo!==0
    if(!holding)hand(g,[pos[0],pos[1]-.089,pos[2]],1,0,reach,.3,tilt+(lob?1.12:fan?-.72:0)*reach)
    else if(flask){
      wrist(g,[pos[0],pos[1]-.108,pos[2]],[.46,-.51,.17],tilt-.31)
@@ -999,7 +1020,7 @@ const Models=(()=>{
      g.group(pos,-.38+.047*Math.sin(t*3),-.16+.29*reset,tilt,.795,()=>{weapon(g,'bomb');fuse(g,t)})
    }else{
      wrist(g,pos,[.46,-.51,.17],tilt-.33)
-     g.group(pos,-.26,-.91,-.45+tilt,1,()=>weapon(g,'knife'))
+     g.group(pos,-.26+.2*pull,-.91-.55*pull,-.45+tilt-.3*pull,1,()=>weapon(g,'knife'))
    }
    if(!flask&&!bomb&&p.ammo>1){
      const spare=[x-.258+.126*reset,y-.257+.06*reset,.572]
@@ -1302,8 +1323,9 @@ const Models=(()=>{
    const lift=(1-ease((reaction.drawAge??2)/.145))*(1-aim)*ease(age/.1)
    const kick=(1-ease(age/(h===carry.short?.115:.25)))*(w==='elephant'||w==='mortar'?1.5:h===carry.short?.64:1)
    const cast=h===carry.magic||h===carry.thrown
-   const reach=cast?ease(age/.072)*(1-ease((age-.072)/.25)):0
-   const hold=[.07+.105*lift+.039*walk*run,1.275+.081*aim-.18*run-.32*lift+.065*reach,.49-.085*kick+.22*reach]
+   const reach=cast?ease(age/.072)*(1-ease((age-.072)/.25)):0,pull=windup(p)
+   const hold=[.07+.105*lift+.039*walk*run+.1*pull,1.275+.081*aim-.18*run-.32*lift+.065*reach+.3*pull,
+     .49-.085*kick+.22*reach-.36*pull]
    const yaw=h.cant*run+.44*lift,rx=-p.pitch-.154*kick+.26*run+.52*lift,rz=.44*lift+h.roll*run
    const point=v=>Graphics.add(hold,Graphics.rotate(v,yaw,rx,rz))
    const pump=w==='shotgun'?.123*Math.sin(Math.PI*ease((age-.19)/.41)):0
@@ -1416,7 +1438,7 @@ const Models=(()=>{
               if(p.bloom)(g.bloomTips??={})[p.id]=g.transform([0,0,.76])
             }else if(p.weapon==='tome')g.group([0,0,.051],0,-.51,0,1,()=>{weapon(g,'tome');g.group([0,.213,0],0,0,0,.69,()=>wisp(g,t,tones.tome))})
             else if(handling(p.weapon)===carry.thrown){
-              if(age>Sim.stats[p.weapon].cd*.54&&p.ammo!==0)g.group([.025,0,0],0,p.weapon==='knife'?-.733:0,0,1,()=>weapon(g,p.weapon))
+              if((age>Sim.stats[p.weapon].cd*.54||p.windup)&&p.ammo!==0)g.group([.025,0,0],0,p.weapon==='knife'?-.733:0,0,1,()=>weapon(g,p.weapon))
             }
             else if(p.weapon==='minigun'){
               g.instance('frame-minigun',m=>workshopGun(m,'minigun',true))

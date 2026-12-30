@@ -65,7 +65,7 @@ Hold left click with the War Axe to chain a sweep, rising backhand and grounded 
 | Magnum | Arc Driver chains lightning, Trickshot ricochets, Dracula steals health, Trident fires a fan |
 | Double Barrel | Cold Front slows, Pile Driver launches a slug, Dragonfire ignites, Cyclone pulls |
 | Hellfire | Locust splits into three, Bloodhound homes in, Limpet lays mines, Black Hole leaves a vortex |
-| Bellblade | Phase Blade blinks, Stormcaller throws lightning, Soul Eater heals, Quake Maul erupts on the finisher |
+| Bellblade | Phase Dagger trades reach for quick, lighter stabs and blinks, Stormcaller throws lightning, Soul Eater heals, Quake Maul erupts on the finisher |
 | Gravity Well | Supernova pushes in all directions, Gossamer lays frost traps, Null Field draws enemies in, Riftwalker teleports |
 
 ### New weapons and equipment
@@ -193,7 +193,7 @@ Start by moving forward for the Magnum. The Bellblade and double barrel are on t
 
 - **Empty hands** deal 29 damage per punch or 15 per shove.
 - **War Axe** chains 76, 66 and 100 damage. The leap deals 100 on direct contact.
-- **Throwing Knives** travel at 58 metres per second and deal 65 damage to the body. Right-click throws a fan of three.
+- **Throwing Knives** carry six blades, travel at 58 metres per second and deal 65 damage to the body. Each throw winds up for a quarter second, and you walk at half speed and cannot sprint while wound. Right-click throws a fan of three.
 - **Magnum** fires rapidly with 18 rounds. Hold the trigger to keep firing.
 - **Double Barrel** fires a spread of pellets. Aim down and fire as you jump for extra height.
 - **Bellblade** chains two cuts and a heavy cleave for 53, 56 and 92 damage. Walls stop a cut and blades can clash. A held frontal guard reduces bullet damage and blocks light strikes. A heavy finisher breaks a held guard for 20 damage. Raise your guard within 220 ms of contact to parry melee attacks or return a rocket. The window for reflecting bullets is 200 ms.

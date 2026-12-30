@@ -82,6 +82,18 @@ test('arc blade strikes distant targets and Soul Eater gains reach-independent d
  blood.players[0].hp=10;run(blood,20,{fire:true})
  assert.ok(blood.players[0].hp>35&&blood.players[1].hp<39)
 })
+test('Phase Dagger stabs faster and lighter than the Bellblade with less reach, and still lunges in',()=>{
+ const sword=duel('sword',2),dagger=duel('sword',2,'blink')
+ run(sword,1,{fire:true});run(dagger,1,{fire:true})
+ const [a,b]=[sword.players[0].swing,dagger.players[0].swing]
+ assert.ok(b.reach<Sim.stats.sword.range&&b.total<a.total&&b.windup<a.windup)
+ run(sword,39);run(dagger,39)
+ assert.equal(sword.players[1].hp,100-Sim.stats.sword.damage)
+ assert.ok(dagger.players[1].hp>sword.players[1].hp&&dagger.players[1].hp<100)
+ const far=duel('sword',6,'blink');run(far,1,{fire:true});run(far,39)
+ assert.ok(far.players[1].hp<100)
+ assert.equal(Sim.modInfo.blink.name,'Phase Dagger')
+})
 test('all new weapons can be used by a bot against a rival and changes remain JSON-safe',()=>{
  for(const key of ['fish','hammer','flail','crossbow','elephant','minigun','microwave','blower','staff','wand','scroll','bloom']){
    const s=duel(key,Sim.stats[key].blade?2:7),brain=Bots.create(),p=s.players[0]

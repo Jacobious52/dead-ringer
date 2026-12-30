@@ -31,7 +31,8 @@ const Sim = (() => {
     rifle:   { ammo:30, cd:.32, range:100, damage:20, ads:true, zones:{head:1.8,body:1,arm:.85,leg:.72} },
     sniper:  { ammo:5, cd:1.23, range:130, damage:80, ads:true, zones:{head:2.1,body:1,arm:.75,leg:.68} },
     bomb:    { ammo:5, cd:.89, range:28, damage:72, speed:21 },
-    knife:   { ammo:12, cd:.27, range:48, damage:65, speed:58, zones:{head:2.2,body:1,arm:.84,leg:.7} },
+    // A throw winds up before release and slows the thrower while wound.
+    knife:   { ammo:6, cd:.3, windup:.25, windSpeed:.5, range:48, damage:65, speed:58, zones:{head:2.2,body:1,arm:.84,leg:.7} },
     tome:    { ammo:18, cd:.71, range:35, damage:16, speed:20 },
     axe:     { blade:true, ammo:-1, cd:.67, range:3.85, damage:76 },
     orbit:   { ammo:3, cd:1.25, range:14, damage:0 },
@@ -125,7 +126,7 @@ const Sim = (() => {
     seeker:{name:'Bloodhound',desc:'Steers toward enemies',color:'#ff5680'},
     mine:{name:'Limpet',desc:'Plant proximity bombs',color:'#ffaa3c'},
     vortex:{name:'Black Hole',desc:'Gravity well traps survivors',color:'#bd93ff'},
-    blink:{name:'Phase Blade',desc:'Lunge on each swing',color:'#59fafa'},
+    blink:{name:'Phase Dagger',desc:'Quick short stabs / lunge on each',color:'#59fafa'},
     storm:{name:'Stormcaller',desc:'Five arcs / combo extends reach',color:'#829aff'},
     blood:{name:'Soul Eater',desc:'Low HP powers life drain',color:'#ff5377'},
     quake:{name:'Quake Maul',desc:'Ground waves / third erupts',color:'#ffc64a'},
@@ -145,6 +146,8 @@ const Sim = (() => {
     {index:3,side:1,windup:.265,active:.18,total:.84,damage:100,heavy:true}
   ];
   const axeLeap={index:4,side:1,windup:.3,active:.17,total:1.02,damage:100,heavy:true,leap:true};
+  // Phase Dagger trades the sword's reach for faster, lighter cuts.
+  const dagger={reach:2.6,damage:[38,40,70],pace:.7};
   const counterWindow=.62;
   const riposte={index:1,side:1,windup:.067,active:.12,total:.38,damage:84,counter:true};
   const punch={index:1,side:1,windup:.055,active:.12,total:stats.fists.cd,damage:stats.fists.damage};
@@ -950,11 +953,11 @@ const Sim = (() => {
         }
       }
     }
-    let target=(p.slide?4.6:SPEED)*(p.guard?.78:1)*(p.stun>0?.3:1)*(1-.2*p.aim);
+    let target=(p.slide?4.6:SPEED)*(p.guard?.78:1)*(p.stun>0?.3:1)*(1-.2*p.aim)*(p.windup?stats.knife.windSpeed:1);
     // Boost only forward ground movement. Jumping keeps the takeoff velocity
     // without adding another multiplier to wall runs, dashes or knockback.
     p.sprinting=!!input.sprint&&f>0&&p.ground&&!p.slide&&!p.dash&&!p.impulse&&
-      !p.stun&&!p.aim&&!p.guard&&!blocking&&!p.shieldUp&&!p.winded&&!p.grunt;
+      !p.stun&&!p.aim&&!p.guard&&!blocking&&!p.shieldUp&&!p.winded&&!p.grunt&&!p.windup;
     if(p.sprinting)target*=p.mutation==='haste'?1.86:sprint.boost;
     if(p.shieldUp)target*=.55;
     if(p.shrink)target*=1.24;
@@ -1469,7 +1472,7 @@ const Sim = (() => {
         q.respawn=10;
         supply(p,20,'grunt',events);
       }else{
-        q.swing=null;q.guard=false;q.aim=0;q.sprinting=false;delete q.bloom;
+        q.swing=null;q.guard=false;q.aim=0;q.sprinting=false;delete q.bloom;delete q.windup;
         // Defer the recall until all simultaneous contacts resolve.
         if(q.recall){q.recalling=p.id;return;}
         q.deaths++;
@@ -1599,7 +1602,7 @@ const Sim = (() => {
     if(a.t>=a.total){p.swing=null;return;}
     if(a.blocked||a.t<=a.windup||last>=a.windup+a.active)return;
     const axe=a.weapon==='axe',blade=stats[a.weapon].blade;
-    const reach=stats[a.weapon].range+(a.counter?.42:0);
+    const reach=(a.reach??stats[a.weapon].range)+(a.counter?.42:0);
     const from=max(0,(last-a.windup)/a.active),to=min(1,(a.t-a.windup)/a.active);
     if(from===0){
       if(blade){
@@ -1808,6 +1811,26 @@ const Sim = (() => {
     if(p.weapon==='minigun'){
       p.spin=clamp((p.spin||0)+dt*(input.alt||input.fire?3.25:-1.4),0,1);
       if(p.spin<1||!input.fire)return;
+    }
+    if(p.weapon==='knife'||p.windup){
+      // Mirror the authoritative windup so a wound thrower's slower walk is
+      // predicted, not corrected a round trip later.
+      const ammo=p.ammo<0?Infinity:p.ammo-(p.replaySpent||0);
+      const swap=input.swap&&p.backup&&p.backup!=='fists';
+      if(!p.windup){
+        if(p.cd>EPS||p.stun>0||swap||ammo<=0||!input.fire&&!input.alt)return;
+        p.windup={t:0,alt:!!input.alt&&ammo>=3};
+        return;
+      }
+      if(p.weapon!=='knife'||p.stun>0||swap||ammo<=0){delete p.windup;return;}
+      p.windup.t+=dt;
+      if(p.windup.t+EPS<stats.knife.windup)return;
+      const secondary=p.windup.alt&&ammo>=3;
+      delete p.windup;
+      if(p.zeroG)thrustShot(p,dir(p.yaw,p.pitch),{},secondary);
+      if(p.ammo>0)p.replaySpent=(p.replaySpent||0)+(secondary?3:1);
+      p.cd=secondary?.58:stats.knife.cd;
+      return;
     }
     if(!p.zeroG||p.cd>EPS||p.stun||input.swap)return;
     // Only count unconfirmed shots since the last snapshot. Replaying a
@@ -2120,13 +2143,31 @@ const Sim = (() => {
     p.buffer=max(0,p.buffer-dt);
     if(trigger&&!p.fireHeld){p.buffer=p.guard?.16:.115;p.bufferAlt=alt;}
     p.fireHeld=trigger;
-    if(p.hp<=0||p.cd>EPS||p.stun>0||p.ammo===0||(!trigger&&!p.buffer))return;
-    const counter=info.blade&&p.counter>0;
-    if(p.guard&&!counter)return;
-    if(p.stealth)p.stealth=0;
     const triple=w==='knife'||w==='tome'||w==='disc';
-    const secondary=(trigger?alt:p.bufferAlt)&&(!triple||p.ammo>=3);
-    p.buffer=0;
+    let secondary;
+    if(p.windup){
+      // A wound throw is committed. It releases along the current aim
+      // unless a stun, a swap or an empty hand interrupts it.
+      const wound=p.windup;
+      if(p.hp<=0||p.stun>0||w!=='knife'||p.ammo===0){delete p.windup;return;}
+      wound.t+=dt;
+      if(wound.t+EPS<info.windup)return;
+      delete p.windup;
+      secondary=wound.alt&&p.ammo>=3;
+    }else{
+      if(p.hp<=0||p.cd>EPS||p.stun>0||p.ammo===0||(!trigger&&!p.buffer))return;
+      const counter=info.blade&&p.counter>0;
+      if(p.guard&&!counter)return;
+      if(p.stealth)p.stealth=0;
+      secondary=(trigger?alt:p.bufferAlt)&&(!triple||p.ammo>=3);
+      p.buffer=0;
+      if(w==='knife'){
+        p.windup={t:0,alt:secondary};
+        fx(events,'windup',p,eye(p),{alt:secondary});
+        return;
+      }
+    }
+    const counter=info.blade&&p.counter>0;
     const d=dir(p.yaw,p.pitch),o=eye(p);
     const shots=secondary&&triple?3:1;
     if(p.ammo>0)p.ammo-=shots;
@@ -2143,7 +2184,10 @@ const Sim = (() => {
         if(p.mod==='blood')cut={...cut,damage:42,total:.37+(cut.heavy?.25:0)};
         if(p.mod==='storm')cut={...cut,damage:cut.heavy?61:33,total:cut.total+.1};
         if(p.mod==='quake')cut={...cut,damage:cut.heavy?86:63,windup:cut.windup+.09,total:cut.total+.19};
+        if(p.mod==='blink')cut={...cut,damage:dagger.damage[cut.index-1],windup:cut.windup*dagger.pace,
+          active:cut.active*dagger.pace,total:cut.total*dagger.pace};
       }
+      if(w==='sword'&&p.mod==='blink')cut={...cut,reach:dagger.reach};
       if(w==='axe'&&secondary&&p.ground)kick(p,dir(p.yaw,0),9,8);
       p.swing={heavy:false,counter:false,...cut,weapon:w,t:0,shove:w==='fists'&&secondary,hit:[],blocked:false,stop:1};
       p.cd=cut.total;p.guard=false;p.counter=0;
@@ -2562,7 +2606,7 @@ const Sim = (() => {
     if(previous!==p.weapon){
       p.aim=p.buffer=p.counter=p.combo=p.comboTime=0;
       p.burst=p.heat=0;
-      p.swing=null;
+      p.swing=null;delete p.windup;
     }
     p.guard=!p.shieldUp&&!!stats[p.weapon].blade&&p.weapon!=='axe'&&!!input.alt&&!p.stun&&!p.swing;
     p.guardTime=p.guard?p.guardTime+dt:0;
