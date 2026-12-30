@@ -177,13 +177,17 @@ const hosted=location.protocol.startsWith('http')
 const url=hosted?new URL(location.href):null
 const codeOf=value=>value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)
 const roomCode=codeOf(url?.searchParams.get('room')||'')
-let fromInvite=!!roomCode||url?.searchParams.has('open')
-let screen=null,netMode=false
-// Match settings and their room link keys. Each control's first option is its
-// default unless listed in defaults, so a fresh menu needs no extra markup.
-const fields=[['level','skill'],['rules','mode'],['count'],['arena','map'],['grunts','grunts'],['loot','loot'],['extras','extras'],['time','time']]
-const linkKeys=fields.map(([,key])=>key).filter(Boolean)
+const fromInvite=!!roomCode||url?.searchParams.has('open')
+let screen=null,netMode=false,editing=false
+// Match settings. Each control's first option is its default unless listed in
+// defaults. Your last choices are kept in
+// local storage. A room holds its own settings, so invite links carry only
+// the room code.
+const fields=['level','rules','count','arena','grunts','loot','extras','time']
+// Defaults other than a control's first option.
 const defaults={time:'90'}
+// Older invite links also carried the settings. Drop them on arrival.
+const legacyKeys=['skill','mode','map','grunts','loot','extras','time']
 const choices=id=>id==='arena'?['shuffle']:Array.from($(id).children,option=>option.value)
 function renderChoices(group,disabled=false,value=group.value){
  group.setAttribute('aria-disabled',disabled)
@@ -210,10 +214,28 @@ function renderMenu(){
  renderChoices($('time'))
  renderChoices($('rules'),solo,solo?null:$('rules').value)
  renderChoices($('count'),solo||fixedSize,solo?null:fixedSize?'4':$('count').value)
- $('botHint').textContent=off?'At least two players must join.':'Bots fill empty seats.'
+ $('botHint').textContent=(off?'At least two players must join.':'Bots fill empty seats.')+' You can change any of this from the lobby.'
 }
-function menuChanged(){renderMenu();syncRoom()}
-function resetSettings(){for(const [id] of fields)$(id).value=defaults[id]??choices(id)[0]}
+// Your own choices, kept between visits. A room's settings are copied into
+// the same controls, so leaving a room puts these back.
+let prefs={}
+try{prefs=JSON.parse(localStorage.getItem('dr.match'))||{}}catch{}
+function applyPrefs(){
+ for(const id of fields){
+   const control=$(id),values=choices(id)
+   const want=[prefs[id],control.value].find(v=>typeof v==='string'&&v&&(id==='arena'||values.includes(v)))
+   control.value=id==='arena'&&want?Sim.mapValue(Sim.mapChoice(want)):want??defaults[id]??values[0]
+ }
+ prefs=Object.fromEntries(fields.map(id=>[id,$(id).value]))
+}
+// A user change saves your choices and, for an online host, applies to the
+// room at once. Practice applies them at the next match.
+function menuChanged(){
+ renderMenu()
+ prefs=Object.fromEntries(fields.map(id=>[id,$(id).value]))
+ try{localStorage.setItem('dr.match',JSON.stringify(prefs))}catch{}
+ if(editing&&net&&mapPool().length)net.settings(options())
+}
 // Map picker. A grid of every arena opens on the right of the menu. Any set
 // of maps can be on: one plays every round, two or more rotate one per round,
 // shuffled or in menu order. The hidden #arena input holds the link value.
@@ -241,7 +263,7 @@ function renderMaps(){
  renderChoices($('mapOrder'),n<2,n<2?null:mapOrderPref)
  $('mapsAll').disabled=n===Arena.maps.length
  $('mapsNone').disabled=!n
- if(screen==='practice')$('play').disabled=!n
+ if(screen==='practice'||screen==='host'||editing)$('play').disabled=!n
  if(!mapsBuilt)return
  for(const card of $('mapGrid').children){
    const on=pool.includes(Number(card.value))
@@ -286,13 +308,8 @@ $('mapsDone').onclick=()=>{showMaps(false);renderMenu()}
 $('mapsAll').onclick=()=>{setPool(Sim.mapOrder());SFX.play('click',null,.3)}
 $('mapsNone').onclick=()=>{setPool([]);SFX.play('click',null,.3)}
 for(const button of $('mapOrder').children)button.onclick=()=>{setPool(mapPool(),button.value);SFX.play('click',null,.3)}
-for(const [id,key] of fields){
- const control=$(id),values=choices(id),requested=key&&url?.searchParams.get(key)
- // Older room links omitted the bot level and meant Normal.
- if(id==='arena')control.value=requested?Sim.mapValue(Sim.mapChoice(requested)):control.value||values[0]
- else control.value=values.includes(requested)?requested:id==='level'&&roomCode?'1':values.includes(control.value)?control.value:defaults[id]??values[0]
- control.onchange=menuChanged
-}
+applyPrefs()
+for(const id of fields)$(id).onchange=menuChanged
 for(const id of ['level','rules','count','grunts','time'])for(const button of $(id).children)button.onclick=()=>{
  $(id).value=button.value
  menuChanged()
@@ -300,72 +317,86 @@ for(const id of ['level','rules','count','grunts','time'])for(const button of $(
 }
 const setupTitles={join:'Join game',host:'Host game',practice:'Practice'}
 const playLabels={join:'Join room',host:'Create room'}
+// Setup screens. Editing between matches reuses the screen you came from,
+// showing only the match settings.
 function showSetup(next){
  if(next!==screen)showMaps(false)
  screen=next
  netMode=screen==='join'||screen==='host'
  $('modes').hidden=!!screen
  $('setup').hidden=!screen
- $('setupTitle').textContent=setupTitles[screen]||''
- $('matchSettings').hidden=screen!=='host'&&screen!=='practice'
- $('rooms').hidden=!netMode
- $('newRoom').hidden=$('copyRoom').hidden=$('botHint').hidden=screen!=='host'
+ $('setupTitle').textContent=editing?'Match settings':setupTitles[screen]||''
+ $('matchSettings').hidden=!editing&&screen!=='host'&&screen!=='practice'
+ $('rooms').hidden=editing||!netMode
+ $('codeRow').hidden=screen!=='join'
+ $('botHint').hidden=screen!=='host'
  $('roomError').hidden=true
  $('play').disabled=false
- $('playLabel').textContent=playLabels[screen]||'Enter arena'
+ $('playLabel').textContent=editing?(net?'Back to lobby':'Play again'):playLabels[screen]||'Enter arena'
  renderMenu()
 }
-function showRoom(next,code){
- showSetup(next)
- $('code').value=code
- syncRoom()
-}
-// Keeps the address bar a shareable invite while a room screen is open.
-function syncRoom(){
- if(!hosted||!netMode)return
- const input=$('code')
- input.value=codeOf(input.value)
- // Join with no code finds an open room; Host needs a code to share.
- $('play').disabled=$('copyRoom').disabled=screen==='host'&&!input.value
- if(screen==='host'&&!mapPool().length)$('play').disabled=true
- if(input.value){url.searchParams.set('room',input.value);url.searchParams.delete('open')}
- else{url.searchParams.delete('room');url.searchParams.set('open','1')}
- for(const [k,v] of Object.entries(options()))url.searchParams.set(k,v)
+// The address bar is the invite while you are in a room, and plain otherwise.
+// An empty code is the open room.
+function setLink(code=null){
+ if(!hosted)return
+ for(const key of ['room','open',...legacyKeys])url.searchParams.delete(key)
+ if(code)url.searchParams.set('room',code)
+ else if(code==='')url.searchParams.set('open','1')
  history.replaceState(null,'',url)
- $('copyRoom').textContent='Copy link'
 }
 function newRoomCode(){
  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
- $('code').value=Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>chars[x%32]).join('')
- syncRoom()
+ return Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>chars[x%32]).join('')
 }
 async function copyInvite(){
- const link=location.href
- try{await navigator.clipboard.writeText(link);$('copyRoom').textContent='Copied'}
+ const link=url.href
+ try{await navigator.clipboard.writeText(link);return 'Invite link copied'}
  catch{
    const field=$('inviteFallback')
-   if(playing){field.value=link;field.hidden=false;field.select()}
-   else $('code').select()
-   $('copyRoom').textContent=playing?'Select link below':'Copy URL above'
+   field.value=link;field.hidden=false;field.select()
+   return 'Copy the link below'
  }
+}
+// Between matches, the online host in the lobby or anyone in practice after
+// match point can change the settings. Online, each change applies to the
+// room at once and everyone keeps their seat. Practice uses them for the
+// next match.
+function canEdit(){
+ return playing&&!paused&&!range&&(net?state?.phase==='lobby'&&state.host===me:state?.phase==='over')
+}
+function openSettings(){
+ if(editing||!canEdit())return
+ editing=true
+ $('lobbyActions').hidden=$('inviteFallback').hidden=true
+ if(document.pointerLockElement)document.exitPointerLock()
+ showSetup(screen)
+ $('wardrobe').hidden=true;$('menu').hidden=false
+ SFX.play('click',null,.3)
+}
+function closeSettings(){
+ if(!editing)return
+ editing=false
+ showSetup(screen)
+ $('wardrobe').hidden=false;$('menu').hidden=playing
+ // The menu previews maps. Put the match's arena back.
+ if(state)Arena.select(state.map,state.integrity)
 }
 $('joinGame').disabled=$('hostGame').disabled=!hosted
 $('practice').onclick=()=>showSetup('practice')
-$('joinGame').onclick=()=>showRoom('join','')
-$('hostGame').onclick=()=>{showSetup('host');newRoomCode()}
-$('newRoom').onclick=newRoomCode
-$('copyRoom').onclick=copyInvite
-$('code').oninput=syncRoom
+$('joinGame').onclick=()=>{showSetup('join');$('code').value=''}
+$('hostGame').onclick=()=>showSetup('host')
+$('code').oninput=()=>{$('code').value=codeOf($('code').value)}
 $('modeBack').onclick=()=>{
- if(fromInvite){resetSettings();fromInvite=false}
+ if(editing)return closeSettings()
  showSetup(null)
  if(hosted){
-   for(const key of ['room','online','open','local',...linkKeys])url.searchParams.delete(key)
-   history.replaceState(null,'',url)
+   for(const key of ['online','local'])url.searchParams.delete(key)
+   setLink()
  }
 }
-if(fromInvite)showRoom('join',roomCode)
+if(fromInvite){showSetup('join');$('code').value=roomCode}
 else showSetup(url?.searchParams.has('local')?'practice':null)
+setLink(fromInvite?roomCode:null)
 if(hosted){
    try{$('callsign').value=localStorage.getItem('dr.name')||''}catch{}
    $('callsign').onchange=()=>{try{localStorage.setItem('dr.name',$('callsign').value)}catch{}}
@@ -477,7 +508,8 @@ function toggleReady(){
 }
 $('beginMatch').onclick=launchRoom
 $('readyMatch').onclick=toggleReady
-$('inviteMatch').onclick=async()=>{await copyInvite();toast($('copyRoom').textContent)}
+$('inviteMatch').onclick=async()=>toast(await copyInvite(),2.5)
+$('roomSettings').onclick=openSettings
 $('menuMatch').onclick=panel
 function panel(){
  $('lobbyActions').hidden=true
@@ -513,6 +545,8 @@ $('back').onclick=()=>{paused=false;$('help').hidden=true;clearInput();if(playin
 $('quit').onclick=home
 function home(){
  $('lobbyActions').hidden=$('inviteFallback').hidden=true
+ closeSettings()
+ if(net){applyPrefs();setLink()}
  SFX.music(null)
  previewFov=null
  range=false;playing=paused=false;warmup=0;renderMenu()
@@ -560,20 +594,30 @@ function start(training=false,resume=null){
  clearInput();if(!netMode)mouseLock();acc=clock=0;last=performance.now();warmup=0
  if(netMode){
     state=null;uiMessage='JOINING ARENA'
+    // Host makes a fresh room and joins it at once, so the host always holds
+    // the first seat and the invite link only exists once the room does.
+    if(screen==='host')$('code').value=newRoomCode()
+    const code=codeOf($('code').value)
+    $('code').value=code;setLink(code)
     net=Online.connect((s,ev,id,ids,resetView)=>{
       // Leaving the lobby drops everyone into the arena for the countdown.
       const reset=resetView||!state||state.round!==s.round||me!==id||state.phase==='lobby'&&s.phase!=='lobby'
+      const seated=state?.phase==='lobby'&&me===id
       state=s;me=id;humans=ids
       if(s.phase==='lobby'&&locked&&(reset||s.waitingForPlayers||s.host!==me))document.exitPointerLock()
-      // Show the room's settings in the menu and invite link.
-      const room=s.phase==='lobby'&&s.loot&&Object.entries({arena:Sim.mapValue(s),loot:s.loot,extras:s.extras||'standard',time:Sim.timeValue(s)})
-      if(room&&room.some(([id,value])=>$(id).value!==value)){
+      // Mirror the room's settings in the menu, except while the host edits.
+      const room=s.phase==='lobby'&&s.loot&&Object.entries({arena:Sim.mapValue(s),loot:s.loot,extras:s.extras||'standard',
+        level:s.noBots?'off':String(s.level??1),rules:s.teams?'teams':'ffa',grunts:s.gruntsEnabled?'on':'off',time:Sim.timeValue(s)})
+      const changed=room&&!editing&&room.some(([id,value])=>$(id).value!==value)
+      if(changed){
         for(const [id,value] of room)$(id).value=value
-        menuChanged();Arena.select(s.map)
+        renderMenu();Arena.select(s.map)
       }
+      if(editing&&(s.phase!=='lobby'||s.host!==id))closeSettings()
       if(reset){resetCamera();clearInput();if(s.phase==='live')toast(Arena.maps[s.map].name,1.35)}
+      if(changed&&seated&&s.host!==id)toast('Host changed the room settings',2.5)
       events(ev)
-    },msg=>{home();$('roomError').textContent=msg;$('roomError').hidden=false},$('code').value,{...options(),name:$('callsign').value,look:Looks.encode(wearing),lobby:1})
+    },msg=>{home();$('roomError').textContent=msg;$('roomError').hidden=false},code,{...options(),name:$('callsign').value,look:Looks.encode(wearing),lobby:1})
  }else{
     if(range){resetRange();return}
     const opts=options()
@@ -584,7 +628,11 @@ function start(training=false,resume=null){
     Sim.countdown(state);warmup=solo?1.2:0;resetCamera()
  }
 }
-$('play').onclick=()=>start()
+$('play').onclick=()=>{
+ if(!editing)return start()
+ closeSettings()
+ rematch()
+}
 $('range').onclick=()=>start(true)
 function equipRange(type){
  const p=state.players[0]
@@ -708,6 +756,15 @@ function logMapSnapshot(){
 addEventListener('click',()=>{if(!playing)SFX.init()})
 addEventListener('keydown',e=>{
  if(!playing&&!e.repeat)SFX.init()
+ // Room settings use the menu, so leave its keys alone. Escape steps back.
+ if(editing){
+   if(e.code==='Escape'&&!e.repeat){
+     e.preventDefault()
+     if(!$('maps').hidden){showMaps(false);renderMenu()}
+     else closeSettings()
+   }
+   return
+ }
  if(e.code==='Escape'||e.code==='KeyP'&&playing){
    if(e.repeat)return
    if(!$('help').hidden){e.preventDefault();if(guideOpen())showGuide(false);else $('back').onclick()}
@@ -728,6 +785,7 @@ addEventListener('keydown',e=>{
    return
  }
  if(e.code==='Enter'&&state?.phase==='over'&&!net){rematch();return}
+ if(e.code==='KeyS'&&state?.phase==='over'&&!net&&!e.repeat&&clock-endTime>.9){openSettings();return}
  if(e.code==='KeyR'&&state?.phase==='end'){if(!e.repeat)toggleReady();return}
  if(e.code==='Tab'){e.preventDefault();keys.Tab=true;return}
  if(net&&state?.phase==='lobby'){
@@ -736,6 +794,7 @@ addEventListener('keydown',e=>{
    if(e.code==='Enter'&&!e.repeat)launchRoom()
    if(e.code==='KeyR'&&!e.repeat)toggleReady()
    if(e.code==='KeyI'&&!e.repeat)$('inviteMatch').onclick()
+   if(e.code==='KeyS'&&!e.repeat)openSettings()
    return
  }
  if(range&&!e.repeat){
@@ -779,7 +838,7 @@ addEventListener('keyup',e=>{
  delete lookAfter[e.code]
  if(!e.shiftKey||e.code.startsWith('Shift')||!(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD))keys.modifier=false
 })
-addEventListener('blur',()=>{if(playing&&!paused)panel()})
+addEventListener('blur',()=>{if(playing&&!paused&&!editing)panel()})
 addEventListener('mousemove',e=>{
  if(state?.phase==='draft'&&!locked&&!paused)draftHover=draftAt(e)
  if(!playing||paused||(!locked&&!freeAim)||(!state?.players[me]?.hp&&state?.players[me]?.possessing==null)||(state.phase!=='live'&&state.phase!=='countdown')||state.waitingForPlayers)return
@@ -2269,7 +2328,7 @@ function results(W,H,X,Y,seconds){
    roundKills.forEach((f,i)=>feedRow(f,X,foot+18+i*28,'center'))
    foot+=30+roundKills.length*28+10
  }
- if(over)txt(net?'NEXT MATCH SOON':'ENTER   /   REMATCH      •      ESC   /   MENU',X,foot,14,'#c3cfdc')
+ if(over)txt(net?'NEXT MATCH SOON':'ENTER   /   REMATCH      •      S   /   SETTINGS      •      ESC   /   MENU',X,foot,14,'#c3cfdc')
  else{
    // Between rounds everyone can ready up to skip the wait. Nobody, host
    // included, can skip it alone while others are still reading.
@@ -2490,6 +2549,7 @@ function lobbyScreen(){
  const bar=lobbyBar,hide=!waiting||paused||!!keys.Tab||locked
  if(bar.hidden!==hide)bar.hidden=hide
  if(!bar.hidden){
+    if($('roomSettings').hidden===host)$('roomSettings').hidden=!host
     bar.style.top=(h/2+scale*152)+'px'
     bar.style.transform='translate(-50%,-50%) scale('+scale+')'
     $('beginMatch').disabled=!host||state.waitingForPlayers||link.phase==='reconnecting'
@@ -2499,7 +2559,7 @@ function lobbyScreen(){
     $('readyMatch').classList.toggle('on',mine)
  }
  const count=ready+' OF '+total+' READY'
- const status=link.phase==='reconnecting'?'RECONNECTING…':link.delayed?'NETWORK DELAY':state.waitingForPlayers?'WAITING FOR OPPONENT   /   '+count:host?count+'   /   [R] READY   [TAB] SCORE':count+'   /   [R] READY   /   WAITING FOR HOST'
+ const status=link.phase==='reconnecting'?'RECONNECTING…':link.delayed?'NETWORK DELAY':state.waitingForPlayers?'WAITING FOR OPPONENT   /   '+count:host?count+'   /   [R] READY   [S] SETTINGS':count+'   /   [R] READY   /   WAITING FOR HOST'
  if(!waiting||locked)txt(waiting?'STARTING…':'STARTING IN  '+Math.ceil(state.time),X,Y+156,27,gold,'center','impact')
  hint(noticeTime>0?notice.toUpperCase():waiting?status:!locked?'CLICK TO CAPTURE MOUSE':'',X,Y+210,14,cream)
  trackPings()
@@ -2548,7 +2608,9 @@ function gruntHands(vp,walk){
  return g
 }
 function frame(dt){
- if(state?.phase!=='lobby'&&!lobbyBar.hidden)lobbyBar.hidden=true
+ if((editing||state?.phase!=='lobby')&&!lobbyBar.hidden)lobbyBar.hidden=true
+ // The settings menu shows the map preview, as it does from the main menu.
+ if(editing){backdrop();return}
  if(!state){backdrop();txt(net?.status().phase==='reconnecting'?'RECONNECTING…':uiMessage,w/2,h/2,30);return}
  roundCues()
  const p=state.players[me]

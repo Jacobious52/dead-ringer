@@ -81,7 +81,8 @@ function createRoom(onEmpty=()=>{},settings={}){
   let state,brains,tick,rematch,epoch=0,idleTicks=0,returns=0;
   // Preserve slot indices for hit tests, player inputs and reconnects.
   // Vacant slots have no health, model, or controller.
-  const noBots=settings.noBots===true,departed=new Map();
+  let noBots=settings.noBots===true;
+  const departed=new Map();
   function syncSeats(){
     if(!noBots)return;
     const sides=new Set();
@@ -210,6 +211,20 @@ function createRoom(onEmpty=()=>{},settings={}){
     const c=[...clients.values()].find(v=>v.token===token);
     if(!c||(peer&&c.res!==peer))return 403;
     if(seq<=c.seq)return 204;
+    // The host may change the rules while the room is in the lobby. Everyone
+    // keeps their seat. Checked before the epoch, which each change bumps,
+    // so quick successive edits all land.
+    if(packet.settings!==undefined){
+      if(!packet.settings||typeof packet.settings!=='object')return 400;
+      if(state.phase!=='lobby')return 204;
+      if(clients.keys().next().value!==c.id)return 403;
+      c.seq=seq;
+      const next=packet.settings;
+      settings={...matchSettings(key=>Object.hasOwn(next,key)&&next[key]!=null?String(next[key]):null),lobby:settings.lobby};
+      noBots=settings.noBots===true;
+      restart();broadcast();
+      return 204;
+    }
     if(packet.epoch!==undefined&&packet.epoch!==epoch)return 204;
     if(Number.isFinite(packet.rtt))c.rtt=Math.max(0,Math.min(9999,Math.round(packet.rtt)));
     if(packet.ping)return 204;
@@ -345,6 +360,17 @@ function versionMismatch(params,version){
     ?`Version mismatch. Your game is version ${client} but the server runs ${version}. Reload the page to update.`
     :`Version mismatch. Your game is out of date and the server runs ${version}. Reload the page to update.`;
 }
+// Room rules from a join request or a host's lobby edit. Sim.create
+// validates the arsenal, twist and maps.
+function matchSettings(get){
+  const loot=get('loot');
+  return {
+    teams:get('mode')==='teams',props:true,extras:get('extras'),time:Sim.roundLimit(get('time')),loot,
+    wild:['wild','all','melee','guns','magic'].includes(loot),...Sim.mapChoice(get('map')),
+    noBots:get('skill')==='off',grunts:get('grunts')==='on',
+    level:['0','1','2'].includes(get('skill'))?Number(get('skill')):1
+  };
+}
 function joinPlayer(room,res,code,params,version){
   const mismatch=versionMismatch(params,version);
   if(mismatch){
@@ -357,10 +383,7 @@ function joinPlayer(room,res,code,params,version){
     reason:['stream closed','no snapshots','seat expired','input timeout','input failed'].includes(reason)?reason:null,
     name:(params.get('name')||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,10).toUpperCase(),
     look:/^\d{1,2}(-\d{1,2}){3}$/.test(params.get('look')||'')?params.get('look'):'',
-    lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
-    props:true,extras:params.get('extras'),time:Sim.roundLimit(params.get('time')),loot:params.get('loot'),wild:['wild','all','melee','guns','magic'].includes(params.get('loot')),...Sim.mapChoice(params.get('map')),
-    noBots:params.get('skill')==='off',grunts:params.get('grunts')==='on',
-    level:['0','1','2'].includes(params.get('skill'))?Number(params.get('skill')):1
+    lobby:params.get('lobby')==='1',...matchSettings(key=>params.get(key))
   };
   room.joinRoom(res,code,/^[0-3]$/.test(seat)?Number(seat):undefined,options);
 }
@@ -490,4 +513,4 @@ if(require.main===module){
 }
 // What a peer sees of any value: the drawn subset, rounded. Used by tests.
 const peerView=value=>JSON.parse(JSON.stringify(value,visual));
-module.exports={createRoom,createLobby,handler,poseBuffer,createServer,ownerOnly,peerView};
+module.exports={createRoom,createLobby,handler,poseBuffer,createServer,ownerOnly,peerView,Sim};
