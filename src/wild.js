@@ -725,7 +725,8 @@ const Wild=(()=>{
    ['#8f9aa3','#2b2622','#ff7a2e','#ffe2b8'], // Boiler Room
    ['#2f8fc4','#3b2a1d','#ffd23a','#e9f2ff'], // Stack Yard
    ['#6fbf5a','#1f3a33','#ffe86b','#f4ffe0'], // Sky Garden
-   ['#d9e3f0','#1a2142','#5ee8ff','#ff8fb8']  // Orbit Lab
+   ['#d9e3f0','#1a2142','#5ee8ff','#ff8fb8'], // Orbit Lab
+   ['#d6a35a','#1f3f7a','#ffb23a','#fff1cf']  // Pharaoh's Crypt
  ].map(([hide,shell,hot,bone])=>{
    const dim=c=>c.replace(/[0-9a-f]{2}/g,x=>Math.round(parseInt(x,16)*.65).toString(16).padStart(2,'0'))
    return {hide,shell,hot,bone,shade:dim(hide),fallen:{hide:dim(hide),shell:dim(shell),hot:dim(shell),bone:dim(bone)}}

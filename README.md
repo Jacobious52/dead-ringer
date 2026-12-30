@@ -27,7 +27,7 @@ The host sets **Twist** when creating the room or from lobby **Settings**. Local
 
 ## Arenas and Wild arsenal
 
-Use **Practice → Maps → New maps → Done** for the latest six arenas. Select **In order** to open on Tilt City or **Last 12** to include the previous six, starting on Etcher’s Staircase. Hosts have the same choices in online rooms. All 32 arenas can rotate through a single playlist.
+Use **Practice → Maps → New maps → Done** for the latest seven arenas: the six below and Pharaoh’s Crypt. Select **In order** to open on Tilt City or **Last 13** to include the previous six, starting on Etcher’s Staircase. Hosts have the same choices in online rooms. All 38 arenas can rotate through a single playlist.
 
 | Arena | What to try | Map weapons to look for |
 | --- | --- | --- |
@@ -38,7 +38,9 @@ Use **Practice → Maps → New maps → Done** for the latest six arenas. Selec
 | Gold Rush | Break a gold-banded crate for 15 armour, up to 40. Ride an ore conveyor over the pit or wear socks to resist the belt. | Rock Drill and High Noon |
 | Thunderhead | Watch the coils charge amber. Jump the electric ring or get onto higher ground to avoid 25 damage. | Storm Rod and Prism |
 
-**Last 12** also includes these arenas.
+- **Pharaoh’s Crypt** — A stepped pyramid in open desert. Every weapon but the starting pistols is inside. Each face has a ground portal into the lower ring and a terrace portal into the upper ring. The north scaffold climbs on to the second terrace and a high portal into the top ring. Stairwells join the rings, and all three open on the burial chamber. The chamber has stairs up to the lower gallery, a high gallery across the north and south walls, and balconies off the top ring on the east and west walls. A rocket launcher sits on the sarcophagus lid, two steps up from its foot. Crouch through a robbers’ crawl into a treasury. The treasury and top ring windows have low sills, so you can step straight through them. The tiers can be climbed to the summit, where an open shaft drops straight into the chamber. Outside there are toppled and standing obelisks, quarry blocks, an excavation camp, palms and broken columns.
+
+**Last 13** also includes these arenas.
 
 - **Etcher’s Staircase** — Take the narrow stairs behind the towers or use the matching gold and blue portals to skip to the glass walkways. Both sides overlook the open clock court.
 - **Sugar Badlands** — Race between wrecked buses on the desert speed strips. Shoot the giant sundae when the sprinkles glow. Everyone exposed within nine metres, including you, gets frosted for 2.5 seconds. Teammates are safe. A physical hit shatters the frost. The sundae recharges in eight seconds.
@@ -267,7 +269,7 @@ Your second pickup stores the previous weapon as backup. With both slots occupie
 
 ## Soundtrack
 
-The twelve additional arenas reuse existing cues. Tilt City plays Neon Canopy, Pressure Dome plays High Water, Petal Shrine plays Witchfire, Sunny Side Up plays Sugar Rush, Gold Rush plays Solar Seal and Thunderhead plays Phase Shift. Etcher’s Staircase plays Phase Shift, Sugar Badlands plays Dry Gulch, Powder Keg plays Thin Ice, Bird’s Nest plays Bog Runner, Knife Edge plays Updraft and Spin Cycle plays Escape Velocity. The mini maps do the same. Rat Run plays Neon Canopy, Boiler Room plays Pressure Vessel, Stack Yard plays Hot Type, Sky Garden plays Updraft and Orbit Lab plays Ringside.
+The thirteen additional arenas reuse existing cues. Tilt City plays Neon Canopy, Pressure Dome plays High Water, Petal Shrine plays Witchfire, Sunny Side Up plays Sugar Rush, Gold Rush plays Solar Seal and Thunderhead plays Phase Shift. Etcher’s Staircase plays Phase Shift, Sugar Badlands plays Dry Gulch, Powder Keg plays Thin Ice, Bird’s Nest plays Bog Runner, Knife Edge plays Updraft, Spin Cycle plays Escape Velocity and Pharaoh’s Crypt shares the Tomb of the Sun track. The mini maps do the same. Rat Run plays Neon Canopy, Boiler Room plays Pressure Vessel, Stack Yard plays Hot Type, Sky Garden plays Updraft and Orbit Lab plays Ringside.
 
 The main menu theme starts after a click or keypress. Press **P** during play to adjust Music and Master volume. Set Music to zero to keep effects only. During a match the cue follows the arena and dips at round end. The firing range stays quiet. The menu theme was generated with Sound. The 20 arena tracks were created with Suno for this personal, noncommercial playtest. Some tracks were generated on the free plan. Replace or clear them before commercial use. See [Suno’s licensing guidance](https://help.suno.com/en/articles/2425729).
 

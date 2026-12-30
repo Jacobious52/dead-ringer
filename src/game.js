@@ -358,7 +358,7 @@ function showMaps(open){
 $('mapPick').onclick=()=>showMaps($('maps').hidden)
 $('mapsDone').onclick=()=>{showMaps(false);renderMenu()}
 function tour(includeEarlier){
- const pool=Sim.mapOrder().filter(i=>Arena.maps[i].features||includeEarlier&&Arena.maps[i].encore)
+ const pool=Sim.mapOrder().filter(i=>Arena.maps[i].tags.includes('new')||includeEarlier&&Arena.maps[i].encore)
  mapHover=null
  setPool(pool)
  mapThumbs[pool[0]]?.parentElement.scrollIntoView?.({block:'start'})
@@ -1128,7 +1128,7 @@ function stepMaterial(a){
  const support=Arena.boxes.find(b=>abs(b.y+b.h/2-a.y)<.15&&abs(a.x-b.x)<b.w/2+.22&&abs(a.z-b.z)<b.d/2+.22)
  const kind=support?.kind
  if(kind==='planks'||state.map===23)return 'wood'
- if(state.map===21)return 'earth'
+ if(state.map===21||kind==='sand')return 'earth'
  if(state.map===22||state.map===24)return 'ice'
  if(state.map===25)return 'metal'
  if(kind==='kit'&&!['roof','step','wall','sill'].includes(support.part))return 'metal'

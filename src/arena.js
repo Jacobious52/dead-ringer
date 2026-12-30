@@ -3359,6 +3359,436 @@ const Arena = (() => {
   }
   for(let id=20;id<=25;id++)maps.push(encore(id))
 
+  // Pharaoh's Crypt. A stepped pyramid in open desert. The sand around it
+  // and two scaffolds up the faces are the outside; the fight is inside.
+  // Each face has a ground portal into the lower ring, a terrace portal
+  // into the upper ring, a treasury with a robbers' crawl out to the sand,
+  // and a stairwell between the rings. Both rings open on the burial
+  // chamber, whose gallery runs at the upper ring's floor. A shaft climbs
+  // from the chamber roof to an open hole on the summit: drop in from the top.
+  // The masonry is carved, not placed: each band of height is the solid
+  // tier minus the tunnels crossing it, merged into as few boxes as possible.
+  // Everything is laid out on the north face, x along it and z outward,
+  // then turned a quarter at a time about the centre.
+  function crypt(){
+    const {sin,cos,PI,abs,min,max,round,floor:fl}=Math
+    const E=36,T=3.6,tiers=[24,20,16,12,8,4],summit=T*tiers.length
+    const low=3,upper=T,top=T+3,high=2*T,crown=2*T+3,tomb=7.5,vault=13.8,G=.25
+    const sandstone='#d8b27a',stone='#c39760',shade='#4a301d',gold='#efbe4c',flame='#ffa43a',sand='#e7c78f',timber='#94673b',lapis='#2a5a9e'
+    const map={name:"Pharaoh's Crypt",extent:E,ceiling:28,track:10,encore:true,tags:['new'],
+      preview:{x:-11,y:3.4,z:34.5,yaw:2.35,pitch:.14},draw,animate,
+      boxes:[],hazards:[],spawns:[],pickups:[],lights:[],cover:[]}
+    kit(map,{wall:sandstone,trim:gold,dark:shade,glow:flame,floor:stone,mat:1})
+    // The north face's frame turned k quarters clockwise seen from above.
+    const turn=(k,x,z)=>[[x,z],[z,-x],[-x,-z],[-z,x]][k]
+    const rect=(k,x0,x1,z0,z1)=>{
+      const [a,b]=turn(k,x0,z0),[c,d]=turn(k,x1,z1)
+      return [min(a,c),max(a,c),min(b,d),max(b,d)]
+    }
+    const solid=(kind,x,z,w,d,h,base=0,extra)=>{
+      const b={kind,x,z,w,d,h,y:base+h/2,...extra}
+      map.boxes.push(b)
+      return b
+    }
+    const block=(k,kind,x0,x1,z0,z1,y0,y1,extra)=>{
+      const [a,b,c,d]=rect(k,x0,x1,z0,z1)
+      return solid(kind,(a+b)/2,(c+d)/2,b-a,d-c,y1-y0,y0,extra)
+    }
+    const drum=(kind,x,z,r,h,base=0)=>solid(kind,x,z,2*r,2*r,h,base,{r})
+    const pad=(type,k,x,z,y=0)=>{const [u,v]=turn(k,x,z);map.pickups.push({type,x:u,z:v,y})}
+    const light=(k,x,z,y,r)=>{const [u,v]=turn(k,x,z);map.lights.push({x:u,z:v,y,r})}
+    const cover=(kind,k,x,z,span)=>{
+      const [u,v]=turn(k,x,z)
+      map.cover.push(span?[kind,u,v,k%2,span]:[kind,u,v,0])
+    }
+    // A flight of twelve steps, 3.6 m up, from x0 toward x1 along z0..z1.
+    const flight=(k,kind,x0,dir,z0,z1,base=0)=>{
+      for(let i=0;i<12;i++){
+        const a=x0+dir*.5*i,b=a+dir*.5
+        block(k,kind,min(a,b),max(a,b),z0,z1,base,base+.3*(i+1))
+      }
+    }
+    // Hollow spaces. Each one runs a little past the face it opens on,
+    // so carving never leaves a sliver of stone across a mouth.
+    const voids=[]
+    const hollow=(k,x0,x1,z0,z1,y0,y1)=>{
+      const [a,b,c,d]=rect(k,x0,x1,z0,z1)
+      voids.push({a,b,c,d,y0,y1})
+    }
+    for(let k=0;k<4;k++){
+      // Lower ring, at the sand.
+      hollow(k,6,9,13.5,24.5,0,low)             // ground portal
+      hollow(k,-14,11,11,14,0,low)              // lower ring
+      hollow(k,-4.25,-1.75,7,11.5,0,low)        // chamber door
+      // The stairwells stand back from the rings, so the opening above
+      // a flight always clears the ring ceiling beside it.
+      hollow(k,-7.5,.5,14,16.5,0,low)           // stair foot
+      hollow(k,-7.5,-2,14,16.5,low,top)         // stairwell
+      hollow(k,-10,-2,13.5,16.5,upper,top)      // landing
+      hollow(k,-13,-10.5,13.5,17,0,low)         // treasury passage
+      hollow(k,-17,-9,16.5,21.5,0,low)          // treasury
+      hollow(k,-10.5,-9,21,24.5,0,1.45)         // robbers' crawl
+      // Windows have a low sill to step over and room to walk through upright.
+      hollow(k,-13.25,-11.25,21,24.5,.4,2.4)    // treasury window
+      // Upper ring, at the first terrace.
+      hollow(k,-13.5,11,11,13.5,upper,top)      // upper ring
+      hollow(k,-1.5,1.5,13,20.5,upper,top)      // terrace portal
+      hollow(k,-4.25,-1.75,7,11.5,upper,upper+2.5) // gallery door
+      // High ring, at the second terrace. The north and south stairwells
+      // climb to it, and only the north face opens on the terrace.
+      hollow(k,-13,10.5,10.5,13,high,crown)     // high ring
+      hollow(k,-9,-7,12.5,16.5,high+.4,high+2.4) // window on the terrace
+      if(k%2)hollow(k,5,7,12.5,16.5,high+.4,high+2.4)
+      if(k%2===0){
+        hollow(k,2,9,13.5,15.5,upper,top)       // high stair foot
+        hollow(k,3.5,9,13,15.5,top,crown)       // high stairwell
+        hollow(k,9,11.5,12.5,15.5,high,crown)   // high landing
+        hollow(k,-4.25,-1.75,7,11.5,high,high+2.5) // high gallery door
+      }else hollow(k,-4.25,-1.75,7,11.5,high,high+2.5) // balcony door
+      if(k===0)hollow(k,-1.5,1.5,12.5,16.5,high,crown) // high portal
+    }
+    voids.push({a:-tomb,b:tomb,c:-tomb,d:tomb,y0:0,y1:vault})
+    voids.push({a:-1.5,b:1.5,c:-1.5,d:1.5,y0:vault,y1:summit})
+    // Carve each band on a quarter-metre grid, then merge solid cells into
+    // rectangles, and stack a rectangle on the identical one beneath.
+    const cuts=new Set([0,summit,...tiers.map((_,i)=>i*T)])
+    for(const v of voids)for(const y of [v.y0,v.y1])if(y>0&&y<summit)cuts.add(+y.toFixed(3))
+    const levels=[...cuts].sort((a,b)=>a-b),open=new Map()
+    for(let n=0;n+1<levels.length;n++){
+      const y0=levels[n],y1=levels[n+1],H=tiers[fl((y0+1e-6)/T)],cells=round(2*H/G)
+      const across=voids.filter(v=>v.y0<=y0+1e-6&&v.y1>=y1-1e-6)
+      const fill=[]
+      for(let j=0;j<cells;j++)for(let i=0;i<cells;i++){
+        const x=-H+(i+.5)*G,z=-H+(j+.5)*G
+        fill.push(!across.some(v=>x>v.a&&x<v.b&&z>v.c&&z<v.d))
+      }
+      const used=fill.map(f=>!f),next=new Map()
+      for(let j=0;j<cells;j++)for(let i=0;i<cells;i++){
+        if(used[j*cells+i])continue
+        let w=1,d=1
+        while(i+w<cells&&!used[j*cells+i+w])w++
+        grow:while(j+d<cells){
+          for(let u=0;u<w;u++)if(used[(j+d)*cells+i+u])break grow
+          d++
+        }
+        for(let v=0;v<d;v++)for(let u=0;u<w;u++)used[(j+v)*cells+i+u]=true
+        const key=[i*G-H,(i+w)*G-H,j*G-H,(j+d)*G-H].map(n=>n.toFixed(2)).join()
+        const below=open.get(key)
+        if(below){below.h+=y1-y0;below.y=below.base+below.h/2;next.set(key,below);continue}
+        const [x0,x1,z0,z1]=key.split(',').map(Number)
+        next.set(key,solid('stone',(x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0,y1-y0,y0,{base:y0}))
+      }
+      open.clear()
+      for(const [k,b] of next)open.set(k,b)
+    }
+    for(const b of map.boxes)delete b.base
+    solid('sand',0,0,2*E,2*E,1,-1)
+    for(const s of sides){
+      solid('rim',s*(E+.5),0,1,2*E+2,6)
+      solid('rim',0,s*(E+.5),2*E,1,6)
+    }
+    // The burial chamber: a gallery ledge on every wall, a stair along each
+    // wall from the floor to the next ledge round, and a dais. A second,
+    // higher gallery spans the north and south walls at the high ring.
+    for(let k=0;k<4;k++){
+      block(k,'ledge',-tomb,-.5,5.5,tomb,low,upper)
+      flight(k,'step',-.5,1,5.5,tomb)
+      flight(k,'step',-1.5,-1,14.5,16.5)
+      // East and west, the high ring opens on a balcony over the chamber.
+      if(k%2)block(k,'ledge',-4.75,-1.25,6,tomb,top,high)
+      if(k%2===0){
+        block(k,'ledge',-tomb,tomb,5.5,tomb,top,high)
+        flight(k,'step',3,1,13.5,15.5,upper)
+      }
+      const [x,z]=turn(k,5.85,5.85)
+      drum('column',x,z,.35,low)
+    }
+    // The sarcophagus carries the prize. Two steps at its foot lead up to the lid.
+    solid('dais',0,0,4,5,.3)
+    solid('coffin',0,0,1.3,2.6,.9,.3)
+    solid('step',0,-1.55,1.3,.5,.3,.3)
+    solid('step',0,-2.05,1.3,.5,.3,.3)
+    map.boxes.at(-1).h=.3
+    map.boxes.at(-2).h=.6;map.boxes.at(-2).y=.6
+    // Outside: one scaffold up the north face to the second terrace and the
+    // high portal, and one up the south face to the first terrace.
+    flight(0,'planks',-4,1,24,26)
+    for(let x=-3.75;x<2;x+=2.25){const [u,v]=turn(0,x,26.12);drum('pole',u,v,.09,4.7)}
+    flight(0,'planks',3,1,20,22,T)
+    for(let x=3.25;x<10;x+=2.25){const [u,v]=turn(0,x,22.12);drum('pole',u,v,.09,4.7,T)}
+    flight(2,'planks',-4,1,24,26)
+    for(let x=-3.75;x<2;x+=2.25){const [u,v]=turn(2,x,26.12);drum('pole',u,v,.09,4.7)}
+    // Sheltered starts in the four corners of the sand. The screen hides the
+    // long side, the ruined pylon at the end hides the next corner along.
+    for(const [a,b] of corners){
+      map.spawns.push({x:a*30,z:b*32,y:0,yaw:-a*PI/2})
+      map.pickups.push({type:'pistol',x:a*26.5,z:b*32,y:0})
+      solid('ruin',a*28,b*27.5,8.5,2,3.6)
+      solid('pylon',a*19,b*32,1.6,4,4.5)
+    }
+    // Clutter on the sand. East: obelisks, one toppled, and quarry blocks.
+    // West: an excavation camp. North and south: stumps between the pylons.
+    solid('obelisk',30,7,1.4,1.4,8)
+    solid('fallen',28.5,-7,1.3,7,1.3)
+    solid('quarry',32,-17,3,2.5,2.2)
+    solid('quarry',27.5,16.5,2.5,3,1.8)
+    solid('tent',-30,-7,3.5,3,2.6)
+    solid('cargo',-26.75,-14,1.5,1.5,1.5)
+    solid('cargo',-28.5,-15,1.5,1.5,3)
+    drum('palm',-32.5,6,.35,6.5)
+    drum('palm',-29.5,10.5,.3,5.5)
+    drum('stub',-27.5,2,.7,2.2)
+    drum('stub',8,30,.7,3)
+    drum('stub',-8,-30,.7,2.4)
+    solid('quarry',11,-29.5,3,2.2,1.9)
+    // Pads are all inside: the prize on the dais, the galleries, the ring
+    // corners and the treasuries. Only the starting pistols are outside.
+    map.pickups.push({type:'rocket',x:0,z:.35,y:1.2})
+    for(let k=0;k<4;k++){
+      pad(k%2?'gravity':'sword',k,-6.5,6.5,upper)
+      pad('shotgun',k,-12.5,12.5)
+      pad(k%2?'sword':'gravity',k,-12.25,12.25,upper)
+      pad(k%2?'shotgun':'sword',k,-15,19)
+      if(k%2===0){
+        pad('rocket',k,0,6.5,high)
+        pad('shotgun',k,-11.75,11.75,high)
+        light(k,-1.5,11.75,9.2,7)
+      }
+      light(k,-1.5,12.5,2.2,8)
+      light(k,-12.25,12.25,5.6,7)
+    }
+    map.lights.push({x:0,y:9,z:0,r:14})
+    // Breakable cover: doors and glass in the chamber doors, a crate in
+    // each treasury and supplies against each corner screen.
+    for(let k=0;k<4;k++){
+      if(k%2===0)cover('door',k,-3,10.89,2.5)
+      else cover('glass',k,-3,10.94,2.5)
+      // Tucked into the far corner, clear of the passage and the crawl.
+      const kind=k%2?'box':'crate',half=k%2?.475:.725
+      cover(kind,k,-17+half,21.5-half)
+    }
+    for(const [i,[a,b]] of corners.entries()){
+      const kind=['barrel','stack','barrel','crate'][i],half={barrel:.5,stack:.75,crate:.725}[kind]
+      map.cover.push([kind,a*23.5,b*(28.5+half),0])
+    }
+    // Wall torches in the north face's frame: x, y, wall face z, facing.
+    const torches=[[-8,2.1,11,1],[4,2.1,11,1],[-8,5.4,11,1],[4,5.4,11,1],[-4.8,9,10.5,1],[2.5,9,10.5,1],[-15.3,2.1,21.5,-1],[2,5.2,tomb,-1]]
+    map.traverse=travel(map)
+    return map
+
+    function draw(g){
+      const B=g.box.bind(g),C=g.cyl.bind(g),L=g.bar.bind(g)
+      for(const {x,y,z,w,h,d,r,kind} of map.boxes){
+        const top=y+h/2,base=y-h/2
+        if(kind==='sand'){
+          // Flagstones under the pyramid, rippled sand round it.
+          const H=tiers[0],ring=(E-H)/2
+          B(0,y,0,2*H,h,2*H,stone,9)
+          for(const s of sides){
+            B(0,y,s*(H+ring),2*E,h,2*ring,sand,5)
+            B(s*(H+ring),y,0,2*ring,h,2*H,sand,5)
+          }
+        }
+        else if(kind==='stone')B(x,y,z,w,h,d,sandstone,1)
+        else if(kind==='rim'){
+          B(x,y,z,w,h,d,stone,1)
+          B(x,top-.12,z,w+.08,.24,d+.08,shade,2)
+        }else if(kind==='ledge'){
+          B(x,y,z,w,h,d,stone,1)
+          B(x,top-.06,z,w+.04,.12,d+.04,gold,2)
+        }else if(kind==='step'||kind==='dais'){
+          B(x,y,z,w,h,d,stone,1)
+          B(x,top-.03,z,w+.02,.06,d+.02,kind==='dais'?gold:shade,2)
+        }else if(kind==='planks'){
+          B(x,y,z,w,h,d,timber,3)
+          B(x,top-.04,z,w+.03,.08,d+.03,'#6b4524',3)
+        }else if(kind==='pole'){
+          C(x,y,z,r,r,h,8,timber,3)
+          C(x,top-.08,z,r+.03,r+.03,.16,8,shade,2)
+        }else if(kind==='column'){
+          // Papyrus columns: a bundled shaft under an open capital.
+          C(x,y-.2,z,r*.9,r,h-.4,10,stone,1)
+          C(x,top-.25,z,r,r*1.45,.5,10,gold,2)
+          for(const f of [.22,.5,.78])C(x,base+h*f,z,r*.98,r*.98,.07,10,lapis,2)
+        }else if(kind==='coffin'){
+          B(x,y,z,w,h,d,gold,2)
+          B(x,top-.08,z,w+.06,.16,d+.06,lapis,2)
+          for(const s of sides)B(x+s*(w/2+.005),y,z,.01,h*.5,d*.7,lapis,2)
+          for(let i=-2;i<=2;i++)B(x,y,z+i*.42,w+.02,.08,.12,shade,2)
+        }else if(kind==='ruin'||kind==='pylon'||kind==='quarry'){
+          B(x,y,z,w,h,d,kind==='quarry'?sandstone:stone,1)
+          B(x,top-.1,z,w+.08,.2,d+.08,shade,2)
+          if(kind==='pylon'){
+            B(x,top-.55,z,w+.12,.3,d+.12,gold,2)
+            for(const s of sides)B(x,2.2,z+s*(d/2+.005),w*.55,.9,.01,lapis,2)
+          }
+          if(kind==='quarry'){
+            // Lashed to a sledge: runners and two rope bands.
+            const long=w>d
+            for(const s of sides){
+              B(x+(long?0:s*w*.35),.1,z+(long?s*d*.35:0),long?w+.8:.22,.2,long?.22:d+.8,timber,3)
+              B(x+(long?s*w*.25:0),y,z+(long?0:s*d*.25),long?.1:w+.04,h+.02,long?d+.04:.1,'#b99357',2)
+            }
+          }
+        }else if(kind==='fallen'){
+          // A toppled obelisk lying along z, its point broken off at one end.
+          B(x,y,z-.5,w,h,d-1,stone,1)
+          for(let i=0;i<3;i++){const s=1-.25*(i+1);B(x,y,z+d/2-1+.17+.33*i,w*s,h*s,.33,i===2?gold:stone,i===2?2:1)}
+          for(const s of sides)for(let i=0;i<5;i++)B(x+s*(w/2+.005),y,z-d/2+.8+i*1.1,.01,.32,.5,i%2?lapis:gold,2)
+        }else if(kind==='tent'){
+          // Canvas over a ridge pole: two slanted panels inside the box.
+          const pitch=Math.atan2(h-.2,w/2)
+          for(const s of sides)B(x+s*w/4,y,z,Math.hypot(w/2,h-.2)-.05,.06,d,'#e8dcc0',3,0,-s*pitch)
+          B(x,top-.08,z,.14,.14,d+.2,timber,3)
+          for(const s of sides)C(x,y,z+s*(d/2+.02),.06,.06,h,6,timber,3)
+          B(x,.02,z,w*.8,.04,d*.9,'#7a4a2e',3)
+        }else if(kind==='cargo'){
+          B(x,y,z,w,h,d,timber,3)
+          for(const s of sides){
+            B(x,y,z+s*(d/2+.01),w-.1,.14,.02,'#6b4524',3)
+            B(x+s*(w/2+.01),y,z,.02,.14,d-.1,'#6b4524',3)
+          }
+          B(x,top-.04,z,w+.03,.08,d+.03,shade,2)
+        }else if(kind==='palm'){
+          C(x,y,z,r*.75,r,h,8,'#7a5532',3)
+          for(let i=1;i<6;i++)C(x,i*h/6,z,r*.98,r*1.02,.1,8,'#5c3f22',3)
+          for(let f=0;f<7;f++){
+            const b=f*PI*2/7+x
+            L([x,top,z],[x+2.3*sin(b),top-.9,z+2.3*cos(b)],.55,.05,f%2?'#4f7d3a':'#6a9a44',3)
+          }
+        }else if(kind==='stub'){
+          // A broken column: fluted drums with a jagged top course.
+          C(x,y-.15,z,r,r,h-.3,12,stone,1)
+          C(x,top-.15,z,r*.92,r*.8,.3,7,sandstone,1)
+          for(let i=1;i<4;i++)C(x,i*h/4,z,r*1.02,r*1.02,.06,12,shade,2)
+        }else if(kind==='obelisk'){
+          // The point is a stack of shrinking courses inside the box.
+          B(x,(h-1.4)/2,z,w,h-1.4,d,stone,1)
+          for(let i=0;i<4;i++){
+            const s=w*(1-.22*(i+1))
+            B(x,h-1.4+.175+.35*i,z,s,.35,s,i===3?gold:stone,i===3?2:1)
+          }
+          for(const s of sides)for(let i=0;i<5;i++){
+            B(x+s*(w/2+.005),1.4+i*.9,z,.01,.5,.32,i%2?lapis:gold,2)
+            B(x,1.4+i*.9,z+s*(d/2+.005),.32,.5,.01,i%2?gold:lapis,2)
+          }
+        }
+      }
+      // Cornices round each tier, and a gilded cap course on the summit.
+      for(const [i,H] of tiers.entries()){
+        const y=(i+1)*T
+        for(const s of sides){
+          B(0,y-.11,s*(H+.06),2*H+.24,.22,.12,i===tiers.length-1?gold:shade,2)
+          B(s*(H+.06),y-.11,0,.12,.22,2*H,i===tiers.length-1?gold:shade,2)
+        }
+      }
+      for(let k=0;k<4;k++)g.group([0,0,0],k*PI/2,0,0,1,()=>{
+        // Portals. The group turns local x, z onto the face like turn().
+        portal(7.5,24,3,low)
+        portal(0,20,3,upper,top)
+        if(k===0)portal(0,16,3,high,crown)
+        // Robbers' crawl, roughly hacked through the casing.
+        B(-9.75,1.52,24.03,1.7,.14,.06,shade,2)
+        // Torches in the rings and on the chamber walls.
+        for(const [tx,ty,tz,s] of torches){
+          B(tx,ty-.25,tz+s*.09,.12,.5,.18,shade,2)
+          C(tx,ty+.05,tz+s*.2,.13,.09,.2,8,gold,2)
+        }
+        // Painted friezes along the ring walls and round the chamber.
+        for(const y of [2.3,5.9]){
+          frieze(-11,-4.25,11,y,1)
+          frieze(-1.75,11,11,y,1)
+        }
+        frieze(-10.5,-4.25,10.5,9.95,1)
+        frieze(-1.75,10.5,10.5,9.95,1)
+        // Window frames on the casing: treasury and high ring.
+        window(-12.25,24,2,.4,2.4)
+        window(-8,16,2,high+.4,high+2.4)
+        if(k%2)window(6,16,2,high+.4,high+2.4)
+        frieze(-7.5,7.5,tomb,12.6,-1)
+        frieze(-7.5,7.5,tomb,11.4,-1)
+        // Scaffold braces and a ladder of cross bars on each pole bay.
+        if(k%2===0)for(let x=-3.75;x<-1;x+=2.25){
+          L([x,.4,26.12],[x+2.25,4.3,26.12],.07,.07,timber,3)
+          L([x,4.4,26.12],[x+2.25,4.4,26.12],.09,.09,timber,3)
+        }
+        if(k===0)for(let x=3.25;x<7.6;x+=2.25){
+          L([x,T+.4,22.12],[x+2.25,T+4.3,22.12],.07,.07,timber,3)
+          L([x,T+4.4,22.12],[x+2.25,T+4.4,22.12],.09,.09,timber,3)
+        }
+      })
+      // Hieroglyphs round the sarcophagus dais.
+      for(let i=0;i<16;i++){
+        const a=i*PI/8
+        B(1.75*sin(a),.302,1.75*cos(a),.22,.004,.1,i%2?lapis:shade,2,a)
+      }
+      // The shaft is lined with gold where it meets the chamber and where
+      // it breaks the summit.
+      for(const y of [vault-.08,summit-.08])for(const s of sides){
+        B(0,y,s*1.56,3.24,.16,.12,gold,2)
+        B(s*1.56,y,0,.12,.16,3,gold,2)
+      }
+      // Dunes, palms and two distant pyramids beyond the rim.
+      for(let j=0;j<20;j++){
+        const a=j*PI/10+.13,R=60+6*sin(j*3.1),x=R*sin(a),z=R*cos(a)
+        C(x,-1.2,z,13+3*sin(j*1.7),5,4.6+1.4*cos(j*2.3),9,j%2?sand:'#d9b273',5)
+        if(j%3===0){
+          const px=(R-9)*sin(a+.08),pz=(R-9)*cos(a+.08)
+          L([px,0,pz],[px+.9,7.5,pz+.4],.28,.2,'#7a5532',3)
+          for(let f=0;f<6;f++){
+            const b=f*PI/3
+            L([px+.9,7.5,pz+.4],[px+.9+2.4*sin(b),6.6,pz+.4+2.4*cos(b)],.5,.05,'#4f7d3a',3)
+          }
+        }
+      }
+      for(const [x,z,s] of [[-70,-48,9],[62,-66,6]])for(let i=0;i<4;i++)
+        B(x,i*s*.5+s*.25,z,s*(2-i*.45),s*.5,s*(2-i*.45),i===3?gold:sandstone,1)
+      function portal(x,z,span,y0,y1=y0+3){
+        const h=y1-y0
+        for(const s of sides){
+          B(x+s*(span/2+.3),y0+h/2+.15,z+.07,.6,h+.3,.14,stone,1)
+          B(x+s*(span/2+.3),y0+h*.55,z+.145,.36,h*.5,.01,lapis,2)
+        }
+        B(x,y1+.32,z+.07,span+1.4,.64,.14,stone,1)
+        B(x,y1+.32,z+.15,span+1.2,.12,.02,gold,2)
+        C(x,y1+.33,z+.16,.26,.26,.04,14,gold,4,PI/2)
+        for(const s of sides)B(x+s*.75,y1+.36,z+.155,1,.16,.02,lapis,2,0,s*.12)
+        B(x,y0+.02,z-.3,span,.04,.9,shade,2)
+      }
+      // A painted band on the wall face at z=at, which faces toward s.
+      function window(x,z,span,y0,y1){
+        for(const s of sides)B(x+s*(span/2+.15),(y0+y1)/2,z+.06,.3,y1-y0+.3,.12,stone,1)
+        B(x,y1+.12,z+.06,span+.6,.24,.12,stone,1)
+        B(x,y0-.05,z+.07,span+.4,.1,.14,gold,2)
+        B(x,y1+.13,z+.125,span*.6,.08,.01,lapis,2)
+      }
+      function frieze(from,to,at,y,s){
+        const n=fl((to-from)/.8),face=at+s*.012
+        B((from+to)/2,y+.33,face,to-from,.05,.02,gold,2)
+        B((from+to)/2,y-.33,face,to-from,.05,.02,gold,2)
+        for(let i=0;i<n;i++){
+          const u=from+(i+.5)*(to-from)/n,k=i%4
+          if(k===0)C(u,y,face+s*.006,.14,.14,.01,8,lapis,2,PI/2)
+          else B(u,y+(k===2?.08:-.04),face+s*.006,k===1?.09:.22,k===1?.36:.12,.012,k===3?flame:shade,k===3?4:2)
+        }
+      }
+    }
+    function animate(g,t){
+      // Torch flames flicker and the dust turns slowly in the chamber.
+      for(let k=0;k<4;k++)g.group([0,0,0],k*PI/2,0,0,1,()=>{
+        for(const [i,[tx,ty,tz,s]] of torches.entries()){
+          const f=sin(t*11+i*2.1+k)*.5+.5
+          g.box(tx,ty+.28+.05*f,tz+s*.2,.13,.26+.1*f,.13,flame,4,t*3+i)
+          g.box(tx,ty+.45+.06*f,tz+s*.2,.06,.12,.06,'#fff1b0',4,t*5+i)
+        }
+      })
+      for(let i=0;i<40;i++){
+        const a=i*2.4+t*.15,r=.4+1.2*((i*.37)%1),y=1.8+((i*.618+t*.05)%1)*8
+        g.box(r*sin(a),y,r*cos(a),.05,.05,.05,'#ffe6a8',4,a,t)
+      }
+    }
+  }
+
   // After Hours. Each arena has two featured weapons, its own landmark
   // and one interaction driven by the same clock as player prediction.
   const afterHours=[
@@ -4601,6 +5031,7 @@ const Arena = (() => {
     function animate(g,t){style.animate(g,t,{map,spec,S,N,H,at,cx,sides,hole})}
   }
   for(let id=32;id<32+minis.length;id++)maps.push(mini(id))
+  maps.push(crypt())
   // Tags show on the map cards and drive the grid filter.
   for(const map of maps)map.tags=[...new Set([...map.tags||[],...map.features?['new']:[],...map.voidY!=null?['void']:[]])]
 
