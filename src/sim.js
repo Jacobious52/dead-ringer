@@ -164,14 +164,16 @@ const Sim = (() => {
   const sameTeam=(p,q)=>p&&q&&p!==q&&p.team!=null&&p.team===q.team;
   // The host owns the tour. Consume a stop only when a new round begins,
   // including the first round of a rematch. Rejoins keep the same stop.
+  // A tour visits s.pool, or every map, in menu order from the current map.
   function tour(s,prior){
-    const n=Arena.maps.length;
-    if(prior&&prior.stop+1<n){
+    const pool=s.pool||mapOrder(),n=pool.length;
+    if(prior&&prior.stop+1<prior.route.length){
       s.route=prior.route;
       s.stop=prior.stop+1;
     }else{
       s.stop=0;
-      s.route=Arena.maps.map((_,i)=>((prior?prior.map+1:s.map)+i)%n);
+      const start=prior?pool.indexOf(prior.map)+1:max(0,pool.indexOf(s.map));
+      s.route=pool.map((_,i)=>pool[(start+i)%n]);
       if(s.shuffle){
         // Separate from the loot and weapon spread stream.
         let seed=s.seed;
@@ -185,6 +187,22 @@ const Sim = (() => {
     }
     s.map=s.route[s.stop];
   }
+  // Menu order: the named arenas first, Bell Foundry last.
+  const mapOrder=()=>Arena.maps.map((_,i)=>(i+1)%Arena.maps.length);
+  // A map setting is one index, 'shuffle' or 'rotate' for every map, or
+  // 'shuffle.3.7.9' / 'rotate.3.7.9' for a pool. Links stay short and readable.
+  function mapChoice(value){
+    const [kind,...ids]=String(value??'').split('.');
+    if(kind==='shuffle'||kind==='rotate'){
+      const all=mapOrder(),picked=ids.length?all.filter(i=>ids.includes(String(i))):all;
+      if(picked.length===1)return {map:picked[0]};
+      const pool=picked.length?picked:all;
+      return {map:pool[0],rotate:true,shuffle:kind==='shuffle',...(pool.length<all.length?{pool}:{})};
+    }
+    const n=Number(value);
+    return {map:Number.isInteger(n)&&Arena.maps[n]?n:0};
+  }
+  const mapValue=s=>s.rotate?(s.shuffle?'shuffle':'rotate')+(s.pool?'.'+s.pool.join('.'):''):String(s.map);
   const perks={
     air:{name:'Double jump',desc:'Tap jump again in midair.',color:'#83eeff'},
     siphon:{name:'Blood pact',desc:'Heal 15% of damage dealt to rivals.',color:'#ff7c90'},
@@ -300,9 +318,13 @@ const Sim = (() => {
       if(s.players.length>1&&s.extras!=='mutations')s.builds=s.players.map(()=>[]);
     }
     if(opts.shuffle){s.shuffle=true;s.rotate=true;}
+    if(s.rotate&&Array.isArray(opts.pool)){
+      const pool=mapOrder().filter(i=>opts.pool.includes(i));
+      if(pool.length>1&&pool.length<Arena.maps.length)s.pool=pool;
+    }
     if(s.rotate){
       const prior=opts.resume;
-      tour(s,prior?.rotate&&!!prior.shuffle===!!s.shuffle?prior:null);
+      tour(s,prior?.rotate&&!!prior.shuffle===!!s.shuffle&&String(prior.pool)===String(s.pool)?prior:null);
     }
     s.wild=s.loot!=='classic';
     if(opts.solo&&s.players.length===1)s.solo=true;
@@ -2711,5 +2733,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay};
+  return {ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue};
 })();

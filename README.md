@@ -4,7 +4,7 @@ Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/
 
 ## Play with friends
 
-1. Open [the Sydney server](https://dead-ringer-ontrp.ondigitalocean.app/?online) and select **Host**. Enter a callsign. Pick Free for all or 2 vs 2, an arena or rotation, bot difficulty, an arsenal and a Twist. Host generates a room code.
+1. Open [the Sydney server](https://dead-ringer-ontrp.ondigitalocean.app/?online) and select **Host**. Enter a callsign. Pick Free for all or 2 vs 2, the maps to play, bot difficulty, an arsenal and a Twist. Host generates a room code.
 2. Select **Create room** to claim the host seat. Select **Copy link** or press **I** in the lobby and share the copied link. You can also copy the link from the menu. Friends enter their own names and click **Join room**.
 3. The first person in sets the rules. In 2 vs 2, the first and third seats are Frost, the second and fourth Ember. Teammates share points and are immune to friendly fire. Join in the preferred order.
 4. The host clicks **Start match** or presses **Enter** to start a three-second countdown. With bots enabled, a late arrival replaces a bot with its current loadout, score and health. The next connected person becomes host if the host leaves.
@@ -29,7 +29,7 @@ The host sets **Twist** before joining a new room. The invite carries the select
 
 Shoot through glass, break crates and doors to open routes, or detonate barrels to hit nearby opponents. Every map carries nine to sixteen pieces of cover: doors and glass panes fitted to real doorways, plus crates, small boxes, tall crate stacks and barrels set against the walls. A door never seals an area, so there is always another way round. Cover resets each round.
 
-Use **Map** at the top of the Practice or Host setup to choose where you play. Pick a named map to stay there. **Shuffle all 19** starts on a random map and visits each one once before reshuffling. **All 19 in order** starts at Last Train. Both move one map per round and continue through rematches in the same room or local session. A new room starts a new rotation.
+Select **Maps** at the top of the Practice or Host setup to open the map grid on the right. Each card shows the arena and its name. Click a card to turn that map on or off, or use **Select all** and **Deselect all**. With one map on, every round is played there. With two or more on, the match moves one map per round. **Shuffle** visits each chosen map once in random order before reshuffling. **In order** follows the grid order. Rotations continue through rematches in the same room or local session. A new room starts a new rotation, and the invite link carries the chosen maps.
 
 **Arsenal** chooses weapons independently. **Map weapons** draws from the arena’s signature weapons plus modified classics. **All weapons · Random** draws from the full catalogue on every arena.
 

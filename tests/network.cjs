@@ -460,6 +460,17 @@ test('an online shuffle is owned by the host, independent of the arsenal and sha
  assert.equal(b.state.map,a.state.route[0])
 })
 
+test('an online map pool from the host link is shared by late joiners',async t=>{
+ const {add,play}=harness(t)
+ const a=await add('POOL',{map:'rotate.6.2.0',skill:'off',loot:'classic',lobby:1})
+ const b=await add('POOL',{map:'shuffle',lobby:1})
+ await play(10,()=>({}))
+ assert.deepEqual(a.state.pool,[2,6,0])
+ assert.deepEqual(b.state.route,[2,6,0])
+ assert.equal(b.state.map,2)
+ assert.ok(!b.state.shuffle)
+})
+
 test('mixed lobby drafts use host rules, one vote per player, shared builds and a new epoch',async t=>{
   const {add,play,requests,lobby,streams}=harness(t)
   const a=await add('DECK',{skill:'off',extras:'chaos',map:0})

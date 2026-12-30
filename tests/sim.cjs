@@ -248,6 +248,46 @@ test('a grounded blade lock rewards fresh attack presses and breaks on third par
  assert.ok(other.players.every(p=>!p.bind))
 })
 
+test('map settings parse to one map, every map or a pool, and round-trip to the same link value',()=>{
+ const all=Sim.mapOrder()
+ assert.equal(all.length,Arena.maps.length)
+ assert.deepEqual([all[0],all.at(-1)],[1,0])
+ assert.deepEqual(Sim.mapChoice('5'),{map:5})
+ assert.deepEqual(Sim.mapChoice(null),{map:0})
+ assert.deepEqual(Sim.mapChoice('99'),{map:0})
+ assert.deepEqual(Sim.mapChoice('rotate'),{map:1,rotate:true,shuffle:false})
+ assert.deepEqual(Sim.mapChoice('shuffle.9.0.3.3.x.77'),{map:3,rotate:true,shuffle:true,pool:[3,9,0]})
+ assert.deepEqual(Sim.mapChoice('rotate.7'),{map:7})
+ assert.deepEqual(Sim.mapChoice('shuffle.'+all.join('.')),{map:1,rotate:true,shuffle:true})
+ assert.deepEqual(Sim.mapChoice('rotate.x'),Sim.mapChoice('rotate'))
+ for(const value of ['4','shuffle','rotate','rotate.2.5.0','shuffle.11.12'])
+   assert.equal(Sim.mapValue(Sim.create(2,Sim.mapChoice(value))),value)
+})
+
+test('a map pool tours only the chosen maps in menu order or shuffled, across rematches',()=>{
+ for(const shuffle of [false,true]){
+   const opts={...Sim.mapChoice((shuffle?'shuffle':'rotate')+'.12.0.4'),seed:77}
+   let s=Sim.create(2,opts)
+   assert.deepEqual(s.pool,[4,12,0])
+   if(!shuffle)assert.deepEqual(s.route,[4,12,0])
+   const visited=[]
+   for(let i=0;i<9;i++){
+     if(i)assert.notEqual(s.map,visited.at(-1))
+     visited.push(s.map)
+     s.players[1].hp=0
+     Sim.step(s,[])
+     if(s.phase==='over')s=Sim.create(2,{...opts,resume:s})
+     else {s.time=0;Sim.step(s,[])}
+   }
+   for(const i of [0,3,6])assert.deepEqual(visited.slice(i,i+3).sort((a,b)=>a-b),[0,4,12])
+   if(!shuffle)assert.deepEqual(visited.slice(0,4),[4,12,0,4])
+ }
+ // A different pool starts a fresh tour instead of resuming the old one.
+ const old=Sim.create(2,Sim.mapChoice('rotate.2.3'))
+ const fresh=Sim.create(2,{...Sim.mapChoice('rotate.5.6'),resume:old})
+ assert.deepEqual(fresh.route,[5,6])
+})
+
 test('ordered and shuffled arenas continue through first-to-five rematches without skipping or repeating',()=>{
  for(const shuffle of [true,false]){
    const opts={rotate:true,map:1,shuffle,seed:1095,loot:'wild'}

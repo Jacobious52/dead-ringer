@@ -120,6 +120,35 @@ input{accent-color:var(--gold)}
 #home:has(#rooms:not([hidden])) #setup .row{height:clamp(26px,4.85vh,49px)}
 #home:has(#rooms:not([hidden])) #logo{width:61%}
 @media(max-height:630px){#menu{overflow-y:auto}#home{top:1em;transform:none;padding-bottom:1em}}
+/* Map picker: a grid of arenas on the right of the menu. */
+#mapPick{width:61%;height:82%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;border:1px solid var(--line);background:#121c26ed;font:700 clamp(12px,1.55vh,15px) var(--mono);text-align:left}
+#mapPick[aria-expanded="true"]{border-color:var(--gold);color:var(--gold)}
+#mapSummary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mapPick svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
+#maps{position:absolute;top:calc(4.4vh + 58px);bottom:6.5vh;right:3.3vw;left:calc(7% + min(44vw,67vh,650px) + 3vw);max-width:1040px;margin-left:auto;display:flex;flex-direction:column;gap:12px;padding:clamp(14px,2vh,24px) clamp(14px,1.6vw,26px);background:linear-gradient(130deg,#162130f2,#0c121bee);border-top:3px solid var(--gold);box-shadow:0 12px 32px #0008;backdrop-filter:blur(6px);z-index:2}
+#maps header{display:flex;align-items:center;gap:14px}
+#maps h2{margin:0;flex:1;text-transform:uppercase;font:italic 900 clamp(26px,4vh,40px) var(--impact);letter-spacing:.03em}
+#mapsCount{color:#b1becc}
+#maps .small{border:1px solid var(--line)}
+#maps .small:disabled{opacity:.4;cursor:default;pointer-events:none}
+#mapTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#mapTools .choices{margin-left:auto;width:auto;height:40px;min-width:220px}
+#mapTools .choices button{padding:0 12px}
+#mapTools .choices[aria-disabled="true"]{opacity:.45}
+#mapGrid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(150px,13vw,210px),1fr));grid-auto-rows:max-content;align-content:start;gap:10px;padding:3px;scrollbar-width:thin}
+.mapCard{position:relative;display:flex;flex-direction:column;padding:0;background:linear-gradient(135deg,#2a3a4f,#111a26);border:2px solid #ffffff2a;text-transform:none;overflow:hidden}
+.mapCard canvas{position:static;inset:auto;flex:none;display:block;width:100%;aspect-ratio:16/9;height:auto;opacity:0;transition:opacity .3s,filter .15s}
+.mapCard.shot canvas{opacity:1}
+.mapLabel{flex:none;padding:8px 34px 8px 10px;font:italic 900 clamp(14px,1.9vh,19px) var(--impact);letter-spacing:.04em;text-transform:uppercase;text-align:left;background:#0b111a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mapMark{position:absolute;right:8px;bottom:8px;width:20px;height:20px;border:2px solid #becbdd;background:#0b111a}
+.mapCard[aria-pressed="true"]{border-color:var(--gold)}
+.mapCard[aria-pressed="true"] .mapMark{background:var(--gold);border-color:var(--gold)}
+.mapCard[aria-pressed="true"] .mapMark:after{content:'';position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #161e28;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.mapCard.off canvas{filter:grayscale(1) brightness(.45)}
+.mapCard.off .mapLabel{color:#8c96a3}
+.mapCard:hover,.mapCard:focus-visible{outline:2px solid var(--cream);outline-offset:1px;color:var(--cream)}
+#mapsHint{margin:0;color:#c7ccd4;font:13px/1.4 Arial,sans-serif}
+@media(max-aspect-ratio:6/5){#maps{left:3vw;top:2vh;bottom:2vh}}
 </style>
 </head>
 <body>
@@ -159,7 +188,7 @@ input{accent-color:var(--gold)}
 <div id="setup" hidden>
 <header><button class="small" id="modeBack">← Back</button><span class="micro" id="setupTitle"></span></header>
 <div id="matchSettings">
-<label class="row"><span>Map</span><select id="arena"><option value="shuffle">Shuffle all 19</option><option value="rotate">All 19 in order</option><option value="1">Last Train</option><option value="2">Crownfall</option><option value="3">Afterburn</option><option value="4">Frostline</option><option value="5">Night Market</option><option value="6">Sunken Choir</option><option value="7">Switchback</option><option value="8">Parallax</option><option value="9">Sky Temple</option><option value="10">Tomb of the Sun</option><option value="11">Hollow House</option><option value="12">Starliner</option><option value="13">Open Wide</option><option value="14">Cold Storage</option><option value="15">Inferno</option><option value="16">The Pit</option><option value="17">Hexspire</option><option value="18">Mirewood</option><option value="0">Bell Foundry · Close quarters</option></select></label>
+<div class="row"><span>Maps</span><button type="button" id="mapPick" aria-controls="maps" aria-expanded="false"><span id="mapSummary">All 19 · Shuffle</span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button><input type="hidden" id="arena" value="shuffle"></div>
 <div class="row"><span>Bots</span><div class="choices" id="level" role="group" aria-label="Bots"><button value="off">Off</button><button value="0">Easy</button><button value="1">Normal</button><button value="2">Hard</button></div></div>
 <div class="row"><span>Game mode</span><div class="choices" id="rules" role="group" aria-label="Game mode"><button value="ffa">Free for all</button><button value="teams">Teams · 2v2</button></div></div>
 <div class="row"><span>Lobby size</span><div class="choices" id="count" role="group" aria-label="Lobby size"><button value="2">2</button><button value="3">3</button><button value="4">4</button></div></div>
@@ -177,6 +206,12 @@ input{accent-color:var(--gold)}
 <p id="roomError" role="alert" hidden></p>
 <button class="action" id="play"><span id="playLabel">Enter arena</span><svg width="39" height="26" viewBox="0 0 42 26"><path fill="currentColor" d="M0 0H12L22 13L12 26H0L10 13ZM18 0H30L40 13L30 26H18L28 13Z"/></svg></button>
 </div></div>
+<aside id="maps" hidden aria-labelledby="mapsTitle">
+<header><h2 id="mapsTitle">Maps</h2><span class="micro" id="mapsCount"></span><button class="small" id="mapsDone">Done</button></header>
+<div id="mapTools"><button class="small" id="mapsAll">Select all</button><button class="small" id="mapsNone">Deselect all</button><div class="choices" id="mapOrder" role="group" aria-label="Map order"><button value="shuffle">Shuffle</button><button value="rotate">In order</button></div></div>
+<div id="mapGrid" role="group" aria-label="Maps in play"></div>
+<p id="mapsHint" role="status"></p>
+</aside>
 <div id="tools">
 <button class="icon" id="controls"><svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M5 9h1m5 0h1m5 0h1M5 12h1m5 0h1m5 0h1m-10 4h8"/></svg>Controls</button>
 <button class="icon" aria-label="Toggle sound" title="Toggle sound" id="sound"><svg viewBox="0 0 24 24"><path d="M3 9V15H7L13 20V4L7 9Z"/><path id="wave" d="M16 9Q19 12 16 15M19 5Q25 12 19 19"/></svg></button>

@@ -283,8 +283,7 @@ function joinPlayer(room,res,code,params){
     reason:['stream closed','no snapshots','seat expired','input timeout','input failed'].includes(reason)?reason:null,
     name:(params.get('name')||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,10).toUpperCase(),
     lobby:params.get('lobby')==='1',teams:params.get('mode')==='teams',
-    props:true,extras:params.get('extras'),loot:params.get('loot'),wild:['wild','all','melee','guns','magic'].includes(params.get('loot')),rotate:params.get('map')==='rotate',shuffle:params.get('map')==='shuffle',
-    map:params.get('map')==='rotate'?1:Math.max(0,clamp(Number(params.get('map')),Arena.maps.length-1)|0),
+    props:true,extras:params.get('extras'),loot:params.get('loot'),wild:['wild','all','melee','guns','magic'].includes(params.get('loot')),...Sim.mapChoice(params.get('map')),
     noBots:params.get('skill')==='off',grunts:params.get('grunts')==='on',
     level:['0','1','2'].includes(params.get('skill'))?Number(params.get('skill')):1
   };

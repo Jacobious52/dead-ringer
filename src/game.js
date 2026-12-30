@@ -21,14 +21,33 @@ let distress=''
 for(let i=0;i<890;i++)distress+='<rect x="'+Math.random()*524+'" y="'+Math.random()*210+'" width="'+(.4+Math.random()**6*11)+'" height="'+(.35+Math.random()*.95)+'"/>'
 $('scratch').innerHTML=distress
 let t=0
-function backdrop(){
- const cam={x:-6.2,y:(Arena.index?4.7:3)+.09*sin(t*.45),z:-12.8,yaw:.095+.025*sin(t*.19),pitch:Arena.index?-.085:.145}
+// The menu shows the selected arena from its preview camera.
+function showcase(time){
+ const cam={x:-6.2,y:(Arena.index?4.7:3)+.09*sin(time*.45),z:-12.8,yaw:.095+.025*sin(time*.19),pitch:Arena.index?-.085:.145}
  const preview=Arena.maps[Arena.index].preview
- if(preview)Object.assign(cam,preview,{y:preview.y+.09*sin(t*.45),yaw:preview.yaw+.036*sin(t*.19)})
+ if(preview)Object.assign(cam,preview,{y:preview.y+.09*sin(time*.45),yaw:preview.yaw+.036*sin(time*.19)})
  const scene=new Graphics.Mesh()
- Arena.maps[Arena.index].animate?.(scene,t)
+ Arena.maps[Arena.index].animate?.(scene,time)
  cam.bloom=$('bloom').checked
- render(cam,scene,null,t,[],[0,0,0,0],paused?baseFov:55)
+ render(cam,scene,null,time,[],[0,0,0,0],paused?baseFov:55)
+}
+// While the map grid is open, photograph one missing arena per menu frame.
+// The copy is taken before the frame is presented, then the menu repaints.
+function photograph(){
+ if(!mapsBuilt||$('maps').hidden||!canvas.width)return
+ const i=Sim.mapOrder().find(k=>!mapPhotos.has(k))
+ if(i==null)return
+ const keep=Arena.index,thumb=mapThumbs[i],aspect=thumb.width/thumb.height
+ Arena.select(i);showcase(4)
+ let sw=canvas.width,sh=canvas.height
+ if(sw/sh>aspect)sw=sh*aspect;else sh=sw/aspect
+ thumb.getContext('2d').drawImage(canvas,(canvas.width-sw)/2,(canvas.height-sh)/2,sw,sh,0,0,thumb.width,thumb.height)
+ mapPhotos.add(i);thumb.parentElement.classList.add('shot')
+ Arena.select(keep)
+}
+function backdrop(){
+ photograph()
+ showcase(t)
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
@@ -46,7 +65,7 @@ let screen=null,netMode=false
 // default, so the markup order alone decides what a fresh menu shows.
 const fields=[['level','skill'],['rules','mode'],['count'],['arena','map'],['grunts','grunts'],['loot','loot'],['extras','extras']]
 const linkKeys=fields.map(([,key])=>key).filter(Boolean)
-const choices=id=>Array.from($(id).children,option=>option.value)
+const choices=id=>id==='arena'?['shuffle']:Array.from($(id).children,option=>option.value)
 function renderChoices(group,disabled=false,value=group.value){
  group.setAttribute('aria-disabled',disabled)
  for(const button of group.children){
@@ -61,8 +80,8 @@ function options(){
  return {...(Object.hasOwn(Sim.extras,extras)?{extras}:{}),mode:$('rules').value,map:$('arena').value,loot:$('loot').value,grunts:$('grunts').value,skill:skill==='off'?'off':Number(skill)}
 }
 function renderMenu(){
- const mode=$('arena').value,i=mode==='rotate'||mode==='shuffle'?1:Number(mode)||0
- Arena.select(i)
+ renderMaps()
+ Arena.select(mapHover??mapPool()[0]??Sim.mapChoice($('arena').value).map)
  $('mapName').textContent=Arena.maps[Arena.index].name
  const off=$('level').value==='off'
  const solo=!netMode&&off
@@ -75,10 +94,83 @@ function renderMenu(){
 }
 function menuChanged(){renderMenu();syncRoom()}
 function resetSettings(){for(const [id] of fields)$(id).value=choices(id)[0]}
+// Map picker. A grid of every arena opens on the right of the menu. Any set
+// of maps can be on: one plays every round, two or more rotate one per round,
+// shuffled or in menu order. The hidden #arena input holds the link value.
+let mapHover=null,mapOrderPref='shuffle',mapsBuilt=false
+const mapThumbs=[],mapPhotos=new Set()
+function mapPool(){
+ const value=$('arena').value
+ if(value==='none')return []
+ const choice=Sim.mapChoice(value)
+ return choice.rotate?choice.pool||Sim.mapOrder():[choice.map]
+}
+function setPool(pool,order=mapOrderPref){
+ mapOrderPref=order
+ const on=Sim.mapOrder().filter(i=>pool.includes(i)),all=on.length===Arena.maps.length
+ $('arena').value=!on.length?'none':on.length===1?String(on[0]):Sim.mapValue({rotate:true,shuffle:order==='shuffle',pool:all?null:on})
+ menuChanged()
+}
+function renderMaps(){
+ const pool=mapPool(),n=pool.length,choice=Sim.mapChoice($('arena').value)
+ if(choice.rotate&&n)mapOrderPref=choice.shuffle?'shuffle':'rotate'
+ const order=mapOrderPref==='shuffle'?'Shuffle':'In order'
+ $('mapSummary').textContent=!n?'No maps':n===1?Arena.maps[pool[0]].name:(n===Arena.maps.length?'All '+n:n+' maps')+' · '+order
+ $('mapsCount').textContent=n+' of '+Arena.maps.length+' on'
+ $('mapsHint').textContent=!n?'Turn on at least one map to play.':n===1?'One map plays every round. Turn on more to rotate.':'Moves to the next map each round and carries on through rematches.'
+ renderChoices($('mapOrder'),n<2,n<2?null:mapOrderPref)
+ $('mapsAll').disabled=n===Arena.maps.length
+ $('mapsNone').disabled=!n
+ if(screen==='practice')$('play').disabled=!n
+ if(!mapsBuilt)return
+ for(const card of $('mapGrid').children){
+   const on=pool.includes(Number(card.value))
+   card.setAttribute('aria-pressed',on)
+   card.classList.toggle('off',!on)
+ }
+}
+function buildMaps(){
+ mapsBuilt=true
+ const grid=$('mapGrid')
+ for(const i of Sim.mapOrder()){
+   const card=document.createElement('button'),thumb=document.createElement('canvas')
+   const name=document.createElement('span'),mark=document.createElement('span')
+   card.type='button';card.className='mapCard';card.value=i
+   thumb.width=320;thumb.height=180;mapThumbs[i]=thumb
+   name.className='mapLabel';name.textContent=Arena.maps[i].name
+   mark.className='mapMark';mark.setAttribute('aria-hidden','true')
+   card.append(thumb,name,mark)
+   card.onclick=()=>{
+     const pool=mapPool()
+     setPool(pool.includes(i)?pool.filter(k=>k!==i):pool.concat(i))
+     SFX.play('click',null,.3)
+   }
+   card.onmouseenter=card.onfocus=()=>{mapHover=i;renderMenu()}
+   card.onblur=()=>{if(mapHover===i){mapHover=null;renderMenu()}}
+   grid.append(card)
+ }
+ grid.onmouseleave=()=>{mapHover=null;renderMenu()}
+}
+function showMaps(open){
+ const panel=$('maps')
+ if(panel.hidden===!open)return
+ if(open&&!mapsBuilt){buildMaps();renderMaps()}
+ panel.hidden=!open
+ $('mapPick').setAttribute('aria-expanded',open)
+ mapHover=null
+ if(open)$('mapGrid').firstElementChild?.focus?.()
+ else if(panel.contains?.(document.activeElement))$('mapPick').focus?.()
+}
+$('mapPick').onclick=()=>showMaps($('maps').hidden)
+$('mapsDone').onclick=()=>{showMaps(false);renderMenu()}
+$('mapsAll').onclick=()=>{setPool(Sim.mapOrder());SFX.play('click',null,.3)}
+$('mapsNone').onclick=()=>{setPool([]);SFX.play('click',null,.3)}
+for(const button of $('mapOrder').children)button.onclick=()=>{setPool(mapPool(),button.value);SFX.play('click',null,.3)}
 for(const [id,key] of fields){
  const control=$(id),values=choices(id),requested=key&&url?.searchParams.get(key)
  // Older room links omitted the bot level and meant Normal.
- control.value=values.includes(requested)?requested:id==='level'&&roomCode?'1':values.includes(control.value)?control.value:values[0]
+ if(id==='arena')control.value=requested?Sim.mapValue(Sim.mapChoice(requested)):control.value||values[0]
+ else control.value=values.includes(requested)?requested:id==='level'&&roomCode?'1':values.includes(control.value)?control.value:values[0]
  control.onchange=menuChanged
 }
 for(const id of ['level','rules','count','grunts'])for(const button of $(id).children)button.onclick=()=>{
@@ -89,6 +181,7 @@ for(const id of ['level','rules','count','grunts'])for(const button of $(id).chi
 const setupTitles={join:'Join game',host:'Host game',practice:'Practice'}
 const playLabels={join:'Join room',host:'Create room'}
 function showSetup(next){
+ if(next!==screen)showMaps(false)
  screen=next
  netMode=screen==='join'||screen==='host'
  $('modes').hidden=!!screen
@@ -114,6 +207,7 @@ function syncRoom(){
  input.value=codeOf(input.value)
  // Join with no code finds an open room; Host needs a code to share.
  $('play').disabled=$('copyRoom').disabled=screen==='host'&&!input.value
+ if(screen==='host'&&!mapPool().length)$('play').disabled=true
  if(input.value){url.searchParams.set('room',input.value);url.searchParams.delete('open')}
  else{url.searchParams.delete('room');url.searchParams.set('open','1')}
  for(const [k,v] of Object.entries(options()))url.searchParams.set(k,v)
@@ -324,7 +418,7 @@ function resetCamera(){
 }
 function start(training=false,resume=null){
  range=training===true;mode=0;rangeKills=0;chosen='pistol';respawn=0
- SFX.init();settings();SFX.play('click');playing=true;paused=false;$('menu').hidden=true;$('help').hidden=true
+ SFX.init();settings();SFX.play('click');showMaps(false);playing=true;paused=false;$('menu').hidden=true;$('help').hidden=true
  clearInput();if(!netMode)mouseLock();acc=clock=0;last=performance.now();warmup=0
  if(netMode){
     state=null;uiMessage='JOINING ARENA'
@@ -333,7 +427,7 @@ function start(training=false,resume=null){
       state=s;me=id;humans=ids
       if(s.phase==='lobby'&&locked&&(reset||s.waitingForPlayers||s.host!==me))document.exitPointerLock()
       // Show the room's settings in the menu and invite link.
-      const room=s.phase==='lobby'&&s.loot&&Object.entries({arena:s.shuffle?'shuffle':s.rotate?'rotate':String(s.map),loot:s.loot,extras:s.extras||'standard'})
+      const room=s.phase==='lobby'&&s.loot&&Object.entries({arena:Sim.mapValue(s),loot:s.loot,extras:s.extras||'standard'})
       if(room&&room.some(([id,value])=>$(id).value!==value)){
         for(const [id,value] of room)$(id).value=value
         menuChanged();Arena.select(s.map)
@@ -345,7 +439,7 @@ function start(training=false,resume=null){
     if(range){resetRange();return}
     const opts=options()
     const solo=opts.skill==='off'
-    state=Sim.create(solo?1:Number($('count').value),{props:true,extras:opts.extras,solo,teams:!solo&&opts.mode==='teams',map:opts.map==='rotate'?1:Number(opts.map)||0,rotate:opts.map==='rotate',shuffle:opts.map==='shuffle',resume,loot:opts.loot,grunts:opts.grunts==='on',seed:Math.random()*4294967296>>>0})
+    state=Sim.create(solo?1:Number($('count').value),{props:true,extras:opts.extras,solo,teams:!solo&&opts.mode==='teams',...Sim.mapChoice(opts.map),resume,loot:opts.loot,grunts:opts.grunts==='on',seed:Math.random()*4294967296>>>0})
     brains=solo?[null]:state.players.map(()=>Bots.create(opts.skill))
     warmup=1.2;resetCamera()
  }
@@ -474,6 +568,7 @@ addEventListener('keydown',e=>{
    if(e.repeat)return
    if(!$('help').hidden){e.preventDefault();if(guideOpen())showGuide(false);else $('back').onclick()}
    else if(playing&&(!locked||e.code==='KeyP'))panel()
+   else if(!playing&&$('maps').hidden===false){e.preventDefault();showMaps(false);renderMenu()}
    return
  }
  if(!playing||paused)return

@@ -788,6 +788,27 @@ test('local rematches advance the current shuffle instead of starting over',()=>
  assert.equal(api.s.round,1)
 })
 
+test('the map grid toggles maps, selects all or none and rotates only the chosen pool',()=>{
+ const {api,run,elements}=botMatch(()=>({}))
+ assert.equal(elements.mapSummary.textContent,'Bell Foundry')
+ elements.mapsAll.onclick()
+ assert.equal(elements.arena.value,'shuffle')
+ assert.equal(elements.mapSummary.textContent,'All 19 · Shuffle')
+ elements.mapOrder.children[1].onclick()
+ assert.equal(elements.arena.value,'rotate')
+ elements.mapsNone.onclick()
+ assert.equal(elements.arena.value,'none')
+ assert.equal(elements.play.disabled,true)
+ assert.equal(elements.mapSummary.textContent,'No maps')
+ assert.ok(elements.mapOrder.children.every(button=>button.disabled))
+ elements.arena.value='rotate.9.3';elements.arena.onchange()
+ assert.equal(elements.play.disabled,false)
+ assert.equal(elements.mapSummary.textContent,'2 maps · In order')
+ elements.play.onclick();run(78)
+ assert.deepEqual(api.s.route,[3,9])
+ assert.equal(api.s.map,3)
+})
+
 test('a possessed swipe starts on input and is never restarted by network snapshots',()=>{
  const host={url:new URL('https://game.example/?room=TEST&grunts=on'),history:{replaceState(){}},
    online:{connect(receive){host.receive=receive;return {tick(){},status:()=>({phase:'live',humans:3})}}}}
