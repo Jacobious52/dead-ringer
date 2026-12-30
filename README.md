@@ -199,7 +199,7 @@ Your second pickup stores the previous weapon as backup. With both slots occupie
 
 ## Soundtrack
 
-Press **P** to change Arena music and Master volume. Set Arena music to zero to keep effects only. During a match the cue follows the arena and dips at round end. Practice and the menu stay quiet. The four instrumental tracks were created with Suno for this personal, noncommercial playtest. Some tracks were generated on the free plan. Replace or clear them before commercial use. See [Suno’s licensing guidance](https://help.suno.com/en/articles/2425729).
+The main menu theme starts after a click or keypress. Press **P** during play to adjust Music and Master volume. Set Music to zero to keep effects only. During a match the cue follows the arena and dips at round end. The firing range stays quiet. The menu theme was generated with Sound. The four arena tracks were created with Suno for this personal, noncommercial playtest. Some tracks were generated on the free plan. Replace or clear them before commercial use. See [Suno’s licensing guidance](https://help.suno.com/en/articles/2425729).
 
 | Arena | Suno cue | Sound |
 | --- | --- | --- |

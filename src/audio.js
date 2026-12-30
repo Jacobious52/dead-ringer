@@ -814,7 +814,7 @@ const SFX=(()=>{
     last.connect(send);send.connect(roomSend)
     src.start()
   }
-  // Bypass the weapon compressor and the stone hall. Only the active map
+  // Bypass the weapon compressor and the stone hall. Only the active cue
   // gets decoded, and late completions can't start a previous arena's cue.
   const tracks=/* embeddedMusic */null
   let current=null
@@ -828,7 +828,7 @@ const SFX=(()=>{
       }
       current=null
     }
-    if(!Number.isInteger(map)||map<0||map>3)return
+    if(map!=='menu'&&(!Number.isInteger(map)||map<0||map>3))return
     const level=clamp(Number(amount)||0,0,1)
     if(current){
       if(current.level!==level){
@@ -859,7 +859,7 @@ const SFX=(()=>{
     }
     load().catch(error=>{
       cue.gain.disconnect()
-      if(current===cue)console.warn('Arena music unavailable',error)
+      if(current===cue)console.warn('Music unavailable',error)
     })
   }
   // One continuous filtered turbine voice. Fades when thrust ends.

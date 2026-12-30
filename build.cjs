@@ -9,7 +9,7 @@ const game=['arena','sim','bots','render','models','ragdoll','online','audio','k
 new Function(game);
 const hosted=process.argv.includes('--hosted');
 const client=hosted?game:game.replace('/* embeddedMusic */null',()=>JSON.stringify(
-  [0,1,2,3].map(i=>'data:audio/ogg;base64,'+fs.readFileSync('music/'+i+'.ogg','base64'))
+  Object.fromEntries([0,1,2,3,'menu'].map(i=>[i,'data:audio/ogg;base64,'+fs.readFileSync('music/'+i+'.ogg','base64')]))
 ));
 const page=src('shell.html')
   .replace('<!-- BUILD_INFO -->',`Commit ${commit} · Built <time datetime="${builtAt}"></time>`)

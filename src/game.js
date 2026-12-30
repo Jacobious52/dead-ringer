@@ -563,7 +563,10 @@ function logMapSnapshot(){
  console.log('Dead Ringer map snapshot\n'+json)
  toast('Map snapshot logged to browser console')
 }
+// Browsers unlock Web Audio on a user gesture.
+addEventListener('click',()=>{if(!playing)SFX.init()})
 addEventListener('keydown',e=>{
+ if(!playing&&!e.repeat)SFX.init()
  if(e.code==='Escape'||e.code==='KeyP'&&playing){
    if(e.repeat)return
    if(!$('help').hidden){e.preventDefault();if(guideOpen())showGuide(false);else $('back').onclick()}
@@ -2327,7 +2330,8 @@ function loop(now){
  SFX.flight?.(!!(flying&&pilot.thrust),pilot?.vy)
  const match=playing&&!range&&state&&(state.phase==='live'||state.phase==='end')
  const mix=paused ? .15 : state?.phase==='end' ? .32 : 1
- SFX.music(match ? [0,1,2,3,2,1,2,0,3,2,0,2,1,3,1,3,0,2,0][state.map] : null,+$('music').value/100*mix)
+ const cue=!playing ? 'menu' : match ? [0,1,2,3,2,1,2,0,3,2,0,2,1,3,1,3,0,2,0][state.map] : null
+ SFX.music(cue,+$('music').value/100*mix)
  requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)

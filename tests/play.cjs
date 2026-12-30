@@ -493,14 +493,18 @@ test('impact pause holds only the sword pose then carries through to recovery',(
  assert.ok(prev>.38&&maxStep<.031,JSON.stringify({prev,maxStep,impact,weapon:p.weapon}))
  assert.equal(api.swingTime,undefined)
 })
-test('music follows the played map, ducks while paused and stops on quit or practice',()=>{
+test('music switches between menu and arena, ducks on pause and stops in practice',()=>{
  const {api,run,elements,press}=botMatch()
- elements.music.value='40'
+ elements.music.value='40';run(1)
+ assert.deepEqual(api.track,{map:'menu',level:.4})
  elements.play.onclick();run(75)
  assert.deepEqual(api.track,{map:api.s.map,level:.4})
  press('KeyP');run(1);assert.equal(api.track.level,.06)
  elements.music.value='0';run(1);assert.equal(api.track.level,0)
- elements.quit.onclick();assert.equal(api.track.map,null)
+ elements.quit.onclick();run(1)
+ assert.deepEqual(api.track,{map:'menu',level:0})
+ elements.music.value='40';run(1)
+ assert.deepEqual(api.track,{map:'menu',level:.4})
  elements.range.onclick();run(2);assert.equal(api.track.map,null)
 })
 test('late hits never wind a running axe backwards during the same sweep',()=>{
