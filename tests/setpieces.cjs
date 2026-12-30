@@ -13,7 +13,7 @@ test('every roof, catwalk and glass floor is reached on foot by stairs alone',()
     Sim.create(2,{map})
     const nav=Bots.navigation()
     nav.flood(m.spawns[0])
-    for(const b of kit(m,'roof','deck','glass')){
+    for(const b of [...kit(m,'roof','deck'),...m.props.filter(p=>p.floor)]){
       // Any point along the piece will do; a crossing walk may cover the middle.
       const long=b.w>b.d,run=long?b.w:b.d,points=[-.4,-.2,0,.2,.4].map(f=>({x:b.x+(long?f*run:0),y:top(b),z:b.z+(long?0:f*run)}))
       const ok=points.some(p=>Math.abs(nav.height(p)-p.y)<.01&&nav.range(p)<Infinity)
@@ -24,10 +24,23 @@ test('every roof, catwalk and glass floor is reached on foot by stairs alone',()
   assert.ok(count>=20,'set pieces in use: '+count)
 })
 
-test('grate catwalks and glass floors carry fighters but let sight and shots through',()=>{
+test('no stair tops out against a catwalk rail',()=>{
+  for(const m of Arena.maps){
+    const steps=m.boxes.filter(b=>b.kind==='step'||b.part==='step')
+    for(const rail of kit(m,'rail'))for(const s of steps){
+      if(Math.abs(top(s)-(rail.y-rail.h/2))>.05)continue
+      // Gap across the rail, and overlap along it.
+      const along=rail.w>rail.d,dx=Math.abs(s.x-rail.x)-(s.w+rail.w)/2,dz=Math.abs(s.z-rail.z)-(s.d+rail.d)/2
+      const [across,beside]=along?[dz,dx]:[dx,dz]
+      assert.ok(across>.1||beside>-.01,m.name+' stair at '+s.x+','+s.z+' runs into a rail')
+    }
+  }
+})
+
+test('grate catwalks carry fighters and let sight and shots through',()=>{
   let decks=0
   for(const [map,m] of Arena.maps.entries()){
-    for(const b of kit(m,'deck','glass')){
+    for(const b of kit(m,'deck')){
       assert.ok(b.sieve)
       const s=Sim.create(2,{map}),p=s.players[0]
       Object.assign(p,{x:b.x,z:b.z,y:top(b)+.6,vx:0,vz:0,vy:0,ground:false})
@@ -38,6 +51,45 @@ test('grate catwalks and glass floors carry fighters but let sight and shots thr
     }
   }
   assert.ok(decks>=8)
+})
+
+test('glass floors carry fighters and stop shots until enough fire shatters them',()=>{
+  let floors=0
+  for(const [map,m] of Arena.maps.entries()){
+    for(const b of m.props.filter(p=>p.floor)){
+      // Without hit points the glass holds for good.
+      const fixed=Sim.create(2,{map}),q=fixed.players[0]
+      Object.assign(q,{x:b.x,z:b.z,y:top(b)+.6,vx:0,vz:0,vy:0,ground:false})
+      for(let i=0;i<30;i++)Sim.step(fixed,[{}])
+      assert.ok(q.ground&&Math.abs(q.y-top(b))<.001,m.name+' glass at '+b.x+','+b.z)
+      const below={x:b.x,y:b.y-.5,z:b.z},above={x:b.x,y:top(b)+.5,z:b.z}
+      assert.ok(!Sim.visible(below,above),m.name+' glass is seen through')
+      // Stand on it, clear of the posts under it, and shoot at your feet
+      // with the pistol until it breaks.
+      const long=b.w>b.d,spot=[0,.3,-.3,.15,-.15].map(f=>({x:b.x+(long?f*b.w:0),z:b.z+(long?0:f*b.d)}))
+        .find(c=>!m.boxes.some(q=>top(q)>top(b)-.6&&q.y-q.h/2<b.y&&Math.abs(c.x-q.x)<q.w/2+.5&&Math.abs(c.z-q.z)<q.d/2+.5))
+      assert.ok(spot,m.name+' glass at '+b.x+','+b.z+' has no clear drop')
+      const s=Sim.create(2,{map,props:true}),p=s.players[0],down=.05-Math.PI/2
+      s.pickups=[]
+      assert.equal(s.integrity[b.slot],b.hp)
+      Object.assign(p,{...spot,y:top(b)+.1,vx:0,vz:0,vy:0,ground:false})
+      for(let i=0;i<20;i++)Sim.step(s,[{},{}])
+      assert.ok(p.ground&&Math.abs(p.y-top(b))<.001,m.name+' glass does not hold a fighter')
+      let shots=0
+      for(let i=0;i<1200&&s.integrity[b.slot];i++){
+        Object.assign(p,{...spot,weapon:'pistol',ammo:99,vx:0,vz:0})
+        const before=s.integrity[b.slot]
+        Sim.step(s,[{fire:i%2===0,yaw:0,pitch:down},{}])
+        if(s.integrity[b.slot]<before)shots++
+      }
+      assert.equal(s.integrity[b.slot],0,m.name+' glass never breaks')
+      assert.ok(shots>=4,m.name+' glass breaks in '+shots+' hits')
+      for(let i=0;i<20;i++)Sim.step(s,[{},{}])
+      assert.ok(p.y<top(b)-.5,m.name+' fighter stays up after the glass at '+b.x+','+b.z+' breaks: '+p.y)
+      floors++
+    }
+  }
+  assert.ok(floors>=8,'glass floors: '+floors)
 })
 
 test('doors are walked through, shutters crept under and windows jumped through',()=>{
@@ -67,6 +119,30 @@ test('doors are walked through, shutters crept under and windows jumped through'
     }
   }
   assert.deepEqual(seen,{door:3,shutter:3,window:3})
+})
+
+test('nothing to duck under has a way round for a standing fighter right beside it',()=>{
+  // Walk from just outside each shutter, low girder or low pipe to just
+  // beyond it. If an upright fighter gets there almost as quickly through
+  // a door or past the end, ducking is pointless.
+  let count=0
+  for(const [map,m] of Arena.maps.entries()){
+    Sim.create(2,{map})
+    const nav=Bots.navigation()
+    for(const b of m.boxes.filter(b=>b.kind==='kit')){
+      const low=b.y-b.h/2
+      let u,v
+      if(b.part==='shutter')[u,v]=inward[b.side]
+      else if((b.part==='girder'||b.part==='pipe')&&low>1.25&&low<1.75)[u,v]=b.axis==='x'?[0,1]:[1,0]
+      else continue
+      const y=Math.max(0,low-1.45),from={x:b.x-u*1.4,y,z:b.z-v*1.4},to={x:b.x+u*1.4,y,z:b.z+v*1.4}
+      nav.flood(from)
+      const walk=nav.range(to)
+      assert.ok(walk>=10,m.name+' '+b.part+' at '+b.x.toFixed(1)+','+b.z.toFixed(1)+' is walked round in '+walk.toFixed(1)+' m')
+      count++
+    }
+  }
+  assert.ok(count>=30,'duck-unders: '+count)
 })
 
 // Mean free sightline at eye height over reachable floor, and the share of

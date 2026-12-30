@@ -181,7 +181,7 @@ const Bots = (() => {
   function route(){
     if(!paths.has(Arena.index)){
       if(typeof document!=='undefined'&&paths.size>=3)paths.delete(paths.keys().next().value);
-      paths.set(Arena.index,bake(Arena.maps[Arena.index].boxes));
+      paths.set(Arena.index,bake(Arena.maps[Arena.index].whole||Arena.maps[Arena.index].boxes));
     }
     nav=paths.get(Arena.index);
   }
@@ -440,7 +440,7 @@ const Bots = (() => {
     // Route across the static floor plan. Breach an obstructing panel
     // rather than regenerating every bot's navigation graph on each hit.
     if(s.integrity&&out.forward>.4&&p.ground&&!out.fire){
-      const ahead=Arena.maps[s.map].props.find(v=>s.integrity[v.slot]&&Math.abs(p.y-v.y)<1.6&&
+      const ahead=Arena.maps[s.map].props.find(v=>s.integrity[v.slot]&&!v.floor&&Math.abs(p.y-v.y)<1.6&&
         Math.abs(p.x+sin*1.15-v.x)<v.w/2+.8&&Math.abs(p.z+cos*1.15-v.z)<v.d/2+.8);
       if(ahead){
         out.jump=ahead.h<1.6;

@@ -23,7 +23,8 @@ test('each arena has four unobstructed openings, accessible pads and a complete 
   for(const [map,world] of Arena.maps.entries()){
     const s=Sim.create(4,{map})
     assert.equal(Arena.index,map)
-    assert.equal(Arena.boxes,world.boxes)
+    // Without hit points the glass floors stand for good.
+    assert.equal(Arena.boxes,world.whole)
     layouts.add(JSON.stringify(Arena.boxes))
     const g=new Graphics.Mesh()
     Arena.build(g)

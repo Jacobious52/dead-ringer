@@ -36,15 +36,17 @@ const Arena = (() => {
 
   const maps=[{name:'Bell Foundry',boxes,spawns,pickups,lights,hazards:[]}];
   let index=0;
-  let activeBoxes=boxes,mask=-1;
+  let activeBoxes=boxes,mask=-2;
   function select(n,integrity){
     const prior=index;
     index=Number.isInteger(n)&&n>=0&&n<maps.length?n:0;
     const world=maps[index];
     const bits=integrity?integrity.reduce((k,h,i)=>h?k|(1<<i):k,0):0;
-    if(prior!==index||bits!==mask){
-      mask=bits;
-      activeBoxes=bits?world.boxes.concat(world.props.filter(b=>integrity[b.slot])):world.boxes;
+    // Without hit points nothing breaks: the glass floors are always in.
+    const key=integrity?bits:-1;
+    if(prior!==index||key!==mask){
+      mask=key;
+      activeBoxes=integrity?world.boxes.concat(world.props.filter(b=>integrity[b.slot])):world.whole||world.boxes;
     }
     return world;
   }
@@ -154,8 +156,9 @@ const Arena = (() => {
     K.stairs(-17,-7,'n',12,2)
     for(const [x,z] of [[20.8,1.4],[14,-1.4],[14,1.4],[-18.8,1.85]])
       K.put('post',x,z,.26,.26,0,3.45,{r:.13})
-    // Turbine feed pipes in the maintenance spine: duck under the low run.
-    K.pipe(18.5,-13,5,'x',1.8)
+    // Turbine feed pipes in the maintenance spine: the low run spans it wall
+    // to wall, so the way through is to duck under it.
+    K.pipe(21.5,-13,11,'x',1.8)
     K.pipe(26.6,-13.5,5,'z',.35)
     const ink='#132032',dark='#263446',steel='#60798a',silver='#acc5c2',bone='#fff0c1',
       teal='#46ffe1',gold='#ffb333',red='#f34937',ice='#acfcff',plum='#672741';
@@ -614,7 +617,7 @@ const Arena = (() => {
     // roof bridge closes the open south half, a pipe gallery and crawl duct
     // fill the north approach, and stairs climb the bridge to the perch.
     const control=K.room({x:0,z:11.5,w:10,d:6,h:3.65,open:[['n',0,1.6,'door'],
-      ['s',-2.2,2.2,'window'],['s',2.6,1.4,'door'],['e',-1.8,1.8,'shutter'],['w',1.5,1.4,'door']]});
+      ['s',2.2,2.2,'window'],['s',-2.6,1.4,'door'],['e',-1.8,1.8,'shutter'],['w',1.5,1.4,'door']]});
     for(const s of S){
       // Grate walks join the control room roof to both gantries.
       K.catwalk(s*7,9.5,4,2,control.top,'ns');
@@ -900,7 +903,7 @@ const Arena = (() => {
           // A warming hut in each outer court: door and window on the lane,
           // a shutter and window facing the gate, and a stair to its roof.
           const inner=a>0?'w':'e',front=s>0?'s':'n'
-          K.room({x:a*29,z:s*13,w:6,d:10,open:[[inner,-s*2.5,1.6,'door'],[inner,s*2,2,'window'],
+          K.room({x:a*29,z:s*13,w:6,d:10,open:[[inner,s*2.5,1.6,'door'],[inner,-s*2,2,'window'],
             [front,-a*1.2,2.4,'shutter'],[front,a*1.6,1.4,'window']]}).stair(s>0?'n':'s',-a)
           // A bathhouse fills each pocket beside the north and south gates,
           // with a stair climbing straight up to its roof.
@@ -914,10 +917,10 @@ const Arena = (() => {
         // glass skybridge over the passage between the gates.
         const inner=s>0?'w':'e',lane=s>0?'n':'s'
         K.room({x:s*27.5,z:s*7,w:9,d:10,h:3.95,open:[[inner,-s*3.2,1.8,'door'],[inner,0,2.2,'window'],
-          [lane,-s*1.5,2.6,'shutter'],[lane,s*2.5,1.6,'door']]})
+          [lane,-s*1.5,2.6,'shutter'],[lane,s*2.5,1.6,'window']]})
         K.glass(s*17,s*3.2,12,2.4,4.2)
-        // A glass-roofed parlour in the opposite court: shoot down through its
-        // roof, or up from the counter.
+        // A glass-roofed parlour in the opposite court: watch the counter
+        // through its roof, or shoot the roof out from under whoever is on it.
         K.room({x:s*29,z:-s*13,w:6,d:10,roof:false,open:[[inner,s*3,1.6,'door'],[inner,-s*2,2,'window'],
           [s>0?'s':'n',-s*1,2.4,'shutter'],[s>0?'s':'n',s*1.6,1.4,'window']]}).stair(s>0?'n':'s',-s)
         K.glass(s*29,-s*13,6,10,3.6)
@@ -1154,7 +1157,7 @@ const Arena = (() => {
         // A side chapel fills each bay under the triforium. Its roof is a
         // balcony level with the gallery, joined by a short grate bridge.
         K.room({x:s*17,z:0,w:6,d:12,h:4.55,open:mirror(s,[
-          ['w',-3.5,1.8,'door'],['n',-1,1.8,'door'],['s',-1.6,1.6,'shutter'],['s',1.2,2,'window']])})
+          ['w',3.5,1.8,'door'],['n',-1,1.8,'door'],['s',-1.6,1.6,'shutter'],['s',1.2,2,'window']])})
         K.catwalk(s*13,-s*3.5,2,3.4,4.8,'ns',false)
         // An organ loft over the back of each apse, climbed from the
         // aisle end, looks down on the sword and the altar.
@@ -1199,12 +1202,13 @@ const Arena = (() => {
         // over the river path to the low shelf, and four steps climb from
         // there to the boardwalk.
         const shack=K.room({x:-4*s,z:17*s,w:8,d:6,open:mirror(s,[
-          ['e',-1,1.8,'door'],['s',2,1.8,'door'],['s',-2,1.6,'shutter'],['w',0,2,'window']])})
+          ['e',-1,1.8,'door'],['s',2,1.8,'window'],['s',-2,1.6,'shutter'],['w',0,2,'window']])})
         shack.stair(s>0?'n':'s',s)
         K.catwalk(-7.5*s,10.75*s,2,6.5,3.6,'ew')
         K.stairs(-8*s,4*s,s>0?'s':'n',4,2,3.6)
-        // A mine timber to duck under, with the way round it to the west.
-        K.girder(-3.5*s,10*s,5,'x')
+        // A mine timber to duck under, spanning the lane from the shelf to
+        // the mesa. The long way round is past the stair.
+        K.girder(-6*s,10*s,11,'x')
         map.hazards.push({x:s*14,z:s*1.5,y:0,r:1.3,type:'boost',dx:-s,dz:0})
         map.hazards.push({x:s*26,z:s*18,y:0,r:1.48,type:'boost',dx:0,dz:-s})
         for(const b of sides){
@@ -1254,7 +1258,7 @@ const Arena = (() => {
             const n={n:[0,1],s:[0,-1],e:[1,0],w:[-1,0]}[s],ws=side(...n),o=xy(...(n[0]?[0,at]:[at,0]))
             return [ws,ws==='n'||ws==='s'?o[0]:o[1],span,type]
           })})
-        lab(8.75,18.5,11.5,5,[['w',1,1.8,'door'],['w',-1.3,1.4,'shutter'],['e',-1.4,1.6,'door'],['s',3.5,2,'window']])
+        lab(8.75,18.5,11.5,5,[['w',-1.3,1.4,'shutter'],['e',-1.4,1.6,'door'],['s',3.5,2,'window']])
 
         pad('gravity',...xy(0,7),4.8)
         pad('sword',...xy(-15,17))
@@ -1736,10 +1740,10 @@ const Arena = (() => {
         wall(26.5,10,2.6,1.6,1.4,'tomb')
         wall(18.6,-12,1.6,3.4,1.4,'tomb')
         D(...at(19,17.8),.95,H,'column')
-        // A gate closes each gallery: walk the doorway or crawl under the
-        // half-dropped portcullis beside it.
+        // A gate closes each gallery: climb through the window or crawl
+        // under the half-dropped portcullis beside it.
         const gate=(a,la,part,base=0,top=H)=>K.put(part,...at(a,9),u?la:.3,u?.3:la,base,top-base,{side:u?'n':'e'})
-        gate(16.025,.55,'wall');gate(17.4,2.2,'lintel',doorway);gate(18.9,.8,'wall')
+        gate(16.025,.55,'wall');gate(17.4,2.2,'sill',0,pane.sill);gate(17.4,2.2,'lintel',pane.top);gate(18.9,.8,'wall')
         gate(20.3,2,'shutter',duck,pane.top);gate(20.3,2,'wall',pane.top);gate(21.4,.2,'wall')
         pad('shotgun',...at(26.5,4))
         pad('sword',...at(18.6,-3))
@@ -1835,12 +1839,13 @@ const Arena = (() => {
       }
       map.spawns.splice(0,4,...[0,3,2,1].map(i=>map.spawns[i]))
       // The keel walk has a glass deck over the hangar office: fighters on
-      // it are seen and shot from the office below, and the other way round.
+      // it are seen from the office below and can be dropped into it by
+      // shooting the glass out.
       bridge(0,-14,10,16,4.5)
       bridge(0,11.5,10,15,4.5)
       K.glass(0,-1,10,10,4.5)
-      K.room({x:0,z:-1,w:10,d:10,h:4.4,roof:false,open:[['n',-2,1.6,'door'],['s',2,1.6,'door'],
-        ['e',1.5,1.6,'door'],['e',-2.5,2.4,'shutter'],['w',-1.5,1.6,'door'],['w',2.5,2.4,'window']]})
+      K.room({x:0,z:-1,w:10,d:10,h:4.4,roof:false,open:[['n',-2,1.6,'door'],['s',-2.5,1.6,'door'],
+        ['e',-2.5,2.4,'shutter'],['w',-1.5,1.6,'door'],['w',2.5,2.4,'window']]})
       for(const s of sides){
         // Crew cabins in the bow. The roof is a landing off the keel walk,
         // with a stair down the outboard wall.
@@ -1912,7 +1917,7 @@ const Arena = (() => {
         K.pipe(-26*s,-9*s,6,'z',.45,.45)
         K.girder(-7*s,26*s,8,'x')
         // An X-ray room in the other two quarters, under a glass roof that
-        // can be walked, seen and shot through.
+        // can be walked and seen through, and shot out.
         const f=side=>s>0?side:{n:'s',s:'n',e:'w',w:'e'}[side]
         K.room({x:-21*s,z:-20*s,w:10,d:8,h:3.5,roof:false,open:[
           [f('n'),-2.5*s,1.8,'door'],[f('n'),2*s,2,'window'],
@@ -2027,7 +2032,7 @@ const Arena = (() => {
         K.catwalk(24*s,20*s,2,2,4.8,'ns')
         // A gatehouse at the ford, open to the sky, and a magma main to duck under.
         K.room({x:1*s,z:27*s,w:8,d:5,roof:false,open:[
-          [s>0?'n':'s',1*s,1.8,'door'],[s>0?'s':'n',-2*s,1.8,'door'],[s>0?'e':'w',0,1.8,'window'],[s>0?'w':'e',0,1.6,'shutter']]})
+          [s>0?'n':'s',1*s,1.8,'door'],[s>0?'s':'n',2*s,1.8,'door'],[s>0?'e':'w',0,1.8,'window'],[s>0?'w':'e',0,1.6,'shutter']]})
         K.pipe(-.5*s,16.5*s,12,'x',1.85,.4)
         for(const e of [-6.3,5.3])K.put('post',e*s,16.5*s,.26,.26,0,1.45,{r:.13})
         // A glass bridge over the lava: watch the ford beneath your feet.
@@ -2049,7 +2054,6 @@ const Arena = (() => {
       for(let i=0;i<4;i++)arc(0,0,14,i*PI/2+.17,(i+1)*PI/2-.17,2.6,'post',.8)
       D(0,0,3,.9,'dais')
       pad('gravity',0,0,.9)
-      K.catwalk(0,0,4,4,4.5,'',false)
       for(const {u,v,at,wall} of turns){
         spawn(...at(33,12),v,-u)
         wall(29.25,10,1.5,10,6,'screen')
@@ -2080,7 +2084,7 @@ const Arena = (() => {
           return [side,(side==='n'||side==='s'?ex:ez)*off,w,t]
         }
         K.room({x:at(27,24)[0],z:at(27,24)[1],w:8,d:8,h:4.25,open:[
-          face('-a',1.5,1.8,'door'),face('-a',-2,2,'shutter'),face('+a',0,2,'window'),
+          face('-a',1.5,1.8,'window'),face('-a',-2,2,'shutter'),face('+a',0,2,'window'),
           face('-b',1.5,1.8,'door'),face('+b',0,2,'shutter')]})
         K.catwalk(...at(22,20.5),3,3,4.5,'',false)
         pad('shotgun',...at(27,24))
@@ -2096,13 +2100,8 @@ const Arena = (() => {
           hazard('jump',s*10.8,t*4.6,1.2)
           pad('sword',s*18,t*14,4.5)
         }
-        // Crosswalks span the bowl at circuit height and meet on a grate
-        // platform above the dais: grate one way, glass the other.
-        K.catwalk(s*8.5,0,13,2,4.5,'ns',false)
-        K.glass(0,s*8.5,2,13,4.5)
-        for(const t of sides)K.put('post',s*1.75,t*1.75,.3,.3,0,4.35,{r:.15})
         // Feed pipes along the inner lip of the circuit are cover from the
-        // bowl, broken where the crosswalks land.
+        // bowl, with gaps to drop in.
         K.pipe(s*15.5,s*8,9,'z',4.9,.4)
         K.pipe(-s*8,s*15.5,9,'x',4.9,.4)
       }
@@ -2142,7 +2141,7 @@ const Arena = (() => {
         // stair and looks straight down on whoever is inside.
         const glass=room(25.5,8.5,7,7,{h:3,roof:false,open:[
           face('-a',-1.5,1.8,'door'),face('-b',1.5,2,'window'),face('+a',-1,2,'shutter'),face('-b',-1.8,2,'window')]})
-        K.put('glass',...at(25.5,8.5),7,7,3,.25,{sieve:true})
+        K.glass(...at(25.5,8.5),7,7,3.25)
         glass.stair(...(f=>[f[0],f[1]])(face('+b',1,0,'')))
         A(...at(25.5,9.5),u?2.4:1.2,u?1.2:2.4,1,'hedge')
         // A clipped yew wall splits the garden by the gate into two lanes.
@@ -2250,7 +2249,7 @@ const Arena = (() => {
           [s>0?'s':'n',1*s,2,'shutter'],[s>0?'e':'w',-1.5*s,1.8,'door']]})
         mill.stair(s>0?'e':'w',s)
         const cabin=K.room({x:-18.2*s,z:-14.5*s,w:6,d:6,open:[
-          [s>0?'e':'w',-1.5*s,1.8,'door'],[s>0?'n':'s',0,1.8,'window'],[s>0?'s':'n',0,1.6,'shutter']]})
+          [s>0?'e':'w',1.5*s,1.8,'door'],[s>0?'n':'s',0,1.8,'window'],[s>0?'s':'n',0,1.6,'shutter']]})
         cabin.stair(s>0?'w':'e',-s)
         // A smokehouse whose roof meets the boardwalk, and a fallen cypress
         // to duck under between it and the next tree.
@@ -2679,8 +2678,9 @@ const Arena = (() => {
     }
   }
   // Set pieces shared by the large arenas: buildings with doorways and
-  // windows, roofs reached by stairs, grate catwalks and glass floors that
-  // sight and shots pass through, pipe runs, crawl ducts and low girders.
+  // windows, roofs reached by stairs, grate catwalks that sight and shots
+  // pass through, breakable glass floors, pipe runs, crawl ducts and low
+  // girders. Nothing to duck under has a doorway or way round beside it.
   // drawKit draws every piece at its collision bounds in the arena palette.
   // A raised piece always gets stairs, so a vault, ledge climb or wall run
   // is a shortcut and never the only way up.
@@ -2748,7 +2748,13 @@ const Arena = (() => {
       if(posts&&y>2.2)for(const a of [-1,1])for(const b of [-1,1])
         put('post',x+a*(w/2-.2),z+b*(d/2-.2),.26,.26,0,y-.15,{r:.13})
     }
-    const glass=(x,z,w,d,y)=>put('glass',x,z,w,d,y-.1,.1,{sieve:true})
+    // A glass floor, its top at y. It carries fighters and stops sight and
+    // shots like any wall, but enough fire shatters it. See the props below.
+    const glass=(x,z,w,d,y)=>{
+      const b={x,z,w,d,h:.1,y:y-.05,kind:'floor',part:'glass',floor:true}
+      ;(map.floors||=[]).push(b)
+      return b
+    }
     // A horizontal pipe, square in collision and drawn round inside it.
     const pipe=(x,z,len,axis,y,radius=.35)=>
       put('pipe',x,z,axis==='x'?len:2*radius,axis==='x'?2*radius:len,y-radius,2*radius,{axis,radius})
@@ -2820,13 +2826,6 @@ const Arena = (() => {
           const u=run*(i/n-.5)
           B(x+(long?u:0),y,z+(long?0:u),.06,h,.06,dark,2)
         }
-      }else if(part==='glass'){
-        B(x,y,z,w-.12,h*.5,d-.12,'#8fe8ff',11)
-        for(const s of [-1,1]){
-          B(x+s*(w/2-.05),y,z,.1,h,d,trim,2)
-          B(x,y,z+s*(d/2-.05),w,h,.1,trim,2)
-        }
-        for(let i=-2;i<=2;i++)B(x+i*w*.15,top+.003,z+i*d*.12,.5,.006,.04,'#dffcff',4,.6)
       }else if(part==='pipe'){
         const r=b.radius,along=b.axis==='x',len=along?w:d,rot=along?[0,Math.PI/2]:[Math.PI/2,0]
         C(x,y,z,r*.96,r*.96,len,12,pal.pipe||trim,2,...rot)
@@ -2862,6 +2861,26 @@ const Arena = (() => {
   }
   maps.push(metro(),fort(),works(),district(false),district(true),expedition(6),expedition(7),expedition(8));
   for(let id=9;id<=19;id++)maps.push(atlas(id))
+  // Where a flight of steps tops out against a catwalk rail, open the rail
+  // the width of the flight so the stair always lands on the deck.
+  for(const map of maps){
+    const steps=map.boxes.filter(b=>b.kind==='step'||b.part==='step')
+    for(const rail of map.boxes.filter(b=>b.part==='rail')){
+      const along=rail.w>rail.d,low=rail.y-rail.h/2
+      let spans=[[along?rail.x-rail.w/2:rail.z-rail.d/2,along?rail.x+rail.w/2:rail.z+rail.d/2]]
+      for(const s of steps){
+        if(Math.abs(s.y+s.h/2-low)>.05)continue
+        const gap=along?Math.abs(s.z-rail.z)-(s.d+rail.d)/2:Math.abs(s.x-rail.x)-(s.w+rail.w)/2
+        if(gap>.1)continue
+        const a=(along?s.x-s.w/2:s.z-s.d/2)-.05,b=(along?s.x+s.w/2:s.z+s.d/2)+.05
+        spans=spans.flatMap(([from,to])=>b<=from||a>=to?[[from,to]]:[[from,a],[b,to]].filter(([f,t])=>t-f>.2))
+      }
+      if(spans.length===1&&spans[0][1]-spans[0][0]>=(along?rail.w:rail.d)-.01)continue
+      map.boxes.splice(map.boxes.indexOf(rail),1)
+      for(const [from,to] of spans)map.boxes.push({...rail,
+        ...(along?{x:(from+to)/2,w:to-from}:{z:(from+to)/2,d:to-from})})
+    }
+  }
 
   // Collision templates are immutable. Only the remaining hit points travel on the wire.
   // [kind, x, z, quarter turn, width]. Doors and panes are cut to the doorway
@@ -2892,6 +2911,7 @@ const Arena = (() => {
       ['stack',20,-16,0],['stack',-20,16,0]
     ], // The Press
   ];
+  const floorHp=160
   const profile={glass:[2,2.3,.12,9,'glass'],door:[1.93,2.48,.22,54,'wood'],
     barrel:[1,1.33,1,22,'metal'],crate:[1.45,1.42,1.45,65,'wood'],
     box:[.95,.9,.95,30,'wood'],stack:[1.5,2.5,1.5,120,'wood']};
@@ -2900,6 +2920,10 @@ const Arena = (() => {
       const [width,h,d,hp,material]=profile[kind],w=span||width;
       return {kind,x,y:h/2,z,w:side?d:w,h,d:side?w:d,side,span:w,hp,slot,material};
     });
+    // Glass floors follow the cover in the same hit point table.
+    for(const f of map.floors||[])
+      map.props.push({...f,side:0,span:f.w,hp:floorHp,slot:map.props.length,material:'glass'});
+    map.whole=map.floors?map.boxes.concat(map.props.filter(b=>b.floor)):map.boxes;
   }
   // Environmental motion uses the round clock, never a wall clock or a
   // client RNG. All three effects are forces, so bullets can pass through.
@@ -3013,11 +3037,13 @@ const Arena = (() => {
     }
   }
   function scenery(g,integrity){
-    if(!integrity)return;
-    for(const b of maps[index].props){
-      const health=integrity[b.slot];
+    const map=maps[index]
+    for(const b of map.props){
+      // Glass floors stand even when nothing can be broken.
+      const health=integrity?integrity[b.slot]:b.floor?b.hp:0;
       if(!health)continue;
       const damaged=health<b.hp;
+      if(b.floor){glassFloor(g,map,b,health);continue}
       g.group([b.x,b.y,b.z],b.side?Math.PI/2:0,0,0,1,()=>g.instance('cover/'+b.kind+b.span+damaged,m=>{
         const B=(...a)=>m.box(...a),bar=(a,z,r,col,mat)=>m.bar(a,z,r,r,col,mat);
         const [,h,d]=profile[b.kind],w=b.span,iron='#243142',rim='#8796a6',lit='#ffda71';
@@ -3062,6 +3088,28 @@ const Arena = (() => {
     }
   }
 
+  // A glass floor in a trim frame, drawn at its collision bounds. It
+  // cracks once it has taken a third of its hit points, and again at two.
+  function glassFloor(g,map,b,health){
+    const {w,h,d}=b,trim=map.palette?.trim||'#8796a6',stage=health>b.hp*2/3?0:health>b.hp/3?1:2
+    g.group([b.x,b.y,b.z],0,0,0,1,()=>g.instance('floor/'+w+'x'+d+'/'+stage,m=>{
+      m.box(0,0,0,w-.12,h*.5,d-.12,'#8fe8ff',11)
+      for(const s of [-1,1]){
+        m.box(s*(w/2-.05),0,0,.1,h,d,trim,2)
+        m.box(0,0,s*(d/2-.05),w,h,.1,trim,2)
+      }
+      const top=h/2+.003
+      for(let i=-2;i<=2;i++)m.box(i*w*.15,top,i*d*.12,.5,.006,.04,'#dffcff',4,.6)
+      // Cracks spread from a few strike points.
+      for(let k=0;k<stage*3;k++){
+        const cx=w*.3*Math.sin(k*2.3+1),cz=d*.3*Math.cos(k*1.7+2)
+        for(let j=0;j<5;j++){
+          const a=j*1.26+k,r=Math.min(w,d)*(.12+.05*((j*7+k)%3))*stage
+          m.bar([cx,top,cz],[cx+r*Math.cos(a),top,cz+r*Math.sin(a)],.018,.004,'#f4ffff',4)
+        }
+      }
+    }))
+  }
   // All static geometry passes through one z-fighting guard after drawing.
   // Each arena draws its own architecture, then the shared set pieces.
   function build(g){

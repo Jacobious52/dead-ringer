@@ -9,10 +9,12 @@ test('all cover has a clear footprint, a mesh and no overlapping spawn or item p
   const data=g.packed()
   assert.ok(data.length&&data.every(Number.isFinite))
   for(const p of m.props){
-   for(const b of m.boxes)assert.ok(Math.abs(p.x-b.x)>=(p.w+b.w)/2||Math.abs(p.z-b.z)>=(p.d+b.d)/2||
-    b.y+b.h/2<=.001||b.y-b.h/2>=p.h,m.name+' '+p.kind)
+   // Cover stands on the ground; glass floors are raised.
+   const low=p.y-p.h/2,high=p.y+p.h/2
+   for(const b of m.boxes)assert.ok(Math.abs(p.x-b.x)>=(p.w+b.w)/2-.001||Math.abs(p.z-b.z)>=(p.d+b.d)/2-.001||
+    b.y+b.h/2<=low+.001||b.y-b.h/2>=high,m.name+' '+p.kind)
    for(const a of [...m.spawns,...s.pickups,...s.gear,...s.grunts])
-     assert.ok(Math.abs(a.x-p.x)>p.w/2+.35||Math.abs(a.z-p.z)>p.d/2+.35||a.y>=p.h,m.name+' '+p.kind)
+     assert.ok(Math.abs(a.x-p.x)>p.w/2+.35||Math.abs(a.z-p.z)>p.d/2+.35||a.y>=high||a.y+1.8<=low,m.name+' '+p.kind+' at '+p.x+','+p.z)
   }
  }
 })

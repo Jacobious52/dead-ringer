@@ -62,10 +62,12 @@ test('cover is plentiful, fits its doorway, and sits flush to a wall or clear of
   for(const m of Arena.maps){
     assert.ok(m.props.length>=9&&m.props.length<=31,m.name)
     const solids=m.boxes.filter(b=>top(b)>.05&&bottom(b)<2.5&&!b.r)
-    for(const p of m.props.slice(m.name==='Bell Foundry'?4:0)){
+    // Glass floors share the hit point table but are not ground cover.
+    const cover=m.props.filter(p=>!p.floor)
+    for(const p of cover.slice(m.name==='Bell Foundry'?4:0)){
       kinds.add(p.kind)
       const fitted=p.kind==='door'||p.kind==='glass'
-      for(const b of solids.concat(m.props.filter(o=>o!==p))){
+      for(const b of solids.concat(cover.filter(o=>o!==p))){
         const gx=Math.abs(p.x-b.x)-(p.w+b.w)/2,gz=Math.abs(p.z-b.z)-(p.d+b.d)/2
         if(gx>=2.2||gz>=2.2)continue
         const touching=gx>-1e-6&&gx<.08&&gz<0||gz>-1e-6&&gz<.08&&gx<0

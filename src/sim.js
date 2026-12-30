@@ -1164,8 +1164,8 @@ const Sim = (() => {
     }
     return axis;
   }
-  // Grates and glass floors carry fighters but let sight, shots and blasts
-  // through. Pass all to include them, for things that settle on a floor.
+  // Grate catwalks carry fighters but let sight, shots and blasts through.
+  // Pass all to include them, for things that settle on a floor.
   function walls(o,d,t,all){
     for(const b of Arena.boxes)
       if(all||!b.sieve)t=min(t,b.r?drumRay(o,d,b):boxRay(o,d,b.x,b.y,b.z,b.w/2,b.h/2,b.d/2));
@@ -1362,7 +1362,7 @@ const Sim = (() => {
       const radius=e.child?2.6:e.barrel?6:5;
       for(const b of Arena.maps[s.map].props){
         if(!s.integrity[b.slot])continue;
-        const face={x:clamp(e.x,b.x-b.w/2,b.x+b.w/2),y:clamp(e.y,0,b.h),z:clamp(e.z,b.z-b.d/2,b.z+b.d/2)};
+        const face={x:clamp(e.x,b.x-b.w/2,b.x+b.w/2),y:clamp(e.y,b.y-b.h/2,b.y+b.h/2),z:clamp(e.z,b.z-b.d/2,b.z+b.d/2)};
         const gap=distance(e,face);
         if(gap<radius&&visible(e,face))chip(s,s.players[e.id],b,(e.child?45:102)*(1-gap/radius),events);
       }
