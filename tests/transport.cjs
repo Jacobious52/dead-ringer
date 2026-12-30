@@ -102,13 +102,15 @@ test('WebSocket peers carry their draft into a new arena with fresh cover and mu
   assert.equal(b.state.map,1);
   const original=a.state.mutation;
   // Idle until timeout, draining the socket every snapshot.
-  for(let i=0;i<2000&&a.state.phase!=='draft';i++){
+  for(let i=0;i<2400&&a.state.phase!=='draft';i++){
     room.advance();room.advance();room.advance();await flush();
   }
   assert.equal(b.state.phase,'draft');
   const builds=[[a.state.offers[0][1]],[b.state.offers[1][2]],[],[]];
   a.net.pick(1);b.net.pick(2);
   await play(42);
+  assert.equal(b.state.phase,'countdown');
+  await play(120);
   for(const {state} of [a,b]){
     assert.equal(state.phase,'live');
     assert.equal(state.map,2);
