@@ -78,13 +78,13 @@ test('Sunken Choir tides extinguish fire, reverse and leave raised platforms dry
 })
 test('Starliner extraction ramps up after warning, respects bulkheads, and allows escape',()=>{
   for(const sign of [-1,1]){
-    const s=setup(12,2.5,20*sign,3),p=s.players[0]
+    const s=setup(12,2.5,18*sign,3),p=s.players[0]
     assert.deepEqual(run(s,90),['vent'])
-    assert.equal(p.x,20*sign)
+    assert.equal(p.x,18*sign)
     assert.deepEqual(run(s,90),[])
-    assert.ok(p.x*sign>23&&p.x*sign<=23.64&&Math.abs(p.z)<1)
+    assert.ok(p.x*sign>21&&p.x*sign<=21.64&&Math.abs(p.z)<1)
     run(s,60,{yaw:-sign*Math.PI/2,forward:1,sprint:true})
-    assert.ok(p.x*sign<19)
+    assert.ok(p.x*sign<17)
     const out=setup(12,5,6*sign,0)
     assert.deepEqual(run(out,40),[])
   }

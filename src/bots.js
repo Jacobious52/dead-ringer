@@ -26,6 +26,7 @@ const Bots = (() => {
       const rx = b.w/2+radius, rz = b.d/2+radius;
       for (let z=Math.ceil((b.z-rz)/size); z<=(b.z+rz)/size; ++z)
         for (let x=Math.ceil((b.x-rx)/size); x<=(b.x+rx)/size; ++x) {
+          if(b.r && hypot(x*size-b.x,z*size-b.z)>b.r+radius) continue;
           const i = x+extent + (z+extent)*width;
           if(b.kind==='bridge')ceilings[i]=b.y-b.h/2;
           const j=b.y-b.h/2>0?i+plane:i;

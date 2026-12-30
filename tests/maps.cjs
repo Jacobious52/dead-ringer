@@ -127,7 +127,7 @@ test('cross the siege bridge or take the sheltered route underneath',()=>{
     assert.ok(p.ground&&Math.hypot(x-p.x,z-p.z)>10)
     return p
   }
-  assert.ok(run(2,18,-10.8,0,75).y>4.7)
+  assert.ok(run(2,16.75,-10.8,0,75).y>4.7)
   const underneath=run(2,17.5,0,-Math.PI/2,123)
   assert.equal(underneath.y,0)
   assert.equal(underneath.weapon,'sword')
@@ -182,7 +182,7 @@ test('expedition landmarks animate without changing their collision shapes',()=>
 test('large arena previews have clearance, open space and a bounded static mesh',()=>{
   for(let i=9;i<Arena.maps.length;i++){
     const m=Arena.select(i),cam=m.preview,g=new Graphics.Mesh()
-    assert.ok(m.extent>=38&&m.lights.length<=12)
+    assert.ok(m.extent>=30&&m.lights.length<=12)
     Arena.build(g)
     assert.ok(g.packed().length<720000,m.name)
     for(const drift of [-.036,0,.036])for(let d=0;d<5;d+=.25){

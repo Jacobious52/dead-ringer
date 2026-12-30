@@ -27,7 +27,7 @@ The host sets **Twist** before joining a new room. The invite carries the select
 
 ## Arenas and Wild arsenal
 
-Shoot through glass, break crates and doors to open routes, or detonate barrels to hit nearby opponents. Cover resets each round.
+Shoot through glass, break crates and doors to open routes, or detonate barrels to hit nearby opponents. Every map carries nine to sixteen pieces of cover: doors and glass panes fitted to real doorways, plus crates, small boxes, tall crate stacks and barrels set against the walls. A door never seals an area, so there is always another way round. Cover resets each round.
 
 Use **Map** at the top of the Practice or Host setup to choose where you play. Pick a named map to stay there. **Shuffle all 19** starts on a random map and visits each one once before reshuffling. **All 19 in order** starts at Last Train. Both move one map per round and continue through rematches in the same room or local session. A new room starts a new rotation.
 
@@ -35,22 +35,22 @@ Use **Map** at the top of the Practice or Host setup to choose where you play. P
 
 - **Last Train** — Watch for the track signal and jump just before the train reaches you. Board through the carriage doors, take the elevated crossing or flank through ticketing, maintenance and service tunnels.
 - **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. The chapel, prison, buttery and armoury connect the two levels.
-- **Afterburn** — Ride a launch vent to the catwalk, fight around the reactor or slip into the loading bays and side ducts.
-- **Frostline** — Cross the viaduct above the ice or slip through the cloisters to a launch pad. Uses the Crownfall soundtrack.
-- **Night Market** — Jump between canopy roofs and ambush opponents from the stalls below. Uses the Last Train soundtrack.
-- **Sunken Choir** — The tide puts out fires and reverses direction. Use updrafts to reach the dry organ galleries. Uses the Crownfall soundtrack.
-- **Switchback** — Cut along the dry riverbed, use directional speed strips or cross the canyon on the high walk. Uses the Bell Foundry soundtrack.
-- **Parallax** — Match the coloured gates to move between heights while keeping momentum. The orrery marks the centre. Uses the Afterburn soundtrack.
-- **Sky Temple** — Rise on updrafts to contest the gilded high routes.
-- **Tomb of the Sun** — Fight over the burning pits of a sandstone tomb.
-- **Hollow House** — Use the mirrors to flank through the haunted mansion.
-- **Starliner** — Ride the thrust tubes between ship decks. Take cover behind a bulkhead when the extraction vents sound.
-- **Open Wide** — Skate around oversized dental equipment on slick floors.
-- **Cold Storage** — Use the acceleration strips to cut between server aisles.
-- **Inferno** — Cross the lava pools or ambush from the dark approaches.
-- **The Pit** — Launch from the fighting floor onto the stands.
-- **Hexspire** — Chase through the castle gates to change elevation.
-- **Mirewood** — Slide across bogs under a low green mist.
+- **Afterburn** — Ride a launch vent to the catwalk, mantle from the north gantry up to the inspection perch on the stack, fight around the reactor or slip into the loading bays and side ducts.
+- **Frostline** — Cross the viaduct above the ice, slip through the cloisters to a launch pad, or climb wall, plinth and roof to the weapons on the four shrine roofs. Uses the Crownfall soundtrack.
+- **Night Market** — Jump between canopy roofs, step across the awnings to the water-tank rooftops and ambush opponents from the stalls below. Uses the Last Train soundtrack.
+- **Sunken Choir** — The tide puts out fires and reverses direction. Use updrafts to reach the dry organ galleries, then take the stairs past the round piers to the triforium under the windows. Uses the Crownfall soundtrack.
+- **Switchback** — Cut along the dry riverbed, use directional speed strips, cross the canyon on the high walk or hop the rock arch onto the long mesa. Uses the Bell Foundry soundtrack.
+- **Parallax** — Match the coloured gates to move between heights while keeping momentum. Mantle the low blocks to reach the lookout walls. The orrery marks the centre. Uses the Afterburn soundtrack.
+- **Sky Temple** — A three-tier ziggurat. Rise on updrafts or climb the terraces to contest the summit.
+- **Tomb of the Sun** — Low, tight and winding. Doglegged galleries ring a round burial chamber and its lava moat.
+- **Hollow House** — Use the mirrors to flank through the rooms, ballroom balcony and mezzanines of the haunted mansion.
+- **Starliner** — A long hull with a curved bow and three decks. Ride the thrust tubes and boost strips between them. Take cover behind a bulkhead when the extraction vents sound.
+- **Open Wide** — The most open map. Skate around oversized dental equipment on slick floors.
+- **Cold Storage** — Tight rack aisles. Use the acceleration strips to cut between them or run the rack tops.
+- **Inferno** — Cross the curved lava channels, take the causeway ring or hop the basalt columns up the round spire.
+- **The Pit** — Launch from the round fighting floor onto the circuit and three tiers of stands.
+- **Hexspire** — The tallest map. Round towers and a keep joined by a curtain wall-walk, with castle gates to change elevation.
+- **Mirewood** — Follow the winding boardwalk between tree houses or slide across the bogs under a low green mist.
 - **Bell Foundry** — The compact close-quarters arena. Shoot the hanging bell to launch nearby rivals.
 
 Hold left click with the War Axe to chain a sweep, rising backhand and grounded overhead chop. Right click leaps and slams. Use **9** in the firing range to equip the axe.

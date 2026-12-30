@@ -79,7 +79,7 @@ test('the world depth range clears the wall trim and resolves layered surfaces',
  assert.ok(near<.02&&far>=3)
 })
 
-test('all menu cameras see one material on each roof and box top',()=>{
+test('every arena resolves faces that share a plane, in any direction',()=>{
  try {
   for(const [map,{name}] of Arena.maps.entries()){
    Arena.select(map)
@@ -87,16 +87,39 @@ test('all menu cameras see one material on each roof and box top',()=>{
    Arena.build(mesh)
    const d=mesh.packed(), planes=new Map()
    for(let i=0;i<d.length;i+=30){
-    if(d[i+4]<.99999||d[i+1]<0)continue
-    const y=Math.round(d[i+1]*1000)
-    const triangle=[0,10,20].map(j=>[d[i+j],d[i+j+2]])
+    const n=[d[i+3],d[i+4],d[i+5]]
+    if(!(Math.hypot(...n)>.5))continue
+    const offset=n[0]*d[i]+n[1]*d[i+1]+n[2]*d[i+2]
+    const skip=[0,1,2].reduce((p,c)=>Math.abs(n[p])>=Math.abs(n[c])?p:c)
+    const triangle=[0,10,20].map(j=>[d[i+j+(skip+1)%3],d[i+j+(skip+2)%3]])
     const color=d.slice(i+6,i+10).join()
-    if(!planes.has(y))planes.set(y,[])
-    const surface=planes.get(y)
-    for(const other of surface)if(other.color!==color)
+    const key=n.map(x=>Math.round(x*500)).join()
+    if(!planes.has(key))planes.set(key,new Map())
+    const plane=planes.get(key),cell=Math.round(offset/.003)
+    for(let c=cell-1;c<=cell+1;c++)for(const other of plane.get(c)||[])
+     if(other.color!==color&&Math.abs(other.offset-offset)<.0025)
       assert.ok(!overlaps(other.triangle,triangle),name+' overlapping faces at '+[d[i],d[i+1],d[i+2]])
-    surface.push({triangle,color})
+    if(!plane.has(cell))plane.set(cell,[])
+    plane.get(cell).push({triangle,color,offset})
    }
   }
  }finally{Arena.select(0)}
+})
+
+test('settling a mesh raises the later of two coplanar faces and leaves the rest alone',()=>{
+ const g=new Graphics.Mesh()
+ g.box(0,1,0,4,2,4,'#808080')
+ g.box(0,1.5,0,2,1,2,'#ff0000')   // same top plane, drawn second
+ g.box(6,1,0,2,2,2,'#808080')     // same colour as its neighbour: no conflict
+ g.box(7,1,0,2,2,2,'#808080')
+ const before=g.data.slice()
+ assert.equal(g.settle(),1)
+ let raised=0
+ for(let i=0;i<g.data.length;i+=10){
+  const dy=g.data[i+1]-before[i+1]
+  assert.ok(g.data[i]===before[i]&&g.data[i+2]===before[i+2])
+  if(dy){raised++;assert.ok(Math.abs(dy-.006)<1e-9&&g.data[i+4]===1&&g.data[i+6]===1)}
+ }
+ assert.equal(raised,6)
+ assert.equal(g.settle(),0)
 })

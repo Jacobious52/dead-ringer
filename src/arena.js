@@ -23,7 +23,7 @@ const Arena = (() => {
     solid(s*16,1.5,0,4,3,20);
     solid(s*12.8,1.1,0,2.4,2.2,3.6);
     solid(0,1.65,s*15.8,3.6,3.3,4.4);
-    solid(-s*4.4,.73,s*5.9,4.1,1.46,1.65);
+    solid(-s*4.05,.73,s*5.9,4.1,1.46,1.65);
     solid(s*4.4,.73,s*5.9,1.65,1.46,4.1);
     pickup('shotgun',s*12.4,0,-s*5.25);
     pickup('gravity',s*16,3,s*.5);
@@ -116,7 +116,10 @@ const Arena = (() => {
       for(const [z,d] of [[4.5,6],[12.3,2.6]])for(const b of pair)
         solid(2.13*a,z*b,.34,d,1.55,3.1,'car');
       solid(5.9*a,0,7.2,4,3.35,.5,'bridge');
-      solid(9.5*a,0,.6,3.98,1.55,3.1,'pillar');
+      // Two posts carry each bridge end, leaving the side door open beneath it.
+      for(const b of pair)solid(9.5*a,1.7*b,.6,.6,1.55,3.1,'pillar');
+      // Lockers close the slots between the stair flanks and the hall wall.
+      for(const [z,d] of a<0?[[4,4],[-3.7,4.6]]:[[4.5,5],[-5,6]])solid(10.175*a,z,1.65,d,2.1,4.2,'locker');
       for(const b of pair){
         for(let i=0;i<12;i++)solid(a*7.6,b*(2.25+.5*i),3.5,.5,.15*(12-i),.3*(12-i),'step')
         solid(7.6*a,b*14.6,1.3,1.3,5.4,10.8,'pillar')
@@ -179,6 +182,16 @@ const Arena = (() => {
           B(x,1.2,z,w+.073,2.4,d+.073,steel,9)
           B(x,2.56,z,w+.13,.25,d+.13,gold,4)
           if(h>9)B(x,6.93,z,w+.1,7.86,d+.1,silver,2)
+        }else if(kind==='locker'){
+          B(x,y,z,w,h,d,dark,2)
+          B(x,top-.1,z,w+.06,.12,d+.06,steel,2)
+          const face=x-Math.sign(x)*(w/2+.012),n=Math.round(d/1.1)
+          for(let i=0;i<n;i++){
+            const p=z-d/2+(i+.5)*d/n
+            B(face,1.55,p,.03,2.7,d/n-.14,steel,9)
+            B(face-Math.sign(x)*.014,2.5,p,.02,.3,d/n-.4,ink,2)
+            B(face-Math.sign(x)*.018,1.5,p+d/n*.3,.02,.26,.06,gold,4)
+          }
         }else if(kind==='gate'){
           B(x,y,z,w,h,d,steel,2)
           B(x,1.16,z,w+.03,.09,d+.02,ink,2)
@@ -367,16 +380,20 @@ const Arena = (() => {
       }
       // The same doorway serves the low route and the stone skywalk.
       put(8*s,0,1.2,5.6,11.4,'canopy',8.8);
-      put(13*s,0,6,4,4.8,'bridge',4);
-      put(18*s,0,4,4,4.8,'bridge',4);
+      // The east court is narrower, so its flight sits clear of the wall.
+      const flight=s>0?16.75:-18;
+      put((10*s+flight-2*s)/2,0,Math.abs(flight)-12,4,4.8,'bridge',4);
+      put(flight,0,4,4,4.8,'bridge',4);
       for(const end of signs)for(let i=0;i<16;i++)
-        put(s*18,end*(2.25+i*.5),4,.5,.3*(16-i),'step');
+        put(flight,end*(2.25+i*.5),4,.5,.3*(16-i),'step');
+      // A deep bottom tread runs back to the wall instead of leaving a slot.
+      for(const end of signs)put(flight,end*10.5,4,1,.3,'step');
       // Battlements on the crossing have broken sight lines and jump gaps.
       for(const x of [3.3,12.3])put(x*s,s*1.71,3,.56,6.28,'merlon',4.8);
       pad('rocket',s*14.5,0,4.8);
       pad('sword',s*5.7,0);
-      pad('shotgun',s*24,6.7);
-      pad('gravity',s*11,-7.4);
+      pad('shotgun',s*24,-s*6.7);
+      pad('gravity',s*11,-s*7.4);
       m.lights.push({x:5.5*s,z:5.7*s,y:3.8,r:8},{x:14*s,z:-4.4*s,y:4.95,r:8.7});
     }
     put(0,0,20,4,4.8,'bridge',4);
@@ -385,13 +402,13 @@ const Arena = (() => {
     put(5.4,23.7,5,1.2,5.4,'shrine');
     put(-1,-21,1.2,4.8,4.2,'rack');
     put(8,-19.4,5.5,1.2,4.2,'rack');
-    put(-29.7,1.5,5.4,1.4,3.4,'rack');
-    put(29,-1.5,6,1.4,4.4,'shrine');
-    pad('gravity',0,0,4.8);pad('rocket',0,0);
-    pad('sword',0,22.5);pad('shotgun',3,-21);
+    put(-30,1.5,6,1.4,3.4,'rack');
+    put(29.5,-1.5,7,1.4,4.4,'shrine');
+    pad('gravity',0,0,4.8);pad('rocket',0,-7.5);
+    pad('sword',2,18.6);pad('shotgun',3,-21);
     pad('sword',-16.5,17);pad('shotgun',16.5,16);
     pad('gravity',-13,-22.5);pad('sword',17.5,-16);
-    pad('rocket',29.4,-10);pad('gravity',-30,10);
+    pad('rocket',29.4,-11.5);pad('gravity',-30,11);
     for(const [x,z] of [[0,25],[5,-24],[-30,-3],[29,4],[-16.5,20],[16.5,22],[-18.5,-22],[17.5,-17]])
       m.lights.push({x,y:2.8,z,r:7.4});
     m.draw=g=>{
@@ -524,16 +541,16 @@ const Arena = (() => {
     for(const side of S){
       hall(29*side,0,16,20,11.5);       // pump house or furnace
       hall(18*side,0,6,6,8.2);          // double-level access throat
-      hall(33*side,14,4,8,3.6);
-      hall(25*side,-14,4,8,3.6);
+      hall(33*side,14.5,4,9,3.6);
+      hall(26*side,-14.5,4,9,3.6);
       hall(0,19*side,10,4,4.5);
       hall(0,26*side,34,10,6.4);        // loading bay
       solid(0,27.5*side,6,3,6.4,'shaft');
       gun('shotgun',0,23.5*side);
       light(0,23.5*side);
       for(const end of S){
-        hall(19*side,24*end,4,5,3.9);
-        hall(29*side,24*end,16,12,5.5); // spawn airlock
+        hall(20.5*side,24*end,7,5,3.9);
+        hall(30.5*side,24*end,13,10,5.5); // spawn airlock
         light(30*side,23*end,3.65,10);
         gun('sword',11*side,28*end);
         // A short staggered baffle in each loading bay interrupts the crossfire.
@@ -542,15 +559,15 @@ const Arena = (() => {
       for(const end of S){
         // Tuck the strut under the gantry, clear of the top riser and
         // its side faces. Ten half-metre treads leave a 2 m bottom landing.
-        solid(11.6*side,9.25*end,3.5,1,3.35,'support');
-        for(let n=0;n<10;n++)solid(11.6*side,end*(10.25+n*.5),3.8,.5,3.9-.39*n,'step');
+        solid(10.7*side,9.25*end,3.1,1,3.35,'support');
+        for(let n=0;n<10;n++)solid(10.7*side,end*(10.25+n*.5),3.4,.5,3.9-.39*n,'step');
       }
       solid(12*side,0,6,20,3.9,'bridge',3.35);
       solid(18*side,0,6,5,3.9,'bridge',3.35);
       gun('gravity',12*side,0);
       gun('rocket',19*side,0,3.9);
       gun('shotgun',11*side,5*side,3.9);
-      gun('sword',9*side,-14*side);
+      gun('sword',7*side,-14*side);
       map.hazards.push({type:'jump',x:5.5*side,y:0,z:5*side,r:1.3});
       light(8*side,6*side,4.5,10);
       for(const end of S){
@@ -563,6 +580,9 @@ const Arena = (() => {
     solid(0,-8,18,3.8,3.9,'bridge',3.35);
     gun('rocket',0,-8,3.9);
     gun('gravity',0,11);
+    // A mantle up from the gantry reaches the inspection perch on the stack.
+    solid(0,-5,10,2.2,7,'bridge',6.45);
+    gun('gravity',0,-5,7);
     // The blast column and its four fins interrupt all diametral sight lines.
     solid(0,0,5.8,5.8,15,'reactor');
     for(const s of S){
@@ -735,6 +755,7 @@ const Arena = (() => {
     const pad=(type,x,z,y=0)=>map.pickups.push({type,x,y,z})
     const glow=(x,z,y=2.5,r=7)=>map.lights.push({x,y,z,r})
     const launch=(x,z)=>map.hazards.push({type:'jump',x,z,y:0,r:1.05})
+    const drum=(x,z,r,h,kind='pillar',y=0)=>map.boxes.push({x,z,r,w:2*r,d:2*r,h,y:y+h/2,kind})
     function stairs(x,z,axis,sign,w){
       for(let i=0;i<14;i++){
         const t=sign*(i+.5)*.55
@@ -764,16 +785,19 @@ const Arena = (() => {
         stairs(s*21.7,0,true,-s,5)
         add(s*12,0,4,5,4.2,0,'base')
         pad('shotgun',s*12,0,4.2)
-        add(s*6,0,1.7,2.6,3.6,0,'pillar')
+        drum(s*6,0,.9,3.6)
         add(0,s*15,11,2,6.7,0,'gate')
         pad('sword',0,s*19)
         pad('rocket',0,s*7)
         glow(0,s*8,1.6,10)
         launch(s*9,-s*5.5)
         for(const b of sides){
-          add(s*15,b*14,5,7,7.5,0,'shrine')
-          add(s*7,b*10,2,3,3.8,0,'pillar')
-          add(s*19,b*7,7,1.5,3.4,0,'gate')
+          // Low wall, plinth, roof: each shrine is a two-mantle climb.
+          add(s*15,b*14,5,7,5.6,0,'shrine')
+          add(s*15,b*8.625,5,3.75,3,0,'base')
+          pad(b===s?'rocket':'gravity',s*15,b*12,5.6)
+          drum(s*7,b*10,1.2,3.8)
+          add(s*19,b*6,7,1.5,3,0,'low')
           pad('sword',s*18.8,b*13)
           map.hazards.push({type:'ice',x:s*2.9,z:b*8.8,y:0,r:2.72})
           glow(s*11,b*7)
@@ -781,6 +805,9 @@ const Arena = (() => {
       }
       add(0,0,20,5,.6,3.6,'bridge')
       add(0,0,2.6,2.6,3.9,4.2,'obelisk')
+      // The drawn spires are solid too.
+      for(const b of map.boxes.filter(b=>['shrine','gate','obelisk'].includes(b.kind)))
+        drum(b.x,b.z,.42,2.7,'cap',b.y+b.h/2)
     }else{
       for(const s of sides){
         // Opposing roof lanes with diagonally alternating access stairs.
@@ -789,9 +816,14 @@ const Arena = (() => {
         add(s*9,s*15,4,4,4.2,0,'stall')
         pad('rocket',s*9,s*9,4.2)
         pad('sword',s*9,-s*8,4.2)
-        add(s*2.8,-s*9,1.4,12,4.5,0,'sign')
+        add(s*2.8,-s*8.25,1.4,10.5,4.5,0,'sign')
         add(s*16,-s*5,3,11,6.7,0,'gate')
         add(s*16,s*9,3,8,5.2,0,'gate')
+        // Rooftop water tanks: a running jump from the roof lane reaches them.
+        add(s*12.75,s*9,3.5,3,.4,4.5,'roof')
+        pad('sword',s*16,s*7,5.2)
+        drum(s*16,s*11,1.15,2,'tank',5.2)
+        drum(s*16,s*11,.6,.7,'cap',7.2)
         launch(s*5.2,s*9)
         pad('gravity',s*6,-s*16)
         pad('shotgun',s*5.4,0)
@@ -804,7 +836,7 @@ const Arena = (() => {
         }
       }
       add(0,0,14,3.5,.5,3.7,'roof')
-      add(0,0,2,2,3.7,0,'sign')
+      drum(0,0,1,3.7,'kiosk')
       pad('gravity',0,0,4.2)
     }
     return map
@@ -814,6 +846,20 @@ const Arena = (() => {
       for(const b of map.boxes){
         const {x,y,z,w,d,h,kind:k}=b,top=y+h/2
         if(k==='floor'){B(x,y,z,w,h,d,night?'#323049':'#899fb6',night?9:1);continue}
+        if(k==='cap')continue
+        if(b.r){
+          const r=b.r,hue=x*z<0?glint:trim
+          C(x,y,z,r,r,h,16,k==='tank'?dark:wall,night?9:1)
+          C(x,top-.12,z,r+.09,r+.09,.2,16,cap,2)
+          C(x,top-.34,z,r+.05,r+.05,.1,16,hue,4)
+          C(x,y-h/2+.19,z,r+.05,r+.05,.38,16,dark,2)
+          if(k==='tank'){
+            C(x,top+.35,z,r+.12,.05,.7,16,cap,2)
+            for(let i=0;i<4;i++)B(x+(r+.03)*sin(i*PI/2+.785),y,z+(r+.03)*cos(i*PI/2+.785),.1,h,.1,glint,4,i*PI/2+.785)
+          }else if(night)for(let i=0;i<6;i++)B(x+(r+.02)*sin(i*PI/3),top*.55,z+(r+.02)*cos(i*PI/3),.42,.9,.05,i%2?glint:trim,4,i*PI/3)
+          else C(x,top*.5,z,r+.03,r+.03,.09,16,glint,4)
+          continue
+        }
         if(k==='rim'){
           B(x,1,z,w,2,d,dark,1)
           B(x,2.06,z,w+.09,.13,d+.09,cap,2)
@@ -866,6 +912,7 @@ const Arena = (() => {
             B(px,y,pz,.4,h+.014,.4,dark,2)
             B(px,top-.53,pz,.44,.18,.44,'#c79867',2)
           }
+          if(k==='low')continue
           if(k==='shrine'||k==='gate'||k==='obelisk'){
             C(x,top+1.5,z,.49,0,3,6,cap,8)
             C(x,top+.28,z,.75,.57,.51,8,dark,2)
@@ -905,29 +952,37 @@ const Arena = (() => {
   // same geometry as the prediction client, including the exit latch.
   function travel(map){
     const {hypot}=Math
+    let kinds
     return function traverse(p,pad,dt,events){
       if(p.zeroG)return
+      kinds??=Object.fromEntries(map.hazards.map(h=>[h.type,true]))
       const flash=travel=>events?.push({type:'jump',id:p.id,weapon:p.weapon,pad:true,travel,x:p.x,y:p.y,z:p.z})
-      if(map.hazards[0]?.type==='stream'){
+      // An arena may mix pad types. Each kind keeps its own latch.
+      if(kinds.stream){
         // Continuous jets support a fighter who enters sideways mid-flight.
-        const h=map.hazards.find(h=>p.y>=0&&p.y<6&&hypot(p.x-h.x,p.z-h.z)<h.r)
-        if(!h)return
-        if(p.ground)flash('stream')
-        p.vy=Math.max(p.ground?4:1,p.vy,Math.min(11,p.vy+105*dt))
-        p.ground=false;p.airTime=.15
-        p.wallDelay=.14;p.jumpQueue=0
-      }else if(map.hazards[0]?.type==='boost'){
-        if(!pad){p.boostPad=false;return}
-        if(p.boostPad)return
-        p.boostPad=true;p.vx=pad.dx*25;p.vz=pad.dz*25
-        p.impulse=.53;p.slideTime=p.dash=0
-        flash('boost')
-      }else if(map.hazards[0]?.type==='portal'){
-        if(p.gateLock){
-          if(!map.hazards.some(h=>hypot(h.x-p.x,h.z-p.z)<h.r+.4))p.gateLock=false
+        const h=map.hazards.find(h=>h.type==='stream'&&p.y>=h.y&&p.y<h.y+(h.top||6)&&hypot(p.x-h.x,p.z-h.z)<h.r)
+        if(h){
+          if(p.ground)flash('stream')
+          p.vy=Math.max(p.ground?4:1,p.vy,Math.min(11,p.vy+105*dt))
+          p.ground=false;p.airTime=.15
+          p.wallDelay=.14;p.jumpQueue=0
           return
         }
-        if(!pad)return
+      }
+      if(kinds.boost){
+        if(pad?.type!=='boost')p.boostPad=false
+        else if(!p.boostPad){
+          p.boostPad=true;p.vx=pad.dx*25;p.vz=pad.dz*25
+          p.impulse=.53;p.slideTime=p.dash=0
+          flash('boost')
+        }
+      }
+      if(kinds.portal){
+        if(p.gateLock){
+          if(!map.hazards.some(h=>h.type==='portal'&&hypot(h.x-p.x,h.z-p.z)<h.r+.4))p.gateLock=false
+          return
+        }
+        if(pad?.type!=='portal')return
         const exit=map.hazards[pad.to]
         p.x=exit.x;p.z=exit.z;p.y=exit.y;p.gateLock=true
         p.grapple=false;p.drawTime=0
@@ -945,6 +1000,7 @@ const Arena = (() => {
     const pad=(type,x,z,y=0)=>map.pickups.push({x,z,y,type})
     const lamp=(x,z,y=2.8,r=9)=>map.lights.push({x,z,y,r})
     const span=(x,z,w,d,y=4.8)=>add(x,z,w,d,.56,'bridge',y-.56)
+    const drum=(x,z,r,h,kind='pillar',base=0)=>map.boxes.push({x,z,r,w:2*r,d:2*r,h,y:base+h/2,kind})
     const opening=(x,z,dx,dz)=>{
       map.spawns.push({x,z,y:0,yaw:Math.atan2(dx,dz)})
       pad('pistol',x+dx*3,z+dz*3)
@@ -969,16 +1025,21 @@ const Arena = (() => {
         pad('gravity',0,s*11,4.8)
         pad('sword',0,s*25)
         lamp(0,s*26,5,13)
-        add(s*13,0,2,2,14,'pillar')
+        drum(s*13,0,1,14)
         pad('shotgun',s*16,0)
+        // A flight off each gallery climbs to a triforium under the windows.
+        for(let i=0;i<12;i++)add(s*13,s*(1.25+.5*i),2,.5,4.8+.3*(i+1),'step')
+        span(s*17,0,6,14,8.4)
+        pad('gravity',s*17.5,-s*3,8.4)
+        add(0,s*20,5,1.2,2.7,'cap',2.4)
         lamp(s*5,0,3,12)
         for(const b of sides){
           opening(s*16,b*28,0,-b)
           add(s*12.75,b*25,1.5,14,8,'screen')
           add(s*17.25,b*14,5.5,2,7,'screen')
           stairs(s*10,b*21,0,-b)
-          add(s*7,b*14.5,1.5,2,14,'pillar')
-          add(s*6.5,b*7,2,2,14,'pillar')
+          drum(s*7,b*14.5,.9,14)
+          drum(s*6.5,b*7,1,14)
           pad('rocket',s*10,b*6,4.8)
           pad('sword',s*16,b*8)
           lamp(s*15,b*20)
@@ -1000,9 +1061,14 @@ const Arena = (() => {
         add(-s*16,s*12,9,12,7,'mesa')
         add(-s*8,s*5,3,5,3.6,'shelf')
         add(s*18,s*10,4,4,6,'mesa',4.8)
+        // A rock arch over the slot canyon steps up to the long mesa.
+        add(s*20,s*3.75,4,2.5,1.2,'shelf',5.2)
+        pad('rocket',s*18.5,0,8)
+        drum(-s*26.5,s*11,1.8,9,'hoodoo')
+        drum(-s*26.5,s*11,1.2,2.4,'hoodoo',9)
         span(s*6.5,s*3.5,4,3)
         if(s===1)span(0,0,17,4)
-        for(const a of sides)add(s*6.5+1.78*a,s*3.96,.31,.31,4.24,'timber')
+        for(const a of sides)add(s*6.5+1.78*a,s*2.3,.31,.31,4.24,'timber')
         stairs(s*12,s*21,0,-s)
         pad('gravity',s*6.5,0,4.8)
         pad('sword',s*13,s*8,4.8)
@@ -1016,11 +1082,15 @@ const Arena = (() => {
         map.hazards.push({x:s*26,z:s*18,y:0,r:1.48,type:'boost',dx:0,dz:-s})
         for(const b of sides){
           opening(s*28,b*27,-s,0)
-          add(s*23,b*22,18,2,7,'mesa')
+          add(s*22.5,b*22,19,2,7,'mesa')
+          // A boulder narrows each camp to a three-metre gate.
+          add(s*15,b*29,2,6,7,'mesa')
           pad('sword',s*9,b*27)
           lamp(s*14,b*25)
         }
       }
+      for(const b of map.boxes.filter(b=>b.kind==='mesa'&&!b.r&&b.y+b.h/2>=7))
+        drum(b.x,b.z,Math.min(b.w,b.d)*.4,4.4,'cap',b.y+b.h/2)
     }else{
       // Four swept wings enclosing a diamond-shaped observatory. The
       // opposing upper and lower gates preserve heading and momentum.
@@ -1035,12 +1105,17 @@ const Arena = (() => {
         const wall=(u,v,w,d,h,k='wall')=>add(...xy(u,v),a?w:d,a?d:w,h,k)
         const deck=(u,v,w,d)=>span(...xy(u,v),a?w:d,a?d:w)
         opening(...xy(-6,28),a,b)
-        wall(0,22,26,2,8)
+        wall(-1.5,22,23,2,8)
+        wall(-14,29,2,6,7)
+        wall(6,29.5,2,5,7)
         wall(16,25,3,14,10)
         wall(13,30,3,4,7)
         wall(26,26,12,12,13,'dish')
+        // Low block, then tall: a two-step climb to the lookout.
         wall(19,9,4,9,6)
-        wall(-10,13,3,5,4)
+        wall(-10.25,13.375,3.5,7.25,3)
+        pad('shotgun',...xy(19,9),6)
+        drum(...xy(26,26),2.4,2.6,'cap',13)
         wall(8,5,2,4,3)
         deck(0,10,4,12)
         stairs(...xy(10,14),-a,-b)
@@ -1109,6 +1184,8 @@ const Arena = (() => {
       const stone=choir?'#3c7577':canyon?'#d56843':'#424766'
       for(const b of map.boxes){
         const {x,y,z,w,d,h,kind:k}=b,H=y+h*.5
+        if(k==='cap')continue
+        if(b.r){round(b);continue}
         if(k==='floor'){
           B(x,y,z,w,h,d,choir?'#305155':canyon?'#df975e':'#48446e',choir?1:canyon?0:9)
         }else if(k==='step'||k==='bridge'){
@@ -1170,6 +1247,25 @@ const Arena = (() => {
             B(xx,H*.73,zz,.613,.83,.613,edge,2)
           }
           if(k==='dish')dish(x,H,z)
+        }
+      }
+      function round({x,y,z,r,h}){
+        const H=y+h/2,low=y-h/2
+        if(choir){
+          C(x,y,z,r,r,h,16,stone,1)
+          C(x,.26,z,r+.1,r+.1,.52,16,dark,2)
+          C(x,.548,z,r+.14,r+.14,.066,16,edge,2)
+          C(x,H-.28,z,r+.26,r+.12,.37,16,edge,2)
+          C(x,H-.66,z,r+.05,r+.05,.13,16,light,4)
+          for(let i=0;i<8;i++)C(x+(r+.02)*sin(i*PI/4),6.93,z+(r+.02)*cos(i*PI/4),.12,.09,12.83,6,dark,2)
+        }else{
+          // Wind-cut hoodoo: stacked, slightly offset bands of sandstone.
+          const n=Math.max(2,Math.round(h/1.5))
+          for(let i=0;i<n;i++){
+            const t=h/n,wob=.12*sin(i*2.3+x)
+            C(x,low+(i+.5)*t,z,r-(i%2?.02:.14),r-(i%2?.14:.02)+wob*.3,t+.01,10,['#d56843','#ce6044','#a63e31'][i%3])
+          }
+          C(x,H-.1,z,r+.08,r+.03,.2,10,'#eba165')
         }
       }
       if(choir)cathedral()
@@ -1327,7 +1423,7 @@ const Arena = (() => {
     const themes=[
       // Name, floor, wall, shadow, metal, glow, viewer x/y/z and yaw/pitch.
       ['Sky Temple','#e6d3a8','#ebd9b7','#685342','#c78231','#93ffff',-10.6,6.97,-15,.347,.069],
-      ['Tomb of the Sun','#826142','#af7543','#422629','#db9635','#ffbc52',-6,3.7,-14,.18,.14],
+      ['Tomb of the Sun','#826142','#af7543','#422629','#db9635','#ffbc52',19.5,3.2,-15,-.98,-.05],
       ['Hollow House','#624135','#8b404c','#2e1726','#ba8344','#6affbf',-7,2.2,-13,.29,.12],
       ['Starliner','#34465a','#7c95ad','#192233','#f6ac4d','#71e4ff',-8.7,8.58,-16,.28,-.141],
       ['Open Wide','#c0dede','#f5eeea','#386076','#119dab','#ff67a4',-7,4.67,-7.8,.36,.103],
@@ -1338,17 +1434,39 @@ const Arena = (() => {
       ['Mirewood','#36544c','#755644','#302e26','#96835a','#dfff66',-8,4.18,-10,.47,.04]
     ]
     const [name,floor,wall,dark,trim,glow,x,y,z,yaw,pitch]=themes[id-9]
-    const indoor=[10,11,12,13,14].includes(id),E=40,H=indoor?14:17
+    // Footprint and headroom differ per arena: cramped tombs and server
+    // aisles, open trays and courts, and tall keeps and temples.
+    const indoor=[10,11,12,13,14].includes(id)
+    const E=[36,30,32,36,40,32,40,38,36,38][id-9],H=[22,9,12,15,14,12,20,20,22,18][id-9]
     const map={name,preview:{x,y,z,yaw,pitch},extent:E,ceiling:H,boxes:[],pickups:[],spawns:[],lights:[],hazards:[],draw,animate}
     const A=(x,z,w,d,h,k='wall',base=0)=>map.boxes.push({x,z,w,d,h,y:base+h/2,kind:k})
+    // Upright drums give round towers, columns and platforms.
+    const D=(x,z,r,h,k='column',base=0)=>map.boxes.push({x,z,w:2*r,d:2*r,r,h,y:base+h/2,kind:k})
+    // A curved wall is a row of overlapping posts. Angles turn clockwise from north.
+    const arc=(cx,cz,R,from,to,h,k='post',r=1,base=0)=>{
+      const n=max(1,Math.ceil(abs(to-from)*R/(1.2*r)))
+      for(let i=0;i<=n;i++){
+        const a=from+(to-from)*i/n
+        D(cx+R*sin(a),cz+R*cos(a),r,h,k,base)
+      }
+    }
     const pad=(type,x,z,y=0)=>map.pickups.push({x,z,y,type})
     const lamp=(x,z,y=3,r=11)=>map.lights.push({x,z,y,r})
     const bridge=(x,z,w,d,h=4.8)=>A(x,z,w,d,.58,'bridge',h-.58)
-    const stair=(x,z,u,v,n=16,w=5)=>{
+    const stair=(x,z,u,v,n=16,w=5,base=0)=>{
       for(let i=0;i<n;i++){
         const l=(i+.5)*.5
-        A(x+l*u,z+l*v,u?.5:w,v?.5:w,(i+1)*.3,'step')
+        A(x+l*u,z+l*v,u?.5:w,v?.5:w,base+(i+1)*.3,'step')
       }
+    }
+    // Stacked rings under a tree canopy or a conical roof: radius, from, to.
+    const crown=b=>{
+      const top=b.y+b.h/2,r=b.r
+      if(top>=H-.5)return []
+      if(b.kind==='tree')return [[4.4,top-.75,top+.95],[3,top+.95,top+2.75]]
+      if(b.kind==='turret')return [[r*1.2,top-.3,top+r*.8],[r*.72,top+r*.8,top+r*1.7],[r*.3,top+r*1.7,top+r*2.5]]
+      if(b.kind==='spire')return [[r*.7,top,top+r*.8],[r*.36,top+r*.8,top+r*1.7]]
+      return []
     }
     const hazard=(type,x,z,r,y=0,other={})=>map.hazards.push({type,x,z,r,y,...other})
     const pair=(x,z,xx,zz,color,y=0)=>{
@@ -1363,144 +1481,198 @@ const Arena = (() => {
       map.spawns.push({x,z,y:0,yaw:Math.atan2(u,v)})
       pad('pistol',x+u*3,z+v*3)
     }
-    A(0,0,80,80,1,'floor',-1)
-    if(indoor)A(0,0,80,80,1,'canopy',H)
+    // Quarter turns about the centre: a metres outward, b metres to the left.
+    const turns=[0,2,1,3].map(i=>{
+      const u=[1,0,-1,0][i],v=[0,1,0,-1][i]
+      return {u,v,at:(a,b)=>[a*u-b*v,a*v+b*u],
+        wall:(a,b,la,lb,h,k,base)=>A(a*u-b*v,a*v+b*u,u?la:lb,u?lb:la,h,k,base)}
+    })
+    A(0,0,2*E,2*E,1,'floor',-1)
+    if(indoor)A(0,0,2*E,2*E,1,'canopy',H)
     for(const s of sides){
-      A(40.5*s,0,1,82,H,'rim')
-      A(0,40.5*s,80,1,H,'rim')
+      A((E+.5)*s,0,1,2*E+2,H,'rim')
+      A(0,(E+.5)*s,2*E,1,H,'rim')
     }
-    // The first two seats always enter from opposite entrances. All first
-    // pickups are sheltered, with a choice of routes after the opening run.
-    if([9,14,16,18].includes(id)){
-      for(const i of [0,2,1,3]){
-        const u=[1,0,-1,0][i],v=[0,1,0,-1][i]
-        spawn(35*u-6*v,35*v+6*u,v,-u)
-        A(29*u,29*v,u?2:26,u?26:2,6,'screen')
-        A(35*u-15*v,35*v+15*u,u?10:2,u?2:10,7,'screen')
-        lamp(31*u+10*v,31*v-10*u)
-      }
-    }else{
-      const long=[10,12,17].includes(id)
-      for(const [s,t] of corners){
-        const axis=(x,z)=>long?[z,x]:[x,z]
-        spawn(...axis(34*s,35*t),...axis(-s,0))
-        A(...axis(28*s,29*t),...axis(24,2),6.7,'screen')
-        lamp(...axis(17*s,33*t))
-      }
-      for(const s of sides){
-        const axis=(x,z)=>long?[z,x]:[x,z]
-        A(...axis(0,s*34),...axis(6,12),8,'screen')
-        A(...axis(s*35,0),...axis(10,4),7,'screen')
-      }
-    }
+    // The first two seats always enter from opposite entrances. Each seat
+    // starts in a short bay that shows one lane and the first weapon only.
     if(id===9){
-      // Marble procession on two levels. Catch a rising thermal through
-      // one of four floor openings to drop onto the high central dais.
-      bridge(0,0,15,15,6)
+      // A stepped ziggurat under open sky. Stairs wind up three terraces to
+      // the summit and thermals at the corners lift to the pavilion roofs.
+      A(0,0,28,28,3,'terrace');A(0,0,18,18,6,'terrace');A(0,0,9,9,9,'terrace')
+      for(const {u,v,at,wall} of turns){
+        spawn(...at(32,8),v,-u)
+        wall(28.25,5,1.5,12,6,'screen')
+        wall(31.75,11.75,8.5,1.5,6,'screen')
+        wall(32.25,-8,7.5,1.5,6,'screen')
+        lamp(...at(26,-4),4)
+      }
       for(const s of sides){
-        bridge(0,11.75*s,6,8.5,6)
-        stair(0,26*s,0,-s,20,6)
-        pad('gravity',0,13*s,6)
-        lamp(0,s*9,6.6)
+        stair(0,19*s,0,-s,10,6)
+        stair(10.25*s,-7*s,0,s,10,2.5,3)
+        stair(-6*s,5.6*s,s,0,10,2.2,6)
+        pad('gravity',6.5*s,6.5*s,6)
+        pad('sword',-11.5*s,11.5*s,3)
+        pad('shotgun',25*s,-25*s,6)
+        pad('rocket',25*s,25*s)
+        A(8*s,24.5*s,5,1.6,1.5,'altar')
+        A(-9*s,22*s,1.6,5,1.5,'altar')
+        D(-20*s,31*s,1.5,2.4,'urn')
+        lamp(0,s*16,7,13)
         for(const t of sides){
-          A(6*s,6*t,2.7,2.7,5.42,'column')
-          A(15*s,14*t,3.4,3.4,11,'column')
-          A(23*s,14*t,3.4,3.4,11,'column')
-          A(19*s,21*t,12,3,3.2,'terrace')
-          hazard('stream',11*s,4*t,2.1)
-          pad('sword',19*s,14*t)
-          lamp(13*s,5*t,4)
+          hazard('stream',17*s,17*t,1.9,0,{top:7.5})
+          bridge(25*s,25*t,9,9,6)
+          for(const a of sides)for(const b of sides)D(25*s+3.2*a,25*t+3.2*b,1.1,5.42,'column')
+          D(18.5*s,11*t,1.3,11,'column')
+          D(23.5*s,11*t,1.3,11,'column')
+          A(21*s,11*t,8.6,3.4,2.9,'cap',11)
+          pad('sword',21*s,11*t)
         }
       }
-      pad('rocket',0,0,6)
+      pad('rocket',0,0,9)
+      lamp(0,0,12,14)
     }else if(id===10){
-      // Tombs are offset to keep the east and west burial chambers quiet.
-      // The inner vault has a fire moat at the foot of a stepped sun altar.
-      for(let i=0;i<11;i++){
-        const w=16-i,h=.3*(i+1)
+      // A round sun vault ringed by a fire moat, an ambulatory and four
+      // doglegged burial galleries. Low ceilings and short sight lines.
+      for(let i=0;i<4;i++)arc(0,0,10,PI/4+i*PI/2+.23,PI/4+(i+1)*PI/2-.23,H,'post',1)
+      for(let i=0;i<6;i++){
+        const w=9-i,h=.3*(i+1)
         for(const s of sides){
           A(s*(w/2-.25),0,.5,w,h,'step')
           A(0,s*(w/2-.25),w-1,.5,h,'step')
         }
       }
-      A(0,0,5,5,3.6,'altar')
-      pad('gravity',0,0,3.6)
+      A(0,0,3,3,2.1,'altar')
+      pad('gravity',0,0,2.1)
+      lamp(0,0,5,12)
       for(const s of sides){
-        A(0,27*s,10,3,9,'cartouche')
-        A(23*s,0,3,25,11,'cartouche')
-        A(23*s,18*s,9,3,8,'wall')
-        A(-s*30,s*9,3,10,6,'cartouche')
-        A(s*12,-s*24,3,13,8,'wall')
-        hazard('lava',s*11,0,2.6)
-        hazard('lava',0,s*11,2.6)
-        pad('rocket',0,s*20)
-        lamp(0,14*s)
-        for(const t of sides){
-          A(14*s,12*t,3,3,14,'column')
-          A(8*s,16*t,2.6,2.6,14,'column')
-          pad('shotgun',s*19,t*10)
-          lamp(16*s,t*9)
-        }
+        hazard('lava',s*6.9,0,1.9)
+        hazard('lava',0,s*6.9,1.9)
+      }
+      for(const {u,v,at,wall} of turns){
+        spawn(...at(26,-25),-v,u)
+        wall(22.25,-23.5,1.5,13,H,'cartouche')
+        wall(26.5,-11,7,1.5,H,'cartouche')
+        wall(15,0,1.5,23,H,'wall')
+        wall(22.25,-1.5,1.5,7,H,'wall')
+        wall(22.25,9.5,1.5,11,H,'wall')
+        wall(26.5,10,2.6,1.6,1.4,'tomb')
+        wall(18.6,-12,1.6,3.4,1.4,'tomb')
+        D(...at(19,17.8),.95,H,'column')
+        pad('shotgun',...at(26.5,4))
+        pad('sword',...at(18.6,-3))
+        pad('rocket',...at(12.6,0))
+        lamp(...at(25,-18),3,10)
+        lamp(...at(19,8),3,10)
       }
     }else if(id===11){
-      // A double stair embraces a sunken ballroom, with a gate hidden
-      // in each of two libraries leading to the opposite upper landing.
-      bridge(0,10,30,6)
+      // Rooms open off a galleried ballroom. A ring of columns fills the
+      // entrance hall and each study hides a gate to the far balcony.
+      bridge(0,13,28,6)
+      A(0,17,34,2,H,'clock')
+      A(0,25,8,14,H,'shelf')
+      for(let i=0;i<8;i++)D(6.5*sin(i*PI/4+PI/8),-23+6.5*cos(i*PI/4+PI/8),.9,H,'column')
+      D(0,-23,2.6,1.2,'dais')
+      pad('gravity',0,-23,1.2)
+      pad('rocket',0,3)
+      lamp(0,3,5,13)
+      lamp(0,-23,5,12)
       for(const s of sides){
-        bridge(s*12,0,6,14)
-        stair(s*12,-15,0,1,16,6)
-        A(s*16,3,2,32,14,'shelf')
-        A(s*25,-20,21,2,14,'shelf')
-        A(s*33,-8,14,2,9,'shelf')
-        A(s*23.5,19,11,2,9,'shelf')
-        A(s*29,10,2,12,14,'shelf')
-        A(s*7,-24,2,9,9,'shelf')
-        A(s*6,22,6,2,9,'shelf')
-        A(s*12,10,2,2,4.22,'column')
-        A(s*6,-3,2,2,2.9,'clock')
-        pad('rocket',s*12,2,4.8)
-        pad('shotgun',s*25,13)
-        lamp(s*9,0)
-        lamp(s*23,-17)
-        pair(s*24,-14,-s*9,10,s>0?'#5fffc6':'#ff69a9',4.8)
+        bridge(s*11,2,6,16)
+        stair(s*11,-14,0,1,16,6)
+        A(s*15,-25,2,14,H,'shelf')
+        A(s*15,-5.5,2,17,H,'shelf')
+        A(s*15,11,2,10,H,'shelf')
+        // North library, east gallery with a mezzanine and the south study.
+        spawn(s*28,27,-s,0)
+        A(s*26,23.25,12,1.5,H,'shelf')
+        A(s*26,31,12,2,H,'shelf')
+        A(s*11,24,2,6,3,'shelf')
+        spawn(s*28,-28,0,1)
+        A(s*24.25,-26.5,1.5,11,H,'shelf')
+        A(s*26,-12,12,2,H,'shelf')
+        A(s*18.5,-21,5,2,3,'shelf')
+        bridge(s*29,-.75,6,20.5)
+        stair(s*29,17.5,0,-1,16,6)
+        D(s*26.6,-5,.6,4.22,'column')
+        D(s*26.6,8.4,.6,4.22,'column')
+        D(s*8.6,-5.4,.6,4.22,'column')
+        D(s*8.6,9.4,.6,4.22,'column')
+        A(s*21,9,2,6,9,'shelf')
+        A(s*5,-3,2,2,2.9,'clock')
+        pad('rocket',s*11,2,4.8)
+        pad('shotgun',s*29,2,4.8)
+        pad('sword',s*21,3)
+        pad('shotgun',s*8,21)
+        pad('sword',s*9,13,4.8)
+        lamp(s*23,8)
+        lamp(s*22,-16)
+        lamp(s*16,26)
+        pair(s*19,-26,-s*4,13,s>0?'#5fffc6':'#ff69a9',4.8)
       }
-      A(0,17,10,3,11,'clock')
-      pad('gravity',0,0)
     }else if(id===12){
-      // Two boarding tunnels run alongside a hangar. The flight deck is
-      // suspended over a lower loading bay, with a launch tube at each end.
-      bridge(0,0,12,26)
-      for(const s of sides)for(const t of sides){
-        A(s*5.14,t*7,1.5,8.8,1.92,'engine',5.84)
-        A(s*5.14,t*7,.61,6.5,1.04,'stand',4.8)
-      }
+      // A long hull with a rounded bow. Hangar floor, flight deck and the
+      // tops of the engine cores and bridge stack three levels of fighting.
+      arc(0,14,22.4,-PI/2,PI/2,H,'hull',1.3)
       for(const s of sides){
-        stair(0,21*s,0,-s,16,6)
-        hazard('boost',s*21,s*18,1.8,0,{dx:0,dz:-s})
-        A(s*25,0,2,34,11,'bulkhead')
-        A(s*34,s*10,5,9,5,'cargo')
-        A(s*34,-s*14,5,9,5,'cargo')
-        A(s*13,0,3,10,8,'bulkhead')
-        for(const t of sides)A(s*5,t*7,2,8,4.22,'bulkhead')
-        pad('gravity',s*21,-s*6)
-        pad('rocket',0,s*10,4.8)
-        lamp(s*9,0)
-        lamp(s*21,s*16)
-        for(const t of sides){
-          A(s*14,t*17,4,11,10,'bulkhead')
-          A(s*7,t*26,9,2,6,'cargo')
-          pad('sword',s*9,t*19)
-        }
+        A(s*29.5,22.5,15,27,H,'rim');A(s*29.5,-10,15,26,H,'rim');A(s*29.5,-32.5,15,7,H,'rim')
+        A(s*34,6,6,6,H,'rim');A(s*34,-26,6,6,H,'rim')
+        spawn(s*27,6,-s,0)
+        spawn(s*27,-26,-s,0)
+        A(s*13,7,2,10,7,'bulkhead')
+        A(s*12,-26,2,9,7,'bulkhead')
+        // Side catwalks, cross decks and the engine cores between them.
+        bridge(s*19,-7,6,34,4.5)
+        stair(s*19,17.5,0,-1,15,6)
+        bridge(s*10.5,-12,11,4,4.5)
+        bridge(s*10.5,2,11,4,4.5)
+        A(s*11,-5,6,10,9,'core')
+        hazard('jump',s*11,-12.4,1.2,4.5)
+        hazard('boost',s*19,-19,1.6,0,{dx:0,dz:1})
+        A(s*19,-21.75,6,1.5,3.92,'bulkhead')
+        A(s*8,-19,3,5,2.6,'cargo')
+        D(s*9,14,1.6,3,'tank')
+        D(s*15,-33,2.4,6,'tank')
+        pad('shotgun',s*11,-5,9)
+        pad('sword',s*19,-7,4.5)
+        pad('gravity',s*8,9)
+        pad('sword',s*9,-27)
+        lamp(s*17,6,3,12)
+        lamp(s*17,-24,3,12)
+        lamp(s*8,-6,7,12)
       }
+      map.spawns.splice(0,4,...[0,3,2,1].map(i=>map.spawns[i]))
+      bridge(0,-1.5,10,41,4.5)
+      stair(0,-29.5,0,1,15,8)
+      A(0,23,12,8,9,'core')
+      hazard('jump',0,17.4,1.2,4.5)
+      pad('rocket',0,23,9)
+      pad('gravity',0,0,4.5)
+      pad('shotgun',0,-12)
+      pad('rocket',0,10)
+      lamp(0,24,11,12)
+      lamp(0,0,7,14)
     }else if(id===13){
       // Tiny players on an oversized dental tray. Two molar arcs enclose
       // an open bite, crossed by a toothbrush and a pair of slick spills.
+      for(const [s,t] of corners){
+        spawn(34*s,33*t,-s,0)
+        A(33*s,29*t,14,2,6.7,'screen')
+        A(20.5*s,33*t,3,6,5,'case')
+        A(27*s,38*t,26,4,6.7,'case')
+        lamp(17*s,33*t)
+      }
       for(const s of sides){
+        A(0,s*34.5,6,11,8,'screen')
+        A(s*35,0,10,4,7,'screen')
         for(let j=-2;j<=2;j++){
-          A(j*9,s*(j===0&&s<0?24:17-j*j*2.15),5.6,5.6,6+(j%2?2:0),'tooth')
+          const z=s*(j===0&&s<0?24:17-j*j*2.15)
+          A(j*9,z,5.6,5.6,6+(j%2?2:0),'tooth')
+          A(j*9,z,5.2,5.2,.48,'cap',6+(j%2?2:0))
         }
-        A(29*s,7*s,9,4,3,'case')
-        A(29*s,-18*s,5,13,5,'case')
+        // Pill bottles, cotton rolls and a rinse cup stand around the tray.
+        D(29*s,7*s,2.4,3.2,'bottle')
+        D(28*s,-15.5*s,1.5,2.4,'roll');D(29*s,-18.2*s,1.5,2.4,'roll');D(27.8*s,-20.9*s,1.5,2.4,'roll')
+        D(-19*s,9*s,3.4,1.2,'tray')
         hazard('ice',s*10,0,4.7)
         pad('rocket',s*16,-s*20)
         pad('gravity',s*5,s*22)
@@ -1509,126 +1681,234 @@ const Arena = (() => {
       }
       bridge(0,0,4,26,3.6)
       stair(0,-19,0,1,12,4)
-      A(0,10,3.7,6,3.02,'brush')
+      A(0,9.5,3.7,5,3.02,'brush')
+      A(0,4,8,8,2,'cap',9)
       pad('shotgun',0,6,3.6)
       pad('shotgun',0,-8,3.6)
       // The four opening pads and six route pickups are the complete layout.
       return map
     }else if(id===14){
-      // Two parallel banks of racks traversed by a suspended fibre tray.
-      // Gap placement deliberately alternates between hot and cold aisles.
-      bridge(0,0,39,5)
+      // Tight server aisles under a fibre tray. Low racks beside the tray
+      // are a second floor, with coolant tanks sealing the corners.
+      bridge(0,0,44,5)
+      for(const {u,v,at,wall} of turns){
+        spawn(...at(28,14),v,-u)
+        wall(24.25,11,1.5,12,8,'rack')
+        wall(28,17.75,9,1.5,8,'rack')
+        D(...at(29.2,29.2),3.6,8,'tank')
+        lamp(...at(27,6),3,10)
+      }
       for(const s of sides){
-        stair(s*27.5,0,-s,0)
-        hazard('boost',s*10,s*19,1.47,0,{dx:0,dz:-s})
-        A(0,s*18,3,13,9,'rack')
+        stair(s*30,0,-s,0)
+        hazard('boost',s*12,s*18,1.47,0,{dx:0,dz:-s})
+        A(0,s*26,3,11,8,'rack')
         for(const t of sides){
-          A(s*6,t*(s===t?12:16),3,15,8,'rack')
-          A(s*15,t*(s===t?16:12),3,15,8,'rack')
-          A(s*23,t*14,3,12,10,'rack')
-          lamp(s*10,t*10)
-          pad('shotgun',s*19,t*10)
+          A(s*3,t*(s===t?10:12),3,s===t?15:12,8,'rack')
+          A(s*9,t*7.5,3,10,4.8,'rack')
+          A(s*9,t*19.25,3,8.5,8,'rack')
+          A(s*15,t*(s===t?12:9),3,s===t?12:13,8,'rack')
+          A(s*20.5,t*24,8,3,8,'rack')
+          if(s===t)A(s*20,t*11,2.6,6,4.8,'rack')
+          else{
+            A(s*21,t*9.25,3,13.5,8,'rack')
+            A(s*27,t*12,3,8,8,'rack')
+          }
+          lamp(s*12,t*10,3,10)
+          pad('shotgun',s*6,t*9)
+          pad('sword',s*9,t*9,4.8)
         }
-        pad('rocket',s*13,0,4.8)
+        pad('rocket',s*15,0,4.8)
+        pad('gravity',s*6,s*21)
       }
       pad('gravity',0,0)
     }else if(id===15){
-      // Fractured basalt causeways over a cross of flowing lava. The
-      // upper route zigzags around the base of a black volcanic spire.
-      A(0,0,6,6,14,'spire')
+      // A square causeway circles the volcanic spire above a broken river
+      // of lava. Basalt columns climb from the causeway to two high crags.
+      D(0,0,4,17,'spire')
+      for(const {u,v,at,wall} of turns){
+        spawn(...at(36,10),v,-u)
+        wall(32.25,7,1.5,12,6,'screen')
+        wall(36.25,13.75,9.5,1.5,6,'screen')
+        wall(36.25,-8.5,7.5,1.5,6,'screen')
+        D(...at(27,25),2.6,9,'spire')
+        D(...at(24.5,-20),1.9,6,'spire')
+        lamp(...at(29,-3),3.5,12)
+      }
       for(const s of sides){
-        bridge(s*6,0,6,20)
-        bridge(-s*1,s*13,20,6)
-        stair(-s*19,s*13,s,0,16,6)
-        hazard('lava',s*6,s*6,2.6)
-        hazard('lava',s*6,-s*6,2.6)
-        hazard('lava',s*18,-s*6,3.7)
-        A(s*23,s*15,4,17,8,'spire')
-        A(s*15,s*19,4,9,6,'spire')
-        A(s*30,-s*10,3,12,5,'spire')
-        A(0,s*23,7,4,5,'spire')
-        pad('gravity',s*6,0,4.8)
-        pad('sword',s*15,0)
-        pad('shotgun',s*25,-s*17)
-        lamp(s*6,s*6)
-        lamp(s*18,-s*6)
+        bridge(0,s*10,26,6)
+        bridge(s*10,0,6,14)
+        stair(-s*21,s*10,s,0,16,6)
+        // Each column is a 1.2 m hop above the last.
+        D(s*15.2,s*4.6,1.9,6,'basalt')
+        D(s*16.6,s*1.1,1.9,7.2,'basalt')
+        D(s*15.4,-s*2.5,1.9,8.4,'basalt')
+        D(s*18,-s*5.2,2.4,9.6,'basalt')
+        D(s*22.8,s*1.8,1.7,1.2,'basalt');D(s*20.6,s*.4,1.7,2.4,'basalt')
+        D(s*19.6,s*3.2,1.6,3.6,'basalt');D(s*18.2,s*5.6,1.5,4.8,'basalt')
+        // The river bends through opposite quarters, leaving fords between.
+        for(let i=0;i<5;i++){
+          const a=.15+i*.2
+          hazard('lava',s*22*sin(a),s*22*cos(a),2.3)
+        }
+        A(s*11,-s*26,7,3,5,'crag')
+        A(-s*26,s*18,3,8,4,'crag')
+        A(-s*16,s*21,8,8,2.4,'crag');A(-s*18,s*23,4,4,3.6,'crag')
+        D(-s*11.4,s*21,1.4,1.2,'basalt')
+        pad('gravity',s*10,0,4.8)
+        pad('rocket',s*18,-s*5.2,9.6)
+        pad('sword',-s*10,s*10,4.8)
+        pad('shotgun',s*5.6,s*5.6)
+        pad('shotgun',s*27,-s*9)
+        lamp(s*8,s*8,3,12)
+        lamp(s*20,-s*4,10,12)
       }
     }else if(id===16){
-      // Central ring with two entrances under a raised spectator circuit.
-      // Four sprung corners vault fighters over the encircling parapet.
+      // A round fighting floor inside a curved parapet. The spectator
+      // circuit runs overhead and the stands climb in jumps on every side.
+      for(let i=0;i<4;i++)arc(0,0,14,i*PI/2+.17,(i+1)*PI/2-.17,2.6,'post',.8)
+      D(0,0,3,.9,'dais')
+      pad('gravity',0,0,.9)
+      for(const {u,v,at,wall} of turns){
+        spawn(...at(33,12),v,-u)
+        wall(29.25,10,1.5,10,6,'screen')
+        wall(33,15.75,9,1.5,6,'screen')
+        wall(34,-14,8,1.5,6,'screen')
+        D(...at(33.9,-1),1.7,6,'drum')
+        // The stands rise 1.5 m per row on every side of the bowl.
+        wall(22.5,0,3,22,6,'tier')
+        wall(25.5,0,3,22,7.5,'tier')
+        wall(28.5,0,3,18,9,'tier')
+        for(let i=0;i<15;i++)wall(18,28.25-i*.5,6,.5,(i+1)*.3,'step')
+        pad('rocket',...at(28.5,0),9)
+        D(...at(28,28),3,7,'drum')
+        lamp(...at(27,-3),3.5,12)
+      }
       for(const s of sides){
-        bridge(s*16,0,6,38)
-        bridge(0,s*16,26,6)
-        stair(s*27,0,-s,0,16,6)
-        A(0,s*16,7,6,4.22,'arch')
-        A(s*16,s*16,6,6,4.22,'arch')
-        A(s*16,-s*16,6,6,4.22,'arch')
-        pad('rocket',0,16*s,4.8)
-        lamp(s*7,0)
+        bridge(s*18,0,6,42,4.5)
+        bridge(0,s*18,30,6,4.5)
+        pad('shotgun',0,s*18,4.5)
+        pad('sword',s*9,0)
+        lamp(s*6,s*6,3,12)
         for(const t of sides){
-          A(9*s,7*t,1.5,4,2,'arch')
-          A(6*s,10*t,5,1.5,2,'arch')
-          hazard('jump',s*10.6,t*11.3,1.46)
-          pad('sword',22*s,20*t)
+          A(s*18,t*18,6,6,3.92,'arch')
+          hazard('jump',s*10.8,t*4.6,1.2)
+          pad('sword',s*18,t*14,4.5)
+          pad('shotgun',s*24,t*22)
         }
       }
-      pad('gravity',0,0)
     }else if(id===17){
-      // Broken battlements. Walk the low arcades or blink from the
-      // north and south gardens directly to the two opposing tower tops.
-      for(const s of sides){
-        A(13*s,0,12,12,6,'keep')
-        stair(s*13,16*s,0,-s,20,6)
-        A(23*s,8*s,2,29,8,'wall')
-        A(30*s,-14*s,14,3,9,'wall')
-        A(0,27*s,10,2,7,'wall')
-        A(6*s,19*s,5,6,10,'turret')
-        A(8*s,-18*s,6,6,11,'turret')
-        A(31*s,12*s,6,6,11,'turret')
-        pair(0,20*s,-s*13,0,s>0?'#ffc460':'#69edff',6)
-        lamp(s*6,4)
-        lamp(0,s*20)
-        pad('sword',s*18,s*17)
-        pad('rocket',s*13,s*4,6)
-        pad('shotgun',s*28,-s*8)
+      // Round towers and a curtain wall around a central keep. Take the
+      // wall walk, spring to a tower top or blink from the outer gardens.
+      D(0,0,7,7.5,'keep')
+      pad('gravity',0,0,7.5)
+      lamp(0,0,10,14)
+      for(const {u,v,at,wall} of turns){
+        spawn(...at(32,-9),-v,u)
+        wall(28.75,-7,1.5,12,6,'screen')
+        wall(32.25,-13.75,8.5,1.5,6,'screen')
+        wall(32.5,3.5,7,1.5,6,'screen')
+        // Curtain wall with a gate under its walk.
+        wall(18,7.75,3,10.5,6,'wall')
+        wall(18,-7.75,3,10.5,6,'wall')
+        A(...at(18,0),u?3:5,u?5:3,.58,'bridge',5.42)
+        for(let i=0;i<20;i++)wall(15.25,-11.75+i*.5,2.5,.5,(i+1)*.3,'step')
+        wall(11.75,0,9.5,3,.58,'bridge',5.42)
+        lamp(...at(24,2),3.5,12)
       }
-      bridge(0,0,14,5,6)
-      pad('gravity',0,0,6)
+      for(const s of sides){
+        for(const t of sides){
+          D(18*s,18*t,5,s===t?10.5:13.5,'tower')
+          D(29*s*(s===t?1:.93),28*t,2.8,9,'turret')
+        }
+        hazard('jump',18*s,10.6*s,1.2,6)
+        pair(0,25*s,-18*s,18*s,s>0?'#ffc460':'#69edff',13.5)
+        pad('rocket',18*s,18*s,10.5)
+        pad('shotgun',-18*s,18*s,13.5)
+        pad('sword',18*s,-6*s,6)
+        pad('sword',10*s,-10*s)
+        pad('shotgun',27*s,3*s)
+        A(8*s,24*s,6,1.5,1.5,'hedge')
+        D(-10*s,-10*s,1.4,1.3,'well')
+        lamp(s*12,s*12,3.5,12)
+        lamp(0,s*24,3.5,12)
+      }
     }else{
-      // A dogleg boardwalk through cypresses and stilt huts. The bog
-      // preserves slide momentum and leaves the runner exposed to snipers.
-      bridge(0,0,5,26,3)
-      for(const s of sides){
-        bridge(8*s,15.5*s,21,5,3)
-        stair(23.5*s,s*15.5,-s,0,10,5)
-        A(-14*s,13*s,11,8,5,'hut')
-        A(24*s,0,7,8,5,'hut')
-        A(-6*s,22*s,3,3,11,'tree')
-        A(18*s,22*s,3,3,13,'tree')
-        A(-21*s,8*s,3,3,10,'tree')
-        A(s*19,8*s,3,3,12,'tree')
-        A(6*s,-9*s,2.6,2.6,11,'tree')
-        A(0,24*s,2.6,2.6,10,'tree')
-        hazard('ice',s*11,s*2,5.4)
-        pad('rocket',s*12,s*15.5,3)
-        pad('sword',s*22,-s*15)
-        lamp(s*11,s*2)
-        lamp(s*8,s*14)
+      // A curved boardwalk winds between cypresses to two tree houses.
+      // The bog keeps slide momentum and leaves the runner exposed.
+      const curve=z=>13*sin(z*PI/27)
+      for(let z=-22.5;z<=22.5;z+=2.5)D(curve(z),z,2.7,.58,'bridge',2.42)
+      for(const {u,v,at,wall} of turns){
+        spawn(...at(32.4,12),v,-u)
+        const [cx,cz]=at(32.4,12),turn=Math.atan2(v,-u)
+        arc(cx,cz,4.5,turn+.55,turn+2*PI-.55,5,'log',.75)
+        D(...at(32.4,1.5),1.6,11,'tree')
+        arc(...at(32.4,2),6.5,turn-.8,turn+.8,3.2,'log',.8)
+        lamp(...at(28,0),3.5,12)
       }
-      pad('gravity',0,0,3)
+      for(const s of sides){
+        A(curve(22.5)*s,25.75*s,5,4,.58,'bridge',2.42)
+        stair(curve(22.5)*s-7.5*s,25.75*s,s,0,10,4)
+        // Tree houses sit two flights above the walk.
+        D(-15*s,-6*s,1.7,12,'tree');D(-15*s,-6*s,4.6,.58,'bridge',5.42)
+        stair(-14.2*s,-13.25*s,0,s,10,2,3)
+        A(-14*s,13*s,9,7,5,'hut')
+        A(22*s,2*s,7,7,5,'hut')
+        D(-6*s,23*s,1.5,11,'tree')
+        D(19*s,22*s,1.6,13,'tree')
+        D(-25*s,6*s,1.4,10,'tree')
+        D(4*s,-12*s,1.3,11,'tree')
+        // Curved thickets bend the ground routes around the bog.
+        arc(17*s,-21*s,6.5,s>0?-1.5:PI-1.5,s>0?.4:PI+.4,3.2,'log',.8)
+        arc(-27*s,-8*s,6,s>0?.2:PI+.2,s>0?1.9:PI+1.9,3.2,'log',.8)
+        A(8*s,-24*s,6,1.3,1.2,'trunk')
+        A(-9*s,-27*s,1.3,6,1.2,'trunk')
+        D(-27*s,-22*s,1.5,12,'tree')
+        hazard('ice',s*9,-s*4,4.6)
+        pad('rocket',-17.5*s,-4*s,6)
+        pad('sword',s*22,-s*17)
+        pad('shotgun',curve(12)*s,12*s,3)
+        pad('sword',-s*7,s*12)
+        pad('gravity',curve(5)*s,5*s,3)
+        pad('shotgun',-s*23,-s*20)
+        lamp(s*9,-s*4)
+        lamp(-s*14,-s*8,7,12)
+      }
+      // The great cypress grows through the walk and hides the far bank.
+      D(0,0,1.2,13,'tree')
     }
+    // Everything drawn above a wall top is solid: canopies, cones and roofs
+    // use the same numbers here and in draw().
+    for(const b of map.boxes.slice()){
+      const top=b.y+b.h/2
+      for(const [r,from,to] of crown(b))D(b.x,b.z,r,min(to,H)-from,'cap',from)
+      if(b.kind==='hut')for(const [k,from,to] of [[1,0,.7],[.62,.7,1.4],[.26,1.4,2.05]])
+        A(b.x,b.z,b.w+.9,(b.d+.6)*k,to-from,'cap',top+from)
+    }
+    // Cap the lamp count for the shader, nearest the centre first.
+    map.lights.sort((a,b)=>hypot(a.x,a.z)-hypot(b.x,b.z)).splice(12)
     // Fill gaps furthest from other pickups, distributing types by map.
     // Never place a gun in the launch lane, an effect zone or a sealed room.
-    const sites=[]
-    for(let u=-32;u<=32;u+=4)for(let v=-32;v<=32;v+=4){
-      const clear=(x,z,r)=>hypot(x-u,z-v)>r
-      if(map.hazards.some(a=>!clear(a.x,a.z,a.r+1))||map.spawns.some(a=>!clear(a.x,a.z,10)))continue
-      if(map.boxes.every(b=>b.y<0||b.y-b.h/2>=2.5||abs(u-b.x)>b.w/2+1.7||abs(v-b.z)>b.d/2+1.7))sites.push([u,v])
+    const cell=2,span=Math.floor((E-2)/cell),side=2*span+1,open=new Uint8Array(side*side)
+    const clear=(x,z,m)=>map.boxes.every(b=>b.y<0||b.y+b.h/2<=.47||b.y-b.h/2>=2.5||
+      abs(x-b.x)>b.w/2+m||abs(z-b.z)>b.d/2+m)
+    for(let i=0;i<side*side;i++)open[i]=clear((i%side-span)*cell,(Math.floor(i/side)-span)*cell,.55)?1:0
+    const queue=map.spawns.map(a=>Math.round(a.x/cell)+span+side*(Math.round(a.z/cell)+span))
+    for(const i of queue)open[i]=2
+    for(let k=0;k<queue.length;k++){
+      const i=queue[k],col=i%side
+      for(const j of [i-side,i+side,col?i-1:-1,col<side-1?i+1:-1])if(open[j]===1){open[j]=2;queue.push(j)}
     }
-    while(map.pickups.length<18){
-      let best,spread=-1
+    const sites=[]
+    for(const i of queue){
+      const u=(i%side-span)*cell,v=(Math.floor(i/side)-span)*cell
+      if(map.hazards.some(a=>hypot(a.x-u,a.z-v)<a.r+1.5)||map.spawns.some(a=>hypot(a.x-u,a.z-v)<10))continue
+      if(max(abs(u),abs(v))<=E-5&&clear(u,v,1.25))sites.push([u,v])
+    }
+    while(map.pickups.length<18&&sites.length){
+      // Favour the widest gap, then the site nearer the middle of the map.
+      let best,spread=-Infinity
       for(const [u,v] of sites){
-        const d=min(...map.pickups.map(a=>hypot(a.x-u,a.z-v)))
+        const d=min(16,...map.pickups.map(a=>hypot(a.x-u,a.z-v,2*a.y)))-.1*hypot(u,v)
         if(d>spread){spread=d;best=[u,v]}
       }
       pad(['rocket','sword','shotgun','gravity'][(id+map.pickups.length)%4],...best)
@@ -1640,7 +1920,7 @@ const Arena = (() => {
         const a=i*PI/3+t,u=(i/6+t*(h.type==='stream'?1.18:.62))%1
         const l=h.r*.76,x=h.x+l*cos(a),z=h.z+l*sin(a)
         if(h.type==='boost')g.box(h.x+sin(i*2)*1.23,.112,h.z+u*3*h.dz,.11,.09,.76,glow,4)
-        else if(h.type==='jump'||h.type==='stream')g.box(x,u*(h.type==='jump'?1.2:6),z,.078,.34,.078,glow,4,a)
+        else if(h.type==='jump'||h.type==='stream')g.box(x,h.y+u*(h.type==='jump'?1.2:h.top||6),z,.078,.34,.078,glow,4,a)
         else if(h.type==='portal')g.box(x,h.y+u*2.55,z,.114,.114,.114,h.color,4,a,.79)
         else if(h.type==='lava')g.box(x,u*1.57,z,.071,.167,.071,'#ffac30',4,a)
         else g.box(x,.062,z,.126,.024,.126,glow,4,a)
@@ -1649,7 +1929,7 @@ const Arena = (() => {
         const a=i*2.4+t*.15,r=7+i%17
         g.box(r*sin(a),1.65+sin(i+t),r*cos(a),.083,.083,.083,glow,4,a,.73)
       }
-      if(id===17||id===9)g.group([0,11.5+sin(t)*.36,0],t*.65,0,0,1,()=>{
+      if(id===17||id===9)g.group([0,15+sin(t)*.36,0],t*.65,0,0,1,()=>{
         g.cyl(0,1.25,0,1.45,0,2.5,5,glow,4)
         g.cyl(0,-1.25,0,0,1.45,2.5,5,'#ffbb5e',4)
         g.group([0,0,0],0,.38,.52,1,()=>halo(g,3.16,.126,trim,2,18))
@@ -1664,12 +1944,69 @@ const Arena = (() => {
       const pale='#fff2ce',black='#17171f',mat=[9,10,15,16,17].includes(id)?1:[11,18].includes(id)?3:9
       const group=(x,y,z,a,fn)=>g.group([x,y,z],a,0,0,1,fn)
       const ring=(x,y,z,r,w,c,m=4,tilt=0)=>g.group([x,y,z],0,tilt,0,1,()=>halo(g,r,w,c,m))
+      // Drums are drawn at their collision radius. Trim sits inside it.
+      function round(b){
+        const {x,y,z,r,h,kind:k}=b,top=y+h/2,base=y-h/2,n=k==='log'?6:r>3?20:r>1.2?14:r>.85?10:8
+        if(k==='bridge'){
+          C(x,y,z,r,r,h,n,id===18?wall:floor,mat)
+          C(x,top-.2,z,r+.02,r+.02,.12,n,glow,4)
+          return
+        }
+        if(k==='tree'){
+          C(x,y,z,r*.8,r,h,8,'#4c3b2c',3)
+          const [[a,low,mid],[c,,high]]=[[4.4,top-.75,top+.95],[3,top+.95,top+2.75]]
+          C(x,(low+mid)/2,z,a,a*.8,mid-low,9,'#254e39')
+          C(x,(mid+high)/2,z,c,c*.55,high-mid,8,'#527a42')
+          for(let i=0;i<7;i++){
+            const t=i*.9
+            B(x+(a-.25)*sin(t),low-1.6,z+(a-.25)*cos(t),.16,3.2+sin(4*t),.16,'#688249',3)
+          }
+          return
+        }
+        const body=k==='post'||k==='hull'||k==='log'?(k==='log'?'#6b4a33':wall):
+          ['spire','basalt','tank','drum'].includes(k)?dark:wall
+        C(x,y,z,r,r,h,n,body,k==='log'?3:mat)
+        if(k==='log'){C(x,top-.12,z,r+.03,r+.03,.2,n,'#3a2a20',3);return}
+        if(k==='post'||k==='hull'){
+          C(x,top-.24,z,r+.04,r+.04,.3,n,trim,2)
+          C(x,base+.24,z,r+.04,r+.04,.48,n,dark,2)
+          if(h>4)C(x,base+h*.62,z,r+.03,r+.03,.1,n,glow,4)
+          return
+        }
+        C(x,base+.2,z,r+.06,r+.06,.4,n,dark,2)
+        C(x,top-.14,z,r+.07,r+.07,.26,n,trim,2)
+        if(k==='column'){
+          C(x,top-.6,z,r+.05,r+.05,.14,n,glow,4)
+          for(let i=0;i<8;i++){
+            const t=i*PI/4
+            B(x+r*sin(t),y,z+r*cos(t),.16,h-.9,.16,trim,2,t)
+          }
+        }else if(k==='tank'||k==='bottle'||k==='roll'){
+          for(const v of [.3,.7])C(x,base+h*v,z,r+.04,r+.04,.14,n,k==='tank'?glow:trim,k==='tank'?4:2)
+          if(k==='bottle')C(x,top+.5,z,r*.55,r*.5,1,n,glow,2)
+        }else if(k==='basalt'||k==='keep'||k==='tower'||k==='dais'||k==='tray'||k==='well'){
+          C(x,top-.03,z,r*.82,r*.82,.08,n,k==='basalt'?'#3a2a33':floor,mat)
+          if(k!=='basalt')C(x,top-.5,z,r+.05,r+.05,.1,n,glow,4)
+          if(k==='tower'||k==='keep')for(let i=0;i<8;i++){
+            const t=i*PI/4+.2
+            B(x+(r+.02)*sin(t),base+h*.55,z+(r+.02)*cos(t),.5,1.5,.12,glow,4,t)
+          }
+        }
+        const tiers=crown(b)
+        for(const [i,[rad,from,to]] of tiers.entries()){
+          const next=tiers[i+1]?.[0]??0
+          C(x,(from+min(to,H))/2,z,rad,next,min(to,H)-from,k==='spire'?7:8,k==='spire'?black:dark,2)
+        }
+        if(k==='turret')C(x,tiers[2][2]+.5,z,.3,0,1.2,5,glow,4)
+      }
       for(const b of map.boxes){
         const {x,y,z,w,h,d,kind:k}=b,top=y+h*.5
+        if(k==='cap')continue
+        if(b.r){round(b);continue}
         if(k==='floor'||k==='canopy'){
           B(x,y,z,w,h,d,k==='floor'?floor:dark,k==='floor'?mat:9)
           if(k==='canopy')for(let i=-3;i<=3;i++){
-            B(i*11,H-.104,0,.362,.274,79,trim,2)
+            B(i*11,H-.104,0,.362,.274,2*E-1,trim,2)
             for(const s of sides)B(i*11,H-.28,s*17,.178,.081,19,glow,4)
           }
           continue
@@ -1696,23 +2033,30 @@ const Arena = (() => {
           B(x,y,z,w,h,d,k==='stand'?trim:dark,2)
           continue
         }
-        const col=['shelf','spire','rack','hut','screen','tree'].includes(k)?dark:wall
+        const col=['shelf','crag','rack','hut','screen','hedge','core'].includes(k)?dark:wall
         B(x,y,z,w,h,d,col,k==='tooth'?2:mat)
         B(x,top-.236,z,w+.136,.236,d+.136,trim,2)
         B(x,.244,z,w+.112,.472,d+.112,dark,2)
-        if(k==='screen'||k==='wall'||k==='rim'||k==='bulkhead'||k==='case'||k==='cargo'){
+        if(k==='hedge'){
+          B(x,top+.14,z,w+.3,.5,d+.3,'#3f7a4a',3)
+          continue
+        }
+        if(k==='tier'||k==='terrace'){
+          // Every drop edge of a terrace or grandstand gets a lit nosing.
+          B(x,top-.08,z,w+.07,.1,d+.07,glow,4)
+          B(x,top-.6,z,w+.05,.16,d+.05,dark,2)
+        }
+        if(k==='tomb'){
+          B(x,top+.1,z,w*.82,.2,d*.82,trim,2)
+          B(x,top+.24,z,w*.5,.1,d*.5,glow,4)
+        }
+        if(k==='screen'||k==='wall'||k==='rim'||k==='bulkhead'||k==='case'||k==='cargo'||k==='core'){
           B(x,top*.69,z,w+.058,.124,d+.058,glow,4)
           const long=w>d,span=long?w:d,n=Math.ceil(span/8)
           for(let i=0;i<n;i++){
             const u=span*((i+.5)/n-.5)
             B(x+(long?u:0),y,z+(long?0:u),long?.24:w+.104,h+.042,long?d+.104:.24,trim,2)
           }
-        }
-        if(k==='column'){
-          B(x,top-.77,z,w+.2,.258,d+.2,glow,4)
-          for(const u of sides)for(const v of sides)
-            C(x+u*(w*.5-.17),y,z+v*(d*.5-.17),.272,.219,h+.05,7,trim,2)
-          if(id===9)C(x,top+1.47,z,1.72,0,3.12,4,trim,2)
         }
         if(k==='cartouche'){
           for(const s of sides)group(x,y,z,(w>d?0:PI/2)+(s<0?PI:0),()=>{
@@ -1748,39 +2092,19 @@ const Arena = (() => {
           }
         }
         if(k==='brush')for(let i=-2;i<=2;i++)for(const a of sides)
-          B(x+a*1.88,1.5,z+i*1.13,.197,2.86,.91,i%2?'#88e3ed':'#f8fcf2',2)
+          B(x+a*1.88,1.5,z+i*d*.19,.197,2.86,d*.15,i%2?'#88e3ed':'#f8fcf2',2)
         if(k==='rack'){
-          for(const s of sides)for(let j=0;j<7;j++){
-            const y=.8+j*.951
-            B(x+s*1.522,y,z,.104,.585,d-.27,j%2?wall:dark,2)
-            for(let i=-2;i<3;i++)B(x+s*1.62,y,z+i*2.17,.119,.104,.72,(i*3+j)%5?glow:'#ffba55',4)
-          }
-        }
-        if(k==='spire'||k==='turret'||k==='keep'){
-          B(x,h-.69,z,w+.231,.163,d+.231,glow,4)
-          if(k==='spire'){
-            for(const u of sides)for(const v of sides)
-              C(x+u*w*.31,h+1.56,z+v*d*.31,1.66,0,3.84,5,black)
-            C(x,h+3.2,z,2.57,0,7.1,7,dark)
-          }else if(k==='turret'){
-            C(x,h+3.8,z,4.66,0,8.34,8,dark,2)
-            C(x,h+7.83,z,.405,0,1.76,5,glow,4)
-            for(const s of sides){
-              B(x,6,z+s*3.04,1.2,3.6,.17,glow,4)
-              B(x,6,z+s*3.18,.12,3.8,.14,dark)
-            }
-          }
-        }
-        if(k==='tree'){
-          C(x,top+1,z,5.2,2.4,3.5,7,'#254e39')
-          C(x+1,top+3,z,3.6,1.1,2.1,6,'#527a42')
-          for(let i=0;i<9;i++){
-            const a=i*.698
-            B(x+3.98*sin(a),top-2,z+3.98*cos(a),.19,5+2*sin(4*a),.17,'#688249',3)
+          const turned=w>d,face=(turned?d:w)/2,run=turned?w:d,rows=h>5?4:2
+          for(const s of sides)for(let j=0;j<rows;j++){
+            const y=.9+j*(h-1.7)/(rows-1)
+            B(x+(turned?0:s*(face+.022)),y,z+(turned?s*(face+.022):0),turned?run-.27:.104,.585,turned?.104:run-.27,j%2?wall:dark,2)
+            for(let i=-1;i<2;i++)
+              B(x+(turned?i*run*.3:s*(face+.12)),y,z+(turned?s*(face+.12):i*run*.3),turned?.72:.119,.104,turned?.119:.72,(i*3+j)%5?glow:'#ffba55',4)
           }
         }
         if(k==='hut'){
-          for(const s of sides)B(x,6.04,z+s*d*.25,w+.92,.31,d*.655,s<0?'#a1603f':'#914a39',3,0,0,.457*s)
+          for(const [i,[k,from,to]] of [[1,0,.7],[.62,.7,1.4],[.26,1.4,2.05]].entries())
+            B(x,top+(from+to)/2,z,w+.9,to-from,(d+.6)*k,i%2?'#a1603f':'#914a39',3)
           for(const s of sides){
             B(x,2.88,z+s*(d/2+.026),w*.65,1.75,.157,'#ffbf4c',4)
             for(let j=-2;j<3;j++)B(x+j*w*.14,2.88,z+s*(d/2+.119),.162,2,.088,dark)
@@ -1806,21 +2130,24 @@ const Arena = (() => {
       // Distinct landmarks are either mounted on solid walls or suspended
       // overhead, keeping silhouettes clear at player eye height.
       if(id===9){
+        for(const b of map.boxes)if(b.kind==='cap'&&!b.r){
+          // A stepped pediment inside the solid cap over each colonnade.
+          const base=b.y-b.h/2
+          B(b.x,base+.25,b.z,b.w,.5,b.d,trim,2)
+          for(let j=0;j<4;j++)B(b.x,base+.8+j*.6,b.z,b.w-.4-j*1.9,.6,b.d-.2-j*.5,j%2?trim:wall,j%2?2:1)
+        }
         for(const s of sides)for(const t of sides){
           const x=s*23,z=t*14
-          B(s*19,10.81,z,12,.54,3.7,trim,2)
-          B(s*19,11.44,z,12.7,.43,4.36,wall,1)
-          for(let j=0;j<5;j++)B(s*19,11.9+j*.486,z,13-j*1.8,.39,4.27-j*.51,trim,2)
           C(x*2,4,z*3,0,11,13,7,'#8b7f6c')
           C(x*2,11,z*3,11,10,.91,7,floor)
           C(x*2,18,z*3,6,0,14,4,trim,2)
         }
-        ring(0,11.8,0,4.48,.26,trim,2,PI/2)
-        ring(0,11.8,0,4.86,.082,glow,4,PI/2)
+        ring(0,15.4,0,4.48,.26,trim,2,PI/2)
+        ring(0,15.4,0,4.86,.082,glow,4,PI/2)
       }
       if(id===10){
         for(const s of sides){
-          group(0,6,s*25.26,s<0?PI:0,()=>{
+          group(0,4.6,s*29.76,s<0?PI:0,()=>{
             C(0,0,0,3.85,3.85,.32,24,dark,2,PI/2)
             C(0,0,-.23,1.77,1.77,.26,20,glow,4,PI/2)
             ring(0,0,-.29,3.48,.19,trim,2,PI/2)
@@ -1847,15 +2174,13 @@ const Arena = (() => {
         for(let i=0;i<12;i++)C(3.48*sin(i*PI/6),11.05,3.48*cos(i*PI/6),.19,.036,1.33,6,glow,4)
       }
       if(id===12){
-        for(const s of sides){
-          const z=s*39.71
-          B(0,7,z,27,11,.43,black)
-          for(let j=0;j<60;j++)B(12.27*sin(j*127.3),7+4.81*cos(23*j),z-s*.245,.07,.07,.026,pale,4)
-          C(4*s,7,z-s*.32,4.15,4.15,.096,24,'#348abe',4,PI/2)
-          C(4.88*s,7.58,z-s*.39,3.34,3.34,.031,24,'#22344a',4,PI/2)
-          for(let j=-3;j<=3;j++)B(j*4.28,7,z-s*.52,.27,11.32,.25,trim,2)
-          for(const t of sides)C(t*5.14,6.8,s*2.49,.84,.84,.33,12,glow,4,PI/2)
-        }
+        // A stern window looks back at the planet the ship is leaving.
+        const z=-35.71
+        B(0,7,z,27,11,.43,black)
+        for(let j=0;j<60;j++)B(12.27*sin(j*127.3),7+4.81*cos(23*j),z+.245,.07,.07,.026,pale,4)
+        C(-4,7,z+.32,4.15,4.15,.096,24,'#348abe',4,PI/2)
+        C(-4.88,7.58,z+.39,3.34,3.34,.031,24,'#22344a',4,PI/2)
+        for(let j=-3;j<=3;j++)B(j*4.28,7,z+.52,.27,11.32,.25,trim,2)
       }
       if(id===13){
         // Articulated dental lamp with a honeycomb of bulbs and handles.
@@ -1874,13 +2199,12 @@ const Arena = (() => {
         for(let i=0;i<7;i++){
           const z=s*(4.85+i*.32)
           for(let j=0;j<12;j++){
-            const p=j=>[-18+3*j,12.74-3*sin(j*PI/12),z]
+            const p=j=>[-18+3*j,11.7-2.4*sin(j*PI/12),z]
             L(p(j),p(j+1),.112,.112,[glow,'#24c4ff','#ffc43b',trim][i%4],i%4===3?2:4)
           }
         }
       }
       if(id===15){
-        C(0,16,0,1.66,2.9,4,7,black)
         for(let i=0;i<12;i++){
           const a=i*PI/6,r=45/max(abs(cos(a)),abs(sin(a)))
           C(r*cos(a),16,r*sin(a),3,0,28,6,dark)
@@ -1927,33 +2251,36 @@ const Arena = (() => {
   for(let id=9;id<=18;id++)maps.push(atlas(id))
 
   // Collision templates are immutable. Only the remaining hit points travel on the wire.
+  // [kind, x, z, quarter turn, width]. Doors and panes are cut to the doorway
+  // they close. Crates, boxes, stacks and barrels sit flush to a wall or well clear.
   const sites=[
-    [['door',-1,7,0],['glass',6,-4,1],['crate',-10,1,0],['barrel',7,5,0]], // Bell Foundry
-    [['door',17,-4,0],['glass',-13,-7,1],['crate',4,13,0],['barrel',6,-14,0],['barrel',-14,7,1],['crate',17,5,0]], // Last Train
-    [['door',-5,-13,0],['glass',-3,10,1],['crate',13,-10,1],['barrel',-14,-4,0],['barrel',10,10,1],['crate',1,-18,0]], // Crownfall
-    [['door',-15,2,1],['glass',16,-2,1],['crate',-8,-11,0],['barrel',3,17,0],['barrel',8,-11,0],['crate',-11,7,1]], // Afterburn
-    [['door',9,10,0],['glass',-9,-12,0],['crate',-7,13,1],['barrel',13,-4,1],['barrel',-12,-4,1],['crate',7,16,0]], // Frostline
-    [['door',7,-12,1],['glass',-11,2,1],['crate',14,2,1],['barrel',-8,-12,1],['barrel',-1,13,0],['crate',13,-8,0]], // Night Market
-    [['door',-19,-1,0],['glass',8,9,1],['crate',0,-16,1],['barrel',-7,12,1],['barrel',13,-2,1],['crate',-8,-9,1]], // Sunken Choir
-    [['door',2,14,1],['glass',1,-14,1],['crate',-14,3,0],['barrel',10,3,0],['barrel',-5,-14,1],['crate',-6,9,1]], // Switchback
-    [['door',11,-7,0],['glass',-9,-8,1],['crate',7,11,1],['barrel',7,-12,0],['barrel',-11,8,0],['crate',11,3,0]], // Parallax
-    [['door',-12,-19,0],['glass',-4,16,0],['crate',12,-12,0],['barrel',-7,3,1],['barrel',13,11,1],['crate',-3,-15,1]], // Sky Temple
-    [['door',-8,9,1],['glass',8,-9,1],['crate',-14,-9,1],['barrel',5,16,0],['barrel',11,-16,1],['crate',-16,9,1]], // Tomb of the Sun
-    [['door',18,7,0],['glass',-9,-19,0],['crate',-5,14,1],['barrel',14,-6,0],['barrel',-18,-4,0],['crate',11,13,1]], // Hollow House
-    [['door',4,-17,0],['glass',-11,11,0],['crate',16,1,0],['barrel',-12,-10,1],['barrel',4,17,0],['crate',11,-13,0]], // Starliner
-    [['door',-22,11,0],['glass',5,12,0],['crate',-3,-17,0],['barrel',-9,11,1],['barrel',16,-4,1],['crate',-14,-8,0]], // Open Wide
-    [['door',9,15,0],['glass',9,-16,0],['crate',-18,7,0],['barrel',16,7,1],['barrel',-9,-15,0],['crate',-9,16,0]], // Cold Storage
-    [['door',20,-12,0],['glass',-18,-14,0],['crate',13,13,1],['barrel',1,-19,1],['barrel',-10,12,0],['crate',21,5,1]], // Inferno
-    [['door',-12,-15,0],['glass',2,20,1],['crate',11,-15,0],['barrel',-17,3,0],['barrel',15,11,1],['crate',-5,-16,0]], // The Pit
-    [['door',-8,14,1],['glass',11,-7,1],['crate',-17,-7,0],['barrel',7,15,1],['barrel',4,-16,0],['crate',-15,8,1]], // Hexspire
-    [['door',22,5,1],['glass',-2,-19,1],['crate',-4,17,0],['barrel',13,-8,1],['barrel',-19,-1,0],['crate',12,12,1]], // Mirewood
+    [['door',-1,7,0],['glass',6,-4,1],['crate',-10.87,1,0],['barrel',8.2,3.4,0],['crate',-2.53,-14.75,0],['barrel',-3.07,-4.25,0],['stack',-2.555,15,0],['box',-11,-5.87,0],['crate',13.25,-2.53,0]], // Bell Foundry
+    [['door',17.63,6.63,0,3.21],['glass',-9.63,14.63,0,2.71],['crate',-18.5,-17.73,0],['barrel',-31.505,0.25,0],['stack',-2.245,-25.5,0],['box',24.52,-22.25,0],['crate',-1.23,-1.5,0],['barrel',20,28.495,0],['box',-21,28.52,0],['crate',31.27,-2.5,0],['stack',33.245,15.75,0],['barrel',3.25,26.505,0],['crate',15,-8.73,0],['barrel',-34.495,14.25,0],['stack',-14.25,2.245,0],['box',2.78,-13.75,0]], // Last Train
+    [['door',8.13,-17.38,1,2.71],['crate',-18.27,19.5,0],['barrel',-20.495,-14.75,0],['stack',26.755,2.5,0],['box',7.75,22.62,0],['crate',-27.75,2.93,0],['barrel',-3.75,-3.545,0],['box',-4.5,-27.52,0],['crate',9.33,5.75,0],['stack',32.245,-10.5,0],['barrel',-3,10.495,0],['crate',19.27,-18.5,0],['barrel',18.495,25.5,0]], // Crownfall
+    [['door',-0.13,-30,1,1.96],['glass',0.38,30,1,1.96],['crate',14.27,4.25,0],['barrel',36.495,-0.5,0],['stack',27.25,28.245,0],['box',-21.48,-4,0],['crate',-27,-28.27,0],['barrel',24.505,-15.5,0],['box',-36.52,6.75,0],['crate',-18.5,25.77,0],['stack',0.75,-11.5,0],['barrel',-6,11.25,0],['crate',16.27,-27.75,0],['barrel',-36.5,-9.495,0],['stack',-14,-21.755,0],['box',34.52,15,0]], // Afterburn
+    [['door',21.38,7.88,1,2.21],['glass',-15.5,-23.88,0,2.96],['door',-15.5,24.13,0,2.96],['glass',15.5,-23.88,0,2.96],['door',-22.13,-7.88,1,2.21],['crate',11.27,24.5,0],['barrel',-0.75,-16.505,0],['stack',-23.755,10,0],['box',23.48,-9.75,0],['crate',-2,2.25,0],['barrel',-2.25,16.505,0],['box',-28.75,22.52,0],['crate',28.25,22.27,0],['stack',28.25,-22.245,0],['barrel',-11.995,10.25,0],['crate',10,3.23,0]], // Frostline
+    [['door',-2.63,14.75,1,2.46],['glass',-15.5,-23.88,0,2.96],['door',15.5,-23.88,0,2.96],['glass',15.5,24.13,0,2.96],['door',2.63,-14.75,1,2.46],['crate',-21.75,-2.73,0],['barrel',-20.495,16.5,0],['stack',21.75,2.755,0],['box',6.52,3.5,0],['crate',-8,-2.27,0],['barrel',23.505,-11.75,0],['box',-2.48,-28.75,0],['crate',-11.27,25.25,0],['stack',28.75,22.245,0],['barrel',2.505,29.25,0],['crate',-28.75,-22.27,0]], // Night Market
+    [['crate',-19.27,-18.75,0],['barrel',19.495,10.25,0],['stack',-19.245,9.5,0],['box',-2.98,20.5,0],['crate',16.25,-12.27,0],['barrel',-3.005,-19.5,0],['box',-5.5,-1.5,0],['crate',-19.27,-5.5,0],['stack',-19.245,21.5,0],['barrel',19.495,0.5,0],['crate',19.27,20.75,0],['barrel',4,-28.75,0],['stack',19.245,-21.5,0],['box',8.5,27.75,0]], // Sunken Choir
+    [['door',10.5,-6.63,0,1.96],['glass',-14.63,24.5,1,2.96],['door',14.88,-24.5,1,2.96],['glass',-10.5,6.88,0,1.96],['crate',-27.75,-3.23,0],['barrel',13.495,26.75,0],['stack',-18,-20.245,0],['box',29,-2.98,0],['crate',-3.73,-28.5,0],['barrel',22.25,13.505,0],['box',6,13.48,0],['crate',-1,-13.73,0],['stack',-21.255,13,0],['barrel',-3.505,28.25,0],['crate',21.23,-14,0],['barrel',-4.5,-1.64,0]], // Switchback
+    [['crate',-2.27,8,0],['barrel',-13.995,-27.5,0],['stack',26.75,19.245,0],['box',-15.48,26,0],['crate',-27.25,7.73,0],['barrel',23.505,-10,0],['box',19.52,-28.5,0],['crate',7.73,28.5,0],['stack',-28.5,-15.755,0],['barrel',3.25,-9.505,0],['crate',-0.5,-23.73,0],['barrel',-13.5,-12.505,0],['stack',13.25,12.755,0],['box',-7.5,-2.52,0],['crate',-3.77,20.25,0],['barrel',-18.25,13.995,0]], // Parallax
+    [['crate',31.75,-9.48,0],['barrel',-14.505,-3,0],['stack',3,-26.745,0],['box',6.77,33.25,0],['crate',-10.75,14.73,0],['barrel',-29.75,6.745,0],['box',14.48,1,0],['crate',-11.23,-24.75,0],['stack',-32.75,29.75,0],['barrel',32.25,-29,0],['crate',11.75,-14.73,0],['barrel',6.5,14.505,0],['stack',24.75,17.5,0],['box',-28,-16,0],['crate',26.77,3.25,0],['barrel',-6,-14.505,0]], // Sky Temple
+    [['door',3,-22.13,0,1.96],['glass',-20.13,19.13,0,2.71],['door',19.13,20.13,1,2.71],['glass',-22.38,-3,1,1.96],['door',-3,22.38,0,1.96],['crate',13.52,-6.5,0],['barrel',-12.005,-14.5,0],['stack',20.745,5.75,0],['box',6.5,13.77,0],['crate',-13.52,7.25,0],['barrel',25.25,-9.745,0],['box',15.48,-22.75,0],['crate',-9.52,-26,0],['stack',9.495,27,0],['barrel',-24.25,9.745,0],['crate',-23.73,-15,0]], // Tomb of the Sun
+    [['door',15.38,4.5,1,2.96],['glass',-15.13,4.5,1,2.96],['door',11.38,19.5,1,2.96],['glass',-11.63,19.5,1,2.96],['crate',-21.75,-13.73,0],['barrel',27,-10.495,0],['stack',-13.245,-29,0],['box',13.52,-29.25,0],['crate',-3.27,-4.25,0],['barrel',4.505,28.75,0],['box',19.75,-19.52,0],['crate',-23,21.77,0],['stack',-22.755,10.75,0],['barrel',0.25,10,0],['crate',21,12.73,0],['barrel',-4.505,28.5,0]], // Hollow House
+    [['door',12.88,1,1,1.96],['glass',-13.63,1,1,1.96],['crate',-6.73,18.75,0],['barrel',10.005,-17.5,0],['stack',-10.255,-17.75,0],['box',-21.52,-33,0],['crate',21.27,-32.5,0],['barrel',10.25,26.25,0],['box',21.52,-12.25,0],['crate',0.25,-33,0],['stack',-21.245,-10.75,0],['barrel',-0.25,-4,0],['crate',3.5,10.5,0],['barrel',-2.25,27.505,0],['stack',-13.755,-26.25,0],['box',21.52,-2.75,0]], // Starliner
+    [['crate',-12.53,-17.5,0],['barrel',-15.75,-35.495,0],['stack',0.5,28.245,0],['box',34.25,2.48,0],['crate',-7.5,11.32,0],['barrel',14.695,7,0],['box',8.75,-11.57,0],['crate',-20.25,29.27,0],['stack',21.25,-29.245,0],['barrel',22.5,35.495,0],['crate',-36.5,-2.73,0],['barrel',3.505,-36.75,0],['stack',34,-16,0],['box',-20.25,-5.12,0],['crate',35,21,0],['barrel',-34,18.5,0]], // Open Wide
+    [['door',12,-7.38,0,2.96],['glass',-24,12.13,0,2.96],['door',7.88,13.75,1,2.46],['glass',-12,-9.13,0,2.96],['door',-8.63,13.75,1,2.46],['crate',21.5,26.23,0],['barrel',-2.005,-26.25,0],['stack',-20.5,-26.255,0],['box',28.98,-12.25,0],['crate',-22.25,26.23,0],['barrel',2.005,28,0],['box',25.48,5.75,0],['crate',22,-26.23,0],['stack',0.745,3,0],['barrel',-14,1.995,0],['crate',11.23,-19.25,0]], // Cold Storage
+    [['crate',8,-28.23,0],['barrel',7.245,34.75,0],['stack',-9.5,-31.745,0],['box',36.25,-9.73,0],['crate',-26.75,13.27,0],['barrel',6.75,-1.5,0],['box',-9.5,27.98,0],['crate',-30.77,-4.75,0],['stack',-8.75,-11,0],['barrel',35.75,-34.75,0],['crate',28.75,30.75,0],['barrel',-27.5,-34,0],['stack',19.25,-16.245,0],['box',-33.75,29.75,0],['crate',26.75,9.25,0],['barrel',-8,8.75,0]], // Inferno
+    [['crate',-20.27,-9,0],['barrel',15.75,-14.495,0],['stack',-15.505,-33.75,0],['box',2.25,20.52,0],['crate',-2,-20.27,0],['barrel',-30.505,8.5,0],['box',21.25,11.48,0],['crate',15.48,33.5,0],['stack',-16.75,21.755,0],['barrel',30.505,-5.5,0],['crate',-30.25,35,0],['barrel',-6.25,4,0],['stack',34,25.75,0],['box',28.75,-34.75,0],['crate',-34.25,-28.75,0],['barrel',-20.495,2,0]], // The Pit
+    [['crate',-8.75,20.23,0],['barrel',9.25,-20.005,0],['stack',-18.75,-1.745,0],['box',19.98,5.25,0],['crate',9,22.52,0],['barrel',-10.25,-20.005,0],['box',28,-19.25,0],['crate',-31,-15.5,0],['stack',-31.25,18.5,0],['barrel',29.25,21.75,0],['crate',20.23,-8.25,0],['barrel',4.755,-32,0],['stack',-21.5,-32.75,0],['box',-18.5,33,0],['crate',-4.98,33,0],['barrel',32.5,4.755,0]], // Hexspire
+    [['crate',17.77,-0.5,0],['barrel',-19,2.005,0],['stack',-32.25,17.25,0],['box',-17.75,-30.5,0],['crate',23.5,-32,0],['barrel',17,32.75,0],['box',-1.25,-17,0],['crate',-2.25,17.75,0],['stack',-34.25,-23.75,0],['barrel',35,-19,0],['crate',-22.75,33,0],['barrel',33,34.75,0],['stack',19.25,15,0],['box',-22.5,-15,0],['crate',-14.75,23.75,0],['barrel',32.5,23,0]], // Mirewood
   ];
   const profile={glass:[2,2.3,.12,9,'glass'],door:[1.93,2.48,.22,54,'wood'],
-    barrel:[1,1.33,1,22,'metal'],crate:[1.45,1.42,1.45,65,'wood']};
+    barrel:[1,1.33,1,22,'metal'],crate:[1.45,1.42,1.45,65,'wood'],
+    box:[.95,.9,.95,30,'wood'],stack:[1.5,2.5,1.5,120,'wood']};
   for(const [i,map] of maps.entries()){
-    map.props=sites[i].map(([kind,x,z,side],slot)=>{
-      const [w,h,d,hp,material]=profile[kind];
-      return {kind,x,y:h/2,z,w:side?d:w,h,d:side?w:d,side,hp,slot,material};
+    map.props=sites[i].map(([kind,x,z,side,span],slot)=>{
+      const [width,h,d,hp,material]=profile[kind],w=span||width;
+      return {kind,x,y:h/2,z,w:side?d:w,h,d:side?w:d,side,span:w,hp,slot,material};
     });
   }
   // Environmental motion uses the round clock, never a wall clock or a
@@ -1997,13 +2324,13 @@ const Arena = (() => {
       if(p.tidePass!==pass){p.tidePass=pass;cue('tide');}
       p.burn=0;
       return {x:0,z:(pass%2?-1:1)*5.5*Math.min(h,h-p.y)};
-    }else if(index===12&&x>17&&x<24&&z<9&&p.y<3.8){
+    }else if(index===12&&x>15&&x<22&&z<9&&p.y<3.8){
       const pass=Math.floor(t/12),power=suction(t);
       if(t%12>2.7&&t%12<8.5&&p.ventAlarm!==pass){
         p.ventAlarm=pass;cue('vent');
       }
       if(!power)return;
-      const dx=24*Math.sign(p.x)-p.x;
+      const dx=22*Math.sign(p.x)-p.x;
       const strength=power*7.5/Math.max(1,Math.hypot(dx,p.z));
       return {x:dx*strength,z:-p.z*strength};
     }
@@ -2052,17 +2379,17 @@ const Arena = (() => {
     }else if(s.map===12)for(const side of sides){
       const power=suction(t),alarm=t%12>2.7&&t%12<8.5;
       const color=power?red:alarm&&Math.sin(t*14)>0?amber:aqua;
-      B(side*23.93,1.83,0,.17,3.6,3.6,dark,2);
-      for(let j=-4;j<=4;j++)B(side*23.8,1.83+.36*j,0,.12,.09,3.3,'#7e91a8',2);
+      B(side*21.93,1.83,0,.17,3.6,3.6,dark,2);
+      for(let j=-4;j<=4;j++)B(side*21.8,1.83+.36*j,0,.12,.09,3.3,'#7e91a8',2);
       for(const k of sides){
-        B(side*23.81,1.83,1.72*k,.12,3.58,.087,color,4);
-        B(side*23.81,1.83+1.72*k,0,.12,.087,3.5,color,4);
-        B(side*20.5,.025,8.95*k,6.91,.037,.1,color,4);
+        B(side*21.81,1.83,1.72*k,.12,3.58,.087,color,4);
+        B(side*21.81,1.83+1.72*k,0,.12,.087,3.5,color,4);
+        B(side*18.5,.025,8.95*k,6.91,.037,.1,color,4);
       }
       if(power)for(let j=0;j<28;j++){
         const f=(j*.382+t*1.51)%1,a=j*12.41;
         const y=.5+2.7*(j*.271%1),z=Math.sin(a)*8.4;
-        const at=u=>[side*(17+6.68*u),y,z*(1-.85*u)];
+        const at=u=>[side*(15+6.68*u),y,z*(1-.85*u)];
         g.bar(at(f),at(Math.min(1,f+.115*power)),.028,.028,'#aff7ff',4);
       }
     }
@@ -2073,9 +2400,9 @@ const Arena = (() => {
       const health=integrity[b.slot];
       if(!health)continue;
       const damaged=health<b.hp;
-      g.group([b.x,b.y,b.z],b.side?Math.PI/2:0,0,0,1,()=>g.instance('cover/'+b.kind+damaged,m=>{
+      g.group([b.x,b.y,b.z],b.side?Math.PI/2:0,0,0,1,()=>g.instance('cover/'+b.kind+b.span+damaged,m=>{
         const B=(...a)=>m.box(...a),bar=(a,z,r,col,mat)=>m.bar(a,z,r,r,col,mat);
-        const [w,h,d]=profile[b.kind],iron='#243142',rim='#8796a6',lit='#ffda71';
+        const [,h,d]=profile[b.kind],w=b.span,iron='#243142',rim='#8796a6',lit='#ffda71';
         if(b.kind==='barrel'){
           m.cyl(0,0,0,.48,.48,1.3,12,'#cf3426',2);
           for(const y of [-.59,-.29,.29,.59])m.cyl(0,y,0,.504,.504,.07,12,iron,2);
@@ -2087,7 +2414,13 @@ const Arena = (() => {
           return;
         }
         const glass=b.kind==='glass',door=b.kind==='door';
-        B(0,0,0,w-.052,h-.06,d-.028,glass?'#64cfea':door?'#773827':'#925935',glass?11:3);
+        B(0,0,0,w-.052,h-.06,d-.028,glass?'#64cfea':door?'#773827':b.kind==='box'?'#a8703f':'#925935',glass?11:3);
+        if(b.kind==='stack'){
+          // Two crates, the upper one turned a little on the lower.
+          B(0,.02,0,w+.02,.1,d+.02,iron,2);
+          B(0,h/4+.01,0,w-.2,h/2-.1,d-.2,'#a8703f',3,.2);
+        }
+        if(door&&w>2.3)B(0,0,0,.09,h-.06,d+.03,iron,2);
         for(const side of [-1,1]){
           B(side*(w/2-.04),0,0,.08,h-.009,d+.01,iron,2);
           B(0,side*(h/2-.064),0,w-.16,.098,d+.022,glass?rim:iron,2);
@@ -2099,8 +2432,8 @@ const Arena = (() => {
           }else{
             bar([-.42*w,-.4*h,z],[.42*w,.4*h,z],.094,'#d0904f',3);
             if(door){
-              B(.67,0,z,.15,.33,.075,iron,2);B(.58,0,z*1.43,.26,.054,.065,lit,2);
-              for(const y of [-.78,.78])B(-.58,y,z,.58,.085,.056,rim,2);
+              B(w/2-.3,0,z,.15,.33,.075,iron,2);B(w/2-.39,0,z*1.43,.26,.054,.065,lit,2);
+              for(const y of [-.78,.78])B(.39-w/2,y,z,.58,.085,.056,rim,2);
             }else B(0,0,z*1.089,.29,.29,.045,iron,2,0,Math.PI/4);
             for(const y of [-1,1])B(0,y*(h/2-.18),z,.47,.045,.032,lit,4);
             if(damaged)for(let i=-1;i<=1;i++)
@@ -2111,8 +2444,12 @@ const Arena = (() => {
     }
   }
 
-  function build(g) {
-    if(index>0)return maps[index].draw(g);
+  // All static geometry passes through one z-fighting guard after drawing.
+  function build(g){
+    index>0?maps[index].draw(g):foundry(g);
+    g.settle?.();
+  }
+  function foundry(g) {
     const {sin,cos,PI:P,sqrt} = Math;
     const B=(...args)=>g.box(...args), C=(...args)=>g.cyl(...args);
     const T=(...args)=>g.tri(...args);

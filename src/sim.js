@@ -564,7 +564,10 @@ const Sim = (() => {
 
   // Swept horizontal capsule against expanded wall faces, rounded at corners.
   // Upward travel and ceilings are resolved separately so small steps can be climbed.
+  // A collider with a radius is an upright drum. Its w and d hold the
+  // bounding square, so code that only needs a coarse box can ignore r.
   function footprint(p,b,rad=R*(p.scale||1)){
+    if(b.r){const x=p.x-b.x,z=p.z-b.z,reach=b.r+rad;return x*x+z*z<reach*reach-EPS;}
     const dx=max(0,abs(p.x-b.x)-b.w/2), dz=max(0,abs(p.z-b.z)-b.d/2);
     return dx*dx+dz*dz<rad*rad-EPS;
   }
@@ -602,6 +605,28 @@ const Sim = (() => {
     for(const b of Arena.boxes){
       let top=b.y+b.h/2;
       if(top<=p.y+EPS || b.y-b.h/2>=p.y+height-EPS) continue;
+      if(b.r){
+        // Stop at the curved face, then slide around it along the tangent.
+        const off=p[other]-b[other],reach=b.r+rad;
+        if(abs(off)>=reach)continue;
+        const half=Math.sqrt(reach*reach-off*off);
+        if(abs(p[key]-b[key])>half)continue;
+        const edge=b[key]-sign*half;
+        if((prev-edge)*sign>EPS || (p[key]-edge)*sign<=EPS) continue;
+        if(top-p.y<=STEP && p.vy<=0 && room(p,top,height)){
+          p.y=top; p.ground=true; continue;
+        }
+        // Keep the tangential share of the speed and turn the rest aside.
+        const nk=(edge-b[key])/reach,no=off/reach,speed=p[v];
+        // Spend the blocked part of the step along the tangent as well, or
+        // a held run would creep toward the widest point and never pass it.
+        const blocked=(p[key]-edge)*sign,next={scale:p.scale};
+        next[key]=edge+sign*blocked*no*no;next[other]=p[other]-sign*blocked*nk*no;
+        p[key]=edge;
+        if(room(next,p.y,height)){p[key]=next[key];p[other]=next[other];}
+        p[v]=speed*no*no;p['v'+other]-=speed*nk*no;
+        continue;
+      }
       const gap=max(0,abs(p[other]-b[other])-b[depth]/2);
       if(gap>=rad || abs(p[key]-b[key])>b[width]/2+rad) continue;
       const edge=b[key]-sign*(b[width]/2+Math.sqrt(rad*rad-gap*gap));
@@ -618,7 +643,7 @@ const Sim = (() => {
     const rad=R*(p.scale||1);
     let best=.32,nx=0,nz=0;
     for(const b of Arena.boxes){
-      if(b.y+b.h/2<p.y+.65 || b.y-b.h/2>p.y+1.35) continue;
+      if(b.r || b.y+b.h/2<p.y+.65 || b.y-b.h/2>p.y+1.35) continue;
       const dx=p.x-b.x,dz=p.z-b.z,sx=abs(dx)-b.w/2-rad,sz=abs(dz)-b.d/2-rad;
       if(sx>-.02 && sx<best && abs(dz)<b.d/2+.09){best=sx; nx=Math.sign(dx); nz=0;}
       if(sz>-.02 && sz<best && abs(dx)<b.w/2+.09){best=sz; nz=Math.sign(dz); nx=0;}
@@ -665,6 +690,7 @@ const Sim = (() => {
       const top=b.y+b.h/2,rise=top-p.y;
       if(rise<.06||rise>1.32*scale||top+height>Arena.ceiling)continue;
       if(abs(ahead.x-b.x)>b.w/2||abs(ahead.z-b.z)>b.d/2)continue;
+      if(b.r&&hypot(ahead.x-b.x,ahead.z-b.z)>b.r)continue;
       // Require both the lift and the stand-up space over the landing.
       if(!room(p,p.y,height+rise)||!room(ahead,top,height))continue;
       p.vy=Math.sqrt(84*(rise+.12))+.35;
@@ -981,9 +1007,44 @@ const Sim = (() => {
     let near=max(0,min(tx1,tx2),min(ty1,ty2),min(tz1,tz2));
     return near<=min(max(tx1,tx2),max(ty1,ty2),max(tz1,tz2)) ? near : Infinity;
   }
+  // Entry distance into an upright drum: the side wall or either flat end.
+  function drumRay(o,d,b){
+    const x=o.x-b.x,z=o.z-b.z,a=d.x*d.x+d.z*d.z,half=x*d.x+z*d.z,c=x*x+z*z-b.r*b.r;
+    let near=0,far=Infinity;
+    if(a<1e-12){if(c>0)return Infinity;}
+    else{
+      const k=half*half-a*c;
+      if(k<0)return Infinity;
+      const root=Math.sqrt(k);
+      near=max(0,(-half-root)/a);far=(-half+root)/a;
+    }
+    const iy=1/(d.y||1e-10),y1=(b.y-b.h/2-o.y)*iy,y2=(b.y+b.h/2-o.y)*iy;
+    near=max(near,min(y1,y2));
+    return near<=min(far,max(y1,y2))?near:Infinity;
+  }
+  const solidRay=(o,d,b)=>b.r?drumRay(o,d,b):boxRay(o,d,b.x,b.y,b.z,b.w/2,b.h/2,b.d/2);
+  // The face a shot or bomb touched, as the axis to mirror it across.
+  function struckAxis(at){
+    let axis=null,near=.001;
+    for(const b of Arena.boxes){
+      const dx=abs(at.x-b.x)-b.w/2,dy=abs(at.y-b.y)-b.h/2,dz=abs(at.z-b.z)-b.d/2;
+      if(max(dx,dy,dz)>.001)continue;
+      if(b.r){
+        const x=at.x-b.x,z=at.z-b.z,side=hypot(x,z)-b.r;
+        if(side>.001)continue;
+        if(abs(dy)<near){axis='y';near=abs(dy);}
+        if(abs(side)<near){axis=abs(x)>abs(z)?'x':'z';near=abs(side);}
+        continue;
+      }
+      for(const [key,gap] of [['x',dx],['y',dy],['z',dz]]){
+        if(abs(gap)<near){axis=key;near=abs(gap);}
+      }
+    }
+    return axis;
+  }
   function walls(o,d,t){
     for(const b of Arena.boxes)
-      t=min(t,boxRay(o,d,b.x,b.y,b.z,b.w/2,b.h/2,b.d/2));
+      t=min(t,b.r?drumRay(o,d,b):boxRay(o,d,b.x,b.y,b.z,b.w/2,b.h/2,b.d/2));
     return t;
   }
   function bellRay(o,d,radius){
@@ -1006,7 +1067,7 @@ const Sim = (() => {
     const direction=dir(yaw,pitch);
     let nearest=range, hit=null;
     for(const box of Arena.boxes){
-      const distance=boxRay(origin,direction,box.x,box.y,box.z,box.w/2,box.h/2,box.d/2);
+      const distance=solidRay(origin,direction,box);
       if(distance>=nearest)continue;
       nearest=distance;
       hit={type:'box',box};
@@ -1329,14 +1390,7 @@ const Sim = (() => {
       fx(events,'impact',p,ray.at);
       if(!bounce&&(mod==='bank'||p.mutation==='pinball')){
         // The intersected face is flush with one axis of the struck box.
-        let axis=null,near=.001;
-        for(const b of Arena.boxes){
-          const dx=abs(ray.at.x-b.x)-b.w/2,dy=abs(ray.at.y-b.y)-b.h/2,dz=abs(ray.at.z-b.z)-b.d/2;
-          if(max(dx,dy,dz)>.001)continue;
-          for(const [key,gap] of [['x',dx],['y',dy],['z',dz]]){
-            if(abs(gap)<near){axis=key;near=abs(gap);}
-          }
-        }
+        const axis=struckAxis(ray.at);
         if(axis){
           const out={...d,[axis]:-d[axis]};
           fireRay(s,p,out,damage*(mod==='bank'?1.8:1),events,poses,add(ray.at,d,-.006),true);
@@ -2074,14 +2128,7 @@ const Sim = (() => {
   }
   // Resolve wall normals from the same contact point as the swept trace.
   function bounceBomb(r,at,d){
-    let nearest=.001,axis;
-    for(const b of Arena.boxes){
-      const x=abs(at.x-b.x)-b.w/2,y=abs(at.y-b.y)-b.h/2,z=abs(at.z-b.z)-b.d/2;
-      if(max(x,y,z)>.001)continue;
-      for(const [key,gap] of [['x',x],['y',y],['z',z]]){
-        if(abs(gap)<nearest){axis=key;nearest=abs(gap);}
-      }
-    }
+    const axis=struckAxis(at);
     if(!axis)return false;
     Object.assign(r,add(at,d,-.004));
     r[axis]-=Math.sign(d[axis])*.016;

@@ -16,7 +16,7 @@ const Graphics=(()=>{
  const objects=new Map()
  let stream=new Float32Array(300000)
  class Mesh {
-  constructor(){this.data=[];this.transform=null;this.instances=[]}
+  constructor(){this.data=[];this.transform=null;this.instances=[];this.owner=[];this.part=0;this.open=false}
   // Cache immutable parts. Use one rigid transform per instance rather than rebuilding
   // the same barrel, rivet and glove triangles each frame. packed() is uploaded immediately.
   instance(key,make){
@@ -57,21 +57,93 @@ const Graphics=(()=>{
     if(this.transform){a=this.transform(a);b=this.transform(b);c=this.transform(c)}
     const n=unit(cross(sub(b,a),sub(c,a))),r=rgb(col)
     for(const p of [a,b,c]) this.data.push(...p,...n,...r,m)
+    this.owner.push(this.open?this.part:++this.part)
   }
-  quad(a,b,c,d,col,m){this.tri(a,b,c,col,m);this.tri(a,c,d,col,m)}
-  box(x,y,z,w,h,d,col,m=0,ry=0,rz=0,rx=0){
+  // Every triangle remembers the primitive that emitted it, so settle()
+  // can move a whole face at once.
+  shape(fn){
+    if(this.open)return fn()
+    this.part++;this.open=true
+    try{fn()}finally{this.open=false}
+  }
+  quad(a,b,c,d,col,m){this.shape(()=>{this.tri(a,b,c,col,m);this.tri(a,c,d,col,m)})}
+  // Z-fighting guard for static geometry. Two faces that look the same way,
+  // overlap and lie within `near` of one plane cannot be ordered by the depth
+  // buffer. The face drawn later is raised `lift` along its normal, so trim
+  // and decals always win over the surface they were laid on. Identically
+  // shaded faces are left alone: they cannot shimmer.
+  settle(near=.003,lift=.006){
+    const d=this.data,count=d.length/30,faces=new Map(),order=[]
+    const info=new Array(count)
+    for(let t=0;t<count;t++){
+      const i=t*30,nx=d[i+3],ny=d[i+4],nz=d[i+5]
+      if(!(nx*nx+ny*ny+nz*nz>.5))continue
+      const dir=Math.round(nx*500)+','+Math.round(ny*500)+','+Math.round(nz*500)
+      const off=nx*d[i]+ny*d[i+1]+nz*d[i+2]
+      const id=(this.owner[t]??-t)+'|'+dir+'|'+Math.round(off*2e4)
+      let face=faces.get(id)
+      if(!face){
+        const ax=Math.abs(nx),ay=Math.abs(ny),az=Math.abs(nz),skip=ax>=ay&&ax>=az?0:ay>=az?1:2
+        face={dir,off,n:[nx,ny,nz],u:(skip+1)%3,v:(skip+2)%3,tris:[],tint:d[i+6]+','+d[i+7]+','+d[i+8]+','+d[i+9]}
+        faces.set(id,face);order.push(face)
+      }
+      face.tris.push(t)
+    }
+    const project=(t,{u,v})=>{
+      const i=t*30,p=[[d[i+u],d[i+v]],[d[i+10+u],d[i+10+v]],[d[i+20+u],d[i+20+v]]]
+      const xs=p.map(q=>q[0]),ys=p.map(q=>q[1])
+      return {p,x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}
+    }
+    const cross2=(a,b)=>{
+      if(a.x1-b.x0<1e-4||b.x1-a.x0<1e-4||a.y1-b.y0<1e-4||b.y1-a.y0<1e-4)return false
+      for(const poly of [a.p,b.p])for(let j=0;j<3;j++){
+        const [x,y]=poly[j],[X,Y]=poly[(j+1)%3]
+        let s0=Infinity,s1=-Infinity,t0=Infinity,t1=-Infinity
+        for(const [p,q] of a.p){const k=(p-x)*(Y-y)-(q-y)*(X-x);s0=Math.min(s0,k);s1=Math.max(s1,k)}
+        for(const [p,q] of b.p){const k=(p-x)*(Y-y)-(q-y)*(X-x);t0=Math.min(t0,k);t1=Math.max(t1,k)}
+        if(Math.min(s1,t1)-Math.max(s0,t0)<=1e-5)return false
+      }
+      return true
+    }
+    const planes=new Map()
+    let moved=0
+    for(const face of order){
+      let plane=planes.get(face.dir)
+      if(!plane)planes.set(face.dir,plane=new Map())
+      let shapes=face.tris.map(t=>project(t,face))
+      for(let pass=0;pass<8;pass++){
+        const cell=Math.round(face.off/near)
+        let top=-Infinity
+        for(let c=cell-1;c<=cell+1;c++)for(const other of plane.get(c)||[]){
+          if(other.tint===face.tint||Math.abs(other.off-face.off)>=near||other.off<=top)continue
+          if(shapes.some(a=>other.shapes.some(b=>cross2(a,b))))top=other.off
+        }
+        if(top===-Infinity)break
+        const step=top+lift-face.off
+        for(const t of face.tris)for(let j=0;j<30;j+=10)for(let k=0;k<3;k++)d[t*30+j+k]+=face.n[k]*step
+        face.off=top+lift;moved++
+        shapes=face.tris.map(t=>project(t,face))
+      }
+      face.shapes=shapes
+      const cell=Math.round(face.off/near)
+      if(!plane.has(cell))plane.set(cell,[])
+      plane.get(cell).push(face)
+    }
+    return moved
+  }
+  box(x,y,z,w,h,d,col,m=0,ry=0,rz=0,rx=0){this.shape(()=>{
     let p=[]
     for(let i=0;i<8;i++)p.push(add([x,y,z],rotate([(i&1?.5:-.5)*w,(i&2?.5:-.5)*h,(i&4?.5:-.5)*d],ry,rx,rz)))
     for(const [a,b,c,e] of [[0,2,3,1],[4,5,7,6],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]])this.quad(p[a],p[b],p[c],p[e],col,m)
-  }
-  cyl(x,y,z,r,s,h,N,col,m=0,rx=0,rz=0,ry=0){
+  })}
+  cyl(x,y,z,r,s,h,N,col,m=0,rx=0,rz=0,ry=0){this.shape(()=>{
     const pt=(i,a,k)=>add([x,y,z],rotate([C(i*TAU/N)*a,k,S(i*TAU/N)*a],ry,rx,rz))
     for(let i=0;i<N;i++){
       let a=pt(i,r,-h/2),b=pt(i+1,r,-h/2),c=pt(i+1,s,h/2),d=pt(i,s,h/2)
       this.quad(a,d,c,b,col,m)
       if(i>0&&i<N-1){if(r)this.tri(pt(0,r,-h/2),a,b,col,m);if(s)this.tri(pt(0,s,h/2),c,d,col,m)}
     }
-  }
+  })}
   // Oriented square-section bar with endpoints a and b.
   bar(a,b,w,d,c,m=0){
     const delta=sub(b,a)
