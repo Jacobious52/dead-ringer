@@ -77,7 +77,7 @@ test('browser prediction reconciles with authoritative input and emits effects o
   class Stream extends Response {
     constructor(url){
       super();
-      assert.equal(url,'/events');
+      assert.equal(url,'/events?v=dev');
       sources.push(this);
     }
     write(data){super.write(data);this.onmessage({data:data.slice(6)});}

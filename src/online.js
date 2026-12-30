@@ -5,9 +5,12 @@ const Online = (() => {
   const actions=['jump','slide','sprint','fire','aim','alt','use','swap','possess','gear'];
   const lerp=(a,b,t)=>a+(b-a)*t;
   const zero=()=>({x:0,y:0,z:0});
+  // build.cjs stamps the game version here. The server refuses a seat to
+  // any page built from different sources than its own.
+  const version=/* buildVersion */'dev';
   function connect(onFrame,onError,code='',options){
     let query=code?'?room='+encodeURIComponent(code.toUpperCase()):'';
-    const join=query+(options?(query?'&':'?')+new URLSearchParams(options):'');
+    const join=query+(query?'&':'?')+new URLSearchParams({...options,v:version});
     let closed=false, seq=0, pending=[], posted=null, frame, predicted;
     let inflight=0, offset=zero(), presses={}, lastInput={};
     let evadeInput=null

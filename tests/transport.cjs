@@ -162,7 +162,7 @@ test('a refused socket upgrade falls back once with cookie-free HTTP input',asyn
   const client=Online.connect(()=>{},assert.fail,'X');
   t.after(()=>client.close());
   await flush();
-  assert.equal(stream.url,'/events?room=X');
+  assert.equal(stream.url,'/events?room=X&v=dev');
   stream.onmessage({data:JSON.stringify({state:Sim.create(2),id:0,events:[],humans:[0],ack:-1,epoch:1,tick:3})});
   client.tick({forward:1});
   assert.equal(client.status().transport,'http');

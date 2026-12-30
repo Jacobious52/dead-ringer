@@ -297,7 +297,23 @@ function route(req,room){
   if(code&&room.size===undefined)return;
   return {path,params,code};
 }
-function joinPlayer(room,res,code,params){
+// Every online client must run the build this server hosts. A page loaded
+// before a deploy is turned away on join or reconnect, before it takes a
+// seat in a lobby or round, and told to reload.
+function versionMismatch(params,version){
+  if(!version)return;
+  const client=params.get('v');
+  if(client===version)return;
+  return /^[0-9a-f]{12}$/.test(client||'')
+    ?`Version mismatch. Your game is version ${client} but the server runs ${version}. Reload the page to update.`
+    :`Version mismatch. Your game is out of date and the server runs ${version}. Reload the page to update.`;
+}
+function joinPlayer(room,res,code,params,version){
+  const mismatch=versionMismatch(params,version);
+  if(mismatch){
+    streamHeader(res);
+    return rejectSeat(res,mismatch);
+  }
   const seat=params.get('seat');
   const reason=params.get('reason');
   const options={
@@ -311,7 +327,7 @@ function joinPlayer(room,res,code,params){
   };
   room.joinRoom(res,code,/^[0-3]$/.test(seat)?Number(seat):undefined,options);
 }
-function handler(room){
+function handler(room,{version}={}){
   return (req,res)=>{
     const finish=code=>res.writeHead(code).end();
     if(!sameOrigin(req))return finish(403);
@@ -320,7 +336,7 @@ function handler(room){
     const {path,params,code}=target;
     if(req.method==='GET'&&path==='/healthz'){
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
-      return res.end(JSON.stringify({humans:room.humans}));
+      return res.end(JSON.stringify(version?{humans:room.humans,version}:{humans:room.humans}));
     }
     const track=/^\/music\/([0-9]|1[0-9]|menu)\.ogg$/.exec(path);
     if(req.method==='GET'&&track){
@@ -336,7 +352,7 @@ function handler(room){
       catch{return res.writeHead(503,{'Content-Type':'text/plain'}).end('Build outputs/DeadRinger.html first.');}
       return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(page);
     }
-    if(req.method==='GET'&&path==='/events')return joinPlayer(room,res,code,params);
+    if(req.method==='GET'&&path==='/events')return joinPlayer(room,res,code,params,version);
     if(req.method==='POST'&&path==='/input'){
       let body='';
       req.setEncoding('utf8');
@@ -357,8 +373,8 @@ function handler(room){
   };
 }
 
-function createServer(room){
-  const server=http.createServer(handler(room));
+function createServer(room,options={}){
+  const server=http.createServer(handler(room,options));
   // Keep dependency-free local runs playable on SSE. The hosted image
   // installs the locked ws package and supports both transports.
   try{require.resolve('ws');}catch{
@@ -393,16 +409,18 @@ function createServer(room){
         // Snapshot ack is distinct and means the server simulated the input.
         ws.send(JSON.stringify({receipt:packet.seq,status}));
       });
-      joinPlayer(room,ws,code,params);
+      joinPlayer(room,ws,code,params,options.version);
     });
   });
   return server;
 }
 if(require.main===module){
-  const room=createLobby(10),server=createServer(room);
+  const {gameVersion}=require('./version.cjs');
+  const version=gameVersion();
+  const room=createLobby(10),server=createServer(room,{version});
   const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||8080);
   server.listen(port,host,()=>{
-    console.log('Dead Ringer: http://'+host+':'+port+'/?online');
+    console.log('Dead Ringer: http://'+host+':'+port+'/?online · version '+version);
     let last=performance.now(),rest=0;
     setInterval(()=>{
       const now=performance.now();

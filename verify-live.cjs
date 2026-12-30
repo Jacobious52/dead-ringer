@@ -6,8 +6,11 @@ const url=new URL(process.argv[2]||'http://127.0.0.1:8080')
 const code=randomBytes(6).toString('hex')
 const control=new AbortController()
 const timer=setTimeout(()=>control.abort(),30000)
+// Join as the build the server hosts. Any other version is refused a seat.
+let version
 async function seat(name){
-  const res=await fetch(new URL('/events?room='+code+'&mode=teams&loot=wild&map=1&lobby=1&name='+name,url),{signal:control.signal})
+  version??=(await (await fetch(new URL('/healthz',url),{signal:control.signal})).json()).version||''
+  const res=await fetch(new URL('/events?room='+code+'&mode=teams&loot=wild&map=1&lobby=1&name='+name+'&v='+version,url),{signal:control.signal})
   assert.equal(res.status,200)
   assert.match(res.headers.get('content-type'),/text\/event-stream/)
   const read=res.body.pipeThrough(new TextDecoderStream()).getReader()
