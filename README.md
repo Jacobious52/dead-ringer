@@ -1,6 +1,6 @@
 # Dead Ringer
 
-Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose **Practice**. Bots and Grunts start off. Choose a difficulty to play against bots. In Free for all, **Lobby size** counts you and the bots. Teams is always 2 vs 2. Leave **Bots** and **Grunts** off to explore the map alone with unlimited time and automatic respawns. Each round starts unarmed. The last player or team standing scores a point. First to five wins. At 90 seconds the highest total surviving health wins. Ties are draws.
+Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose **Practice**. Bots and Grunts start off. Choose a difficulty to play against bots. In Free for all, **Lobby size** counts you and the bots. Teams is always 2 vs 2. Leave **Bots** and **Grunts** off to explore the map alone with unlimited time and automatic respawns. Each round opens on a frozen 3, 2, 1 countdown, then GO, and starts unarmed. The last player or team standing scores a point. First to five wins. At 90 seconds the highest total surviving health wins. Ties are draws.
 
 ## Play with friends
 

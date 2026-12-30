@@ -511,7 +511,8 @@ function start(training=false,resume=null){
  if(netMode){
     state=null;uiMessage='JOINING ARENA'
     net=Online.connect((s,ev,id,ids,resetView)=>{
-      const reset=resetView||!state||state.round!==s.round||me!==id
+      // Leaving the lobby drops everyone into the arena for the countdown.
+      const reset=resetView||!state||state.round!==s.round||me!==id||state.phase==='lobby'&&s.phase!=='lobby'
       state=s;me=id;humans=ids
       if(s.phase==='lobby'&&locked&&(reset||s.waitingForPlayers||s.host!==me))document.exitPointerLock()
       // Show the room's settings in the menu and invite link.
@@ -529,7 +530,8 @@ function start(training=false,resume=null){
     const solo=opts.skill==='off'
     state=Sim.create(solo?1:Number($('count').value),{props:true,extras:opts.extras,solo,teams:!solo&&opts.mode==='teams',...Sim.mapChoice(opts.map),resume,loot:opts.loot,grunts:opts.grunts==='on',seed:Math.random()*4294967296>>>0})
     brains=solo?[null]:state.players.map(()=>Bots.create(opts.skill))
-    warmup=1.2;resetCamera()
+    // Matches open on the 3, 2, 1. Solo exploration only needs a title card.
+    Sim.countdown(state);warmup=solo?1.2:0;resetCamera()
  }
 }
 $('play').onclick=()=>start()
@@ -727,7 +729,7 @@ addEventListener('keyup',e=>{
 addEventListener('blur',()=>{if(playing&&!paused)panel()})
 addEventListener('mousemove',e=>{
  if(state?.phase==='draft'&&!locked&&!paused)draftHover=draftAt(e)
- if(!playing||paused||(!locked&&!freeAim)||(!state?.players[me]?.hp&&state?.players[me]?.possessing==null)||state.phase!=='live'||state.waitingForPlayers)return
+ if(!playing||paused||(!locked&&!freeAim)||(!state?.players[me]?.hp&&state?.players[me]?.possessing==null)||(state.phase!=='live'&&state.phase!=='countdown')||state.waitingForPlayers)return
  const zoom=motion.ads,rel=Math.tan((adsFov[state?.players[me]?.weapon]||baseFov)*PI/360)/Math.tan(baseFov*PI/360)
  const sens=.00022*+$('sense').value*(1+zoom*(rel*+$('aimSense').value/100-1))
  yaw+=e.movementX*sens;pitch=clamp(pitch-e.movementY*sens,-1.52,1.52)
@@ -1068,7 +1070,7 @@ function events(list){
    const own=type!=='boom'&&type!=='breakProp'&&(local&&type!=='impact'||target===me)
    Wild.event(e,pan,r)
    let key=type+id+(head?'head':'')
-   if(!sounds.has(key)&&!['trace','start','end'].includes(type)){
+   if(!sounds.has(key)&&!['trace','start','end','go'].includes(type)){
      const metal=blade||type==='impact'&&y<2.5&&abs(x)<7&&abs(z)<8
      const source=type==='land'||type==='slide'||type==='dash'||type==='jump'?{x,y:y+.28,z}:e
      const opts={...e,local:own,distance:r,material:e.material||(metal?'metal':'stone'),headshot:head,incoming:target===me,
@@ -1082,7 +1084,8 @@ function events(list){
      endTime=clock
      if(!range)SFX.play(won(id)?'victory':'defeat',null,.54)
    }
-   if(type==='start'){resetCamera();clearInput();toast(Arena.maps[state.map].name,1.35);continue}
+   // The countdown names the arena. Solo respawns still get the toast.
+   if(type==='start'){resetCamera();clearInput();if(state.phase!=='countdown')toast(Arena.maps[state.map].name,1.35);continue}
    if(type==='shoot'){
      const melee=blade||weapon==='fists'
      if(!melee&&weapon!=='knife'&&weapon!=='bomb')flash=[x,y,z,weapon==='tome'?-3:weapon==='smg'?.66:weapon==='sniper'?3.3:weapon==='shotgun'?2.2:weapon==='gravity'?-2:weapon==='rocket'?3:1.3]
@@ -1995,26 +1998,85 @@ function display(p,vp,viewAngle){
    }
  }
  if(state.solo&&state.phase==='end'){txt('RESPAWNING…',X,Y+55,18,gold)}
- else if(!range&&state.phase!=='live'&&!finishing&&!watching){
-   const over=state.phase==='over',win=won(state.winner),draw=state.winner<0
-   rect(0,0,W,H,'#04091775')
-   txt(draw?'DRAW':win?(over?'VICTORY':'ROUND WON'):(over?'DEFEAT':'ROUND LOST'),X,Y-54,81,win?gold:cream,'center','impact')
-   const victor=state.teams?faction(state.winner):humanName(state.winner)
-   const reason=state.outcome==='time'?(draw?'TIME UP  /  EQUAL HEALTH':state.teams?'TIME UP  /  MOST TEAM HEALTH':'TIME UP  /  MOST HEALTH'):draw?'NO SURVIVORS':state.teams?'LAST TEAM STANDING':'LAST ONE STANDING'
-   txt(draw?'NO POINT AWARDED':victor+'   +1    /    '+state.players[state.winner].score+' OF 5 ROUNDS',X,Y+6,19,gold)
-   txt(reason,X,Y+35,14,cream)
-   if(state.route){
-     const next=state.route[state.stop+1]
-     const name=next!=null?Arena.maps[next].name:state.shuffle?'New shuffle':Arena.maps[state.route[0]].name
-     txt('ARENA  '+(state.stop+1)+' / '+state.route.length+'     •     NEXT   '+name.toUpperCase(),X,Y+98,15,gold)
-   }
-   txt(over?(net?'NEXT MATCH SOON':'ENTER   /   REMATCH      •      ESC   /   MENU'):(state.builds?'DRAFT IN  ':'NEXT ROUND IN  ')+seconds,X,Y+65,16,cream)
- }
+ else if(!range&&(state.phase==='end'||state.phase==='over')&&!finishing&&!watching)results(W,H,X,Y,seconds)
+ if(!range&&!state.solo)roundStart(X,Y,W,H)
  if(state.waitingForPlayers&&state.phase==='live'){
    rect(X-220,Y-27,440,54,dark);txt('WAITING FOR AN OPPONENT',X,Y,21,gold)
  }
  scoreboard(W,H)
  ctx.restore()
+}
+// Each side in the current match: one row per team, or one per player.
+function sides(){
+ if(state.teams)return [0,1].map(team=>({id:team,name:faction(team),score:max(0,...state.players.filter(a=>a.team===team).map(a=>a.score)),
+   kills:state.players.filter(a=>a.team===team).reduce((n,a)=>n+(a.kills||0),0),mine:me%2===team}))
+ return roster().map(a=>({id:a.id,name:state.names?.[a.id]||humanName(a.id),score:a.score,kills:a.kills||0,mine:a.id===me}))
+}
+// Round and match results: a colour band that says won, lost or draw at a
+// glance, who took it, and every side's progress to five. Nothing else.
+function results(W,H,X,Y,seconds){
+ const over=state.phase==='over',win=won(state.winner),draw=state.winner<0
+ const age=clamp(clock-endTime,0,9),pop=smooth(clamp(age/.24,0,1))
+ const tone=draw?{band:'#26303ee8',edge:'#9fb0c4',text:cream}:win?{band:'#6b4a08ec',edge:gold,text:'#fff4d6'}:{band:'#5a1414ec',edge:'#ff5a4a',text:'#ffe7e2'}
+ rect(0,0,W,H,'#040917b0')
+ const tall=over?150:124,top=Y-60-tall/2,span=W*pop
+ rect(X-span/2,top,span,tall,tone.band)
+ rect(X-span/2,top,span,4,tone.edge);rect(X-span/2,top+tall-4,span,4,tone.edge)
+ const headline=draw?'DRAW':win?(over?'VICTORY':'ROUND WON'):(over?'DEFEAT':'ROUND LOST')
+ ctx.save();ctx.translate(X,Y-60);const grow=1+.35*(1-pop);ctx.scale(grow,grow)
+ ctx.globalAlpha=pop;txt(headline,0,over?-16:0,over?110:98,tone.text,'center','impact');ctx.globalAlpha=1
+ ctx.restore()
+ if(over)txt(draw?'MATCH DRAWN':'MATCH OVER',X,top+tall-17,15,tone.edge)
+ // Who took it, in plain words.
+ const who=state.teams?faction(state.winner):state.winner===me?'YOU':state.names?.[state.winner]||humanName(state.winner)
+ const plural=state.teams||state.winner===me
+ const claim=draw?'NO POINT AWARDED':who+(plural?' WIN':' WINS')+(over?' THE MATCH':' THE ROUND')
+ txt(claim,X,top+tall+30,24,draw?cream:win?gold:'#ff8a7a','center','impact')
+ // Progress to five. The point just earned flashes in.
+ const rows=sides().sort((a,b)=>b.score-a.score||b.kills-a.kills||a.id-b.id)
+ const winnerSide=draw?-1:state.teams?state.winner%2:state.winner
+ rows.forEach((r,i)=>{
+   const y=top+tall+74+i*30,fresh=r.id===winnerSide,c=teams[r.id]
+   rect(X-210,y-12,420,24,r.mine?'#1f2c3dd9':'#0b1220c4');rect(X-210,y-12,4,24,c)
+   txt(r.name+(r.mine&&r.name!=='YOU'&&!state.teams?'  (YOU)':''),X-196,y,14,r.mine?gold:cream,'left')
+   for(let k=0;k<5;k++){
+     const filled=k<r.score,flash=fresh&&k===r.score-1&&age<1.2&&Math.floor(age*8)%2===0
+     rect(X-14+k*28,y-7,22,14,flash?'#ffffff':filled?(fresh?gold:'#c99a3c'):'#2b3646')
+   }
+   txt(r.score+' / 5',X+202,y,13,r.score>=5?gold:'#8a99aa','right')
+ })
+ const foot=top+tall+74+rows.length*30+18
+ txt(over?(net?'NEXT MATCH SOON':'ENTER   /   REMATCH      •      ESC   /   MENU'):(state.builds?'DRAFT IN  ':'NEXT ROUND IN  ')+seconds,X,foot,14,'#c3cfdc')
+}
+// 3, 2, 1 while the round is frozen, then GO as play opens.
+let countAt=-9,countShown=0,goAt=-9,phaseSeen=''
+function roundCues(){
+ if(!state||range){phaseSeen=state?.phase||'';return}
+ const n=state.phase==='countdown'?Math.ceil(state.time/Sim.BEAT):0
+ if(n&&n!==countShown){countAt=clock;SFX.play('count',null,.7,0,{beat:n})}
+ countShown=n
+ if(state.phase==='live'&&phaseSeen==='countdown'){goAt=clock;SFX.play('go',null,.8)}
+ phaseSeen=state.phase
+}
+function roundStart(X,Y,W,H){
+ if(state.phase==='countdown'&&state.time>0){
+   const n=Math.ceil(state.time/Sim.BEAT),age=clamp(clock-countAt,0,1)
+   rect(0,0,W,H,'#04091766')
+   txt('ROUND  '+state.round,X,Y-170,40,cream,'center','impact')
+   txt(Arena.maps[state.map].name.toUpperCase()+'   /   FIRST TO 5'+(state.mutation&&Sim.mutations?.[state.mutation]?'   /   '+Sim.mutations[state.mutation][0].toUpperCase():''),X,Y-132,15,gold)
+   const punch=smooth(clamp(age/.16,0,1)),size=210*(1.45-.45*punch)
+   ctx.globalAlpha=clamp((Sim.BEAT-age)*5,0,1)*punch
+   txt(String(n),X,Y-6,size,n===1?gold:cream,'center','impact')
+   ctx.globalAlpha=1
+   const tally=sides().map(r=>r.name+'  '+r.score).join('      ')
+   txt(tally,X,Y+120,15,cream)
+   hint(net&&!locked&&!freeAim?'CLICK TO CAPTURE MOUSE':'GET READY',X,Y+152,14,net&&!locked&&!freeAim?gold:'#c3cfdc')
+ }else if(state.phase==='live'&&clock-goAt<.9){
+   const age=clock-goAt,punch=smooth(clamp(age/.14,0,1)),size=200*(1.5-.5*punch)
+   ctx.globalAlpha=clamp((.9-age)*4,0,1)
+   txt('GO!',X,Y-6,size,'#7dffa8','center','impact')
+   ctx.globalAlpha=1
+ }
 }
 function spring(dt){
    // Exact damped return, independent of display refresh. Aiming remains under direct mouse control.
@@ -2248,13 +2310,14 @@ function gruntHands(vp,walk){
 function frame(dt){
  if(state?.phase!=='lobby')$('lobbyActions').hidden=true
  if(!state){backdrop();txt(net?.status().phase==='reconnecting'?'RECONNECTING…':uiMessage,w/2,h/2,30);return}
+ roundCues()
  const p=state.players[me]
  let vp=p
  if(p.possessing!=null&&fall[p.id])fall[p.id].done=true
  const watching=watchDeath(p)
  const replay=watching?fall[p.id]:null
  const fxStep=dt*(replay?.at!=null&&clock-replay.at<.63?.24:1)
- if(net&&(state.phase==='lobby'||state.phase==='countdown')){
+ if(net&&state.phase==='lobby'){
    backdrop();lobbyScreen();noticeTime=max(0,noticeTime-dt);return
  }
  if(state.phase==='draft'){backdrop();draftScreen();return}
@@ -2416,8 +2479,8 @@ function loop(now){
  const pilot=state?.players[me]
  const flying=playing&&!paused&&state?.phase==='live'&&!state.waitingForPlayers&&pilot?.hp
  SFX.flight?.(flying?(pilot.thrust?2:pilot.glide?1:0):0,pilot?.vy)
- const match=playing&&!range&&state&&(state.phase==='live'||state.phase==='end')
- const mix=paused ? .15 : state?.phase==='end' ? .32 : 1
+ const match=playing&&!range&&state&&(state.phase==='live'||state.phase==='end'||state.phase==='countdown')
+ const mix=paused ? .15 : state?.phase==='end'||state?.phase==='countdown' ? .32 : 1
  const cue=!playing ? 'menu' : match ? [0,1,2,3,2,1,2,0,3,2,0,2,1,3,1,3,0,2,0][state.map] : null
  SFX.music(cue,+$('music').value/100*mix)
  requestAnimationFrame(loop)

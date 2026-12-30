@@ -250,16 +250,27 @@ test('all five range weapons fire; target movement and blade drill work',()=>{
 })
 test('duel controls auto-equip and hold right for aiming; release and fire',()=>{
  const {api,run,press,click,elements}=botMatch()
- elements.play.onclick();run(74);press('KeyW');run(25);press('KeyW','keyup')
+ elements.play.onclick();run(182);press('KeyW');run(25);press('KeyW','keyup')
  assert.equal(api.s.players[0].weapon,'pistol')
  click(2);run(11);assert.equal(api.ads,1);click(2,false);run(10)
  assert.equal(api.ads,0)
  click(0);run(2);click(0,false);assert.equal(api.s.players[0].ammo,17)
 })
 test('a lethal bot hit renders the countdown and starts the next round',()=>{
- const {api,run,labels,elements,draws}=botMatch(()=>({yaw:Math.PI,pitch:0,fire:true}))
+ const {api,run,labels,elements,draws,tones}=botMatch(()=>({yaw:Math.PI,pitch:0,fire:true}))
  elements.play.onclick()
+ // The match opens frozen on 3, 2, 1, then GO.
+ assert.equal(api.s.phase,'countdown')
  run(75)
+ assert.equal(api.s.phase,'countdown')
+ assert.ok(labels.includes('ROUND  1'))
+ assert.deepEqual(labels.filter(x=>['3','2','1'].includes(x)).filter((x,i,a)=>a[i-1]!==x),['3','2'])
+ // Three quick beats: the whole countdown is about two seconds.
+ run(50)
+ assert.equal(api.s.phase,'live')
+ assert.ok(labels.includes('GO!'))
+ // Each beat names its step so the tones climb 3, 2, 1, GO.
+ assert.deepEqual(tones.filter(t=>t[0]==='count'||t[0]==='go').map(t=>t[0]==='go'?'go':t[4].beat),[3,2,1,'go'])
  const [player,bot]=api.s.players
  Object.assign(player,{x:0,z:-10,hp:1})
  Object.assign(bot,{x:0,z:-1.5,weapon:'pistol',ammo:18,cd:0})
@@ -275,17 +286,28 @@ test('a lethal bot hit renders the countdown and starts the next round',()=>{
  assert.ok(!labels.includes('ROUND LOST'))
  run(31)
  assert.ok(labels.includes('ROUND LOST'))
- run(81)
+ assert.ok(labels.includes('CINDER WINS THE ROUND'))
+ // Round over stays lean: no reason line or next-arena line.
+ assert.ok(!labels.includes('LAST ONE STANDING'))
+ assert.ok(labels.includes('1 / 5')&&labels.includes('0 / 5'))
+ // The result holds for twenty seconds.
+ run(1100)
  assert.deepEqual([...new Set(labels.filter(s=>String(s).startsWith('NEXT ROUND IN')))],
-   ['NEXT ROUND IN  3','NEXT ROUND IN  2','NEXT ROUND IN  1'])
+   Array.from({length:20},(_,i)=>'NEXT ROUND IN  '+(20-i)))
  assert.equal(api.s.round,2)
+ // Each new round counts down again before play resumes.
+ assert.equal(api.s.phase,'countdown')
+ labels.length=0;run(10)
+ assert.ok(labels.includes('ROUND  2')&&labels.includes('3'))
+ assert.ok(labels.includes('YOU  0      CINDER  1'))
+ run(180)
  assert.equal(api.s.phase,'live')
  assert.equal(api.s.players[0].hp,100)
  assert.equal(api.s.players[1].score,1)
 })
 test('confirmed damage follows the player’s shots, including the winning shot before the scoreboard',()=>{
  const {api,run,click,elements,tones,labels,move}=botMatch(()=>({yaw:Math.PI}))
- elements.play.onclick();run(75)
+ elements.play.onclick();run(183)
  const [p,q]=api.s.players
  move(-p.yaw/.0022,0)
  Object.assign(p,{x:0,z:-10,weapon:'pistol',ammo:18})
@@ -305,6 +327,7 @@ test('confirmed damage follows the player’s shots, including the winning shot 
  assert.ok(cues()[1][4].kill)
  assert.ok(!labels.includes('ROUND WON'))
  run(37);assert.ok(labels.includes('ROUND WON'))
+ assert.ok(labels.includes('YOU WIN THE ROUND'))
 })
 test('shotgun contact plays a single marker for actual damage, while misses play none',()=>{
  const {api,run,click,elements,tones,tap}=session()
@@ -425,8 +448,10 @@ test('HTTPS room invites carry host settings through lobby, countdown and live p
  assert.ok(!elements.beginMatch.disabled)
  elements.beginMatch.onclick();assert.ok(host.started)
  host.started=false;tap('Enter');assert.ok(host.started)
- state.phase='countdown';state.time=3;run(2)
- assert.ok(labels.includes('STARTING IN  3'))
+ // Starting the match leaves the lobby card for the arena and its countdown.
+ state.phase='countdown';state.time=1.9;run(2)
+ assert.ok(labels.includes('ROUND  1')&&labels.includes('3'))
+ assert.ok(elements.lobbyActions.hidden)
  state.phase='live';state.time=90
  host.receive(state,[],0,[0,1],true);run(5)
  assert.match(api.label,/PIXEL 0/)
@@ -497,7 +522,7 @@ test('music switches between menu and arena, ducks on pause and stops in practic
  const {api,run,elements,press}=botMatch()
  elements.music.value='40';run(1)
  assert.deepEqual(api.track,{map:'menu',level:.4})
- elements.play.onclick();run(75)
+ elements.play.onclick();run(183)
  assert.deepEqual(api.track,{map:api.s.map,level:.4})
  press('KeyP');run(1);assert.equal(api.track.level,.06)
  elements.music.value='0';run(1);assert.equal(api.track.level,0)
@@ -540,11 +565,11 @@ test('Tab shows human pings, scores and round without debug counters',()=>{
 test('winning at running speed stops footsteps and view bob while W is held',()=>{
  for(const score of [0,4]){
    const {api,press,elements,run,tones,draws}=botMatch(()=>({}))
-   elements.play.onclick();run(76);press('KeyW');run(25)
+   elements.play.onclick();run(184);press('KeyW');run(25)
    const p=api.s.players[0]
    p.score=score
    api.s.players[1].hp=0
-   run(1)
+   run(2)
    assert.ok(Math.hypot(p.vx,p.vz)>3)
    assert.equal(api.s.phase,score?'over':'end')
    tones.length=0;run(60)
@@ -618,7 +643,7 @@ test('stamina is visible while winded and clears on a full refill, even with hin
 })
 test('both carried weapons are visible and switch places with Q',()=>{
  const {api,run,tap,elements,labels}=botMatch(()=>({}))
- elements.play.onclick();run(77)
+ elements.play.onclick();run(185)
  const p=api.s.players[0]
  Object.assign(p,{weapon:'rifle',ammo:20,backup:'knife',backupAmmo:5})
  run(2)
@@ -628,7 +653,7 @@ test('both carried weapons are visible and switch places with Q',()=>{
  labels.length=0;tap('KeyQ');run(3);assert.equal(p.weapon,'knife');assert.equal(p.backup,'rifle')
  assert.ok(labels.includes('THROWING KNIVES'))
  api.s.time=.01;p.hp=99;run(3)
- assert.ok(labels.includes('TIME UP  /  MOST HEALTH'))
+ assert.ok(labels.includes('ROUND LOST')&&labels.includes('CINDER WINS THE ROUND'))
 })
 test('hints default to off, firing range equips all new tools, empty jetpack glides then disappears',()=>{
  const {api,run,click,press,tap,labels,elements}=session()
@@ -654,7 +679,7 @@ test('hints default to off, firing range equips all new tools, empty jetpack gli
 })
 test('the local camera can possess and release a living grunt during a fight',()=>{
  const {api,run,tap,press,elements}=botMatch(()=>({}))
- elements.grunts.children[1].onclick();elements.count.children[2].onclick();elements.play.onclick();run(78)
+ elements.grunts.children[1].onclick();elements.count.children[2].onclick();elements.play.onclick();run(186)
  api.s.players[0].hp=0;tap('KeyG');run(4)
  const p=api.s.players[0],g=api.s.grunts.find(g=>g.id===p.possessing)
  assert.equal(g.owner,0);assert.match(api.label,/Possessing grunt/)
@@ -688,7 +713,7 @@ test('range cycles all field gear and fires the six new weapons, including a sta
 test('death camera can be skipped without delaying the round',()=>{
  const {api,run,labels,elements,draws}=botMatch(()=>({yaw:Math.PI,pitch:0,fire:true}))
  elements.killcam.checked=false
- elements.play.onclick();run(75)
+ elements.play.onclick();run(183)
  Object.assign(api.s.players[0],{x:0,z:-10,hp:1})
  Object.assign(api.s.players[1],{x:0,z:-1.5,weapon:'pistol',ammo:18,cd:0})
  run(3)
@@ -784,7 +809,7 @@ test('guard drill shows the opponent blocking, with axe leap and unarmed shove p
 })
 test('local rematches advance the current shuffle instead of starting over',()=>{
  const {api,run,tap,elements}=botMatch(()=>({}))
- elements.arena.value='shuffle';elements.play.onclick();run(78)
+ elements.arena.value='shuffle';elements.play.onclick();run(186)
  const next=api.s.route[1]
  api.s.players[0].score=4;api.s.players[1].hp=0;run(2)
  assert.equal(api.s.phase,'over')
@@ -810,7 +835,7 @@ test('the map grid toggles maps, selects all or none and rotates only the chosen
  elements.arena.value='rotate.9.3';elements.arena.onchange()
  assert.equal(elements.play.disabled,false)
  assert.equal(elements.mapSummary.textContent,'2 maps · In order')
- elements.play.onclick();run(78)
+ elements.play.onclick();run(186)
  assert.deepEqual(api.s.route,[3,9])
  assert.equal(api.s.map,3)
 })

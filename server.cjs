@@ -69,7 +69,9 @@ function createRoom(onEmpty=()=>{},settings={}){
       sides.add(state.teams?p.team:p.id);
     }
     state.waitingForPlayers=sides.size<2;
-    if(state.waitingForPlayers&&state.phase==='countdown')state.phase='lobby';
+    // Only the opening countdown returns to the lobby. A between-round
+    // countdown runs on and the round pauses like live play.
+    if(state.waitingForPlayers&&state.phase==='countdown'&&state.kickoff){state.phase='lobby';delete state.kickoff;}
   }
   function restart(resume){
     state=Sim.create(4,{...settings,resume,seed:settings.wild||settings.shuffle||settings.extras?randomBytes(4).readUInt32LE():12345});
@@ -128,6 +130,11 @@ function createRoom(onEmpty=()=>{},settings={}){
         slot.hp=0;
         slot.kills=slot.deaths=0;
         slot.score=state.teams?state.players.find(p=>p.team===slot.team&&!p.absent&&p!==slot)?.score||0:0;
+      }else if(state.phase==='countdown'&&!state.kickoff){
+        // A between-round countdown has fresh spawns. Join this round, but
+        // never inherit a departed player's record.
+        slot.death=null;slot.kills=slot.deaths=0;
+        slot.score=state.teams?state.players.find(p=>p.team===slot.team&&!p.absent&&p!==slot)?.score||0:0;
       }
       departed.delete(slot.id);
       syncSeats();
@@ -135,7 +142,7 @@ function createRoom(onEmpty=()=>{},settings={}){
         // A new opponent replaces a departed player. Restart this round
         // with a fair spawn instead of awarding a point for an empty seat.
         Sim.reset(state,false);departed.clear();syncSeats();
-        state.phase='countdown';state.time=3;epoch++;poses.clear();
+        Sim.countdown(state);epoch++;poses.clear();
       }
     }
     res.once('close',()=>{
@@ -173,7 +180,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     if(packet.begin&&state.phase==='lobby'){
       if(clients.keys().next().value!==c.id)return 403;
       if(state.waitingForPlayers)return 204;
-      state.phase='countdown';state.time=3;c.seq=seq;return 204;
+      Sim.countdown(state);state.kickoff=true;c.seq=seq;return 204;
     }
     if(state.phase!=='live'||state.waitingForPlayers)return 204;
     const previous=c.seq;
@@ -205,7 +212,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     const paused=state.waitingForPlayers&&(state.phase==='live'||state.phase==='draft');
     if(state.phase==='lobby'||state.phase==='countdown'||paused){
       if(state.phase==='countdown'&&(state.time-=DT)<=0){
-        state.phase='live';state.time=90;epoch++;poses.clear();poses.record(tick,state.players);
+        state.phase='live';state.time=90;delete state.kickoff;epoch++;poses.clear();poses.record(tick,state.players);
       }
       if(tick%6===0||state.phase==='live'&&!state.waitingForPlayers)for(const c of clients.values())send(c);
       return;

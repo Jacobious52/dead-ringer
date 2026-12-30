@@ -129,3 +129,15 @@ test('music skips muted starts, rejects stale decodes, loops and fades on map ch
  mixer.music(null)
  assert.deepEqual(stopped,[.45])
 })
+test('the round countdown climbs in pitch through 3, 2, 1 and GO, and each tone rises',()=>{
+ // Zero crossings give the pitch of the dominant partial.
+ SFX.volume(.67)
+ const pitch=(pcm,a,b)=>{let z=0;for(let i=Math.round(a*48000);i<b*48000;i++)if(pcm[i-1]<0&&pcm[i]>=0)z++;return z/(b-a)}
+ const voices=[...[3,2,1].map(beat=>['count',{beat}]),['go',{}]].map(([kind,opts])=>{
+   SFX.play(kind,null,1,0,opts)
+   const pcm=output.at(-1).getChannelData(0)
+   return {start:pitch(pcm,.05,.09),end:pitch(pcm,.18,.24)}
+ })
+ for(const v of voices.slice(0,3))assert.ok(v.end>v.start,JSON.stringify(v))
+ for(let i=1;i<voices.length;i++)assert.ok(voices[i].end>voices[i-1].end,JSON.stringify(voices))
+})

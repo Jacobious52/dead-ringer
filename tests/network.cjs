@@ -131,7 +131,7 @@ test('four simultaneous clients agree on aimed fire, death events, scoring and r
     }
     assert.equal(c.state.players[0].score,1);
   }
-  await play(170,()=>({}));
+  await play(20*60+10,()=>({}));
   assert.equal(b.state.round,2);
   assert.ok(users.every(c=>c.state.players.every(p=>p.hp===100)));
   send('/input?room=DUEL',{token,epoch,seq:5000,input:{jump:true}});
@@ -401,7 +401,7 @@ test('bots off is host-owned and never spawns extra fighters, even after a map c
  const c=await add('NOBOTS',{lobby:1})
  assert.ok(c.state.players[2].waiting)
  assert.equal(c.state.players[2].hp,0)
- await play(5650,()=>({}))
+ await play(5400+20*60+60,()=>({}))
  assert.equal(a.state.round,2)
  assert.equal(a.state.map,2)
  assert.deepEqual(health(),[100,100,100,0])
@@ -478,7 +478,7 @@ test('mixed lobby drafts use host rules, one vote per player, shared builds and 
   assert.equal(b.state.extras,'chaos')
   assert.equal(a.state.mutation,b.state.mutation)
   const epoch=streams[0].packet.epoch
-  for(let i=0;i<6100&&a.state.phase!=='draft';i++)lobby.advance()
+  for(let i=0;i<7300&&a.state.phase!=='draft';i++)lobby.advance()
   assert.equal(a.state.phase,'draft')
   const left=a.state.offers[0][2],right=b.state.offers[1][1]
   a.net.pick(2);a.net.pick(0);b.net.pick(1)
@@ -502,7 +502,7 @@ test('a human-only draft holds votes and time across a disconnect and a map chan
     token:c.packet.token,epoch:c.packet.epoch,round:c.packet.state.round,seq,input:{},...data
   })
   input(a,1,{begin:true})
-  for(let i=0;i<6100&&a.packet.state.phase!=='draft';i++)lobby.advance()
+  for(let i=0;i<7300&&a.packet.state.phase!=='draft';i++)lobby.advance()
   assert.equal(a.packet.state.phase,'draft')
   input(a,2,{pick:2})
   step(6)
@@ -517,6 +517,8 @@ test('a human-only draft holds votes and time across a disconnect and a map chan
   assert.deepEqual(back.packet.state.votes,[2,-1,-1,-1])
   input(back,1,{pick:1})
   step(39)
+  assert.equal(a.packet.state.phase,'countdown')
+  step(3*60+6)
   assert.equal(a.packet.state.phase,'live')
   assert.equal(a.packet.state.round,2)
   assert.notEqual(a.packet.state.map,map)

@@ -38,7 +38,7 @@ test('draft short-circuits combat, confirms one number-key pick and clears held 
  assert.equal(s.votes[0],1)
  assert.ok(labels.includes('PERK LOCKED IN'))
  for(let i=0;i<34;i++)tick()
- assert.equal(s.phase,'live')
+ assert.equal(s.phase,'countdown')
  assert.deepEqual(s.builds[0],[perk])
  const cmd=commands()
  assert.ok(!cmd.fire&&!cmd.jump)

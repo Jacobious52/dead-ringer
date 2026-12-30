@@ -69,7 +69,7 @@ test('redirect a live rocket, then advance the round with the score intact',()=>
   const ev=ticks(s,24,[{fire:true},{alt:true}]);
   assert.ok(ev.some(e=>e.type==='parry')); assert.ok(ev.some(e=>e.type==='boom'));
   assert.equal(s.winner,1);assert.equal(s.phase,'end');
-  ticks(s,190);assert.equal(s.round,2);assert.equal(s.players[1].score,1);
+  ticks(s,Sim.RESULTS*60+10);assert.equal(s.round,2);assert.equal(s.players[1].score,1);
   assert.equal(s.players[1].x,-s.players[0].x);assert.equal(s.players[0].hp,100);
 });
 test('score limit, draws, no mutation during game over, and snapshot replay',()=>{
@@ -174,7 +174,7 @@ test('2v2 shares points with fallen teammates, rotates the map and wins together
    Sim.step(s,[])
    assert.deepEqual(s.players.map(p=>p.score),[round+1,0,round+1,0])
    assert.equal(s.winner,2)
-   if(round<4)ticks(s,183)
+   if(round<4)ticks(s,Math.ceil((Sim.RESULTS+Sim.COUNTDOWN)*60)+3)
  }
  assert.equal(s.phase,'over')
 })
@@ -277,7 +277,7 @@ test('a map pool tours only the chosen maps in menu order or shuffled, across re
      s.players[1].hp=0
      Sim.step(s,[])
      if(s.phase==='over')s=Sim.create(2,{...opts,resume:s})
-     else {s.time=0;Sim.step(s,[])}
+     else {s.time=0;Sim.step(s,[]);s.time=0;Sim.step(s,[])}
    }
    for(const i of [0,3,6])assert.deepEqual(visited.slice(i,i+3).sort((a,b)=>a-b),[0,4,12])
    if(!shuffle)assert.deepEqual(visited.slice(0,4),[4,12,0,4])
@@ -303,7 +303,7 @@ test('ordered and shuffled arenas continue through first-to-five rematches witho
      s.players[1].hp=0
      Sim.step(s,[])
      if(s.phase==='over')s=Sim.create(2,{...opts,resume:s})
-     else {s.time=0;Sim.step(s,[])}
+     else {s.time=0;Sim.step(s,[]);s.time=0;Sim.step(s,[])}
    }
    for(const i of [0,19])assert.equal(new Set(visited.slice(i,i+19)).size,19)
  }

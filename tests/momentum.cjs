@@ -124,7 +124,7 @@ test('death carries a reproducible weapon impulse for clients and late joiners',
  assert.equal(e.target,1)
  assert.ok(e.impulse.z>5&&e.impulse.y>3)
  assert.deepEqual(JSON.parse(JSON.stringify(q)).death.impulse,e.impulse)
- for(let i=0;i<190;i++)Sim.step(s,[])
+ for(let i=0;i<Sim.RESULTS*60+10;i++)Sim.step(s,[])
  assert.equal(s.players[1].death,null)
 })
 test('direction key selects a grounded burst from rest, with no re-trigger on hold',()=>{

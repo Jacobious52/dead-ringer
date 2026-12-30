@@ -307,6 +307,14 @@ const Sim = (() => {
     if(s.gruntsEnabled!=null)encounters(s);
     if(s.solo)s.time=Infinity;
   }
+  // Every round opens on a frozen 3, 2, 1 before play goes live. The firing
+  // range and solo exploration respawn straight into play.
+  // Three quick beats. Results hold long enough to read before the next round.
+  const BEAT=.65,COUNTDOWN=3*BEAT,RESULTS=20;
+  function countdown(s){
+    if(s.training||s.solo)return;
+    s.phase='countdown';s.time=COUNTDOWN;
+  }
   function create(count=2,opts={}){
     if(opts.teams)count=4;
     const s={players:Array.from({length:clamp(count|0,1,4)},()=>({score:0})),round:1,elapsed:0,seed:12345};
@@ -2636,11 +2644,15 @@ const Sim = (() => {
     Arena.select(s.map,s.integrity);
     if(s.phase==='over') return events;
     s.elapsed+=dt; s.time=max(0,s.time-dt);
+    if(s.phase==='countdown'){
+      if(!s.time){s.phase='live';s.time=90;fx(events,'go',s.players[0]);}
+      return events;
+    }
     if(s.phase==='end'||s.phase==='draft'){
       if(s.phase==='draft')draftStep(s,inputs);
       else if(!s.time&&openDraft(s))return events;
       if(!s.time){
-        s.round++; reset(s);
+        s.round++; reset(s); countdown(s);
         fx(events,'start',s.players[0]);
       }
       return events;
@@ -2730,11 +2742,11 @@ const Sim = (() => {
       }
       s.outcome=s.time?'last':'time';
       if(s.gruntsEnabled)for(const g of s.grunts)releaseGrunt(s,g);
-      s.winner=winner?winner.id:-1; s.time=3;
+      s.winner=winner?winner.id:-1; s.time=RESULTS;
       s.phase=winner&&winner.score>=5?'over':'end';
       fx(events,'end',winner||s.players[0],winner||s.players[0],{id:s.winner});
     }
     return events;
   }
-  return {ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue};
+  return {BEAT,COUNTDOWN,RESULTS,countdown,ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,grantGear,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue};
 })();

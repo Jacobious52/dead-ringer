@@ -23,7 +23,7 @@ test('one choice per seat, timeout, no duplicates, full decks and rematch',()=>{
    const fallback=s.offers[1][0]
    for(let j=0;j<482&&s.phase==='draft';j++)Sim.step(s,[{},{},{autoDraft:true},{autoDraft:true}])
    assert.equal(s.round,i+2)
-   assert.equal(s.phase,'live')
+   assert.equal(s.phase,'countdown')
    assert.equal(s.builds[0][i],opts.at(-1))
    assert.equal(s.builds[1][i],fallback)
    assert.equal(s.offers,undefined)
@@ -31,7 +31,7 @@ test('one choice per seat, timeout, no duplicates, full decks and rematch',()=>{
  assert.equal(s.players[0].armor,40)
  assert.ok(s.players[0].jet&&s.players[0].recall&&s.players[0].bubble)
  s.phase='end';s.time=0;Sim.step(s,[])
- assert.equal(s.phase,'live')
+ assert.equal(s.phase,'countdown')
  const rematch=Sim.create(4,{extras:'chaos',resume:s,shuffle:true})
  assert.deepEqual(rematch.builds,[[],[],[],[]])
  assert.ok(!rematch.players[0].armor)
@@ -42,11 +42,12 @@ test('all locked choices start early, absent seats do not stall, solo and standa
  draft(s)
  assert.equal(Sim.choose(s,3,1),false)
  for(let i=0;i<33&&s.phase==='draft';i++)Sim.step(s,s.players.map(()=>({autoDraft:true})))
- assert.equal(s.phase,'live');assert.deepEqual(s.builds.map(x=>x.length),[1,1,1,0])
+ assert.equal(s.phase,'countdown');assert.deepEqual(s.builds.map(x=>x.length),[1,1,1,0])
  for(const opts of [{},{extras:'bad'},{extras:'mutations'},{solo:true,extras:'chaos'}]){
    const q=Sim.create(opts.solo?1:2,opts)
    q.phase='end';q.time=0;Sim.step(q,[])
-   assert.equal(q.phase,'live')
+   // Solo exploration respawns straight into play. Matches count down first.
+   assert.equal(q.phase,opts.solo?'live':'countdown')
    assert.equal(q.builds,undefined)
  }
 })
@@ -123,6 +124,6 @@ test('unused human-only seats cannot reopen the draft after all active builds ar
  for(const id of [2,3])s.players[id].absent=true
  s.phase='end';s.time=0
  Sim.step(s,[])
- assert.equal(s.phase,'live')
+ assert.equal(s.phase,'countdown')
  assert.equal(s.round,2)
 })

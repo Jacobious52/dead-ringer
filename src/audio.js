@@ -711,6 +711,23 @@ const SFX=(()=>{
         bolt(0,.47,1.42)
         if(key==='empty')metal(.017,.28,671,.102)
         break
+      // Round start climbs the whole way: 3, 2 and 1 step up a major
+      // arpeggio, each tone rising as it sounds, then GO lands an octave up.
+      case 'count3':
+      case 'count2':
+      case 'count1':{
+        const hz={count3:523,count2:659,count1:784}[key]
+        level=.6;wet=.22
+        ring(0,.4,.5,hz*.9,hz*1.04,.12,.002);ring(0,.26,.18,hz*1.8,hz*2.08,.12,.002)
+        bolt(0,.3,1.2)
+        break
+      }
+      case 'go':
+        level=.72;wet=.4
+        thud(0,.6);bolt(.004,.5,.9)
+        ring(0,.8,.5,900,1047,.12,.002);ring(.004,.66,.22,1800,2093,.12,.002);ring(.008,.5,.1,2700,3136,.12,.002)
+        metal(.01,.4,1568,.5)
+        break
       case 'victory':
       case 'defeat':
       case 'end':
@@ -750,6 +767,7 @@ const SFX=(()=>{
     else if(kind==='boom'&&w==='bomb'&&opts.child)key='fragment'
     else if(kind==='flyby')gain*=.37+.63*clamp(opts.strength??1,0,1)
     else if(kind==='dash'&&opts.direction==='back')key='backstep'
+    else if(kind==='count')key='count'+clamp(opts.beat|0,1,3)
     else if(kind==='confirm')key=opts.kill?opts.headshot?'finishHead':'finish':opts.headshot?'critical':'tag'
     else if(kind==='shoot'){
       if(w==='sword')key=opts.heavy?'windHeavy':'windup'
@@ -774,7 +792,7 @@ const SFX=(()=>{
     if(!voice)return
     const src=ctx.createBufferSource(), g=ctx.createGain(), pos=ctx.createStereoPanner(), send=ctx.createGain()
     src.buffer=voice.buffer
-    let pitch=key==='bell'?1:kind==='step'?random(.82,1.19):random(.946,1.061)
+    let pitch=key==='bell'||kind==='count'||kind==='go'?1:kind==='step'?random(.82,1.19):random(.946,1.061)
     if(kind==='step')pitch*=opts.grunt?1.42:opts.sprinting?.91:1
     if(opts.mod&&(kind==='shoot'||kind==='slash')){
       pitch*=({arc:1.24,bank:1.1,leech:.85,fan:1.32,slug:.76,frost:1.18,dragon:.92,cyclone:.81,
