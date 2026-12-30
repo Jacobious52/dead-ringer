@@ -1,9 +1,7 @@
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const assert=require('node:assert/strict');
 const test=require('node:test');
-const code=['arena','sim'].map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n');
-const Sim=new Function(code+'\nreturn Sim')();
+const {load}=require('./support/load.cjs');
+const {Sim}=load(['arena','sim']);
 
 function arena(weapon='pistol',distance=6){
   const s=Sim.create(); s.pickups=[];

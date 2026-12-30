@@ -1,17 +1,18 @@
 // Online seats are only given to pages built from the same sources as the server.
 const {createLobby,createServer,handler}=require('../server.cjs');
 const {gameFiles,gameVersion}=require('../version.cjs');
-const {readFileSync,mkdtempSync,cpSync,appendFileSync,rmSync}=require('node:fs');
+const {mkdtempSync,cpSync,appendFileSync,rmSync}=require('node:fs');
 const {join}=require('node:path');
 const {tmpdir}=require('node:os');
 const {duplexPair}=require('node:stream');
 const {EventEmitter}=require('node:events');
 const assert=require('node:assert/strict');
 const test=require('node:test');
+const {read}=require('./support/load.cjs');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const SERVER='0123456789ab',STALE='ba9876543210';
 const marker="/* buildVersion */'dev'";
-const source=['arena','sim','online'].map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n');
+const source=['arena','sim','online'].map(read).join('\n');
 // Stamp the browser code the way build.cjs does.
 const stamped=version=>source.replace(marker,JSON.stringify(version));
 
@@ -31,7 +32,7 @@ function mock(lobby,version=SERVER){
 }
 
 test('the build stamps one version marker and the version tracks every game source',()=>{
-  assert.equal(readFileSync(join(__dirname,'..','src','online.js'),'utf8').split(marker).length,2);
+  assert.equal(read('online').split(marker).length,2);
   assert.match(gameVersion(),/^[0-9a-f]{12}$/);
   assert.equal(gameVersion(),gameVersion());
   const dir=mkdtempSync(join(tmpdir(),'dead-ringer-version-'));

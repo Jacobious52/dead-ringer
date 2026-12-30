@@ -1,11 +1,9 @@
-const {readFileSync}=require('node:fs')
-const {join}=require('node:path')
 const {EventEmitter}=require('node:events')
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {createRoom,peerView}=require('../server.cjs')
-const src=['arena','sim'].map(n=>readFileSync(join(__dirname,'..','src',n+'.js'),'utf8')).join('\n')
-const Sim=new Function(src+';return Sim')()
+const {load}=require('./support/load.cjs')
+const {Sim}=load(['arena','sim'])
 
 function range(weapon,aimTicks=0,input={}){
   const s=Sim.create(2),[p,q]=s.players

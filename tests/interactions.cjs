@@ -1,8 +1,8 @@
 'use strict'
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const source=name=>require('fs').readFileSync(require('path').join(__dirname,'..','src',name+'.js'),'utf8')
-const {Sim,Arena,Graphics,Models}=new Function(['arena','sim','render','looks','models'].map(source).join('\n;\n')+';return {Sim,Arena,Graphics,Models}')()
+const {load,read}=require('./support/load.cjs')
+const {Sim,Arena,Graphics,Models}=load(['arena','sim','render','looks','models'])
 function setup(weapon,map=0){
   const s=Sim.create(2,{map,wild:true,props:map===6})
   s.pickups=[];s.gear=[]
@@ -112,7 +112,7 @@ test('combo signals render on the caster and victim HUD and clear automatically'
         let clock=0,shock=0,chill=0,particles=[]
         const {min,max,PI,sin,cos,hypot,abs}=Math,clamp=(v,a,b)=>min(b,max(v,a))
         const burst=()=>{},toast=()=>{},SFX={play(){}},txt=t=>labels.push(t),rect=()=>{},dark='black'
-        ${source('wild')}
+        ${read('wild')}
         return {...Wild,advance(t){clock+=t}}
       `)(Sim,Arena,Graphics,Models,s,me,labels)
       for(const e of ev)if(e.type==='magic')wild.event(e)

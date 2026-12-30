@@ -136,7 +136,6 @@ const Codex=(()=>{
  // Kills are saved as {entry id: count}. A variant kill also counts for its
  // base weapon.
  const kills=(()=>{try{return JSON.parse(localStorage.getItem('dr.kills'))||{}}catch{return {}}})()
- const tallied=e=>e.kind!=='gear'
  let changed=true
  // Called for each rival the local fighter kills in a match.
  function kill(weapon,mod){
@@ -196,7 +195,7 @@ const Codex=(()=>{
    const c=scratch.getContext('2d',{willReadFrequently:true})
    for(const [i,backdrop] of [0,1].entries()){
      // A backdrop skips the sky and arena, leaving a flat colour behind the view pass.
-     render({...view,backdrop},null,model,t,[],[0,0,0,0],FOV,FOV,undefined,view)
+     render({...view,backdrop},null,model,t,[],[0,0,0,0],FOV,FOV,view)
      c.drawImage(canvas,sx,sy,sw,sh,0,i*H,W,H)
    }
    const dark=c.getImageData(0,0,W,H),light=c.getImageData(0,H,W,H)
@@ -230,13 +229,13 @@ const Codex=(()=>{
      grid.className='codexGrid'
      for(const e of entries.filter(e=>e.group===g.key)){
        const card=document.createElement('article'),art=document.createElement('canvas'),info=document.createElement('div')
-       card.className='codexCard'+(e.kind==='gear'?' gearCard':'')
+       card.className='codexCard'
        card.style.setProperty('--tone',e.color)
        art.width=W;art.height=H
        info.className='codexText';info.innerHTML=text(e)
        card.append(art,info)
        let tally=null
-       if(tallied(e)){tally=document.createElement('span');tally.className='codexKills';card.append(tally)}
+       if(e.kind!=='gear'){tally=document.createElement('span');tally.className='codexKills';card.append(tally)}
        grid.append(card)
        cards.set(e.id,{card,art,tally,painted:false})
      }
@@ -285,7 +284,7 @@ const Codex=(()=>{
    changed=false
  }
  function open(){
-   build();changed=true
+   build()
    $('codex').hidden=false
    refresh()
    $('codexBody').scrollTop=0
@@ -311,5 +310,5 @@ const Codex=(()=>{
    }
    if(taken)refresh()
  }
- return {entries,groups,kills,kill,killsOf,open,close,isOpen,photograph}
+ return {entries,groups,kill,killsOf,open,close,isOpen,photograph}
 })()

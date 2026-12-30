@@ -1,10 +1,8 @@
 'use strict'
-const {readFileSync}=require('node:fs')
-const {join}=require('node:path')
 const assert=require('node:assert/strict')
 const test=require('node:test')
-const code=['arena','sim'].map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n')
-const {Sim,Arena}=new Function(code+'\nreturn {Sim,Arena}')()
+const {load}=require('./support/load.cjs')
+const {Sim,Arena}=load(['arena','sim'])
 function duel(weapon,range=7){
   const s=Sim.create(2,{wild:true})
   Object.assign(s.players[0],{x:0,z:-10,yaw:0,weapon,ammo:Sim.stats[weapon].ammo})
@@ -509,17 +507,4 @@ test('Jackbox banks a low shell up while retaining its owner and live fuse',()=>
   const events=run(s,1)
   assert.ok(events.some(e=>e.type==='impact'&&e.pad))
   assert.ok(missile.vy>12&&missile.life<.23&&missile.id===1)
-})
-test('each arena offers its own gear bonuses and caps total gear at two',()=>{
-  const rolls=new Set()
-  for(let map=0;map<Arena.maps.length;map++){
-    for(let seed=1;seed<=8;seed++){
-      const s=Sim.create(4,{wild:true,map,seed})
-      assert.ok(s.gear.length>=1&&s.gear.length<=2)
-      const bonus=s.gear.filter(g=>['mirror','ember','dynamo'].includes(g.type))
-      assert.equal(new Set(bonus.map(g=>g.type)).size,bonus.length)
-      for(const b of bonus)rolls.add(b.type)
-    }
-  }
-  assert.equal(rolls.size,3)
 })

@@ -1,8 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const fs=require('node:fs'), path=require('node:path')
-const code=['arena','sim','render'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
-const {Arena,Sim,Graphics}=new Function(code+';return {Arena,Sim,Graphics}')()
+const {load}=require('./support/load.cjs')
+const {Arena,Sim,Graphics}=load(['arena','sim','render'])
 
 test('map snapshots identify the first active collider under the crosshair',()=>{
   const state=Sim.create(1,{map:0,solo:true,props:true})

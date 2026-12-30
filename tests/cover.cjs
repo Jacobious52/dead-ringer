@@ -1,5 +1,6 @@
-const fs=require('node:fs'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict')
-const {Sim,Arena,Graphics}=new Function(['arena','sim','render'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n;')+';return {Sim,Arena,Graphics}')()
+const test=require('node:test'),assert=require('node:assert/strict')
+const {load}=require('./support/load.cjs')
+const {Sim,Arena,Graphics}=load(['arena','sim','render'])
 test('all cover has a clear footprint, a mesh and no overlapping spawn or item pad',()=>{
  for(const [map,m] of Arena.maps.entries()){
   const s=Sim.create(4,{map,props:true,loot:'wild',grunts:true})

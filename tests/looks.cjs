@@ -1,6 +1,6 @@
-const fs=require('node:fs'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict')
-const code=['arena','sim','render','looks','models','ragdoll'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
-const {Graphics,Looks,Models,Ragdoll,Sim}=new Function(code+';return {Graphics,Looks,Models,Ragdoll,Sim}')()
+const test=require('node:test'),assert=require('node:assert/strict')
+const {load}=require('./support/load.cjs')
+const {Graphics,Looks,Models,Ragdoll,Sim}=load(['arena','sim','render','looks','models','ragdoll'])
 const fighter=look=>({id:0,look,x:0,y:0,z:0,yaw:0,vx:0,vz:0,walk:0,wall:0,weapon:'fists'})
 // settle() raises any face that overlaps a differently shaded face on the same
 // plane. A count above the classic fighter means a cosmetic would z-fight.

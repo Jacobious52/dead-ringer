@@ -2,6 +2,7 @@
 const {createRoom,handler,peerView:shared} = require('../server.cjs');
 const assert=require('node:assert/strict');
 const test=require('node:test');
+const {load}=require('./support/load.cjs');
 const {EventEmitter}=require('node:events');
 class Response extends EventEmitter{
   writeHead(status,headers){this.status=status;this.headers=headers;return this;}
@@ -70,9 +71,6 @@ test('room limits, request validation and disconnect reset',()=>{
 });
 
 test('browser prediction reconciles with authoritative input and emits effects only once',async()=>{
-  const {readFileSync}=require('node:fs');
-  const {join}=require('node:path');
-  const src=['arena','sim','online'].map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n');
   const room=createRoom(), net=mock(room);
   const sources=[];
   class Stream extends Response {
@@ -88,7 +86,7 @@ test('browser prediction reconciles with authoritative input and emits effects o
     assert.equal(url,'/input');
     return {ok:net.send(url,options.body).status===204};
   }
-  const online=new Function('EventSource','fetch',src+'\nreturn Online')(Stream,request);
+  const online=load(['arena','sim','online'],{globals:{EventSource:Stream,fetch:request}}).Online;
   const frames=[],grabs=[];
   function add(){
     const player=online.connect((state,events,id,humans)=>{

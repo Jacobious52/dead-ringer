@@ -2,8 +2,8 @@
 // deterministic 100 ms pipe. GO must not reset the view or held keys, and
 // prediction must run off the line without a correction.
 const {createRoom}=require('../server.cjs'),{EventEmitter}=require('node:events')
-const fs=require('node:fs'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict')
-const code=['arena','sim','online'].map(f=>fs.readFileSync(path.join(__dirname,'../src',f+'.js'),'utf8')).join('\n;')
+const test=require('node:test'),assert=require('node:assert/strict')
+const {load}=require('./support/load.cjs')
 function duel(rtt=100){
   const room=createRoom(()=>{},{noBots:true,lobby:true}),players=[]
   let now=0
@@ -29,8 +29,7 @@ function duel(rtt=100){
       close(){}
     }
     peer.send=data=>down.queue(()=>socket.onmessage({data}))
-    const Online=new Function('location','WebSocket','performance',code+';return Online')(
-      {protocol:'https:',host:'example.org'},PipeSocket,{now:()=>now*1000/60})
+    const {Online}=load(['arena','sim','online'],{globals:{location:{protocol:'https:',host:'example.org'},WebSocket:PipeSocket,performance:{now:()=>now*1000/60}}})
     c.net=Online.connect((state,events,me,humans,reset)=>c.frames.push({now,phase:state.phase,reset,p:state.players[me]}),assert.fail,'GO',{lobby:1})
     room.joinRoom(peer)
     players.push(c)

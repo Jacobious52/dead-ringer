@@ -65,7 +65,7 @@ function showcase(time,model=null){
  if(map.floors||map.features)Arena.scenery(scene,map.features?map.props.map(b=>b.hp):undefined)
  if(map.encore||map.features)Arena.weather(scene,{map:Arena.index,destructible:true,cycleTime:time,puck:map.puck})
  cam.bloom=$('bloom').checked
- render(cam,scene,model,time,[],[0,0,0,0],paused?baseFov:55,figureFov,undefined,figureCam)
+ render(cam,scene,model,time,[],[0,0,0,0],paused?baseFov:55,figureFov,figureCam)
 }
 // While a picker is open, photograph one missing card per menu frame. The
 // copy is taken before the frame is presented, then the menu repaints.
@@ -100,7 +100,7 @@ function photoItem(key,gear,thumb){
  }
  const {yaw,tilt,k,at}=best,mesh=itemMesh.reset()
  mesh.group([-k*at[0],-k*at[1],ITEM_DISTANCE-k*at[2]],yaw,tilt,0,k,()=>make(mesh))
- render({...itemCam,backdrop:ITEM_BACK},meshes.menu.reset(),mesh,t,[],[0,0,0,0],ITEM_FOV,ITEM_FOV,undefined,itemCam)
+ render({...itemCam,backdrop:ITEM_BACK},meshes.menu.reset(),mesh,t,[],[0,0,0,0],ITEM_FOV,ITEM_FOV,itemCam)
  snap(thumb)
 }
 // The menu fighter hides while the map grid covers the right of the menu.
@@ -549,7 +549,7 @@ function canEdit(){
 function openSettings(){
  if(editing||!canEdit())return
  editing=true
- $('lobbyActions').hidden=$('inviteFallback').hidden=true
+ lobbyBar.hidden=$('inviteFallback').hidden=true
  if(document.pointerLockElement)document.exitPointerLock()
  showSetup(screen)
  $('wardrobe').hidden=true;$('menu').hidden=false
@@ -694,7 +694,7 @@ $('inviteMatch').onclick=async()=>toast(await copyInvite(),2.5)
 $('roomSettings').onclick=openSettings
 $('menuMatch').onclick=panel
 function panel(){
- $('lobbyActions').hidden=true
+ lobbyBar.hidden=true
  $('rangePicker').hidden=!range
  if(range){$('rangeTarget').value=String(mode);$('rangeGun').value=chosen;$('rangeKit').value=''}
  clearInput();paused=true
@@ -711,7 +711,7 @@ $('controls').onclick=panel
 $('back').onclick=()=>{paused=false;$('help').hidden=true;clearInput();if(playing){if(state?.phase!=='lobby')mouseLock();SFX.init();settings()}}
 $('quit').onclick=home
 function home(){
- $('lobbyActions').hidden=$('inviteFallback').hidden=true
+ lobbyBar.hidden=$('inviteFallback').hidden=true
  closeSettings()
  if(net){applyPrefs();setLink()}
  SFX.music(null)
@@ -727,6 +727,8 @@ const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tom
 $('rangeGun').innerHTML=loadout.map(key=>'<option value="'+key+'">'+Wild.name(key)+'</option>').join('')
 $('rangeGun').onchange=()=>{if(range)equipRange($('rangeGun').value)}
 const drills=['STILL','STRAFE','PARRY','MOVEMENT','ROCKET RETURN','GUARD','GRUNT','IMP','GIMP']
+// Melee weapons the guard drill dummy can block with.
+const guardDrill=['sword','fish','flail','hammer','rapier','pan']
 const rangeTarget=()=>state.grunts?.[0]||state.players[1]
 $('rangeTarget').onchange=()=>{
  if(!range)return
@@ -860,7 +862,7 @@ function practice(input){
  const q=rangeTarget(),age=state.elapsed-targetBorn
  const u={yaw:Math.atan2(p.x-q.x,p.z-q.z),pitch:0}
  if(mode===5){
-    q.weapon=['sword','fish','flail','hammer','rapier','pan'].includes(p.weapon)?p.weapon:'sword'
+    q.weapon=guardDrill.includes(p.weapon)?p.weapon:'sword'
     u.alt=age%2.5<1.76
  }
  if(mode===1)u.strafe=.4*Math.sin(age*1.9)
@@ -1002,7 +1004,7 @@ addEventListener('keydown',e=>{
    if((e.code==='KeyR'&&!state.players[0].shield&&!state.players[0].spikes)||e.code==='Backspace'){resetRange();return}
    if(e.code==='KeyL'){
      mode=mode===5?0:5
-     if(mode===5&&!['sword','fish','flail','hammer','rapier'].includes(chosen))chosen='sword'
+     if(mode===5&&!guardDrill.includes(chosen))chosen='sword'
      resetRange();return
    }
    if(e.code==='KeyG'){mode=mode===4?0:4;chosen='gravity';resetRange();return}
@@ -2194,9 +2196,9 @@ function trackPings(){
  else if(pingNotice.since==null)pingNotice.since=clock
  else if(clock-pingNotice.since>2&&pingNotice.shown<pingNotice.since)pingNotice.shown=clock
 }
-function lagIcon(x,y,s=1,color='#ff6a3d'){
+function lagIcon(x,y,s=1){
  // One lit bar of three: a weak connection.
- for(let i=0;i<3;i++)rect(x+i*6*s,y-(4+i*4)*s,4*s,(4+i*4)*s,i?'#ff6a3d40':color)
+ for(let i=0;i<3;i++)rect(x+i*6*s,y-(4+i*4)*s,4*s,(4+i*4)*s,i?'#ff6a3d40':'#ff6a3d')
 }
 function pingWarning(W,X){
  if(!highPing[me]||pingNotice.shown<pingNotice.since)return
@@ -2923,7 +2925,7 @@ function lobbyScreen(){
  rect(X-316,Y-243,632,485,'#08101bed');rect(X-316,Y-243,632,4,gold)
  const host=state.host===me
  const room=$('code').value||'OPEN',{ready,total,mine}=readiness()
- const label='Lobby '+room+' · '+humans.length+' of 4 · '+(state.teams?'2 vs 2':'Free for all')+(state.noBots?' · Bots off':'')+' · '+(state.phase==='lobby'?state.waitingForPlayers?'Waiting for opponent':host?'Enter to start':'Waiting for host':'Starting')+
+ const label='Lobby '+room+' · '+humans.length+' of 4 · '+(state.teams?'2 vs 2':'Free for all')+(state.noBots?' · Bots off':'')+' · '+(state.waitingForPlayers?'Waiting for opponent':host?'Enter to start':'Waiting for host')+
    ' · '+ready+' of '+total+' ready · '+(mine?'You are ready':'Press R to ready up')
  if(lastLabel!==label){hud.setAttribute('aria-label',label);lastLabel=label}
  txt('DEAD RINGER    /    '+(state.teams?'2 VS 2':'FREE FOR ALL')+'    /    '+humans.length+' OF 4',X,Y-203,16,gold)
@@ -2941,13 +2943,12 @@ function lobbyScreen(){
    if(human&&highPing[i])lagIcon(X+104,y+7)
  })
  const link=net.status()
- const waiting=state.phase==='lobby'
- const bar=lobbyBar,hide=!waiting||paused||!!keys.Tab||locked
- if(bar.hidden!==hide)bar.hidden=hide
- if(!bar.hidden){
+ const hide=paused||!!keys.Tab||locked
+ if(lobbyBar.hidden!==hide)lobbyBar.hidden=hide
+ if(!hide){
     if($('roomSettings').hidden===host)$('roomSettings').hidden=!host
-    bar.style.top=(h/2+scale*152)+'px'
-    bar.style.transform='translate(-50%,-50%) scale('+scale+')'
+    lobbyBar.style.top=(h/2+scale*152)+'px'
+    lobbyBar.style.transform='translate(-50%,-50%) scale('+scale+')'
     $('beginMatch').disabled=!host||state.waitingForPlayers||link.phase==='reconnecting'
     const warned=clock-startWarned<=4
     $('beginLabel').textContent=warned?'Start anyway':'Start match'
@@ -2956,8 +2957,8 @@ function lobbyScreen(){
  }
  const count=ready+' OF '+total+' READY'
  const status=link.phase==='reconnecting'?'RECONNECTING…':link.delayed?'NETWORK DELAY':state.waitingForPlayers?'WAITING FOR OPPONENT   /   '+count:host?count+'   /   [R] READY   [S] SETTINGS':count+'   /   [R] READY   /   WAITING FOR HOST'
- if(!waiting||locked)txt(waiting?'STARTING…':'STARTING IN  '+Math.ceil(state.time),X,Y+156,27,gold,'center','impact')
- hint(noticeTime>0?notice.toUpperCase():waiting?status:!locked?'CLICK TO CAPTURE MOUSE':'',X,Y+210,14,cream)
+ if(locked)txt('STARTING…',X,Y+156,27,gold,'center','impact')
+ hint(noticeTime>0?notice.toUpperCase():status,X,Y+210,14,cream)
  trackPings()
  scoreboard(X*2,Y*2)
  ctx.restore()

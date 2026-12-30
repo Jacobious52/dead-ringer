@@ -1,9 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const fs=require('node:fs')
-const path=require('node:path')
-const code=['arena','sim','render','looks','models'].map(n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;\n')
-const {Graphics,Models,Sim}=new Function(code+';return {Graphics,Models,Sim}')()
+const {load}=require('./support/load.cjs')
+const {Graphics,Models,Sim}=load(['arena','sim','render','looks','models'])
 const arsenal=['coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','bass','rapier','whip','guitar','rings','camera','bloom','flail','hammer','fish','elephant','crossbow','minigun','blower','microwave','scroll','wand','staff','chrono','storm','mortar','tar','spring','tow','bomb','tome','axe','knife','shuriken','smg','rifle','sniper','disc','orbit','flask']
 function check(m){
   const data=m.packed()
@@ -57,7 +55,7 @@ test('new projectiles, bomblets and fully armed racks render with finite coordin
   check(g)
 })
 test('all field tools, glyphs and rotating gear draw visible, finite geometry',()=>{
-  const kit=new Function('Models',fs.readFileSync(path.join(__dirname,'../src/kit.js'),'utf8')+';return Kit')(Models)
+  const kit=load(['kit'],{globals:{Models}}).Kit
   const types=Object.keys(kit.glyphs)
   assert.equal(types.length,36)
   for(const type of types)assert.ok(Models.names[type]&&Sim.stats[type]&&Sim.hints[type]&&kit.glyphs[type].startsWith('M'))

@@ -202,7 +202,7 @@ input{accent-color:var(--gold)}
 #codexFilter{width:auto;height:36px;flex:0 1 640px}
 #codexFilter button{padding:0 12px}
 #codexBody{flex:1;min-height:0;overflow-y:auto;padding:3px 6px 3px 3px;scrollbar-width:thin}
-.codexGroup{position:static;width:auto;height:auto;margin-bottom:22px}
+.codexGroup{margin-bottom:22px}
 .codexGroup h3{margin:0 0 10px;color:var(--gold)}
 .codexGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(170px,14vw,230px),1fr));gap:10px}
 .codexCard{position:relative;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--tone) 22%,#2e3d52),#111a26 72%);border:1px solid #ffffff2a;border-top:3px solid var(--tone);overflow:hidden}
@@ -326,7 +326,7 @@ input{accent-color:var(--gold)}
 <section id="help" hidden>
 <div class="panel">
 <header><h2 id="panelTitle">Controls</h2><span id="panelMap"></span></header>
-<div class="columns" id="settingsColumns"><div>
+<div class="columns"><div>
 <h3 class="micro">Controls</h3>
 <div id="rangePicker" hidden><label class="row">Range target<select id="rangeTarget"><option value="0">Still</option><option value="1">Strafe</option><option value="2">Parry</option><option value="3">Movement</option><option value="4">Rocket return</option><option value="5">Guard</option><option value="6">Grunt</option><option value="7">Imp</option><option value="8">Gimp</option></select></label><label class="row">Range weapon<select id="rangeGun"></select></label><label class="row">Try equipment<select id="rangeKit"><option value="">Choose gear</option><option value="godhammer">★ God Hammer · 3 strikes</option><option value="eclipse">★ Pocket Eclipse · 2 throws</option><option value="gorgon">★ Gorgon’s Eye · 1 gaze</option><option value="arms">Four Arms · General Kenobi</option><option value="plug">Magic Plug</option><option value="socks">Socks</option><option value="grow">Grow</option><option value="shrink">Shrink</option><option value="shield">Held shield</option><option value="leash">Leash</option><option value="spikes">Spikes</option><option value="stealth">Cloak</option><option value="air">Double jump</option></select></label></div>
 <div class="row">Shield / spike trap<span class="keys">hold <kbd>R</kbd> / tap <kbd>R</kbd></span></div>

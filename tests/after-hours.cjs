@@ -1,8 +1,7 @@
 'use strict'
-const {readFileSync}=require('node:fs'),path=require('node:path')
 const test=require('node:test'),assert=require('node:assert/strict')
-const code=['arena','sim','bots','render','looks','models','kit'].map(n=>readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')).join('\n;')
-const {Arena,Sim,Bots,Models,Kit,Graphics}=new Function(code+';return {Arena,Sim,Bots,Models,Kit,Graphics}')()
+const {load}=require('./support/load.cjs')
+const {Arena,Sim,Bots,Models,Kit,Graphics}=load(['arena','sim','bots','render','looks','models','kit'])
 const tour=Arena.maps.flatMap((m,i)=>m.features?[i]:[])
 const weapons=tour.flatMap(i=>Arena.maps[i].features)
 const run=(s,n,input={},other={})=>{

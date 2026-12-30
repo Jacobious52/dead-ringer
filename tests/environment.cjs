@@ -1,14 +1,12 @@
-const {readFileSync}=require('node:fs'),{join}=require('node:path')
 const assert=require('node:assert/strict'),test=require('node:test')
-const code=['arena','sim','render','online'].map(f=>readFileSync(join(__dirname,'../src',f+'.js'),'utf8')).join('\n;')
+const {load}=require('./support/load.cjs')
 let socket
 class Wire {
   constructor(){socket=this;this.readyState=1;this.bufferedAmount=0}
   send(){}
   close(){}
 }
-const {Sim,Arena,Graphics,Online}=new Function('location','WebSocket',code+';return {Sim,Arena,Graphics,Online}')(
-  {protocol:'https:',host:'example.org'},Wire)
+const {Sim,Arena,Graphics,Online}=load(['arena','sim','render','online'],{globals:{location:{protocol:'https:',host:'example.org'},WebSocket:Wire}})
 const dt=1/60
 function setup(map,t,x,z,props=true){
   const s=Sim.create(1,{map,props})

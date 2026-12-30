@@ -6,6 +6,11 @@ const Bots = (() => {
   const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
   const distance = (a,b) => hypot(a.x-b.x,a.z-b.z);
   const eye = p => ({x:p.x,y:p.y+p.eye,z:p.z});
+  // Turn toward a heading at no more than `turn` radians this tick.
+  const aim = (out,p,yaw,pitch,turn) => {
+    out.yaw=p.yaw+clamp(wrap(yaw-p.yaw),turn);
+    out.pitch=p.pitch+clamp(pitch-p.pitch,turn);
+  };
 
   // Every walkable surface is a node: the floor, a catwalk over it, a roof
   // or a bridge above that. Each cell keeps its stack of solids, and a
@@ -353,8 +358,7 @@ const Bots = (() => {
     const yaw = Math.atan2(dx,dz)+b.yawError*precision;
     const pitch = Math.atan2(dy,hypot(dx,dz))+b.pitchError*precision+
       (w==='mortar'?Math.min(.6,d*.018-.234):w==='bomb'?Math.min(.37,d*.015):w==='flask'?Math.min(.55,d*.036-.185):0);
-    out.yaw = p.yaw + clamp(wrap(yaw-p.yaw),turn);
-    out.pitch = p.pitch + clamp(pitch-p.pitch,turn);
+    aim(out,p,yaw,pitch,turn);
     const lined = Math.abs(wrap(yaw-out.yaw))<(close?.54:.12) && Math.abs(pitch-out.pitch)<.25;
     const canSwap = p.backup!=='fists' && p.backupAmmo!==0;
     // Prefer a new weapon only when the advantage is decisive to avoid
@@ -465,8 +469,7 @@ const Bots = (() => {
     } else {
       const facing=b.focus && (b.cover||b.flank||b.peek>0) ? b.focus : b.goal;
       const yaw=Math.atan2(facing.x-p.x,facing.z-p.z);
-      out.yaw=p.yaw+clamp(wrap(yaw-p.yaw),turn);
-      out.pitch=p.pitch+clamp(-p.pitch,turn);
+      aim(out,p,yaw,0,turn);
     }
     if(b.peek>0 && !q && !b.gun)dx=dz=0;
     if (out.swap && b.swapTime>0) out.swap=false;
@@ -630,8 +633,7 @@ const Bots = (() => {
     if(hammer&&!r.charged){out.alt=true;return out;}
     const turn=b.skill.turn*dt,angle=Math.atan2(foe.x-p.x,foe.z-p.z);
     const pitch=Math.atan2(foe.y+foe.eye*.65-p.y-p.eye,gap);
-    out.yaw=p.yaw+clamp(wrap(angle-p.yaw),turn);
-    out.pitch=p.pitch+clamp(pitch-p.pitch,turn);
+    aim(out,p,angle,pitch,turn);
     out.fire=!r.held&&Math.abs(wrap(angle-out.yaw))<.16&&Math.abs(pitch-out.pitch)<.15;
     return out;
   }

@@ -1,6 +1,6 @@
-const {readFileSync}=require('node:fs'),{join}=require('node:path')
 const test=require('node:test'),assert=require('node:assert/strict')
-const {Sim}=new Function(['arena','sim'].map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n')+'\nreturn {Sim}')()
+const {load}=require('./support/load.cjs')
+const {Sim}=load(['arena','sim'])
 function draft(s){
  s.phase='end';s.time=0
  Sim.step(s,[])

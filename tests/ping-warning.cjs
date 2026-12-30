@@ -1,25 +1,9 @@
 // A sustained ping above 250 ms warns that player and flags the seat on the scoreboard.
 const test=require('node:test'),assert=require('node:assert/strict')
-const fs=require('node:fs'),path=require('node:path')
-const src=n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')
-const code=['arena','sim','bots','render','looks','models','ragdoll','kit','wild','codex'].map(src).join('\n;\n')
+const {page}=require('./support/page.cjs')
 function session(){
- const noop=()=>{},elements={},labels=[],fills=[]
- const ctx=new Proxy({
-   fillText:value=>labels.push(value),
-   fillRect(){fills.push(this.fillStyle)},
-   createRadialGradient:()=>({addColorStop:noop})
- },{get:(obj,key)=>key in obj?obj[key]:noop,set:(obj,key,value)=>(obj[key]=value,true)})
- const document={addEventListener:noop,getElementById:id=>elements[id]??={
-   parentElement:{},style:{},children:[],setAttribute(name,value){this[name]=value},value:'0',addEventListener:noop,getContext:()=>ctx
- }}
- const api=new Function('document','addEventListener',`
- const Path2D=class {},location={protocol:'file:'},requestAnimationFrame=()=>{},innerWidth=1600,innerHeight=930,devicePixelRatio=1
- const localStorage={getItem(){return null}}
- const SFX={volume(){},play(){}}
- ${code}
- Graphics.init=()=>()=>{}
- ${src('game')}
+ const labels=[],fills=[]
+ const {api,elements}=page(`
  playing=true;locked=true;state=Sim.create(4);state.phase='live';state.time=60
  let link={phase:'live',transport:'ws',rtt:80,humans:2}
  net={status:()=>link,tick(){},render(){}};humans=[0,1]
@@ -28,7 +12,7 @@ function session(){
    pings:list=>{state.pings=list},
    wait:s=>{clock+=s},
    tab:on=>{keys.Tab=on}}
- `)(document,noop)
+ `,{ctx:{fillText:value=>labels.push(value),fillRect(){fills.push(this.fillStyle)}}})
  return {...api,labels,fills,elements}
 }
 const shown=(s,text)=>{s.labels.length=0;s.frame(.016);return s.labels.some(l=>String(l).includes(text))}

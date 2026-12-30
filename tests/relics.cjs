@@ -1,8 +1,7 @@
 'use strict'
 const test=require('node:test'),assert=require('node:assert/strict')
-const fs=require('node:fs'),path=require('node:path')
-const files=['arena','sim','bots','render','looks','models']
-const {Arena,Sim,Bots,Graphics,Models}=new Function(files.map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;')+';return {Arena,Sim,Bots,Graphics,Models}')()
+const {load}=require('./support/load.cjs')
+const {Arena,Sim,Bots,Graphics,Models}=load(['arena','sim','bots','render','looks','models'])
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 function run(s,n,input={},other={}){
   const events=[]

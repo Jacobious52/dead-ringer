@@ -1,7 +1,7 @@
 // Drive the same event listeners and fixed-step client loop as the standalone page.
 // This exercises browser game logic; WebGL, pointer capture and audio are stand-ins here.
-const fs=require('node:fs'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict')
-const src=name=>fs.readFileSync(path.join(__dirname,'..','src',name+'.js'),'utf8')
+const test=require('node:test'),assert=require('node:assert/strict')
+const {read}=require('./support/load.cjs')
 function session(botInput,host){
  const listeners={},elements={},tones=[],draws=[]
  const noop=()=>{},on=(key,fn)=>listeners[key]=fn
@@ -15,7 +15,7 @@ function session(botInput,host){
  // Tests start in Bell Foundry with the classic arsenal unless they pick otherwise.
  doc.getElementById('arena').value='0'
  doc.getElementById('loot').value='classic'
- const html=fs.readFileSync(path.join(__dirname,'../src/shell.html'),'utf8')
+ const html=read('shell.html')
  for(const [,id,buttons] of html.matchAll(/<div class="choices" id="(\w+)"[^>]*>(.*?)<\/div>/g)){
    doc.getElementById(id).children=Array.from(buttons.matchAll(/<button value="([^"]+)"/g),([,value])=>({...element(),value}))
  }
@@ -23,7 +23,7 @@ function session(botInput,host){
    doc.getElementById(id).children=Array.from(options.matchAll(/<option value="([^"]*)"/g),([,value])=>({value}))
  }
  doc.getElementById('fov').value=html.match(/id="fov"[^>]*value="(\d+)"/)[1]
- const code='const Path2D=class {};\n'+['arena','sim','bots','render','looks','models','ragdoll','kit','wild','codex'].map(src).join('\n;\n')+`
+ const code='const Path2D=class {};\n'+['arena','sim','bots','render','looks','models','ragdoll','kit','wild','codex'].map(read).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
  const history=host?.history,Online=host?.online,document=doc,localStorage=host?.storage||{getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>time()}
@@ -36,7 +36,7 @@ function session(botInput,host){
    check([cam.x,cam.y,cam.z,cam.yaw,cam.pitch,fov].every(Number.isFinite))
    draws.push({cam,fov,gun:gun&&{emitter:!!gun.emitter,size:gun.packed().length}})
  }
- `+src('game')+`
+ `+read('game')+`
  return {loop,events,Sim,get gore(){return gore},get feed(){return feed},get roundKills(){return roundKills},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
  let i=0

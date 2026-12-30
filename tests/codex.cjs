@@ -1,12 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict')
-const fs=require('node:fs'),path=require('node:path')
-const read=f=>fs.readFileSync(path.join(__dirname,'..','src',f+'.js'),'utf8')
-const code=['arena','sim','render','models','kit','wild','codex'].map(read).join('\n;\n')
+const support=require('./support/load.cjs'),{read}=support
 // Load the Codex against a fake localStorage, so saves can be inspected.
 function load(saved={}){
   const store={...saved}
   const localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v)}}
-  const api=new Function('localStorage',`const Path2D=class {};${code};return {Sim,Codex,Wild,Models}`)(localStorage)
+  const api=support.load(['arena','sim','render','models','kit','wild','codex'],{globals:{localStorage,Path2D:class {}}})
   return {...api,store}
 }
 
@@ -81,7 +79,7 @@ test('legendary gear has its own journal entries',()=>{
 })
 
 test('only your own match kills reach the Codex and the pause menu has no gear guide',()=>{
-  const game=read('game'),codex=read('codex'),shell=fs.readFileSync(path.join(__dirname,'..','src','shell.html'),'utf8')
+  const game=read('game'),codex=read('codex'),shell=read('shell.html')
   assert.match(game,/if\(local&&target!==me&&!range\)Codex\.kill\(weapon,e\.mod\)/)
   for(const gone of ['guideToggle','gearGuide','Gear guide'])assert.ok(!shell.includes(gone)&&!game.includes(gone),gone)
   // Nothing is locked any more.

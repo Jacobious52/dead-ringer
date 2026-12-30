@@ -2,7 +2,7 @@
 const Models=(()=>{
  // Use the default matte surface for wraps, pages and grips. Material 3
  // maps world-space floorboard seams across moving objects.
- const iron='#394350',ebony='#171d29',gold='#dc943b',silver='#98abb2',leather='#773723',ivory='#fff0ba',hot='#ff5b15',blue='#58eaff'
+ const iron='#394350',ebony='#171d29',gold='#dc943b',silver='#98abb2',leather='#773723',ivory='#fff0ba',hot='#ff5b15',blue='#58eaff',bronze='#b36b32'
  const tones={
    coin:'#ffdf57',balloon:'#ff509d',trident:'#39ecff',pearl:'#60ffce',fan:'#ff71a4',star:'#74ff94',shuriken:'#ff5377',
    pan:'#ffbf2b',hive:'#ffab28',drill:'#ff672e',duo:'#62dfff',rod:'#ce8dff',prism:'#a9faff',
@@ -37,7 +37,7 @@ const Models=(()=>{
  function dagger(g,c){
    const b=g.box.bind(g),tube=(...args)=>barrel(g,...args)
    tube(0,0,-.01,.039,.27,leather)
-   for(let i=-2;i<3;i++)tube(0,0,-.01+i*.05,.044,.015,bronze())
+   for(let i=-2;i<3;i++)tube(0,0,-.01+i*.05,.044,.015,bronze)
    b(0,0,-.17,.074,.074,.074,gold,2,.785)
    b(0,.03,-.17,.036,.02,.036,c,4,.785)
    b(0,0,.14,.25,.058,.055,gold,2)
@@ -1148,7 +1148,7 @@ const Models=(()=>{
    if(['smg','rifle','sniper'].includes(type))return tactical(g,type)
    if(type==='sword'){
      tube(0,0,0,.042,.42,leather)
-     for(let i=-3;i<4;i++)tube(0,0,i*.05,.047,.018,bronze())
+     for(let i=-3;i<4;i++)tube(0,0,i*.05,.047,.018,bronze)
      b(0,0,.2,.48,.075,.069,gold,2)
      for(let s of [-1,1]){
        b(.22*s,0,.245,.042,.07,.13,gold,2,s*.45)
@@ -1217,7 +1217,6 @@ const Models=(()=>{
      tube(0,0,-.09,.081,.032,gold);tube(0,0,-.11,.064,.018,blue,4)
    }
  }
- function bronze(){return '#b36b32'}
  // Share the joint cross-sections between segments. A separate box at
  // each knuckle used to cut through the adjacent joints as they curled.
  const section=[[-.31,-.46],[.31,-.46],[.5,-.25],[.5,.25],[.31,.46],[-.31,.46],[-.5,.25],[-.5,-.25]]
@@ -1312,7 +1311,7 @@ const Models=(()=>{
       g.box(0,0,0,.119,.125,.128,'#392728',0)
       for(let i=0;i<4;i++){
          g.box(side*.022,.043-i*.028,.035,.123,.024,.082,'#633d2d',0)
-         g.box(side*.083,.043-i*.028,.01,.025,.022,.064,bronze(),2)
+         g.box(side*.083,.043-i*.028,.01,.025,.022,.064,bronze,2)
       }
       g.box(.06*side,.012,-.038,.04,.103,.1,iron,2)
       g.box(-.052*side,.031,-.029,.047,.046,.107,'#754d38',0,0,0,.63)

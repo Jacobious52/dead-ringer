@@ -1,6 +1,6 @@
-const {readFileSync}=require('node:fs'),{join}=require('node:path')
 const test=require('node:test'),assert=require('node:assert/strict')
-const {Sim,Bots,Arena}=new Function(['arena','sim','bots'].map(k=>readFileSync(join(__dirname,'../src/'+k+'.js'),'utf8')).join('\n;\n')+';return {Sim,Bots,Arena}')()
+const {load}=require('./support/load.cjs')
+const {Sim,Bots,Arena}=load(['arena','sim','bots'])
 function duel(weapon,distance=6,mod=''){
  const s=Sim.create(2);s.pickups=[]
  Object.assign(s.players[0],{x:0,z:-11,yaw:0,pitch:0,weapon,ammo:Sim.stats[weapon].ammo,mod})

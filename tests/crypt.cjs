@@ -1,7 +1,8 @@
 // Pharaoh's Crypt: a stepped pyramid with three rings of tunnels round a
 // burial chamber. The routes in and between the levels work on foot.
-const fs=require('node:fs'),path=require('node:path'),test=require('node:test'),assert=require('node:assert/strict')
-const {Arena,Sim,Bots}=new Function(['arena','sim','bots'].map(f=>fs.readFileSync(path.join(__dirname,'../src/'+f+'.js'),'utf8')).join('\n;')+';return {Arena,Sim,Bots}')()
+const test=require('node:test'),assert=require('node:assert/strict')
+const {load}=require('./support/load.cjs')
+const {Arena,Sim,Bots}=load(['arena','sim','bots'])
 const map=Arena.maps.findIndex(m=>m.name==="Pharaoh's Crypt")
 // The layout is drawn on the north face and turned a quarter at a time.
 const turn=(k,x,z)=>[[x,z],[z,-x],[-x,-z],[-z,x]][k]

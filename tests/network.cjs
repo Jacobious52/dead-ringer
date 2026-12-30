@@ -1,12 +1,10 @@
 // Exercise the real online client, request handler, room and fixed-step server.
 // The only substitution is an in-memory pipe in place of TCP.
 const {createLobby,handler,peerView:shared,Sim}=require('../server.cjs');
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {EventEmitter}=require('node:events');
 const assert=require('node:assert/strict');
 const test=require('node:test');
-const src=['arena','sim','online'].map(f=>readFileSync(join(__dirname,'..','src',f+'.js'),'utf8')).join('\n');
+const {load}=require('./support/load.cjs');
 
 function harness(t){
   const lobby=createLobby(2), request=handler(lobby), streams=[], clients=[], requests=[];
@@ -34,7 +32,7 @@ function harness(t){
     const status=send(url,packet).code;
     return {status,ok:status===204};
   }
-  const Online=new Function('EventSource','fetch',src+'\nreturn Online')(Stream,post);
+  const {Online}=load(['arena','sim','online'],{globals:{EventSource:Stream,fetch:post}});
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
   async function add(code,opts){
     const c={events:[],resets:0};
@@ -469,7 +467,7 @@ test('one stale failed input does not tear down a healthy server stream',async t
  let stream,lose,posted=0
  class Source{constructor(){stream=this}close(){}}
  const post=()=>++posted===1?new Promise((_,reject)=>{lose=reject}):Promise.resolve({ok:true})
- const {Online,Sim}=new Function('EventSource','fetch',src+'\nreturn {Online,Sim}')(Source,post)
+ const {Online,Sim}=load(['arena','sim','online'],{globals:{EventSource:Source,fetch:post}})
  const client=Online.connect(()=>{},assert.fail)
  t.after(()=>client.close())
  stream.onmessage({data:JSON.stringify({state:Sim.create(2),id:0,events:[],humans:[0],ack:-1,epoch:1,tick:3})})
@@ -489,8 +487,8 @@ test('timed-out lobby ping and start keep the stream and retry the start on the 
    if(sent.length>2)return Promise.resolve({ok:true})
    return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(Error('timeout'))))
  }
- const {Online,Sim}=new Function('EventSource','fetch','performance','setTimeout','clearTimeout',src+'\nreturn {Online,Sim}')(
-   Source,post,{now:()=>now},(fn,ms)=>{timeouts.set(ms,fn);return ms},ms=>timeouts.delete(ms))
+ const {Online,Sim}=load(['arena','sim','online'],{globals:{EventSource:Source,fetch:post,performance:{now:()=>now},
+   setTimeout:(fn,ms)=>{timeouts.set(ms,fn);return ms},clearTimeout:ms=>timeouts.delete(ms)}})
  const client=Online.connect(()=>{},assert.fail,'TIME',{lobby:1})
  t.after(()=>client.close())
  const state=Object.assign(Sim.create(4),{phase:'lobby',host:0})

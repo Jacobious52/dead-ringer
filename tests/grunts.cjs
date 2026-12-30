@@ -1,9 +1,8 @@
 'use strict'
 const assert=require('node:assert/strict')
 const test=require('node:test')
-const fs=require('node:fs'),path=require('node:path')
-const src=['arena','sim','bots'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
-const {Sim,Arena}=new Function(src+';return {Sim,Arena}')()
+const {load,read}=require('./support/load.cjs')
+const {Sim,Arena}=load(['arena','sim','bots'])
 const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)
 function run(s,n,inputs=[]){
   const events=[]
@@ -130,7 +129,7 @@ test('grunts navigate around cover, sharing no player inputs or seats',()=>{
   assert.ok(s.grunts.every(g=>g.weapon==='fists'&&g.hp===25))
 })
 test('grunt windup, possession, medkits and cooldown pads render finite geometry',()=>{
-  const renderer=['render','models','wild'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
+  const renderer=['render','models','wild'].map(read).join('\n;\n')
   function mesh(s,view){
     const g=new Function('Sim','state','view',`
       const {abs,PI,sin,cos}=Math,clock=1
@@ -166,7 +165,7 @@ test('smaller grunts dodge high shots and the rendered head, chest and limbs rec
   }
 })
 test('a grunt falls from its animated pose, releases struck limbs, and clears the body on respawn',()=>{
-  const renderer=['render','models','ragdoll','wild'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;\n')
+  const renderer=['render','models','ragdoll','wild'].map(read).join('\n;\n')
   const draw=new Function('Sim','Arena','state','fall','dt','breakup',`
     const {abs,PI,sin,cos}=Math,clock=1
     ${renderer}
@@ -215,7 +214,7 @@ test('possessed claws respond immediately, alternate, and recover while running'
 })
 
 test('each map colours live and fallen grunts, with consistent attack, possession and hit cues',()=>{
-  const renderer=['render','models','ragdoll','wild'].map(n=>fs.readFileSync(path.join(__dirname,'../src',n+'.js'),'utf8')).join('\n;')
+  const renderer=['render','models','ragdoll','wild'].map(read).join('\n;')
   const render=new Function('Sim','Arena',`
     const {abs,PI,sin,cos}=Math,clock=1
     let state

@@ -9,7 +9,7 @@ const Online = (() => {
   // any page built from different sources than its own.
   const version=/* buildVersion */'dev';
   function connect(onFrame,onError,code='',options){
-    let query=code?'?room='+encodeURIComponent(code.toUpperCase()):'';
+    const query=code?'?room='+encodeURIComponent(code.toUpperCase()):'';
     const join=query+(query?'&':'?')+new URLSearchParams({...options,v:version});
     let closed=false, seq=0, pending=[], posted=null, frame, predicted;
     let inflight=0, offset=zero(), presses={}, lastInput={};
@@ -20,7 +20,7 @@ const Online = (() => {
     let useSocket=typeof WebSocket==='function'&&typeof location!=='undefined'&&/^https?:$/.test(location.protocol);
     const receipts=new Map();
     function status(){
-      return {correctionCm:Math.round(100*correction),snaps,bufferMs:Math.round(buffer*dt*1000),jitterMs:Math.round(jitter*dt*1000),phase,transport:useSocket?'ws':'http',rtt,reconnects,lastDrop,delays,delayed,humans:frame?.humans.length||0,slots:4};
+      return {correctionCm:Math.round(100*correction),snaps,bufferMs:Math.round(buffer*dt*1000),jitterMs:Math.round(jitter*dt*1000),phase,transport:useSocket?'ws':'http',rtt,reconnects,lastDrop,delays,delayed,humans:frame?.humans.length||0};
     }
     function dispose(){
       clearTimeout(watchdog);clearTimeout(retry);
@@ -50,7 +50,7 @@ const Online = (() => {
     function open(){
       retry=null;
       controller=new AbortController();
-      const seat=frame?(join?'&':'?')+'seat='+frame.id+'&reason='+encodeURIComponent(lastDrop):'';
+      const seat=frame?'&seat='+frame.id+'&reason='+encodeURIComponent(lastDrop):'';
       const {signal}=controller;
       let connected=false;
       function unavailable(){

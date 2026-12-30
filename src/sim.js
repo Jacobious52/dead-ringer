@@ -938,7 +938,8 @@ const Sim = (() => {
   // Upward travel and ceilings are resolved separately so small steps can be climbed.
   // A collider with a radius is an upright drum. Its w and d hold the
   // bounding square, so code that only needs a coarse box can ignore r.
-  function footprint(p,b,rad=R*(p.scale||1)){
+  function footprint(p,b){
+    const rad=R*(p.scale||1);
     if(b.r){const x=p.x-b.x,z=p.z-b.z,reach=b.r+rad;return x*x+z*z<reach*reach-EPS;}
     const dx=max(0,abs(p.x-b.x)-b.w/2), dz=max(0,abs(p.z-b.z)-b.d/2);
     return dx*dx+dz*dz<rad*rad-EPS;
@@ -949,7 +950,7 @@ const Sim = (() => {
     [2.165,2.84,.30],[2.84,3.18,2.34],[3.18,3.55,2.06],[3.55,4.25,1.85],
     [4.25,5.0,1.68],[5,6.6,1.55],[6.6,7.05,1.32],[7.05,7.45,.68]
   ];
-  function bellClearance(y,h,rad=R){
+  function bellClearance(y,h,rad){
     if(Arena.index!==0)return 0;
     let radius=0;
     for(const [base,top,r] of bellBands)
@@ -4090,5 +4091,5 @@ const Sim = (() => {
     }
     return events;
   }
-  return {botRoster,BEAT,COUNTDOWN,RESULTS,ROUND_TIME,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,ledge,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue,decks,weaponOrder,weaponKind,gearOrder,lootChoice,lootValue};
+  return {botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,gearThemes,perks,choose,extras,mutations,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue,decks,weaponOrder,weaponKind,gearOrder,lootChoice,lootValue};
 })();

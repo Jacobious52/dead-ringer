@@ -1,12 +1,10 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const fs=require('node:fs')
-const path=require('node:path')
-const read=n=>fs.readFileSync(path.join(__dirname,'..','src',n+'.js'),'utf8')
-const {Graphics}=new Function(read('render')+';return {Graphics}')()
+const {load}=require('./support/load.cjs')
+const {Graphics}=load(['render'])
 // Arena, looks and models against a chosen Graphics, so the same scene can
 // be built with the shipped Mesh and with the reference below.
-const world=G=>new Function('Graphics',['arena','sim','looks','models','ragdoll'].map(read).join('\n;\n')+';return {Graphics,Arena,Models,Sim,Ragdoll}')(G)
+const world=G=>({...load(['arena','sim','looks','models','ragdoll'],{globals:{Graphics:G}}),Graphics:G})
 
 // The original array-backed Mesh, kept as an oracle. The fast Mesh must
 // emit the same float32 vertices, bit for bit.
