@@ -284,6 +284,7 @@ const Online = (() => {
           if(!r.ok){
             if(r.status===403){
               if(cmd.begin){startPending=false;return}
+              if(cmd.settings)return
               return reconnect('seat expired')
             }
             if(r.status>=500||r.status===429)throw Error('temporary input failure')
@@ -367,7 +368,13 @@ const Online = (() => {
       if(closed||phase!=='live'||(at!=='lobby'&&at!=='end'))return;
       post({seq:++seq,input:{},ready:!!on});
     }
-    return {tick,render,close,status,begin,pick,ready};
+    // The host changes the room's rules from the lobby. The next snapshot
+    // carries them to everyone.
+    function settings(opts){
+      if(closed||phase!=='live'||frame?.state.phase!=='lobby'||frame.state.host!==frame.id)return;
+      post({seq:++seq,input:{},settings:opts});
+    }
+    return {tick,render,close,status,begin,pick,ready,settings};
   }
   return {connect};
 })();

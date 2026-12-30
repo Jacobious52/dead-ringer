@@ -26,7 +26,7 @@ function session(botInput,host){
  const code='const Path2D=class {};\n'+['arena','sim','bots','render','looks','models','ragdoll','kit','wild'].map(src).join('\n;\n')+`
  if(botInput)Bots.think=botInput
  if(host)host.create=Sim.create
- const history=host?.history,Online=host?.online,document=doc,localStorage={getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>time()}
+ const history=host?.history,Online=host?.online,document=doc,localStorage=host?.storage||{getItem:()=>null},innerWidth=1600,innerHeight=900,devicePixelRatio=1,location=host?.url||{protocol:'file:'},requestAnimationFrame=()=>{},performance={now:()=>time()}
  const SFX={init(){},volume(){},music(map,level){this.track={map,level}},play(...a){recordings.push(a)}}
  Graphics.init=()=> (cam,g,gun,t,players,flash,fov)=>{
    for(const mesh of [g,gun])if(mesh){
@@ -37,7 +37,7 @@ function session(botInput,host){
    draws.push({cam,fov,gun:gun&&{emitter:!!gun.emitter,size:gun.packed().length}})
  }
  `+src('game')+`
- return {loop,events,get feed(){return feed},get roundKills(){return roundKills},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
+ return {loop,events,get gore(){return gore},get feed(){return feed},get roundKills(){return roundKills},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
  let i=0
  const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host','time',code)(doc,on,tones,draws,assert.ok,botInput,host,()=>i*1000/60)
@@ -86,48 +86,161 @@ test('fixed team size and solo practice preserve the free-for-all selection',()=
  assert.equal(count.children[1]['aria-pressed'],true)
  assert.equal(count.children[1].disabled,false)
 })
-test('host buttons update the shared settings and preserve skill numbers',()=>{
- const host={url:new URL('https://game.example/'),history:{replaceState(_,__,url){host.link=url.href}}}
+// A stand-in for the online client that records the room request and edits.
+function onlineHost(href,extra={}){
+ const host={url:new URL(href),sent:[],history:{replaceState(_,__,url){host.link=url.href}},...extra,
+   online:{connect(receive,fail,room,opts){
+     Object.assign(host,{receive,fail,code:room,opts})
+     return {tick(){},close(){host.closed=true},status:()=>({phase:'live',rtt:15,humans:2}),settings:o=>host.sent.push(o),ready(){},begin(){}}
+   }}}
+ return host
+}
+function lobbyState(host,patch={}){
+ const s=host.create(4,{loot:'classic',grunts:false,map:0})
+ return Object.assign(s,{phase:'lobby',host:0,level:1,names:['HOST','GUEST','',''],ready:[false,false,null,null]},patch)
+}
+test('Create room makes a fresh room with the chosen settings and links only its code',()=>{
+ const host=onlineHost('https://game.example/')
  const {elements}=session(null,host)
  elements.hostGame.onclick()
- const params=()=>new URL(host.link).searchParams
- assert.equal(params().get('skill'),'off')
+ assert.equal(elements.codeRow.hidden,true)
+ assert.equal(host.link,'https://game.example/')
  elements.rules.children[1].onclick()
- assert.equal(params().get('grunts'),'off')
  elements.grunts.children[1].onclick()
- assert.equal(params().get('mode'),'teams')
- assert.equal(params().get('grunts'),'on')
- for(const skill of [0,1,2]){
-   elements.level.children[skill+1].onclick()
-   assert.equal(params().get('skill'),String(skill))
- }
+ elements.level.children[3].onclick()
+ assert.equal(host.link,'https://game.example/')
+ elements.play.onclick()
+ assert.match(host.code,/^[A-Z2-9]{6}$/)
+ assert.deepEqual({mode:host.opts.mode,grunts:host.opts.grunts,skill:host.opts.skill,lobby:host.opts.lobby},{mode:'teams',grunts:'on',skill:2,lobby:1})
+ assert.equal(host.link,'https://game.example/?room='+host.code)
+ // Leaving clears the address bar and the next room gets a new code.
+ const first=host.code
+ elements.quit.onclick()
+ assert.equal(host.link,'https://game.example/')
+ elements.play.onclick()
+ assert.notEqual(host.code,first)
 })
-test('invite links ignore unknown settings and keep the defaults',()=>{
- const host={url:new URL('https://game.example/?room=TEST&mode=duel&skill=9&grunts=maybe&map=99&loot=lasers&extras=__proto__'),history:{replaceState(_,__,url){host.link=url.href}}}
+test('old invite links drop their settings and keep your own',()=>{
+ const host=onlineHost('https://game.example/?room=TEST&mode=teams&skill=2&grunts=on&map=99&loot=lasers&extras=__proto__')
  const {elements}=session(null,host)
+ assert.equal(elements.code.value,'TEST')
  assert.equal(elements.rules.value,'ffa')
- assert.equal(elements.level.value,'1')
- assert.equal(elements.grunts.value,'off')
- assert.equal(elements.arena.value,'0')
- assert.equal(elements.loot.value,'classic')
- assert.equal(elements.extras.value,'standard')
- const params=new URL(host.link).searchParams
- assert.equal(params.get('room'),'TEST')
- assert.equal(params.get('loot'),'classic')
-})
-test('leaving an invite restores local defaults once',()=>{
- const host={url:new URL('https://game.example/?room=TEST&mode=teams&skill=2&grunts=on'),history:{replaceState(){}}}
- const {elements}=session(null,host)
- assert.equal(elements.level.value,'2')
- elements.modeBack.onclick()
- elements.practice.onclick()
  assert.equal(elements.level.value,'off')
- assert.equal(elements.rules.value,'ffa')
  assert.equal(elements.grunts.value,'off')
- elements.level.children[1].onclick()
- elements.modeBack.onclick()
- elements.practice.onclick()
- assert.equal(elements.level.value,'0')
+ assert.equal(elements.loot.value,'classic')
+ assert.equal(host.link,'https://game.example/?room=TEST')
+})
+test('match settings are remembered between visits',()=>{
+ const saved={}
+ const storage={getItem:k=>saved[k]??null,setItem:(k,v)=>saved[k]=v}
+ const first=session(null,onlineHost('https://game.example/',{storage}))
+ first.elements.practice.onclick()
+ first.elements.level.children[2].onclick()
+ first.elements.rules.children[1].onclick()
+ const {elements}=session(null,onlineHost('https://game.example/',{storage}))
+ assert.equal(elements.level.value,'1')
+ assert.equal(elements.rules.value,'teams')
+ saved['dr.match']='{"level":"9","loot":"lasers"}'
+ const fresh=session(null,onlineHost('https://game.example/',{storage}))
+ assert.equal(fresh.elements.level.value,'off')
+ assert.equal(fresh.elements.loot.value,'classic')
+})
+test('guests see the room settings, hear about changes and get their own back on leaving',()=>{
+ const host=onlineHost('https://game.example/?room=PLAY')
+ const {elements,run,labels}=session(null,host)
+ elements.play.onclick()
+ assert.equal(host.code,'PLAY')
+ host.receive(lobbyState(host,{host:1}),[],0,[0,1],true)
+ run(1)
+ assert.equal(elements.level.value,'1')
+ assert.equal(elements.roomSettings.hidden,true)
+ // The host switches to teams with no bots. The room restarts in place.
+ labels.length=0
+ host.receive(lobbyState(host,{host:1,teams:true,noBots:true,gruntsEnabled:true}),[],0,[0,1],true)
+ run(2)
+ assert.equal(elements.rules.value,'teams')
+ assert.equal(elements.level.value,'off')
+ assert.equal(elements.grunts.value,'on')
+ assert.ok(labels.includes('HOST CHANGED THE ROOM SETTINGS'))
+ elements.quit.onclick()
+ assert.equal(elements.rules.value,'ffa')
+ assert.equal(elements.level.value,'off')
+ assert.equal(elements.grunts.value,'off')
+ assert.equal(host.link,'https://game.example/')
+})
+test('the host edits room settings from the lobby and each change applies at once',()=>{
+ const host=onlineHost('https://game.example/')
+ const {elements,run,tap,press}=session(null,host)
+ elements.hostGame.onclick()
+ elements.level.children[2].onclick()
+ elements.play.onclick()
+ host.receive(lobbyState(host),[],0,[0],true)
+ run(1)
+ assert.equal(elements.roomSettings.hidden,false)
+ assert.equal(elements.menu.hidden,true)
+ tap('KeyS')
+ assert.equal(elements.menu.hidden,false)
+ assert.equal(elements.setupTitle.textContent,'Match settings')
+ assert.equal(elements.playLabel.textContent,'Back to lobby')
+ assert.equal(elements.matchSettings.hidden,false)
+ assert.equal(elements.rooms.hidden,true)
+ assert.equal(elements.lobbyActions.hidden,true)
+ elements.grunts.children[1].onclick()
+ elements.rules.children[1].onclick()
+ assert.equal(host.sent.length,2)
+ assert.deepEqual({grunts:host.sent[1].grunts,mode:host.sent[1].mode,skill:host.sent[1].skill},{grunts:'on',mode:'teams',skill:1})
+ // A snapshot sent before the server applied the edit does not undo it.
+ host.receive(lobbyState(host),[],0,[0],true)
+ assert.equal(elements.rules.value,'teams')
+ // Keys belong to the menu while it is open. Enter must not start the match.
+ press('Enter')
+ assert.equal(elements.menu.hidden,false)
+ tap('Escape')
+ assert.equal(elements.menu.hidden,true)
+ run(1)
+ assert.equal(elements.lobbyActions.hidden,false)
+ elements.roomSettings.onclick()
+ assert.equal(elements.menu.hidden,false)
+ elements.play.onclick()
+ assert.equal(elements.menu.hidden,true)
+ assert.equal(host.sent.length,2)
+ // Losing the host seat closes the editor.
+ elements.roomSettings.onclick()
+ host.receive(lobbyState(host,{host:1,teams:true,gruntsEnabled:true}),[],0,[0,1],true)
+ assert.equal(elements.menu.hidden,true)
+ tap('KeyS')
+ assert.equal(elements.menu.hidden,true)
+})
+test('practice uses the same settings menu between matches and plays again with the changes',()=>{
+ const {elements,api,run,tap}=botMatch()
+ elements.play.onclick();run(5)
+ // Not mid-match.
+ tap('KeyS')
+ assert.equal(elements.menu.hidden,true)
+ const finished=api.s
+ finished.phase='over';finished.winner=0;run(60)
+ tap('KeyS')
+ assert.equal(elements.menu.hidden,false)
+ assert.equal(elements.setupTitle.textContent,'Match settings')
+ assert.equal(elements.playLabel.textContent,'Play again')
+ assert.equal(elements.matchSettings.hidden,false)
+ assert.equal(elements.rooms.hidden,true)
+ // Back returns to the results without starting.
+ tap('Escape')
+ assert.equal(elements.menu.hidden,true)
+ assert.equal(api.s,finished)
+ tap('KeyS')
+ elements.count.children[0].onclick()
+ elements.grunts.children[1].onclick()
+ elements.play.onclick()
+ assert.equal(elements.menu.hidden,true)
+ assert.notEqual(api.s,finished)
+ assert.equal(api.s.players.length,2)
+ assert.equal(api.s.gruntsEnabled,true)
+ // Leaving the match returns to the practice setup.
+ tap('KeyP');elements.quit.onclick()
+ assert.equal(elements.setupTitle.textContent,'Practice')
+ assert.equal(elements.playLabel.textContent,'Enter arena')
 })
 test('Join, Host and Practice open setup while Firing Range starts immediately',()=>{
  const host={url:new URL('https://game.example/'),history:{replaceState(_,__,url){host.link=url.href}}}
@@ -135,13 +248,14 @@ test('Join, Host and Practice open setup while Firing Range starts immediately',
  assert.equal(elements.modes.hidden,false)
  assert.equal(elements.setup.hidden,true)
  elements.hostGame.onclick()
- assert.match(elements.code.value,/^[A-Z2-9]{6}$/)
  assert.equal(elements.matchSettings.hidden,false)
  assert.equal(elements.rooms.hidden,false)
+ assert.equal(elements.codeRow.hidden,true)
  elements.modeBack.onclick()
  assert.equal(host.link,'https://game.example/')
  elements.joinGame.onclick()
  assert.equal(elements.code.value,'')
+ assert.equal(elements.codeRow.hidden,false)
  assert.equal(elements.matchSettings.hidden,true)
  assert.equal(elements.rooms.hidden,false)
  elements.modeBack.onclick()
@@ -294,7 +408,7 @@ test('a lethal bot hit renders the countdown and starts the next round',()=>{
  assert.equal(api.s.phase,'end')
  // The death screen repeats the lethal kill feed row under the corner feed.
  labels.length=0;run(1)
- for(const name of ['CINDER','YOU'])assert.equal(labels.filter(l=>l===name).length,2)
+ for(const name of [api.s.bots[1],'YOU'])assert.equal(labels.filter(l=>l===name||name==='YOU'&&l==='YOUR').length,2)
  assert.ok(!labels.some(l=>String(l).startsWith('ELIMINATED BY')))
  assert.ok(!labels.includes('ROUND LOST'))
  run(71)
@@ -304,7 +418,7 @@ test('a lethal bot hit renders the countdown and starts the next round',()=>{
  assert.ok(!labels.includes('ROUND LOST'))
  run(31)
  assert.ok(labels.includes('ROUND LOST'))
- assert.ok(labels.includes('CINDER WINS THE ROUND'))
+ assert.ok(labels.includes(api.s.bots[1]+' WINS THE ROUND'))
  // Round over stays lean: no reason line or next-arena line.
  assert.ok(!labels.includes('LAST ONE STANDING'))
  assert.ok(labels.includes('1 / 5')&&labels.includes('0 / 5'))
@@ -317,7 +431,7 @@ test('a lethal bot hit renders the countdown and starts the next round',()=>{
  assert.equal(api.s.phase,'countdown')
  labels.length=0;run(10)
  assert.ok(labels.includes('ROUND  2')&&labels.includes('3'))
- assert.ok(labels.includes('YOU  0      CINDER  1'))
+ assert.ok(labels.includes('YOU  0      '+api.s.bots[1]+'  1'))
  run(180)
  assert.equal(api.s.phase,'live')
  assert.equal(api.s.players[0].hp,100)
@@ -340,7 +454,7 @@ test('confirmed damage follows the player’s shots, including the winning shot 
  assert.match(api.label,/HEADSHOT 50/)
  run(21);labels.length=0;fire()
  assert.equal(api.s.phase,'end')
- assert.ok(labels.includes('ELIMINATED  CINDER'))
+ assert.ok(labels.includes('ELIMINATED  '+api.s.bots[1]))
  assert.equal(cues().length,2)
  assert.ok(cues()[1][4].kill)
  assert.ok(!labels.includes('ROUND WON'))
@@ -390,9 +504,10 @@ test('hosted menu normalises the invite, joins the named room and shows connecte
  assert.equal(elements.code.value,'ABCD')
  elements.code.value='mech-3'
  elements.code.oninput()
- assert.equal(new URL(host.link).searchParams.get('room'),'MECH3')
+ assert.equal(elements.code.value,'MECH3')
  elements.play.onclick()
  assert.equal(host.code,'MECH3')
+ assert.equal(new URL(host.link).searchParams.get('room'),'MECH3')
  const live=host.create(4)
  host.receive(live,[],1,[0,1],true)
  run(4)
@@ -415,16 +530,52 @@ test('kill feed shows killer, weapon, headshot skull and victim, tinted by your 
  const fire=()=>{click(0);run(2);click(0,false)}
  fire();run(21);labels.length=0;fire()
  assert.equal(q.hp,0)
- assert.deepEqual({...api.feed[0],time:0},{killer:'YOU',victim:'CINDER',weapon:'pistol',label:'MAGNUM',head:true,self:false,tone:'kill',time:0})
- for(const name of ['YOU','CINDER'])assert.ok(labels.includes(name))
+ const [,cinder,anvil]=api.s.bots
+ const {verb,...row}=api.feed[0]
+ assert.deepEqual({...row,time:0},{killer:'YOU',victim:cinder,weapon:'pistol',label:'MAGNUM',head:true,self:false,tone:'kill',time:0})
+ assert.ok(api.gore.head.includes(verb),'a headshot reads as one')
+ const [pre,post='']=verb.split('~').map(t=>t.trim()),own=post.match(/^'\S*/)?.[0]||''
+ for(const name of ['YOU',cinder+own,pre,post.slice(own.length).trim()].filter(Boolean))assert.ok(labels.includes(name),name+' in '+labels.join('|'))
  const death=(id,target,weapon,zone='body')=>api.events([{type:'death',id,target,weapon,zone,x:0,y:1,z:0}])
  death(2,0,'rocket');death(2,1,'smg');death(2,2,'lava')
  assert.deepEqual(api.feed.slice(0,3).map(f=>[f.tone,f.head,f.self]),[['other',false,true],['other',false,false],['death',false,false]])
+ assert.ok(api.gore.lava.self.includes(api.feed[0].verb),'lava has its own self-inflicted lines')
+ assert.ok(api.gore.blast.includes(api.feed[2].verb),'rockets gib')
  labels.length=0;run(1)
- assert.ok(labels.includes('ANVIL'),'self-inflicted rows still name the victim')
- assert.equal(labels.filter(l=>l==='ANVIL').length,3,'ANVIL kills twice, then the lava row names ANVIL once as victim only')
+ assert.ok(labels.includes(anvil),'self-inflicted rows still name the victim')
+ assert.equal(labels.filter(l=>l===anvil).length,3,'the third bot kills twice, then the lava row names it once as victim only')
+ for(const f of api.feed.slice(0,3))for(const part of f.verb.split('~').map(t=>t.trim().replace(/^'\S*\s*/,'')).filter(Boolean))assert.ok(labels.includes(part),'every row prints its verb')
  run(60*5+30)
  assert.equal(api.feed.length,0,'rows expire')
+})
+test('every client in a room reads the same kill line, even with different local state',()=>{
+ const clients=[botMatch(()=>({})),botMatch(()=>({}))]
+ for(const c of clients){c.elements.count.children[2].onclick();c.elements.play.onclick();c.run(183)}
+ // One client lags a round behind and has a stale death count for everyone.
+ Object.assign(clients[1].api.s,{round:clients[0].api.s.round+3})
+ for(const p of clients[1].api.s.players)p.deaths=(p.deaths|0)+5
+ const kills=[]
+ for(const weapon of ['pistol','sword','hammer','rocket','shotgun','microwave','sniper','lava','spikes','void','bass','rings','rapier'])
+   for(const [id,target] of [[1,2],[2,1],[2,2]])for(const zone of ['head','body'])for(const tally of [0,1,4])
+     kills.push({type:'death',id,target,weapon,zone,tally,x:0,y:1,z:0})
+ const lines=clients.map(c=>kills.map(k=>{c.api.events([k]);return c.api.feed[0].verb}))
+ assert.deepEqual(lines[0],lines[1])
+ assert.ok(new Set(lines[0]).size>20,'kills draw a spread of lines')
+})
+test('every gore line fits the feed and places the victim at most once',()=>{
+ const {api}=session()
+ const pools=Object.entries(api.gore).flatMap(([k,v])=>Array.isArray(v)?[[k,v]]:[[k+'.by',v.by],[k+'.self',v.self]])
+ for(const [kind,lines] of pools){
+   assert.ok(lines.length>=5,kind+' has variety')
+   assert.equal(new Set(lines).size,lines.length,kind+' has no repeats')
+   for(const line of lines){
+     assert.match(line,/^[A-ZÉ0-9 '~-]+$/,line)
+     assert.ok(line.length<=26,line+' is too long for the feed')
+     const marks=line.split('~').length-1
+     assert.ok(kind.endsWith('self')?marks===0:marks<=1,line)
+     if(marks)assert.ok(!line.startsWith('~'),line)
+   }
+ }
 })
 test('the round results card lists every kill of that round and clears for the next',()=>{
  const {api,run,click,elements,labels,move}=botMatch(()=>({yaw:Math.PI}))
@@ -436,7 +587,7 @@ test('the round results card lists every kill of that round and clears for the n
  const fire=()=>{click(0);run(2);click(0,false)}
  fire();run(21);fire()
  assert.equal(api.s.phase,'end')
- assert.deepEqual(api.roundKills.map(f=>[f.killer,f.victim,f.head,f.tone]),[['YOU','CINDER',true,'kill']])
+ assert.deepEqual(api.roundKills.map(f=>[f.killer,f.victim,f.head,f.tone]),[['YOU',api.s.bots[1],true,'kill']])
  run(60);labels.length=0;run(1)
  assert.ok(labels.includes('ROUND KILLS'))
  assert.equal(labels.filter(l=>l==='YOU').length,2,'the score row and the recap row; no corner feed underneath')
@@ -494,9 +645,9 @@ test('rocket drill returns a missile, shows credit, then allows a dodge with a p
  assert.match(api.label,/PULL 14/)
  assert.ok(api.s.players[1].z<-7)
 })
-test('HTTPS room invites carry host settings through lobby, countdown and live play',()=>{
+test('HTTPS room invites show the room settings through lobby, countdown and live play',()=>{
  const host={
-   url:new URL('https://game.example/?room=clash&mode=teams&map=3&loot=wild&skill=2&time=unlimited'),
+   url:new URL('https://game.example/?room=clash'),
    history:{replaceState(_,__,url){host.link=url.href}},
    online:{connect(onFrame,onError,code,options){
      host.code=code;host.options=options;host.receive=onFrame
@@ -506,13 +657,14 @@ test('HTTPS room invites carry host settings through lobby, countdown and live p
  const {elements,api,run,tap,labels}=session(null,host)
  elements.callsign.value='Ace'
  elements.play.onclick()
- assert.deepEqual(host.options,{name:'Ace',look:'0-0-0-0',extras:'standard',mode:'teams',map:'3',loot:'wild',grunts:'off',skill:2,time:'unlimited',lobby:1})
+ assert.deepEqual({name:host.options.name,lobby:host.options.lobby},{name:'Ace',lobby:1})
  assert.equal(host.code,'CLASH')
- assert.ok(!host.link.includes('Ace'))
+ assert.equal(host.link,'https://game.example/?room=CLASH')
  const state=host.create(4,{teams:true,wild:true,map:3,time:'unlimited'})
  Object.assign(state,{host:0,names:['ACE','PIXEL','',''],phase:'lobby',level:2})
  host.receive(state,[],0,[0,1],true);run(3)
  assert.match(api.label,/Lobby CLASH.*2 vs 2.*Enter/)
+ assert.deepEqual([elements.rules.value,elements.level.value,elements.loot.value,elements.arena.value],['teams','2','wild','3'])
  assert.ok(labels.includes('PIXEL'))
  assert.ok(labels.some(s=>s.includes('NO TIME LIMIT')))
  assert.equal(elements.lobbyActions.hidden,false)
@@ -650,14 +802,14 @@ test('winning at running speed stops footsteps and view bob while W is held',()=
    assert.ok(Math.abs(draws.at(-1).cam.y-draws.at(-9).cam.y)<.0001)
  }
 })
-test('Off is included in the share URL and the room request and hides vacant seats from Tab',()=>{
+test('Off is sent in the room request, not the share URL, and hides vacant seats from Tab',()=>{
  const host={url:new URL('https://game.example/?room=PLAY&mode=ffa&map=rotate&loot=wild'),history:{replaceState(_,__,url){host.link=url.href}},
    online:{connect(receive,fail,room,opts){host.receive=receive;host.opts=opts;return {tick(){},status:()=>({phase:'live',humans:2})}}}}
  const {elements,api,labels,press,run}=session(null,host)
  elements.level.children[0].onclick()
- assert.equal(new URL(host.link).searchParams.get('skill'),'off')
  elements.play.onclick()
  assert.equal(host.opts.skill,'off')
+ assert.equal(host.link,'https://game.example/?room=PLAY')
  const s=host.create(4)
  Object.assign(s,{noBots:true,phase:'lobby',host:0,names:['RED','BLUE','','']})
  host.receive(s,[],0,[0,1],true)
@@ -670,8 +822,9 @@ test('Off is included in the share URL and the room request and hides vacant sea
  host.receive(s,[],0,[0,1],true)
  press('Tab');run(2)
  assert.ok(labels.includes('SCOREBOARD'))
- assert.ok(!labels.some(x=>['BOT','ANVIL','HEX','OPEN'].includes(x)))
- assert.doesNotMatch(api.label,/ANVIL|HEX|OPEN/)
+ const crew=[...s.bots.slice(2),'ANVIL','HEX']
+ assert.ok(!labels.some(x=>['BOT','OPEN',...crew].includes(x)))
+ for(const name of ['OPEN',...crew])assert.ok(!api.label.includes(name))
 })
 test('Off in local play allows untimed solo exploration with respawn',()=>{
  const {elements,api,run}=session(()=>assert.fail('bot should never act'))
@@ -726,7 +879,7 @@ test('both carried weapons are visible and switch places with Q',()=>{
  labels.length=0;tap('KeyQ');run(3);assert.equal(p.weapon,'knife');assert.equal(p.backup,'rifle')
  assert.ok(labels.includes('THROWING KNIVES'))
  api.s.time=.01;p.hp=99;run(3)
- assert.ok(labels.includes('ROUND LOST')&&labels.includes('CINDER WINS THE ROUND'))
+ assert.ok(labels.includes('ROUND LOST')&&labels.includes(api.s.bots[1]+' WINS THE ROUND'))
 })
 test('hints default to off, firing range equips all new tools, empty jetpack glides then disappears',()=>{
  const {api,run,click,press,tap,labels,elements}=session()

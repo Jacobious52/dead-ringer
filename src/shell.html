@@ -35,8 +35,8 @@ svg{display:block}
 #buildInfo{color:#858e9a;font:clamp(9px,1vh,11px)/1.4 var(--mono)}
 #mapName{text-align:right}
 #lobbyActions{position:fixed;left:50%;display:flex;width:620px;gap:10px;transform-origin:center}
-#lobbyActions button{background:#233347;font:800 16px var(--mono);height:57px;flex:1}
-#lobbyActions button:first-child{background:var(--gold);color:#101826;flex:1.6}
+#lobbyActions button{background:#233347;font:800 15px var(--mono);height:57px;flex:1;white-space:nowrap}
+#lobbyActions button:first-child{background:var(--gold);color:#101826;flex:1.5}
 #lobbyActions button.on{background:#2f6b47}
 #lobbyActions button:hover{background:#ffebbe;color:#101826}
 #lobbyActions button:disabled{background:#253040;color:#a2b0bc;cursor:default}
@@ -222,9 +222,9 @@ input{accent-color:var(--gold)}
 </div>
 <div id="rooms" hidden>
 <label class="row"><span>Callsign</span><input id="callsign" autocomplete="off" maxlength="10" placeholder="PLAYER"></label>
-<label class="row">Room code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="OPEN"></label>
-<div class="roomButtons"><button class="small" id="newRoom">New code</button><button class="small" id="copyRoom">Copy link</button><button class="small" id="benchmark">Test ping</button></div><p id="latency" role="status" hidden></p>
-<p id="botHint">First in sets the rules. Bots fill empty seats.</p>
+<label class="row" id="codeRow">Room code<input id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="OPEN"></label>
+<div class="roomButtons"><button class="small" id="benchmark">Test ping</button></div><p id="latency" role="status" hidden></p>
+<p id="botHint">Bots fill empty seats.</p>
 </div>
 <p id="roomError" role="alert" hidden></p>
 <button class="action" id="play"><span id="playLabel">Enter arena</span><svg width="39" height="26" viewBox="0 0 42 26"><path fill="currentColor" d="M0 0H12L22 13L12 26H0L10 13ZM18 0H30L40 13L30 26H18L28 13Z"/></svg></button>
@@ -250,7 +250,7 @@ input{accent-color:var(--gold)}
 </div>
 <footer><span id="buildInfo"><!-- BUILD_INFO --></span><span class="micro" id="mapName">Last Train</span></footer>
 </section>
-<div id="lobbyActions" hidden><button id="beginMatch"><span id="beginLabel">Start match</span> <kbd>↵</kbd></button><button id="readyMatch"><span id="readyLabel">Ready</span> <kbd>R</kbd></button><button id="inviteMatch">Copy link <kbd>I</kbd></button><button id="menuMatch">Menu <kbd>P</kbd></button><input readonly hidden aria-label="Invite link" id="inviteFallback"></div>
+<div id="lobbyActions" hidden><button id="beginMatch"><span id="beginLabel">Start match</span> <kbd>↵</kbd></button><button id="readyMatch"><span id="readyLabel">Ready</span> <kbd>R</kbd></button><button id="inviteMatch">Invite <kbd>I</kbd></button><button id="roomSettings" hidden>Settings <kbd>S</kbd></button><button id="menuMatch">Menu <kbd>P</kbd></button><input readonly hidden aria-label="Invite link" id="inviteFallback"></div>
 <section id="help" hidden>
 <div class="panel">
 <header><h2 id="panelTitle">Field guide</h2><span id="panelMap"></span></header>

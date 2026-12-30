@@ -1,6 +1,6 @@
 // Exercise the real online client, request handler, room and fixed-step server.
 // The only substitution is an in-memory pipe in place of TCP.
-const {createLobby,handler,peerView:shared}=require('../server.cjs');
+const {createLobby,handler,peerView:shared,Sim}=require('../server.cjs');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {EventEmitter}=require('node:events');
@@ -276,6 +276,81 @@ test('a host and guest share a bottomless tour, its gear and the result of walki
    assert.equal(c.state.players[host.id].deaths,1)
    assert.equal(c.events.filter(e=>e.type==='death'&&e.weapon==='void').length,1)
  }
+})
+test('the lobby host edits the room rules in place and guests keep their seats',t=>{
+ const {send,lobby}=harness(t)
+ const a=send('/events?room=EDIT&lobby=1&name=Host&map=1&loot=classic&skill=1')
+ const b=send('/events?room=EDIT&lobby=1&name=Guest&skill=off&mode=teams&loot=melee')
+ const play=n=>{while(n-->0)lobby.advance()}
+ let seq=1
+ const post=(res,packet)=>send('/input?room=EDIT',{token:res.packet.token,seq:seq++,input:{},...packet}).code
+ play(6)
+ assert.equal(post(b,{ready:true}),204);play(6)
+ assert.deepEqual(a.packet.state.ready.slice(0,2),[false,true])
+ // A guest cannot change the rules. A stale epoch still lands for the host.
+ assert.equal(post(b,{settings:{mode:'teams'}}),403)
+ const epoch=a.packet.epoch
+ assert.equal(post(a,{settings:{mode:'teams',map:'shuffle.2.3',loot:'melee',grunts:'on',skill:'off',extras:'draft'},epoch:epoch-1}),204)
+ for(const res of [a,b]){
+   const s=res.packet.state
+   assert.equal(s.phase,'lobby')
+   assert.equal(s.teams,true)
+   assert.equal(s.loot,'melee')
+   assert.equal(s.gruntsEnabled,true)
+   assert.equal(s.noBots,true)
+   assert.equal(s.extras,'draft')
+   assert.deepEqual(s.pool,[2,3])
+   assert.ok([2,3].includes(s.map)&&s.shuffle)
+   assert.deepEqual(s.names.slice(0,2),['HOST','GUEST'])
+ }
+ assert.equal(a.packet.id,0);assert.equal(b.packet.id,1)
+ assert.ok(a.packet.epoch>epoch)
+ assert.deepEqual(a.packet.state.ready.slice(0,2),[false,false])
+ assert.equal(a.packet.state.waitingForPlayers,false)
+ // Turning bots back on with unknown values falls back to the defaults.
+ assert.equal(post(a,{settings:{skill:'9',loot:'lasers',map:'1',extras:'__proto__'}}),204)
+ assert.equal(a.packet.state.noBots,false)
+ assert.equal(a.packet.state.level,1)
+ assert.equal(a.packet.state.loot,'classic')
+ assert.equal(a.packet.state.map,1)
+ assert.equal(a.packet.state.teams,false)
+ assert.equal(a.packet.state.extras,undefined)
+ assert.equal(post(a,{settings:null}),400)
+ // Once the match starts the rules are locked.
+ assert.equal(post(a,{begin:true}),204);play(6)
+ assert.equal(a.packet.state.phase,'countdown')
+ assert.equal(post(a,{settings:{loot:'melee'}}),204);play(6)
+ assert.equal(a.packet.state.loot,'classic')
+})
+test('after match point the room returns to the lobby and the host can change the rules',t=>{
+ const {send,lobby}=harness(t)
+ const a=send('/events?room=AGAIN&lobby=1&name=Host&loot=classic&map=1')
+ const b=send('/events?room=AGAIN&lobby=1&name=Guest')
+ const play=n=>{while(n-->0)lobby.advance()}
+ let seq=1
+ const post=(res,packet)=>send('/input?room=AGAIN',{token:res.packet.token,seq:seq++,input:{},...packet}).code
+ post(a,{begin:true});play(200)
+ assert.equal(a.packet.state.phase,'live')
+ // End the match on the next step.
+ const step=Sim.step
+ t.after(()=>{Sim.step=step})
+ Sim.step=(s,...rest)=>{Sim.step=step;const events=step(s,...rest);s.phase='over';return events}
+ play(6)
+ assert.equal(a.packet.state.phase,'over')
+ assert.equal(post(a,{settings:{loot:'melee'}}),204);play(6)
+ assert.equal(a.packet.state.loot,'classic')
+ play(360)
+ assert.equal(a.packet.state.phase,'lobby')
+ assert.equal(post(a,{settings:{loot:'melee',mode:'teams',map:'2'}}),204)
+ for(const res of [a,b]){
+   assert.equal(res.packet.state.phase,'lobby')
+   assert.equal(res.packet.state.loot,'melee')
+   assert.equal(res.packet.state.teams,true)
+   assert.equal(res.packet.state.map,2)
+   assert.deepEqual(res.packet.state.names.slice(0,2),['HOST','GUEST'])
+ }
+ assert.equal(post(a,{begin:true}),204);play(6)
+ assert.equal(b.packet.state.phase,'countdown')
 })
 test('live online clients can host, wait and start from an invite',async t=>{
  const {add,play}=harness(t)
