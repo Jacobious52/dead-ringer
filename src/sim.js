@@ -679,24 +679,35 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     return s.seed/4294967296-.5;
   }
 
-  // Retain the openings and every pad with a request, then fill the largest
-  // remaining gaps.
+  // Openings and pads with a request always stay. The rest are added
+  // furthest from the chosen first, and never closer than PAD_GAP metres
+  // to another pad, so a crowded layout deals fewer pads, not a cluster.
+  // Height counts double: a pad up on a ledge is a separate climb.
+  const PAD_GAP=8,padGap=(a,b)=>hypot(b.x-a.x,2*(b.y-a.y),b.z-a.z);
   function spacePads(s,count){
     const sites=s.pickups.slice();
     const chosen=sites.filter(i=>i.opening||asks(i));
     const remaining=sites.filter(i=>!chosen.includes(i));
     while(chosen.length<count&&remaining.length){
-      let best=0,score=-1;
+      let best=-1,score=-1;
       for(let i=0;i<remaining.length;i++){
         const pad=remaining[i];
-        const gap=min(...chosen.map(other=>distance(other,pad)));
+        const gap=min(...chosen.map(other=>padGap(other,pad)));
+        if(gap<PAD_GAP)continue;
         const priority=gap+(pad.y>1&&!chosen.some(q=>q.y>1)?14:0);
         if(priority>score){best=i;score=priority;}
       }
+      if(best<0)break;
       chosen.push(remaining.splice(best,1)[0]);
     }
     s.pickups=chosen;
   }
+  // Pads per round, gear included, scale with the arena's floor plan: one
+  // per `padArea` square metres (290 unless the map sets its own), never
+  // fewer than the four openings or more than 14. The minis set a smaller
+  // area so they deal a pad beyond their openings.
+  const PAD_AREA=290;
+  const padCount=map=>clamp(Math.round(4*(map.extent||30)**2/(map.padArea||PAD_AREA)),4,14);
   // A pad, authored in Arena, is a site with optional fields:
   //   opening a spawn pad. It deals only weapons that do damage, and each
   //           player's opening weapon accounts for their last five starts.
@@ -708,7 +719,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   const requestKeys=['kind','tiers','themes','want','deny'],padKeys=['opening',...requestKeys];
   const asks=pad=>requestKeys.some(k=>pad[k]);
   const openingTiers=['common','uncommon','rare'];
-  // At most this many gear pickups per round.
+  // At most this many gear pickups per round, and at most one for every
+  // three pads that aren't openings, so a small map still deals weapons.
   const GEAR_PADS=3;
   // What a match deals from: the ticked items of a pick or weapon set, or
   // every weapon and gear.
@@ -722,11 +734,11 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   // Items in the map's flavour themes or its favour list are likelier, and
   // so are items not dealt last round. `lean` pads deal from the favour
   // list when they can, so each arena keeps its signature items.
-  function dealPad(s,a,pad,pool,{opening,taken,lean,gear}){
+  function dealPad(s,a,pad,pool,{opening,taken,lean,gear,gearCap=GEAR_PADS}){
     const loot=mapLoot[s.map]||{},kind=pad.kind||(opening?'weapon':'any');
     let options=pool.filter(k=>{
       const isGear=!stats[k];
-      if(isGear?kind==='weapon'||gear>=GEAR_PADS:kind==='gear')return false;
+      if(isGear?kind==='weapon'||gear>=gearCap:kind==='gear')return false;
       if(opening&&!stats[k].damage)return false;
       return !pad.deny?.includes(k)&&fits(k,pad);
     });
@@ -742,14 +754,20 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(pad.themes)narrow(k=>themesOf(k).some(t=>pad.themes.includes(t)));
     if(lean&&loot.favour)narrow(k=>loot.favour.includes(k));
     if(!options.length)return null;
-    const weight=k=>rarities[rarityOf(k)].weight*(loot.themes?.some(t=>themesOf(k).includes(t))?2:1)*
-      (loot.favour?.includes(k)?2:1)*(a.last?.includes(k)?.35:1);
-    let total=0;
-    for(const k of options)total+=weight(k);
-    a.seed=(Math.imul(a.seed,1664525)+1013904223)>>>0;
-    let r=a.seed/4294967296*total;
-    for(const k of options)if((r-=weight(k))<0)return k;
-    return options[options.length-1];
+    // Roll a rarity first, by tier weight among the tiers still on offer,
+    // then pick an item of that tier. However many items a tier holds, it
+    // comes up as often as its weight says.
+    const roll=(list,weight)=>{
+      let total=0;
+      for(const x of list)total+=weight(x);
+      a.seed=(Math.imul(a.seed,1664525)+1013904223)>>>0;
+      let r=a.seed/4294967296*total;
+      for(const x of list)if((r-=weight(x))<0)return x;
+      return list[list.length-1];
+    };
+    const tier=roll(tierOrder().filter(t=>options.some(k=>rarityOf(k)===t)),t=>rarities[t].weight);
+    return roll(options.filter(k=>rarityOf(k)===tier),k=>(loot.themes?.some(t=>themesOf(k).includes(t))?2:1)*
+      (loot.favour?.includes(k)?2:1)*(a.last?.includes(k)?.35:1));
   }
   // Deal every pad for the round. The host owns the armory, a separate RNG,
   // so neither firing nor choosing a perk can change the deal. Only the
@@ -776,8 +794,9 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     // entrance owns a summit. Every other pad leans to the map's favourites.
     const asked=rest.filter(asks),plain=rest.filter(q=>!asks(q)),turn=(s.round-1)%(asked.length||1);
     let gear=0;
+    const gearCap=min(GEAR_PADS,Math.floor(rest.length/3));
     for(const [i,pad] of [...asked.slice(turn),...asked.slice(0,turn),...plain].entries()){
-      const k=dealPad(s,a,pad,pool,{taken,lean:i%2===0,gear});
+      const k=dealPad(s,a,pad,pool,{taken,lean:i%2===0,gear,gearCap});
       if(!k)continue;
       dealt.set(pad,k);taken.push(k);
       if(!stats[k])gear++;
@@ -793,15 +812,30 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     const waiting=seats.splice(0,first);
     seats.splice(occupied-first,0,...waiting);
     const order=shuffle(opening.map(q=>dealt.get(q)).filter(Boolean)),history=[];
-    for(const {i,seat} of seats){
-      const recent=w=>a.history.findIndex(row=>row[seat]===w);
-      const score=w=>{
-        const ago=seat==null?-1:recent(w);
-        return (ago<0?8:ago)*4;
-      };
+    const score=(seat,w)=>{
+      const ago=seat==null?-1:a.history.findIndex(row=>row[seat]===w);
+      return (ago<0?8:ago)*4;
+    };
+    // Try every way to hand out the openings (at most 4! of them) and keep
+    // the one whose least-fresh seat is freshest, so a request that fills
+    // two openings every round can't force a seat to repeat its last start.
+    const best={low:-1,sum:-1,picks:[]};
+    const walk=(k,left,picks,low,sum)=>{
+      if(k===seats.length||!left.length){
+        if(low>best.low||low===best.low&&sum>best.sum)Object.assign(best,{low,sum,picks:picks.slice()});
+        return;
+      }
+      for(let j=0;j<left.length;j++){
+        const w=left[j],n=score(seats[k].seat,w);
+        picks.push(w);
+        walk(k+1,[...left.slice(0,j),...left.slice(j+1)],picks,min(low,n),sum+n);
+        picks.pop();
+      }
+    };
+    walk(0,order,[],Infinity,0);
+    for(const [k,{i,seat}] of seats.entries()){
       // A small pick can run out of armed openings. Repeat one.
-      const pick=order.sort((x,y)=>score(y)-score(x))[0]??pool.find(w=>stats[w]?.damage)??'pistol';
-      if(order.length)order.splice(order.indexOf(pick),1);
+      const pick=best.picks[k]??pool.find(w=>stats[w]?.damage)??'pistol';
       dealt.set(opening[i],pick);
       if(seat!=null)history[seat]=pick;
     }
@@ -815,12 +849,11 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   }
   function setupPads(s){
     s.gear=[];s.traps=[];
-    const map=Arena.at(s.map),index=Arena.maps.indexOf(map);
-    const cap=index===0?9:map.mini?10:index>=0&&index<9?12:14;
+    const cap=padCount(Arena.at(s.map));
     // Enough pads for the match's weapons, at least the four openings, plus
     // room for the gear they may deal.
     const kit=(s.kit||gearOrder()).length,arms=(s.weapons||weaponOrder()).length;
-    spacePads(s,min(cap+(kit?2:0),max(4,arms)+min(GEAR_PADS,kit)));
+    spacePads(s,min(cap,max(4,arms)+min(GEAR_PADS,kit)));
     dealPads(s);
   }
   // The relics that wield() runs instead of attack(). Abracadabra is a
@@ -837,44 +870,44 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   // likelier on every pad, and half its pads deal from `favour` when the
   // match has one. Pads add their own requests in Arena.
   const mapLoot=[
-    {themes:'industrial ancient',favour:'bomb axe smg knife disc spring tow armor air'}, // Bell Foundry
-    {themes:'industrial western',favour:'rifle smg sniper knife disc orbit chrono crossbow claymore boots leash'}, // Last Train
-    {themes:'ancient',favour:'tome axe knife flask bomb tar tow flail tnt shield armor'}, // Crownfall
-    {themes:'fire industrial space',favour:'disc bomb rifle smg flask orbit tar mortar minigun jet ember'}, // Afterburn
-    {themes:'ice',favour:'sniper axe tome knife flask orbit spring storm staff boots spikes'}, // Frostline
-    {themes:'eastern whimsy',favour:'flask disc smg knife tome orbit chrono storm microwave shuriken stealth air'}, // Night Market
-    {themes:'sea arcane',favour:'tome storm knife tow flask orbit tar chrono wand mirror bubble'}, // Sunken Choir
-    {themes:'western',favour:'rifle mortar sniper tow bomb spring tar flask elephant claymore jet recall'}, // Switchback
-    {themes:'arcane space',favour:'disc storm mortar smg sniper chrono orbit spring scroll dynamo shrink'}, // Parallax
-    {themes:'ancient storm',favour:'staff crossbow blower hammer spring storm orbit knife jet dynamo'}, // Sky Temple
-    {themes:'ancient fire',favour:'flail tome crossbow bomb axe scroll tar flask ember recall'}, // Tomb of the Sun
-    {themes:'arcane',favour:'wand knife scroll tome fish chrono tow crossbow claymore mirror stealth'}, // Hollow House
-    {themes:'space',favour:'minigun disc microwave orbit rifle hammer blower chrono jet shield'}, // Starliner
-    {themes:'whimsy',favour:'blower microwave knife disc fish smg spring flask grow shrink'}, // Open Wide
-    {themes:'ice industrial',favour:'rifle minigun storm hammer chrono sniper tow microwave armor boots'}, // Cold Storage
-    {themes:'fire',favour:'flail bomb mortar flask tar wand minigun hammer ember grow'}, // Inferno
-    {themes:'ancient',favour:'hammer flail axe knife elephant spring tow fish spikes shield'}, // The Pit
-    {themes:'arcane ancient',favour:'wand staff scroll tome storm crossbow orbit flail leash air'}, // Hexspire
-    {themes:'nature sea',favour:'fish blower staff elephant tar flask crossbow tow stealth spikes'}, // Mirewood
-    {themes:'industrial',favour:'disc hammer rifle smg bomb tow spring scroll tnt boots air'}, // The Press
-    {themes:'arcane whimsy',favour:'rapier whip camera scroll disc rings axe chrono arms socks'}, // Etcher's Staircase
-    {themes:'whimsy western',favour:'bass guitar whip elephant mortar bomb rifle flask arms ember'}, // Sugar Badlands
-    {themes:'ice whimsy',favour:'staff bass camera crossbow rapier fish sniper rings socks air'}, // Powder Keg
-    {themes:'nature',favour:'whip rings guitar bass tow blower flail spring plug jet'}, // Bird's Nest
-    {themes:'storm',favour:'rapier camera whip bass sniper hammer crossbow tow shuriken plug arms'}, // Knife Edge
-    {themes:'whimsy',favour:'guitar rings camera bass disc microwave wand blower socks plug'}, // Spin Cycle
-    {themes:'whimsy',favour:'coin balloon prism bass spring rings disc minigun arms boots'}, // Tilt City
-    {themes:'sea',favour:'trident pearl storm staff whip orbit crossbow balloon dynamo air'}, // Pressure Dome
-    {themes:'eastern nature',favour:'fan star rapier scroll knife guitar wand chrono shuriken plug mirror'}, // Petal Shrine
-    {themes:'whimsy',favour:'pan hive fish microwave balloon flask hammer tar socks grow'}, // Sunny Side Up
-    {themes:'western',favour:'drill duo coin mortar elephant bomb tow axe tnt plug arms'}, // Gold Rush
-    {themes:'storm',favour:'rod prism storm pearl disc blower star sniper bubble jet'}, // Thunderhead
-    {themes:'industrial',favour:'knife smg axe flask tow bomb rings scroll stealth armor'}, // Rat Run
-    {themes:'industrial fire',favour:'flail microwave smg hammer tar blower minigun spring ember shield'}, // Boiler Room
-    {themes:'industrial',favour:'rifle crossbow mortar tow sniper disc guitar spring jet boots'}, // Stack Yard
-    {themes:'nature',favour:'whip bass blower tow staff disc spring orbit plug air'}, // Sky Garden
-    {themes:'space',favour:'whip rings fish blower rapier camera bass knife plug socks'}, // Orbit Lab
-    {themes:'ancient',favour:'scroll staff flail crossbow wand axe tow storm recall stealth'} // Pharaoh's Crypt
+    {themes:'industrial ancient',favour:'shotgun smg bomb sword armor shield flail quakemaul piledriver hammer'}, // Bell Foundry
+    {themes:'industrial western',favour:'smg rifle shotgun armor air tow piledriver tripletap sniper claymore'}, // Last Train
+    {themes:'ancient arcane',favour:'sword armor bomb knife rapier flail axe shield crossbow tome'}, // Crownfall
+    {themes:'industrial fire space',favour:'tar bomb smg rifle armor dragonfire flask ember rocket jet'}, // Afterburn
+    {themes:'ice eastern',favour:'sword knife armor air coldfront boots shuriken star staff rime'}, // Frostline
+    {themes:'eastern whimsy',favour:'knife fish spring air shuriken star pan blower socks stealth'}, // Night Market
+    {themes:'sea arcane',favour:'fish armor air sword trident pearl bubble tome wand dracula souleater'}, // Sunken Choir
+    {themes:'western industrial',favour:'pistol shotgun bomb air whip trickshot duo tnt leash coin'}, // Switchback
+    {themes:'arcane space',favour:'disc smg air spring gravity orbit rocket tome phasedagger plug riftwalker'}, // Parallax
+    {themes:'ancient storm',favour:'sword air spring knife flail quakemaul shield dynamo arcdriver cyclone storm'}, // Sky Temple
+    {themes:'ancient fire',favour:'sword tar knife pistol dragonfire flask ember flail quakemaul shield rapier'}, // Tomb of the Sun
+    {themes:'arcane',favour:'souleater dracula tome wand phasedagger plug mirror knife fish shotgun pistol'}, // Hollow House
+    {themes:'space industrial',favour:'disc smg rifle armor rocket gravity orbit blackhole jet nullfield'}, // Starliner
+    {themes:'whimsy',favour:'fish spring disc bomb pan rings blower socks bass shrink guitar'}, // Open Wide
+    {themes:'ice industrial',favour:'smg rifle armor bomb coldfront boots piledriver tow rime gossamer arcdriver'}, // Cold Storage
+    {themes:'fire industrial',favour:'tar bomb shotgun armor dragonfire flask ember piledriver rocket knell'}, // Inferno
+    {themes:'ancient fire',favour:'sword tar knife bomb flail axe quakemaul dragonfire shield ember'}, // The Pit
+    {themes:'arcane ancient',favour:'sword knife bomb air tome souleater dracula wand plug rapier staff'}, // Hexspire
+    {themes:'nature sea western',favour:'fish shotgun pistol armor axe whip hive locust pearl bubble'}, // Mirewood
+    {themes:'industrial',favour:'smg rifle bomb armor air piledriver arcdriver rocket tow knell limpet'}, // The Press
+    {themes:'arcane whimsy',favour:'spring fish air knife tome arms rings plug dracula chrono camera'}, // Etcher's Staircase
+    {themes:'whimsy western',favour:'pistol shotgun spring fish trickshot duo whip bass socks coin leash'}, // Sugar Badlands
+    {themes:'ice whimsy',favour:'fish spring bomb knife coldfront boots socks pan rings staff gossamer'}, // Powder Keg
+    {themes:'nature storm',favour:'air knife spring bomb axe hive cyclone arcdriver dynamo fan locust'}, // Bird's Nest
+    {themes:'storm eastern',favour:'knife sword rifle air shuriken star cyclone arcdriver dynamo storm scroll'}, // Knife Edge
+    {themes:'whimsy space',favour:'fish spring disc air rings blower orbit gravity socks guitar'}, // Spin Cycle
+    {themes:'whimsy industrial',favour:'coin balloon spring fish bomb pistol armor trickshot rings socks piledriver'}, // Tilt City
+    {themes:'sea storm',favour:'fish disc bomb air trident pearl bubble arcdriver cyclone dynamo flask'}, // Pressure Dome
+    {themes:'eastern nature',favour:'sword knife disc air star shuriken axe hive fan stealth'}, // Petal Shrine
+    {themes:'whimsy nature',favour:'pan hive fish spring bomb air blower balloon socks flask microwave'}, // Sunny Side Up
+    {themes:'western industrial',favour:'duo drill pistol shotgun bomb armor whip tripletap piledriver tnt socks'}, // Gold Rush
+    {themes:'storm space',favour:'rod prism storm arcdriver cyclone dynamo disc air rifle rocket smg'}, // Thunderhead
+    {themes:'industrial western',favour:'pistol shotgun smg bomb armor tripletap whip piledriver bloodhound leash'}, // Rat Run
+    {themes:'industrial fire',favour:'tar rifle bomb armor pistol dragonfire flask ember arcdriver limpet'}, // Boiler Room
+    {themes:'industrial sea',favour:'rifle shotgun bomb fish armor tow piledriver arcdriver trident bubble'}, // Stack Yard
+    {themes:'nature whimsy',favour:'spring fish air knife axe hive blower socks gossamer fan'}, // Sky Garden
+    {themes:'space',favour:'disc smg rifle air gravity orbit rocket blackhole jet supernova'}, // Orbit Lab
+    {themes:'ancient arcane',favour:'sword knife bomb armor souleater rapier flail spikes shield crossbow recall'} // Pharaoh's Crypt
   ].map(m=>({themes:m.themes.split(' '),favour:m.favour.split(' ')}));
   // Pickups that expire, in seconds. Leash, mirror and cinder boots last until
   // used or timed out; double jump works for its whole duration. Draft perks

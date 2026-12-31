@@ -59,7 +59,7 @@ test('All weapons deals every item over a tour, favours fresh items each round a
   for(const pool of [[0],[13],[26],tour,null]){
     const opts={loot:'all',rotate:pool?.length!==1,map:pool?.[0]||0,pool,shuffle:pool?.length!==1,seed:431}
     let s=Sim.create(4,opts),seen=new Set(),prev=[],repeats=0,dealt=0
-    for(let i=0;i<(pool?60:100);i++){
+    for(let i=0;i<(pool?60:150);i++){
       const roll=[...s.pickups,...s.gear].map(q=>q.type)
       assert.equal(new Set(roll).size,roll.length)
       assert.ok(roll.every(k=>every.includes(k)))

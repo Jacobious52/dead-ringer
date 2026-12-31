@@ -63,7 +63,7 @@ per-item name, colour, description or pose anywhere else.
 | Rarity tier or theme | `rarities` or `themes` | Nothing else. Pads, the picker and the Codex read them |
 | Pad request | `opening`, `kind`, `tiers`, `themes`, `want` or `deny` on the pad in `arena.js` (see `summits`) | Nothing else. `dealPad` reads it. A map's flavours and favourites go in `mapLoot`. Every weapon and gear item reaches a match through a pad, with no other spawn path |
 | Gear | `catalog` (kind, name, tone, rarity, themes, HUD toast, status glyph, Codex lines, photo pose), `gearTimers` if timed | `grantGear`, `useGear` |
-| Map | `Arena.maps` in `arena.js` | The all-maps tests in `tests/maps.cjs` cover spawns and colliders. Run `node tools/mapcheck.cjs <map>` for layout findings (see below) |
+| Map | `Arena.maps` in `arena.js`. Set `padArea` (square metres per pad, default 290) only if the map needs denser or sparser pads | The all-maps tests in `tests/maps.cjs` cover spawns and colliders. Run `node tools/mapcheck.cjs <map>` for layout findings (see below) |
 
 Then:
 

@@ -25,17 +25,17 @@ function duel(type,gap=6){
 const fire={fire:true},charge={alt:true}
 // A pad just ahead of the fighter deals the relic.
 const pad=(s,p,type,dz=.53)=>padItem(Sim,s,type,{x:p.x,y:p.y,z:p.z+dz})
-test('relics are Relic-tier pad weapons: summits ask for Abracadabra and the hammer only lands under open sky',()=>{
+test('relics are Relic-tier pad weapons: summits deal relics and the hammer only lands under open sky',()=>{
   const seen=new Set()
   for(let map=0;map<Arena.maps.length;map++){
     const s=Sim.create(2,{map,seed:5734,props:true,grunts:true})
     Arena.select(map)
-    const summit=Arena.pickups.filter(q=>q.want?.includes('bloom'))
+    const summit=Arena.pickups.filter(q=>q.tiers?.join()==='relic')
     for(let i=0;i<8;i++){
       if(i){s.round++;Sim.reset(s)}
       for(const q of s.pickups)if(Sim.rarityOf(q.type)==='relic')seen.add(q.type)
       for(const q of s.pickups.filter(q=>q.type==='godhammer'))assert.ok(Sim.openSky(q),Arena.maps[map].name)
-      if(summit.length)assert.ok(s.pickups.some(q=>summit.some(u=>distance(u,q)<.01&&u.want.includes(q.type))),Arena.maps[map].name)
+      if(summit.length)assert.ok(s.pickups.some(q=>Sim.rarityOf(q.type)==='relic'&&summit.some(u=>distance(u,q)<.01)),Arena.maps[map].name)
       assert.equal(s.relic,undefined)
     }
   }

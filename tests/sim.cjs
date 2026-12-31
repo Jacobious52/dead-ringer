@@ -210,7 +210,7 @@ test('arsenal rules hold on every layout and keep the four opening pads offensiv
        assert.ok(weapons.slice(0,4).every(w=>Sim.stats[w].damage>0))
        assert.ok([...weapons,...gear].every(k=>pool.includes(k)),loot+' deals only its own items')
        if(loot==='all')for(const type of [...weapons,...gear])seen.add(type)
-       if(loot==='wild'&&map>=9)assert.ok(s.pickups.some(q=>q.y>1),Arena.maps[map].name)
+       if(loot==='wild'&&map>=9&&s.pickups.length>4)assert.ok(s.pickups.some(q=>q.y>1),Arena.maps[map].name)
      }
    }
  }

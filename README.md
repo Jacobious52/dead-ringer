@@ -109,7 +109,7 @@ Select **Arsenal** on the same screen to open the weapon and gear grid. It works
 
 Every weapon and piece of gear has a rarity: **Common**, **Uncommon**, **Rare**, **Epic**, **Legendary** or **Relic**. When a round starts, each weapon pad picks one item and keeps it for the whole round. Rarer items are less likely to be picked, but once a Rare lands on a pad it comes back on that pad every time it restocks. Rarer items take longer to restock: 16 seconds for Common and Uncommon, up to 60 seconds for a Relic.
 
-Themes describe each item. Flavours such as **Fire**, **Ice**, **Storm**, **Sea**, **Arcane**, **Western** or **Whimsy** say where it feels at home. Each arena has its own flavours and favourite items, and these turn up there more often. Roles such as **Easy**, **Close range**, **Blade**, **Sniper**, **Explosive**, **Rapid fire**, **Control** and **Mobility** say how it fights, and the presets are built from them. Some pads ask for particular items or tiers. For example, the summit pads in Afterburn, Sunken Choir, Sky Temple, Inferno and Hexspire deal Abracadabra or another top-tier prize. Search by name or tag, use the category buttons to show one kind, and use **Select all**, **Clear** and **Only** on what is shown.
+Themes describe each item. Flavours such as **Fire**, **Ice**, **Storm**, **Sea**, **Arcane**, **Western** or **Whimsy** say where it feels at home. Each arena has its own flavours and favourite items, and these turn up there more often. Roles such as **Easy**, **Close range**, **Blade**, **Sniper**, **Explosive**, **Rapid fire**, **Control** and **Mobility** say how it fights, and the presets are built from them. Some pads ask for particular items or tiers. For example, the summit pads in Afterburn, Sunken Choir, Sky Temple, Inferno and Hexspire deal only relics. Search by name or tag, use the category buttons to show one kind, and use **Select all**, **Clear** and **Only** on what is shown.
 
 **Presets** tick a ready-made weapon set in one click:
 
@@ -124,7 +124,7 @@ Presets other than Classic include every gear pickup. Change any tick and the se
 - **Chosen** deals only what is ticked, including a preset. Weapons are shuffled, and a small pick repeats weapons to fill the pads. A pick needs at least one weapon that deals damage. Pads deal gear only from the gear you ticked, at most three per round. Untick all gear for none.
 - **Map weapons** deals from everything, leaning on each arena's own weapons and gear. Touching the grid switches back to Chosen, and the grid keeps your picks while you try another mode.
 
-For the widest variety, choose **Arsenal → Select all** with **Chosen**. Each pad draws by rarity, no item appears twice in a round while there are others, and items dealt last round are less likely. Each player’s opening weapon also takes their last five starts into account. Opening pads deal only weapons that do damage, usually Common to Rare.
+For the widest variety, choose **Arsenal → Select all** with **Chosen**. Each pad first rolls a rarity, then picks an item of that rarity, favouring the arena's flavours and favourites. No item appears twice in a round while there are others, and items dealt last round are less likely. Each player’s opening weapon also takes their last five starts into account. Opening pads deal only weapons that do damage, usually Common to Rare.
 
 Every item reaches a match through a pad. On the six newest maps, two opening pads ask for that map's featured pair. In Horde, each pad asks for its own weapon.
 
@@ -151,7 +151,7 @@ Every item reaches a match through a pad. On the six newest maps, two opening pa
 
 Hold left click with the War Axe to chain a sweep, rising backhand and grounded overhead chop. Right click leaps and slams. Use **9** in the firing range to equip the axe.
 
-Each arena uses 9–14 weapon pads per round, plus a couple more that may deal gear. Each spawn gets a different offensive weapon when there are enough. A depleted pad recharges with the same item, and rarer items take longer. The ring fills as it charges. A weapon stays unavailable while carried, stowed or lying on the ground. Dropped weapons expire after 12 seconds. Enable Gameplay hints to see alternate attacks.
+Each arena uses up to 14 pads per round depending on its size, gear included. The mini maps use five: the four opening pads and one more. Pads in play stand at least 8 metres apart. Each spawn gets a different offensive weapon when there are enough. A depleted pad recharges with the same item, and rarer items take longer. The ring fills as it charges. A weapon stays unavailable while carried, stowed or lying on the ground. Dropped weapons expire after 12 seconds. Enable Gameplay hints to see alternate attacks.
 
 | Weapon | What it does |
 | --- | --- |
@@ -198,7 +198,7 @@ Try these combinations with the rest of the arsenal.
 - The Elephant Gun penetrates a line of targets. The Minigun spins up with right click. The Overload AR rewards landing a complete burst. Fusebow bolts explode after a delay.
 - Redirect rockets or move fire with the Leaf Blower. Right click reverses its flow. The Microwave heats a target, then right click detonates the heat.
 - **Abracadabra** has one charge. Click once to commit to a 1.5-second wind-up, then strike the first enemy in your sights. Guards, armour, shields and recall cannot save them. Solid cover stops the strike. The lightning bends with your aim for 1.2 seconds but stays pinned to the original impact, even on a miss. The wand crumbles and your reserve comes out automatically.
-- Look for the green sparks on the highest weapon pads in Afterburn, Sunken Choir, Sky Temple, Inferno and Hexspire. These summit pads ask for Abracadabra when the match has it, and it restocks after 60 seconds like every Relic. A carried or dropped wand blocks another spawn.
+- Climb to the highest weapon pads in Afterburn, Sunken Choir, Sky Temple, Inferno and Hexspire. These summit pads deal only relics, stay empty when the match has none, and restock after 60 seconds like every Relic. A carried or dropped relic blocks another spawn of it.
 - The Swap Scroll exchanges positions or blinks on right click. The Winter Staff shatters frozen targets. The Chaos Wand converts enemy missiles to friendly wisps.
 - Grow and Shrink change speed and hitboxes for 12 seconds. Cloak hides your body for up to seven seconds, leaving glints at close range. Firing or taking damage ends it.
 - Hold **R** to raise a 90-durability shield. It blocks from the front and prevents firing. It shows an **R** tile above the top-left of the weapon panel that says what the key does.
@@ -211,7 +211,7 @@ Try these combinations with the rest of the arsenal.
 
 ### Relics
 
-Relics are the rarest weapons. Any pad that allows the Relic tier can deal one, and the summit pads favour them. The God Hammer only appears on pads under open sky. Take a relic with **E** like any weapon. It uses a weapon slot, and **Q** swaps it with your other weapon. Swapping away resets a hammer charge. A relic breaks when you spend its last use, and your other weapon comes out.
+Relics are the rarest weapons. Any pad that allows the Relic tier can deal one, and the summit pads deal nothing else. The God Hammer only appears on pads under open sky. Take a relic with **E** like any weapon. It uses a weapon slot, and **Q** swaps it with your other weapon. Swapping away resets a hammer charge. A relic breaks when you spend its last use, and your other weapon comes out.
 
 | Relic | Uses | How to play it |
 | --- | --- | --- |
@@ -241,7 +241,7 @@ Scroll through every weapon in the firing range or use these keys. For a moving 
 
 Try catching a volley in an Hourglass, then shooting the field with the Tesla Fork to release the volley early. Lay a slick under a Drift Coil, then pull someone into the trap with Anchorline. Adjacent slicks can ignite each other.
 
-Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear. **Try equipment → Double jump** in the range pause menu grants the double jump pickup. Mirror reflects one projectile. Cinder Boots protect against fire and lava, and give a burst of speed in flames. Dynamo increases firing speed in the air. Mirror, Cinder Boots and Leash pickups expire after 40 seconds if unused. Gear comes from the same pads as weapons, weighted by rarity, with at most three pickups per round and none in the Classic preset. Open **Codex** from the main menu for a one-line summary of each item.
+Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear. **Try equipment → Double jump** in the range pause menu grants the double jump pickup. Mirror reflects one projectile. Cinder Boots protect against fire and lava, and give a burst of speed in flames. Dynamo increases firing speed in the air. Mirror, Cinder Boots and Leash pickups expire after 40 seconds if unused. Gear comes from the same pads as weapons and rolls a rarity the same way, with at most three pickups per round, fewer on small maps, and none in the Classic preset. Open **Codex** from the main menu for a one-line summary of each item.
 
 ### Grunts and healing
 

@@ -282,3 +282,17 @@ test('no weapon pad sits on a gate, so a teleport never lands on a pickup',()=>{
     }
   })
 })
+
+test('live pads stand apart, and small maps deal more weapons than gear',()=>{
+  // Height counts double: a pad up on a ledge is a separate climb.
+  const gap=(a,b)=>Math.hypot(a.x-b.x,2*(a.y-b.y),a.z-b.z)
+  for(let map=0;map<Arena.maps.length;map++)for(const seed of [1,2,3]){
+    const s=Sim.create(4,{map,seed}),pads=[...s.pickups,...s.gear],name=Arena.maps[map].name
+    for(const [i,a] of pads.entries())for(const b of pads.slice(i+1))
+      assert.ok(gap(a,b)>=8,name+' '+a.type+'/'+b.type+' '+gap(a,b).toFixed(1))
+    // Every map deals at least one pad beyond its four openings.
+    assert.ok(pads.length>4,name+' deals only its openings')
+    // The four openings are weapons. At most a third of the rest is gear.
+    assert.ok(s.gear.length*3<=pads.length-4,name+' '+s.gear.length+' gear of '+pads.length)
+  }
+})

@@ -23,7 +23,8 @@ test('Encore tours, map weapons and gear are available from host links',()=>{
   assert.deepEqual(pits,[23,24,25])
   const choice='rotate.'+fresh.join('.'),s=Sim.create(4,{...Sim.mapChoice(choice),loot:'wild',props:true})
   const weapons=new Set(),gear=new Set()
-  for(const id of fresh){
+  // Rares are about one pad in ten, so give the tour three laps.
+  for(const id of [...fresh,...fresh,...fresh]){
     assert.equal(Sim.mapValue(s),choice)
     assert.equal(s.map,id)
     const m=Arena.maps[id]

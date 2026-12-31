@@ -31,7 +31,8 @@ test('pads deal gear: at most three a round, each on its own pad, favouring each
         for(const k of items){seen.add(k);local.add(k)}
       }
     }
-    assert.ok(favour.some(k=>local.has(k)),Arena.maps[map].name+' deals some of its own gear')
+    // A map small enough for only its four openings deals no gear.
+    if(local.size)assert.ok(favour.some(k=>local.has(k)),Arena.maps[map].name+' deals some of its own gear')
   }
   assert.deepEqual(gear.filter(k=>!seen.has(k)),[])
   // A pick with no gear ticked deals none.

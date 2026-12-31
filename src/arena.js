@@ -4605,7 +4605,7 @@ const Arena = (() => {
   //   space above the ground storey is open air
   const STOREY=3
   const minis=[
-    {name:'Rat Run',extent:17,track:5,style:'town',
+    {name:'Rat Run',extent:17,padArea:230,track:5,style:'town',
       palette:{wall:'#b0705a',trim:'#efd7a8',dark:'#3a2a26',glow:'#ffb347',floor:'#7d746a',mat:1},
       preview:[-15.5, 13, -15.5, 0.785, -0.62],
       layers:[
@@ -4652,7 +4652,7 @@ const Arena = (() => {
       pads:[['pistol', 2, 6, 0], ['rocket', 10, 7, 1], ['shotgun', 11, 11, 0], ['sword', 5, 14, 0], ['gravity', 12, 14, 1]],
       lights:[[10, 7, 5.6, 8], [3, 9, 2.6, 7], [12, 12, 2.4, 7]]
     },
-    {name:'Boiler Room',extent:15,track:3,style:'plant',
+    {name:'Boiler Room',extent:15,padArea:180,track:3,style:'plant',
       palette:{wall:'#4f5d63',trim:'#c9d36a',dark:'#151c22',glow:'#ff6a2b',floor:'#3b4146',mat:2},
       preview:[-13.5, 13.8, -13.5, 0.785, -0.62],
       layers:[
@@ -4712,7 +4712,7 @@ const Arena = (() => {
       pads:[['pistol', 7, 2, 0], ['gravity', 11, 2, 2], ['shotgun', 12, 7, 0], ['rocket', 4, 8, 0], ['sword', 8, 13, 1]],
       lights:[[3, 8, 2.6, 8], [11, 7, 2.6, 7], [11, 2, 8, 8]]
     },
-    {name:'Stack Yard',extent:16,track:19,style:'yard',
+    {name:'Stack Yard',extent:16,padArea:200,track:19,style:'yard',
       palette:{wall:'#2f6f8f',trim:'#f0b23c',dark:'#1a2430',glow:'#ffd23f',floor:'#8a8072',mat:2},
       preview:[-14.5, 13, -14.5, 0.785, -0.66],
       layers:[
@@ -4757,7 +4757,7 @@ const Arena = (() => {
       pads:[['pistol', 2, 5, 0], ['rocket', 7, 4, 1], ['shotgun', 9, 11, 0], ['gravity', 7, 13, 1], ['sword', 1, 13, 0]],
       lights:[[7, 5, 5.6, 8], [2, 12, 2.6, 7], [13, 11, 2.6, 8]]
     },
-    {name:'Sky Garden',extent:18,track:9,style:'garden',void:true,
+    {name:'Sky Garden',extent:18,padArea:260,track:9,style:'garden',void:true,
       palette:{wall:'#e8e2d4',trim:'#b9a47a',dark:'#4a4a3c',glow:'#9be27a',floor:'#6f9e57',mat:1},
       preview:[-16, 13, -16, 0.785, -0.6],
       layers:[
@@ -4806,7 +4806,7 @@ const Arena = (() => {
       pads:[['pistol', 6, 2, 0], ['gravity', 12, 1, 1], ['shotgun', 12, 7, 0], ['rocket', 10, 15, 0], ['sword', 4, 11, 0]],
       lights:[[5, 6, 2.4, 7], [12, 1, 5.6, 8], [8, 13, 2.6, 8]]
     },
-    {name:'Orbit Lab',extent:17,track:16,style:'station',void:true,
+    {name:'Orbit Lab',extent:17,padArea:230,track:16,style:'station',void:true,
       palette:{wall:'#c9d2dc',trim:'#59e1ff',dark:'#1b2230',glow:'#59e1ff',floor:'#5d6878',mat:2},
       preview:[-15.5, 13, -15.5, 0.785, -0.62],
       layers:[
@@ -4858,7 +4858,7 @@ const Arena = (() => {
     const spec=minis[id-32],N=spec.extent,S=2*N,L=spec.layers.length,hole=!!spec.void
     const H=STOREY*L+1.2
     const [px,py,pz,yaw,pitch]=spec.preview
-    const map={name:spec.name,extent:N,track:spec.track,mini:true,
+    const map={name:spec.name,extent:N,padArea:spec.padArea,track:spec.track,mini:true,
       ceiling:H+4,preview:{x:px,y:py,z:pz,yaw,pitch},draw,animate,
       boxes:[],hazards:[],spawns:[],pickups:[],lights:[]}
     if(hole)map.voidY=-10
@@ -5072,20 +5072,15 @@ const Arena = (() => {
     }
   }
   // A summit request goes on a map's highest pads that aren't openings:
-  // these arenas keep a gallery for Abracadabra, and offer a prize from the
-  // top tiers when the match leaves it out.
-  const summits={
-    'Afterburn':{want:['bloom'],tiers:['legendary','relic']},
-    'Sunken Choir':{want:['bloom'],tiers:['legendary','relic']},
-    'Sky Temple':{want:['bloom','godhammer'],tiers:['legendary','relic']},
-    'Inferno':{want:['bloom'],tiers:['epic','legendary','relic']},
-    'Hexspire':{want:['bloom','eclipse'],tiers:['legendary','relic']}
-  }
+  // they deal only relics, and stay empty when the match has none.
+  const relicSummit={tiers:['relic']}
+  const summits={'Afterburn':relicSummit,'Sunken Choir':relicSummit,'Sky Temple':relicSummit,
+    'Inferno':relicSummit,'Hexspire':relicSummit}
   for(const map of maps){
     const ask=summits[map.name]
     if(!ask)continue
     const sites=map.pickups.filter(q=>!q.opening),top=Math.max(...sites.map(q=>q.y))
-    for(const q of sites)if(q.y===top)Object.assign(q,ask)
+    for(const q of sites)if(q.y===top)q.tiers=ask.tiers.slice()
   }
 
   // Collision templates are immutable. Only the remaining hit points travel on the wire.

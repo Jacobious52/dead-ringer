@@ -31,7 +31,8 @@ test('Wild uses distinct level-specific loot and four different offensive starti
       assert.ok(guns.length<Sim.weaponOrder().length)
       // The arena's signature items turn up beyond the opening pads.
       const later=[...s.pickups.slice(4),...s.gear].map(q=>q.type)
-      assert.ok(later.some(k=>Sim.mapLoot[map].favour.includes(k)),Arena.maps[map].name+' '+later)
+      // A map small enough for only its four openings has no later pads.
+      if(later.length)assert.ok(later.some(k=>Sim.mapLoot[map].favour.includes(k)),Arena.maps[map].name+' '+later)
       for(let i=0;i<36;i++)Sim.step(s,s.players.map(()=>({forward:1})))
       assert.equal(new Set(s.players.map(p=>p.weapon)).size,4)
       for(const p of s.players)assert.ok(Sim.stats[p.weapon]?.damage>0,Arena.maps[map].name+' '+p.weapon)
@@ -143,11 +144,12 @@ test('every weapon preset deals only its own weapons and gear on every arena, an
   }
 })
 
-test('Abracadabra joins a chosen pick only when ticked, and a rematch keeps the same pick going',()=>{
-  const bloom=loot=>Sim.create(4,{map:3,loot,seed:5}).pickups.some(q=>q.type==='bloom')
-  assert.equal(bloom('all'),true)
-  assert.equal(bloom('all.sword.axe'),false)
-  assert.equal(bloom('all.sword.axe.bloom'),true)
+test('a relic joins a chosen pick only when ticked, and a rematch keeps the same pick going',()=>{
+  // Afterburn's summit deals only relics.
+  const dealt=loot=>Sim.create(4,{map:3,loot,seed:5}).pickups.map(q=>q.type)
+  assert.ok(dealt('all').some(k=>Sim.rarityOf(k)==='relic'))
+  assert.ok(!dealt('all.sword.axe').some(k=>Sim.rarityOf(k)==='relic'))
+  assert.ok(dealt('all.sword.axe.bloom').includes('bloom'))
   const first=Sim.create(4,{map:3,loot:'all.sword.axe.pistol',seed:5})
   assert.equal(Sim.create(4,{map:3,loot:'all.sword.axe.pistol',seed:6,resume:first}).armory.turn,first.armory.turn+1)
   assert.equal(Sim.create(4,{map:3,loot:'all.sword.pistol',seed:6,resume:first}).armory.turn,1)
