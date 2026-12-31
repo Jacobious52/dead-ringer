@@ -506,22 +506,27 @@ test('the range offers respawning variants, switches back to a normal target, an
 test('changing range weapons partway through a summon releases the camera and ends the call',()=>{
   const {api,elements,tap,click,run,draws}=session()
   elements.range.onclick();run(6);tap('KeyP')
-  elements.rangeKit.value='godhammer';elements.rangeKit.onchange()
+  elements.rangeGun.value='godhammer';elements.rangeGun.onchange()
+  elements.back.onclick()
   run(17);click(2);run(36)
   assert.ok(draws.at(-1).cam.pitch>1)
   tap('KeyP');click(2,false)
   elements.rangeGun.value='fan';elements.rangeGun.onchange()
   elements.back.onclick();run(3)
   const p=api.s.players[0]
-  assert.ok(!p.relic.drawn&&!p.relic.raise&&!p.relic.charge&&!p.relic.charged)
+  assert.equal(p.weapon,'fan')
+  assert.equal(p.relic,undefined)
   assert.ok(Math.abs(draws.at(-1).cam.pitch)<.03)
 })
-test('range gear offers all three relics and hammer charge overrides aim without losing the held gun',()=>{
+test('the range weapons offer all three relics and hammer charge overrides aim, and the hammer survives a swap to the held gun and back',()=>{
   const {api,elements,tap,click,run,draws,tones}=session()
   elements.range.onclick();run(6);tap('KeyP')
-  for(const type of ['godhammer','gorgon','eclipse'])assert.ok(elements.rangeKit.children.some(option=>option.value===type))
-  elements.rangeKit.value='godhammer';elements.rangeKit.onchange()
-  const p=api.s.players[0]
+  for(const type of Object.keys(api.Sim.relics))assert.ok(elements.rangeGun.innerHTML.includes('value="'+type+'"'),type)
+  elements.rangeGun.value='godhammer';elements.rangeGun.onchange()
+  elements.back.onclick()
+  const p=api.s.players[0],uses=api.Sim.stats.godhammer.ammo
+  // The range stows fists, which Q never swaps to, so stow a pistol by hand.
+  Object.assign(p,{backup:'pistol',backupAmmo:7})
   run(17)
   click(2);run(63)
   assert.equal(api.ads,0)
@@ -529,11 +534,16 @@ test('range gear offers all three relics and hammer charge overrides aim without
   assert.ok(tones.some(a=>a[0]==='thunder'))
   click(2,false);run(36)
   assert.ok(Math.abs(draws.at(-1).cam.pitch)<.03)
-  tap('KeyV');run(8);assert.ok(!p.relic.drawn&&p.weapon==='pistol')
-  tap('KeyV');run(17);assert.ok(p.relic.drawn&&p.relic.charged)
+  // Q stows the relic like any weapon and keeps its uses. Drawing it again
+  // starts a fresh draw that needs a new charge.
+  tap('KeyQ');run(8);assert.ok(p.relic===undefined&&p.weapon==='pistol'&&p.backup==='godhammer')
+  tap('KeyQ');run(17);assert.ok(p.weapon==='godhammer'&&p.relic.drawn&&!p.relic.charged)
+  assert.equal(p.ammo,uses)
+  click(2);run(63);click(2,false);run(36)
+  assert.ok(p.relic.charged)
   click(0);run(2);click(0,false);run(18)
-  assert.equal(p.relic.uses,2)
+  assert.equal(p.ammo,uses-1)
   assert.equal(api.s.players[1].hp,0)
   run(35);assert.equal(api.s.players[1].hp,100)
-  assert.equal(p.relic.uses,2)
+  assert.equal(p.ammo,uses-1)
 })

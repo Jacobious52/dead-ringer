@@ -15,20 +15,19 @@ function run(s,n,input={}){
   while(n--)events.push(...Sim.step(s,[input]))
   return events
 }
-test('all maps roll repeatable loot, with gear on clear floor and no duplicate weapons',()=>{
+test('all maps roll repeatable loot, with gear on dealt pads and no duplicate weapons',()=>{
   for(let map=0;map<Arena.maps.length;map++){
     const s=Sim.create(4,{wild:true,map,seed:104})
     assert.deepEqual(s,Sim.create(4,{wild:true,map,seed:104}))
-    assert.equal(s.gear.length,Sim.gearThemes[map].length)
+    assert.ok(s.gear.length<=3)
     assert.equal(new Set(s.pickups.map(q=>q.type)).size,s.pickups.length)
-    assert.ok(s.pickups.length<=14)
-    for(const q of s.gear)assert.ok(s.pickups.every(p=>Math.hypot(q.x-p.x,q.z-p.z,p.y)>=3.5))
-    for(const item of s.pickups)assert.ok(Sim.hints[item.type]||classics.includes(item.type),item.type)
-    const families=s.pickups.map(q=>Sim.base(q.type)).filter(w=>classics.includes(w))
-    assert.ok(families.length&&new Set(families).size===families.length,'at most one weapon per classic family')
-    for(const {x,z} of s.gear){
-      assert.ok(Arena.boxes.every(b=>b.y<0||b.y-b.h/2>=1.8||Math.abs(x-b.x)>b.w/2+.24||Math.abs(z-b.z)>b.d/2+.24))
-    }
+    // Up to 14 weapon pads, plus room for two that may deal gear instead.
+    assert.ok(s.pickups.length+s.gear.length<=16)
+    for(const q of s.gear)assert.ok(s.pickups.every(p=>Math.hypot(q.x-p.x,q.z-p.z,q.y-p.y)>.5))
+    for(const item of s.pickups)assert.ok(Sim.stats[item.type],item.type)
+    // Gear is dealt by pads, so it sits on an authored pad, which the map
+    // tests prove reachable.
+    for(const g of s.gear)assert.ok(Arena.pickups.some(q=>Math.hypot(g.x-q.x,g.z-q.z)<.01&&Math.abs(g.y-q.y)<.01),JSON.stringify(g))
   }
 })
 test('every spin-off and Horde weapon survives replay across a network snapshot with no invalid coordinates',()=>{

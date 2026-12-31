@@ -485,24 +485,6 @@ const Wild=(()=>{
    }
  }
  function relicEffects(g,cam){
-   const q=state.relic
-   if(q){
-     const c=color(q.type),t=clock*1.47
-     g.group([q.x,q.y,q.z],t,0,0,1,()=>{
-       g.cyl(0,.073,0,.68,.56,.14,8,'#222336',2)
-       g.cyl(0,.139,0,.575,.575,.028,8,c,4)
-       g.cyl(0,.187,0,.53,.434,.08,8,'#aa6e36',2)
-       for(let i=0;i<8;i++){
-         const a=i*PI/4,u=(.56*clock+i*.3125)%1
-         g.box(.61*sin(a),.167,.61*cos(a),.083,.095,.083,'#ffde83',4,a,.785,.785)
-         g.box(.536*cos(a),.16+u*1.84,.536*sin(a),.027,.193,.027,c,4,a,0,.14)
-       }
-       const hammer=q.type==='godhammer'
-       g.group([0,hammer?.79:1.13+.069*sin(t*2),0],.08,hammer?-1.23:0,.27*sin(t),hammer?1.18:1.69,()=>{
-         Models.relicMesh(g,q.type,clock,{charged:true})
-       })
-     })
-   }
    for(const p of state.players){
      const r=p.relic
      if(!p.hp||!r?.drawn)continue

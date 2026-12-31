@@ -13,23 +13,34 @@ function advance(s,n=1,inputs=[]){
   for(let i=0;i<n;i++)events.push(...Sim.step(s,inputs))
   return events
 }
-test('gear is rare and themed: one or two items per arena, one pad each, every item on some arena',()=>{
-  const seen=new Set()
-  for(let map=0;map<Arena.maps.length;map++)for(let seed=0;seed<5;seed++){
-    const s=Sim.create(4,{wild:true,map,seed})
-    const items=new Set(s.gear.map(g=>g.type))
-    assert.equal(items.size,s.gear.length)
-    assert.ok(items.size>=1&&items.size<=2)
-    assert.deepEqual([...items].sort(),Sim.gearThemes[map].slice().sort())
-    for(const key of items)seen.add(key)
+test('pads deal gear: at most three a round, each on its own pad, favouring each arena, every item on some arena',()=>{
+  const seen=new Set(),gear=Sim.gearOrder()
+  for(let map=0;map<Arena.maps.length;map++){
+    const favour=Sim.mapLoot[map].favour.filter(k=>gear.includes(k)),local=new Set()
+    for(let seed=0;seed<3;seed++){
+      const s=Sim.create(4,{wild:true,map,seed})
+      for(let round=1;round<=4;round++){
+        if(round>1){s.round=round;Sim.reset(s)}
+        const items=s.gear.map(g=>g.type)
+        assert.equal(new Set(items).size,items.length)
+        assert.ok(items.length<=3,Arena.maps[map].name)
+        assert.ok(items.every(k=>gear.includes(k)))
+        // A gear pad replaces a weapon pad, so none shares a spot with one.
+        for(const g of s.gear)assert.ok(s.pickups.every(q=>Math.hypot(g.x-q.x,g.z-q.z,g.y-q.y)>.5))
+        for(const k of items){seen.add(k);local.add(k)}
+      }
+    }
+    assert.ok(favour.some(k=>local.has(k)),Arena.maps[map].name+' deals some of its own gear')
   }
-  for(const key of ['jet','armor','bubble','mirror','recall','grow','shrink','boots','shield','spikes','stealth','leash','ember','dynamo','air'])assert.ok(seen.has(key),key)
+  assert.deepEqual(gear.filter(k=>!seen.has(k)),[])
+  // A deck with no gear ticked deals none.
+  const bare=Sim.create(4,{loot:'all.'+Sim.weaponOrder().join('.'),map:3})
+  assert.equal(bare.gear.length,0)
 })
 test('the double jump pickup grants one extra jump per airtime, refreshed on landing, for 60 seconds',()=>{
   const s=Sim.create(1,{wild:true,map:0}),p=s.players[0]
   s.pickups=[]
-  const pad=s.gear.find(g=>g.type==='air')
-  assert.ok(pad)
+  const pad={x:p.x,y:p.y,z:p.z,type:'air'}
   s.gear=[pad]
   Object.assign(p,{x:pad.x,y:pad.y,z:pad.z})
   const got=advance(s,1,[{}])

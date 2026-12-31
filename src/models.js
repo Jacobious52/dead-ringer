@@ -927,7 +927,7 @@ const Models=(()=>{
        if(local)g.emitter=at
        else (g.hammerTips??=[])[p.id]=at
      }
-     if(!star||r.age>.32&&r.uses)relicMesh(g,type,t,r)
+     if(!star||r.age>.32&&p.ammo)relicMesh(g,type,t,r)
    })
    for(const side of [-1,1]){
      const off=side<0
@@ -1250,6 +1250,8 @@ const Models=(()=>{
    if(['coin','balloon','trident','pearl','fan','star','shuriken','pan','hive','drill','duo','rod','prism'].includes(type))return festivalWeapon(g,type)
    if(['bass','whip','rapier','guitar','rings','camera'].includes(type))return encoreWeapon(g,type)
    if(type==='bloom')return gravebloom(g)
+   // The other relics lie on a pad as they stand in the Codex.
+   if(Object.hasOwn(Sim.relics,type))return relicPose(g,type)
    if(workshop.includes(type))return workshopGun(g,type)
    if(['wand','staff','scroll'].includes(type))return relic(g,type)
    if(type==='fish')return fish(g)

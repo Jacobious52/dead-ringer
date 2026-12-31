@@ -2,7 +2,7 @@
 // damage and the result of every round come from the authoritative server.
 const Online = (() => {
   const dt=1/60;
-  const actions=['jump','slide','sprint','fire','aim','alt','use','swap','possess','gear','relic','spot'];
+  const actions=['jump','slide','sprint','fire','aim','alt','use','swap','possess','gear','spot'];
   const lerp=(a,b,t)=>a+(b-a)*t;
   const zero=()=>({x:0,y:0,z:0});
   // Released buttons are the default. Leave them out to keep batches small.

@@ -5055,6 +5055,24 @@ const Arena = (() => {
     if(map.voidY!=null)tags.add('void')
     map.tags=tagOrder.filter(t=>tags.has(t))
   }
+  // Pad requests. Any pad can carry `kind`, `tiers`, `themes`, `want` and
+  // `deny`, and Sim deals it accordingly (see dealPad). A map's `summit`
+  // request goes on its highest pads that aren't openings: these arenas keep
+  // a gallery for Abracadabra, and offer a prize from the top tiers when
+  // the deck leaves it out.
+  const summits={
+    'Afterburn':{want:['bloom'],tiers:['legendary','relic']},
+    'Sunken Choir':{want:['bloom'],tiers:['legendary','relic']},
+    'Sky Temple':{want:['bloom','godhammer'],tiers:['legendary','relic']},
+    'Inferno':{want:['bloom'],tiers:['epic','legendary','relic']},
+    'Hexspire':{want:['bloom','eclipse'],tiers:['legendary','relic']}
+  }
+  for(const map of maps){
+    const ask=summits[map.name]
+    if(!ask)continue
+    const sites=map.pickups.filter(q=>q.type!=='pistol'),top=Math.max(...sites.map(q=>q.y))
+    for(const q of sites)if(q.y===top)Object.assign(q,ask)
+  }
 
   // Collision templates are immutable. Only the remaining hit points travel on the wire.
   // [kind, x, z, quarter turn, width]. Doors and panes are cut to the doorway

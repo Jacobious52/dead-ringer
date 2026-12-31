@@ -39,7 +39,8 @@ function harness(t){
     c.net=Online.connect((state,events,id,humans,reset)=>{
       Object.assign(c,{state,id,humans});c.events.push(...events);
       if(reset)c.resets++;
-    },assert.fail,code,opts);
+    // Bare joins play the hand-placed original pads, so spawns start on pistols.
+    },assert.fail,code,opts??{loot:'original'});
     c.source=streams.at(-1);clients.push(c);
     await flush();
     return c;
@@ -244,10 +245,12 @@ test('HTTPS lobbies isolate rules, transfer host and start together with mixed t
  assert.deepEqual(b.packet.state.names,['SNOW','ASH','',''])
  assert.equal(b.packet.state.level,2)
  assert.equal(b.packet.state.map,1)
- assert.equal(b.packet.state.gear.length,2) // Last Train's themed gear
+ // Gear rides on pads now, at most a few per round, and every seat sees the same deal.
+ assert.ok(b.packet.state.gear.length<=3)
+ assert.deepEqual(b.packet.state.gear,a.packet.state.gear)
  assert.equal(c.packet.state.map,18)
  assert.equal(c.packet.state.loot,'melee')
- assert.equal(c.packet.state.pickups.length,14)
+ assert.ok(c.packet.state.pickups.length>=4&&c.packet.state.pickups.every(q=>Sim.presetItems('melee').includes(q.type)))
  assert.equal(b.packet.state.loot,'wild')
  assert.equal(c.packet.state.teams,false)
  assert.deepEqual(a.packet.state.players.map(p=>p.team),[0,1,0,1])
@@ -264,7 +267,7 @@ test('HTTPS lobbies isolate rules, transfer host and start together with mixed t
  assert.equal(b.packet.state.map,1)
  assert.equal(c.packet.state.map,18)
  assert.equal(c.packet.state.loot,'melee')
- assert.equal(c.packet.state.pickups.length+c.packet.state.restock.length,14)
+ assert.ok(c.packet.state.pickups.length+c.packet.state.restock.length>=4)
  assert.equal(b.packet.state.loot,'wild')
  for(const p of b.packet.state.players)assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.z))
 })
@@ -276,8 +279,10 @@ test('a host and guest share a bottomless tour, its gear and the result of walki
  for(const c of [host,guest]){
    assert.deepEqual(c.state.route,[23,24,25])
    assert.equal(c.state.map,23)
-   assert.deepEqual(c.state.gear.map(g=>g.type),['plug','jet'])
+   assert.ok(c.state.gear.every(g=>Sim.gearOrder().includes(g.type)))
  }
+ assert.deepEqual(guest.state.gear,host.state.gear)
+ assert.deepEqual(guest.state.pickups,host.state.pickups)
  host.net.begin()
  await play(160,()=>({}))
  assert.equal(host.state.phase,'live')
@@ -360,7 +365,7 @@ test('the lobby host edits the room rules in place and guests keep their seats',
    assert.equal(res.packet.state.loot,'all')
    assert.deepEqual(res.packet.state.weapons,['pistol','sword','axe'])
    assert.deepEqual(res.packet.state.kit,['jet'])
-   assert.deepEqual(res.packet.state.gear.map(g=>g.type),['jet'])
+   assert.ok(res.packet.state.gear.every(g=>g.type==='jet'))
    assert.ok(res.packet.state.pickups.every(q=>['pistol','sword','axe'].includes(q.type)))
  }
  // Turning bots back on with unknown values falls back to the defaults.
@@ -636,7 +641,7 @@ test('human duels pause on disconnect and resume without bots, free wins or a ti
 })
 test('empty seats do not take kills or share round points in a no-fill team match',async t=>{
  const {add,play}=harness(t)
- const a=await add('TEAMS',{lobby:1,skill:'off',mode:'teams',map:0})
+ const a=await add('TEAMS',{lobby:1,skill:'off',mode:'teams',map:0,loot:'original'})
  const b=await add('TEAMS',{lobby:1})
  await play(6,()=>({}))
  a.net.begin();await play(186,()=>({}))
@@ -774,7 +779,7 @@ test('without everyone ready the break between rounds lasts fifteen seconds',t=>
   assert.ok(Math.abs(ended-15*60)<=6,'break lasted '+ended+' ticks')
 })
 
-test('the host controls hand magazines and charges, and the new relic key survives a tap between snapshots',async t=>{
+test('the host controls hand magazines and relic charges, and a swap tap between snapshots stows a charged relic',async t=>{
   const {add,play}=harness(t)
   const users=await Promise.all(Array.from({length:4},()=>add('TEMPEST')))
   const [owner]=users
@@ -784,9 +789,9 @@ test('the host controls hand magazines and charges, and the new relic key surviv
     if(!seeded){
       seeded=true
       const p=s.players[0]
-      Object.assign(p,{x:0,y:0,z:-11,yaw:0,pitch:0,weapon:'pistol',ammo:6})
+      Object.assign(p,{x:0,y:0,z:-11,yaw:0,pitch:0,weapon:'pistol',ammo:6,backup:null,backupAmmo:0})
       Sim.grantGear(p,'arms')
-      s.relic={x:0,y:0,z:-10.3,type:'godhammer'}
+      s.pickups.push({x:0,y:0,z:-10.47,type:'godhammer',ammo:Sim.stats.godhammer.ammo,pad:true})
     }
     return step(s,...rest)
   })
@@ -794,16 +799,21 @@ test('the host controls hand magazines and charges, and the new relic key surviv
   await play(86,c=>c===owner?{alt:true,yaw:0}:{})
   for(const c of users){
     const p=c.state.players[0]
-    assert.equal(p.relic.uses,3)
+    assert.equal(p.weapon,'godhammer')
+    assert.equal(p.ammo,Sim.stats.godhammer.ammo)
     assert.ok(p.relic.charged&&p.relic.drawn)
     assert.ok(c.events.some(e=>e.type==='thunder'&&e.id===0))
   }
-  await play(26,(c,i)=>c===owner?{relic:i===0,yaw:0}:{})
+  // A one-tick swap is not lost between snapshots: the relic goes to the
+  // backup slot with its uses, and the four hands fire the pistol.
+  await play(26,(c,i)=>c===owner?{swap:i===0,yaw:0}:{})
   await play(18,(c,i)=>c===owner?{fire:i<17,yaw:.6}:{})
   await play(6,()=>({}))
   for(const c of users){
     const p=c.state.players[0]
-    assert.ok(!p.relic.drawn&&p.relic.charged)
+    assert.equal(p.weapon,'pistol')
+    assert.equal(p.relic,undefined)
+    assert.deepEqual([p.backup,p.backupAmmo],['godhammer',Sim.stats.godhammer.ammo])
     assert.deepEqual(p.hands.ammo,[5,5,5,5])
     assert.deepEqual(c.events.filter(e=>e.type==='shoot'&&!e.id).map(e=>e.hand),[0,1,2,3])
   }

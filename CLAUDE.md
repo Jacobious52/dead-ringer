@@ -52,8 +52,11 @@ card, `Sim.tweakChoice` and the server read from those registries.
 | Match tweak (Mutators panel) | `tweaks` (values, labels, descriptions) and `tweakScale` | `stampTweaks`, then read the stamped fighter field where the rule applies |
 | Round mutation | `mutations` | Compare `p.mutation==='key'` where it applies. The invariant test requires one such read |
 | Draft perk | `perks` | `grantGear`, or `flagPerks` for a plain flag |
-| Weapon | `stats`, `hints`, a `weaponKinds` list, `arsenal`/`decks` | `attack()`. Recoil that moves the shooter also goes in `predict()` |
-| Gear or relic | `gearKinds`/`relics`, `gearTimers` if timed | `grantGear`, `useGear` |
+| Weapon | `stats`, `hints`, a `weaponKinds` list, `items` (rarity and themes) | `attack()`, or `wield()` for a slot-run relic listed in `relics`. Recoil that moves the shooter also goes in `predict()`. Add it to a map's `mapLoot` favour list if it belongs there |
+| Weapon preset | `presets` (a `themes` or `weaponKinds` key in `from`), and a button in `#weaponPresets` in `shell.html` | Nothing else. `lootChoice` turns it into a ticked list |
+| Rarity tier or theme | `rarities` or `themes` | Nothing else. Pads, the picker and the Codex read them |
+| Pad request | `kind`, `tiers`, `themes`, `want` or `deny` on the pad in `arena.js` (see `summits`) | Nothing else. `dealPad` reads it. A map's flavours and favourites go in `mapLoot` |
+| Gear | `gearKinds`, `items` (rarity and themes), `gearTimers` if timed | `grantGear`, `useGear` |
 | Map | `Arena.maps` in `arena.js` | The all-maps tests in `tests/maps.cjs` cover spawns and colliders. Run `node tools/mapcheck.cjs <map>` for layout findings (see below) |
 
 Then:

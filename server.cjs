@@ -13,16 +13,16 @@ const DT=1/60;
 const empty=p=>({yaw:p.yaw,pitch:p.pitch});
 const clamp=(v,k=1)=>Number.isFinite(v)?Math.min(k,Math.max(-k,v)):0;
 function command(packet,p){
-  const {forward,strafe,yaw,pitch,jump,slide,sprint,fire,aim,alt,use,swap,possess,gear,relic,spot}=packet;
+  const {forward,strafe,yaw,pitch,jump,slide,sprint,fire,aim,alt,use,swap,possess,gear,spot}=packet;
   return {
     forward:clamp(forward),strafe:clamp(strafe),
     yaw:Number.isFinite(yaw)?yaw%(2*Math.PI):p.yaw,
     pitch:Number.isFinite(pitch)?clamp(pitch,1.56):p.pitch,
-    jump:!!jump,slide:!!slide,sprint:!!sprint,fire:!!fire,aim:!!aim,alt:!!alt,use:!!use,swap:!!swap,possess:!!possess,gear:!!gear,relic:!!relic,spot:!!spot
+    jump:!!jump,slide:!!slide,sprint:!!sprint,fire:!!fire,aim:!!aim,alt:!!alt,use:!!use,swap:!!swap,possess:!!possess,gear:!!gear,spot:!!spot
   };
 }
 
-const buttons=['fire','alt','jump','slide','use','swap','possess','gear','relic','spot'];
+const buttons=['fire','alt','jump','slide','use','swap','possess','gear','spot'];
 // Commands per input packet, and queued commands kept against jitter.
 const maxBatch=12,buffered=2,maxQueued=8;
 // Rewind at most 15 ticks (250ms) from when a command arrives, scoped to one
@@ -446,10 +446,11 @@ function versionMismatch(params,version){
 // validates the arsenal, twist and maps.
 function matchSettings(get){
   if(get('mode')==='horde')return {horde:true,noBots:true};
-  const loot=get('loot'),grunts=Sim.gruntLevel(get('grunts'));
+  // A missing or unknown arsenal falls back to the Classic preset.
+  const chosen=Sim.lootChoice(get('loot')).loot,loot=chosen?get('loot'):'classic',grunts=Sim.gruntLevel(get('grunts'));
   return {
     teams:get('mode')==='teams',props:true,extras:get('extras'),time:Sim.roundLimit(get('time')),loot,
-    wild:![null,'classic'].includes(Sim.lootChoice(loot).loot),...Sim.mapChoice(get('map')),
+    wild:chosen!=='original',...Sim.mapChoice(get('map')),
     noBots:get('skill')==='off',grunts:!!grunts&&grunts!=='none',gruntCount:grunts,tweaks:Sim.tweakChoice(get),
     level:['0','1','2'].includes(get('skill'))?Number(get('skill')):1
   };

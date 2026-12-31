@@ -16,45 +16,50 @@ function run(s,n,input={}){
   return events
 }
 test('Wild uses distinct level-specific loot and four different offensive starting weapons',()=>{
-  const unique=new Set()
+  // Every arena has its own loot, drawn from real themes and items.
+  assert.equal(Sim.mapLoot.length,Arena.maps.length)
+  assert.equal(new Set(Sim.mapLoot.map(m=>m.favour.slice().sort().join())).size,Arena.maps.length)
+  for(const [map,{themes,favour}] of Sim.mapLoot.entries()){
+    assert.ok(themes.every(t=>Sim.themes[t]?.kind==='flavour'),Arena.maps[map].name)
+    assert.ok(favour.every(k=>Sim.lootOrder().includes(k)),Arena.maps[map].name)
+  }
   for(let map=0;map<Arena.maps.length;map++){
     const classic=Sim.create(4,{map})
     assert.ok(classic.pickups.every(q=>!Sim.hints[q.type]))
     for(const seed of [0,8,0x7fffffff]){
       const s=Sim.create(4,{map,wild:true,seed})
-      // Signature weapons and guests, leaving out the classic-family pads.
-      const guns=[...new Set(s.pickups.map(q=>q.type).filter(type=>Sim.hints[type]&&!Sim.variants[type]))].sort()
-      const local=Sim.arsenal[map]
-      assert.ok(local.every(w=>guns.includes(w)),Arena.maps[map].name)
-      assert.ok(guns.length>local.length&&guns.length<=local.length+2,'one or two guests per arena')
-      assert.ok(guns.length<Object.keys(Sim.hints).length)
-      unique.add(local.slice().sort().join())
+      const guns=[...new Set(s.pickups.map(q=>q.type))]
+      assert.ok(guns.every(w=>Sim.decks.all.includes(w)),Arena.maps[map].name)
+      assert.ok(guns.length<Sim.decks.all.length)
+      // The arena's signature items turn up beyond the opening pads.
+      const later=[...s.pickups.slice(4),...s.gear].map(q=>q.type)
+      assert.ok(later.some(k=>Sim.mapLoot[map].favour.includes(k)),Arena.maps[map].name+' '+later)
       for(let i=0;i<36;i++)Sim.step(s,s.players.map(()=>({forward:1})))
       assert.equal(new Set(s.players.map(p=>p.weapon)).size,4)
-      for(const p of s.players)assert.ok(Sim.hints[p.weapon]&&Sim.stats[p.weapon].damage>0,Arena.maps[map].name+' '+p.weapon)
+      for(const p of s.players)assert.ok(Sim.stats[p.weapon]?.damage>0,Arena.maps[map].name+' '+p.weapon)
     }
   }
-  assert.equal(unique.size,Arena.maps.length)
 })
 test('a chosen deck parses in picker order, deals only its weapons and needs one that deals damage',()=>{
-  const gear=Sim.relicOrder().join('.')+'.'+Sim.gearOrder().join('.')
+  const gear=Sim.gearOrder().join('.'),inOrder=list=>Sim.weaponOrder().filter(w=>list.includes(w))
   assert.deepEqual(Sim.lootChoice('all.sword.pistol.'+gear),{loot:'all',weapons:['pistol','sword']})
-  assert.deepEqual(Sim.lootChoice('all.sword.pistol'),{loot:'all',weapons:['pistol','sword'],relics:[],kit:[]})
+  assert.deepEqual(Sim.lootChoice('all.sword.pistol'),{loot:'all',weapons:['pistol','sword'],kit:[]})
   assert.deepEqual(Sim.lootChoice('all'),{loot:'all'})
   // Zero-damage-only and unknown picks fall back to every weapon.
   assert.deepEqual(Sim.lootChoice('all.tar.spring.'+gear),{loot:'all'})
   assert.deepEqual(Sim.lootChoice('all.lasers.'+gear),{loot:'all'})
-  assert.deepEqual(Sim.lootChoice('all.'+Sim.weaponOrder().join('.')+'.gorgon.jet'),{loot:'all',relics:['gorgon'],kit:['jet']})
-  assert.equal(Sim.lootValue(Sim.create(2,{loot:'all.sword.eclipse.jet'})),'all.sword.eclipse.jet')
+  assert.deepEqual(Sim.lootChoice('all.'+Sim.weaponOrder().join('.')+'.jet'),{loot:'all',kit:['jet']})
+  // Relics are ordinary weapons in a chosen deck.
+  assert.deepEqual(Sim.lootChoice('all.sword.gorgon.jet'),{loot:'all',weapons:inOrder(['sword','gorgon']),kit:['jet']})
+  assert.equal(Sim.lootValue(Sim.create(2,{loot:'all.sword.eclipse.jet'})),'all.'+inOrder(['sword','eclipse']).join('.')+'.jet')
   assert.equal(Sim.lootChoice('melee.sword').loot,null)
   assert.equal(Sim.lootChoice('wild').loot,'wild')
-  assert.equal(Sim.lootValue(Sim.create(2,{loot:'all.axe.sword.jet'})),'all.sword.axe.jet')
+  assert.equal(Sim.lootValue(Sim.create(2,{loot:'all.axe.sword.jet'})),'all.'+inOrder(['axe','sword']).join('.')+'.jet')
   assert.equal(Sim.lootValue(Sim.create(2,{loot:'magic'})),'magic')
   // The picker offers every weapon, relic and gear pickup once, section by section.
   const offered=Sim.lootOrder()
   assert.equal(new Set(offered).size,offered.length)
-  assert.deepEqual([...offered].sort(),[...Sim.weaponOrder(),...Sim.relicOrder(),...Sim.gearOrder()].sort())
-  assert.deepEqual(Sim.weaponKinds.legendary.list.slice().sort(),['bloom',...Sim.relicOrder()].sort())
+  assert.deepEqual([...offered].sort(),[...Sim.weaponOrder(),...Sim.gearOrder()].sort())
   // Its filter buttons are the shared sections' filters.
   const buttons=[...read('shell.html').match(/id="weaponFilter"[^>]*>(.*?)<\/div>/)[1].matchAll(/<button value="(\w+)">([^<]+)</g)].map(m=>[m[1],m[2]])
   assert.deepEqual(buttons,[['all','All'],...Sim.lootFilters()])
@@ -65,14 +70,13 @@ test('a chosen deck parses in picker order, deals only its weapons and needs one
     assert.equal(Sim.weaponKind(w)==='melee',!!Sim.stats[w].blade,w)
     assert.ok(Sim.weaponKinds[Sim.weaponKind(w)],w)
   }
-  for(const list of Object.values(Sim.weaponKinds))for(const w of list.list)assert.ok(Sim.weaponOrder().includes(w)||Sim.relicOrder().includes(w),w)
+  for(const list of Object.values(Sim.weaponKinds))for(const w of list.list)assert.ok(Sim.weaponOrder().includes(w),w)
   assert.equal(new Set(Object.values(Sim.gearKinds).flatMap(k=>k.list)).size,Sim.gearOrder().length)
   assert.ok(Sim.gearOrder().every(g=>Sim.gearKinds[Sim.gearKind(g)]))
-  assert.equal(Sim.weaponKind('bloom'),'legendary')
+  assert.equal(Sim.weaponKind('bloom'),'relic')
   for(const [w,kind] of [['gravity','tech'],['storm','tech'],['coin','gun'],['crossbow','gun'],['camera','gadget'],['hive','magic'],['rod','magic'],['star','thrown']])
     assert.equal(Sim.weaponKind(w),kind,w)
-  // The picker offers every gear pickup, and none shares a weapon's name.
-  assert.deepEqual([...Sim.gearOrder()].sort(),[...new Set(Sim.gearThemes.flat())].sort())
+  // No gear pickup shares a weapon's name.
   assert.ok(Sim.gearOrder().every(g=>!Sim.weaponOrder().includes(g)))
   for(const map of [0,13,32]){
     // Even a one-weapon deck arms every opening pad.
@@ -85,17 +89,60 @@ test('a chosen deck parses in picker order, deals only its weapons and needs one
   }
 })
 
-test('a chosen deck keeps each arena\'s ticked gear and fills its other gear pads from the picks',()=>{
-  const gear=(map,loot)=>Sim.create(4,{map,loot,seed:4}).gear.map(g=>g.type)
-  // Every gear ticked leaves each arena with its own pair.
-  for(const map of [0,3,12])assert.deepEqual(gear(map,'all'),Sim.gearThemes[map])
-  assert.deepEqual(gear(0,'all.pistol.armor.air'),['armor','air'])
-  // Bell Foundry offers armour and double jump. Only armour and the jetpack are ticked.
-  assert.deepEqual(gear(0,'all.pistol.armor.jet'),['armor','jet'])
-  assert.deepEqual(gear(0,'all.pistol.jet'),['jet'])
-  assert.deepEqual(gear(0,'all.pistol'),[])
-  // Map weapons still deals the arena's own gear.
-  assert.deepEqual(gear(3,'wild'),Sim.gearThemes[3])
+test('every item has a known rarity and themes, every theme is used, and relics deal at the relic rarity',()=>{
+  for(const k of Sim.lootOrder()){
+    assert.ok(Sim.rarities[Sim.rarityOf(k)],k)
+    assert.ok(Sim.themesOf(k).every(t=>Sim.themes[t]),k)
+  }
+  for(const t of Object.keys(Sim.themes))assert.ok(Sim.lootOrder().some(k=>Sim.themesOf(k).includes(t)),t)
+  for(const w of Sim.weaponKinds.relic.list)assert.equal(Sim.rarityOf(w),'relic',w)
+})
+
+test('gear is dealt only by pads, at most three a round, and a chosen deck deals only its ticked gear',()=>{
+  const weapons='all.sword.axe.pistol.shotgun.smg.rifle'
+  for(const [loot,allowed] of [['all',Sim.gearOrder()],['wild',Sim.gearOrder()],[weapons+'.armor.jet',['armor','jet']],[weapons,[]],['all.pistol',[]]]){
+    const seen=new Set()
+    for(let map=0;map<Arena.maps.length;map++){
+      const s=Sim.create(4,{map,loot,seed:4})
+      for(let round=0;round<3;round++){
+        if(round){s.round++;Sim.reset(s)}
+        assert.ok(s.gear.length<=3,loot)
+        for(const g of s.gear){
+          seen.add(g.type)
+          assert.ok(allowed.includes(g.type),loot+' '+g.type)
+          // A pad, not a free floor spot.
+          assert.ok(Arena.pickups.some(q=>Math.abs(q.x-g.x)<1e-6&&Math.abs(q.z-g.z)<1e-6),loot+' '+g.type)
+        }
+      }
+    }
+    assert.equal(seen.size>0,allowed.length>0,loot)
+  }
+})
+
+test('every weapon preset deals only its own weapons and gear on every arena, and round-trips as its name',()=>{
+  // Presets deal from real themes or categories, and every one can arm the opening pads.
+  for(const [key,preset] of Object.entries(Sim.presets)){
+    for(const t of preset.from)assert.ok(Sim.themes[t]||Sim.weaponKinds[t],key+' '+t)
+    for(const k of preset.extra||[])assert.ok(Sim.lootOrder().includes(k),key+' '+k)
+  }
+  const buttons=[...read('shell.html').match(/id="weaponPresets"[^>]*>(.*?)<\/div>/)[1].matchAll(/<button value="(\w+)">/g)].map(m=>m[1])
+  assert.deepEqual(buttons,Object.keys(Sim.presets))
+  for(const [key,preset] of Object.entries(Sim.presets)){
+    const choice=Sim.lootChoice(key),items=Sim.presetItems(key)
+    assert.ok(items.some(w=>Sim.stats[w]?.damage),key)
+    assert.deepEqual(Sim.lootChoice('all.'+items.join('.')),{...choice,loot:'all'},key)
+    for(let map=0;map<Arena.maps.length;map++){
+      const s=Sim.create(4,{map,loot:key,seed:map+31})
+      assert.equal(Sim.lootValue(s),key)
+      for(let round=0;round<4;round++){
+        if(round){s.round++;Sim.reset(s)}
+        assert.ok(s.pickups.every(q=>items.includes(q.type)),JSON.stringify({key,map,pads:s.pickups.map(q=>q.type)}))
+        assert.ok(s.gear.every(g=>items.includes(g.type)),JSON.stringify({key,map,gear:s.gear.map(g=>g.type)}))
+        assert.ok(s.pickups.slice(0,4).every(q=>Sim.stats[q.type].damage>0),key)
+        if(preset.gear===false)assert.deepEqual(s.gear,[],key)
+      }
+    }
+  }
 })
 
 test('Abracadabra joins a chosen deck only when ticked, and a rematch keeps the same deck going',()=>{
@@ -609,13 +656,16 @@ test('Jackbox banks a low shell up while retaining its owner and live fuse',()=>
   assert.ok(events.some(e=>e.type==='impact'&&e.pad))
   assert.ok(missile.vy>12&&missile.life<.23&&missile.id===1)
 })
-test('only the relics ticked in the Arsenal turn up, and none when none are ticked',()=>{
-  const gear=Sim.gearOrder().join('.')
-  for(const [loot,allowed] of [['all',Sim.relicOrder()],['all.sword.gorgon.'+gear,['gorgon']],['all.sword.godhammer.eclipse.'+gear,['godhammer','eclipse']],['all.sword.'+gear,[]]]){
+test('only the relics ticked in a chosen deck turn up, and none when none are ticked',()=>{
+  const gear=Sim.gearOrder().join('.'),relics=Sim.weaponKinds.relic.list
+  for(const [loot,allowed] of [['all',relics],['all.sword.gorgon.'+gear,['gorgon']],['all.sword.godhammer.eclipse.'+gear,['godhammer','eclipse']],['all.sword.'+gear,[]]]){
     const seen=new Set()
     for(let map=0;map<12;map++){
       const s=Sim.create(2,{map,loot,seed:map+5})
-      for(let round=0;round<12;round++){s.round++;Sim.reset(s);if(s.relic)seen.add(s.relic.type)}
+      for(let round=0;round<12;round++){
+        if(round){s.round++;Sim.reset(s)}
+        for(const q of s.pickups)if(relics.includes(q.type))seen.add(q.type)
+      }
     }
     assert.deepEqual([...seen].sort(),[...allowed].sort(),loot.slice(0,24))
   }

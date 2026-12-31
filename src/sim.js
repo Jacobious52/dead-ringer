@@ -37,7 +37,11 @@ const Sim = (() => {
     blower:  { ammo:90, cd:.083, range:13, damage:6 },
     microwave:{ ammo:54, cd:.12, range:18, damage:7 },
     scroll:  { ammo:6, cd:1.04, range:29, damage:36 },
-    bloom:   { ammo:1, cd:3.3, windup:1.5, stream:1.2, range:70, damage:100, restock:60 },
+    bloom:   { ammo:1, cd:3.3, windup:1.5, stream:1.2, range:70, damage:100 },
+    // The other relics. Their ammo is their uses, and wield() runs them.
+    godhammer:{ ammo:3, cd:.68, range:11, damage:195 },
+    eclipse: { ammo:2, cd:.61, range:24, damage:100 },
+    gorgon:  { ammo:1, cd:.6, range:18, damage:0 },
     wand:    { ammo:18, cd:.43, range:33, damage:32 },
     staff:   { ammo:14, cd:.65, range:41, damage:36 },
     fists:   { ammo:-1, cd:.42, range:2.15, damage:29 },
@@ -99,6 +103,9 @@ const Sim = (() => {
     microwave:'Pop zero G   [RMB] detonate heat',
     scroll:'Swap places   [RMB] blink',
     bloom:'One cast   /   Bypasses guards',
+    godhammer:'Slam a shockwave   [RMB] call lightning under open sky',
+    eclipse:'Throw a collapsing star   [RMB] detonate early',
+    gorgon:'Petrify rivals who meet your gaze',
     wand:'Hex   [RMB] steal missiles',
     staff:'Freeze   [RMB], melee or guns shatter',
     bomb:'Cluster bomb   [RMB] short toss',
@@ -154,62 +161,18 @@ const Sim = (() => {
   const base=w=>variants[w]?.base||w;
   // The twist a spin-off adds, or '' for every other weapon.
   const style=w=>variants[w]?.style||'';
-  // Map weapons adds one weapon from each classic family per round.
+  // Each classic and its spin-offs.
   const families={};
   for(const w of ['pistol','shotgun','rocket','sword','gravity'])
     families[w]=[w,...Object.keys(variants).filter(v=>variants[v].base===w&&!variants[v].horde)];
   // Lists each classic's spin-offs straight after it.
   const withSpinoffs=list=>list.flatMap(w=>families[w]||[w]);
-  // Wild equipment is local to a level. A utility weapon never takes the
-  // first pickup at spawn, so every player can fight immediately.
-  const arsenal=[
-    'bomb axe smg knife disc spring tow',
-    'rifle smg sniper knife disc orbit chrono crossbow claymore',
-    'tome axe knife flask bomb tar tow flail tnt',
-    'disc bomb rifle smg flask orbit tar mortar minigun',
-    'sniper axe tome knife flask orbit spring storm staff',
-    'flask disc smg knife tome orbit chrono storm microwave shuriken',
-    'tome storm knife tow flask orbit tar chrono wand',
-    'rifle mortar sniper tow bomb spring tar flask elephant claymore',
-    'disc storm mortar smg sniper chrono orbit spring scroll',
-    'staff crossbow blower hammer spring storm orbit knife',
-    'flail tome crossbow bomb axe scroll tar flask',
-    'wand knife scroll tome fish chrono tow crossbow claymore',
-    'minigun disc microwave orbit rifle hammer blower chrono',
-    'blower microwave knife disc fish smg spring flask',
-    'rifle minigun storm hammer chrono sniper tow microwave',
-    'flail bomb mortar flask tar wand minigun hammer',
-    'hammer flail axe knife elephant spring tow fish',
-    'wand staff scroll tome storm crossbow orbit flail',
-    'fish blower staff elephant tar flask crossbow tow',
-    'disc hammer rifle smg bomb tow spring scroll tnt',
-    'rapier whip camera scroll disc rings axe chrono',
-    'bass guitar whip elephant mortar bomb rifle flask',
-    'staff bass camera crossbow rapier fish sniper rings',
-    'whip rings guitar bass tow blower flail spring',
-    'rapier camera whip bass sniper hammer crossbow tow shuriken',
-    'guitar rings camera bass disc microwave wand blower',
-    'coin balloon prism bass spring rings disc minigun',
-    'trident pearl storm staff whip orbit crossbow balloon',
-    'fan star rapier scroll knife guitar wand chrono shuriken',
-    'pan hive fish microwave balloon flask hammer tar',
-    'drill duo coin mortar elephant bomb tow axe tnt',
-    'rod prism storm pearl disc blower star sniper',
-    'knife smg axe flask tow bomb rings scroll',
-    'flail microwave smg hammer tar blower minigun spring',
-    'rifle crossbow mortar tow sniper disc guitar spring',
-    'whip bass blower tow staff disc spring orbit',
-    'whip rings fish blower rapier camera bass knife',
-    'scroll staff flail crossbow wand axe tow storm'
-  ].map(line=>line.split(' '));
-  // Only these arenas have a summit or gallery reserved for Abracadabra.
-  for(const index of [3,6,9,15,17])arsenal[index].push('bloom');
+  // Every weapon a chosen deck can hold. Each preset below also deals as a
+  // named deck, so decks.classic is the Classic preset's weapons. Horde-only
+  // spin-offs stay out.
   const decks={
-    all:Object.keys(stats).filter(w=>w!=='fists'&&w!=='bloom'&&!variants[w]?.horde),
-    melee:withSpinoffs(Object.keys(stats).filter(w=>stats[w].blade&&!variants[w])),
-    // The older one-category arsenal settings deal from these.
-    get guns(){return weaponKinds.gun.list},
-    get magic(){return weaponKinds.magic.list}
+    all:Object.keys(stats).filter(w=>w!=='fists'&&!variants[w]?.horde),
+    melee:withSpinoffs(Object.keys(stats).filter(w=>stats[w].blade&&!variants[w]))
   };
   const cuts=[
     {index:1,side:1,windup:.13,active:.14,total:stats.sword.cd,damage:stats.sword.damage},
@@ -290,15 +253,13 @@ const Sim = (() => {
     return {map:Number.isInteger(n)&&Arena.maps[n]?n:0};
   }
   const mapValue=s=>s.rotate?(s.shuffle?'shuffle':'rotate')+(s.pool?'.'+s.pool.join('.'):''):String(s.map);
-  // Every weapon a deck can hold, in picker order. Abracadabra only ever
-  // appears on an arena's high pad, and only when the deck includes it.
-  const weaponOrder=()=>[...decks.all,'bloom'];
-  // Every weapon, legendary and gear pickup sits in exactly one category.
-  // The Arsenal picker and the Codex both read these, in this order. `name`
-  // labels one item and `title` a group. Legendaries are Abracadabra, which
-  // takes an arena's high pad, and the relics, which turn up every few rounds.
+  // Every weapon a deck can hold, in picker order.
+  const weaponOrder=()=>decks.all;
+  // Every weapon and gear pickup sits in exactly one category. The Arsenal
+  // picker and the Codex both read these, in this order. `name` labels one
+  // item and `title` a group. Relics are the four one-of-a-kind weapons.
   const weaponKinds={
-    legendary:{name:'Legendary',title:'Legendary',list:'godhammer eclipse gorgon bloom'.split(' ')},
+    relic:{name:'Relic',title:'Relics',list:'godhammer eclipse gorgon bloom'.split(' ')},
     melee:{name:'Melee',title:'Melee',list:decks.melee},
     gun:{name:'Gun',title:'Guns',list:withSpinoffs('pistol duo shotgun smg rifle sniper elephant minigun rocket mortar crossbow coin'.split(' '))},
     tech:{name:'Tech',title:'Tech',list:withSpinoffs('microwave prism bass storm gravity orbit'.split(' '))},
@@ -307,6 +268,87 @@ const Sim = (() => {
     gadget:{name:'Gadget',title:'Gadgets',list:'spring tow blower tar balloon camera claymore tnt'.split(' ')}
   };
   const weaponKind=w=>Object.keys(weaponKinds).find(k=>weaponKinds[k].list.includes(w));
+  // Rarity tiers, commonest first. `weight` is how likely a pad is to deal
+  // an item of the tier, relative to the others it allows, and `restock` is
+  // how long its pad takes to refill.
+  const rarities={
+    common:{name:'Common',weight:40,restock:16,color:'#c3ccd6'},
+    uncommon:{name:'Uncommon',weight:20,restock:16,color:'#78e08a'},
+    rare:{name:'Rare',weight:8,restock:20,color:'#5db2ff'},
+    epic:{name:'Epic',weight:4,restock:26,color:'#c487ff'},
+    legendary:{name:'Legendary',weight:3,restock:34,color:'#ffb347'},
+    relic:{name:'Relic',weight:1.6,restock:60,color:'#ff5b78'}
+  };
+  const tierOrder=()=>Object.keys(rarities);
+  // Themes. A flavour says where an item feels at home, and maps and pads
+  // ask for flavours. A role says how it fights, and presets deal from roles.
+  const themes={
+    fire:{name:'Fire',kind:'flavour'},ice:{name:'Ice',kind:'flavour'},storm:{name:'Storm',kind:'flavour'},
+    sea:{name:'Sea',kind:'flavour'},nature:{name:'Nature',kind:'flavour'},arcane:{name:'Arcane',kind:'flavour'},
+    ancient:{name:'Ancient',kind:'flavour'},eastern:{name:'Eastern',kind:'flavour'},western:{name:'Western',kind:'flavour'},
+    industrial:{name:'Industrial',kind:'flavour'},space:{name:'Space',kind:'flavour'},whimsy:{name:'Whimsy',kind:'flavour'},
+    easy:{name:'Easy',kind:'role'},close:{name:'Close range',kind:'role'},blade:{name:'Blade',kind:'role'},
+    sniper:{name:'Sniper',kind:'role'},explosive:{name:'Explosive',kind:'role'},rapid:{name:'Rapid fire',kind:'role'},
+    control:{name:'Control',kind:'role'},mobility:{name:'Mobility',kind:'role'}
+  };
+  // Every weapon and gear pickup: its rarity, then its themes. Pads, the
+  // Arsenal picker, the Codex and the presets all read this.
+  const items=Object.fromEntries(Object.entries({
+    pistol:'common western industrial easy',shotgun:'common western industrial easy close',
+    smg:'common industrial easy rapid',rifle:'common industrial easy sniper',bomb:'common industrial easy explosive',
+    sword:'common ancient eastern easy blade close',knife:'common eastern easy blade',disc:'common space',
+    fish:'common sea whimsy close',spring:'common whimsy mobility',tar:'common industrial fire control',
+    rocket:'uncommon industrial space easy explosive',gravity:'uncommon space control',duo:'uncommon western easy rapid',
+    axe:'uncommon ancient nature easy blade close',shuriken:'uncommon eastern easy blade rapid',star:'uncommon eastern blade',
+    rapier:'uncommon ancient blade close',pan:'uncommon whimsy close',whip:'uncommon western close control',
+    rings:'uncommon whimsy close',flail:'uncommon ancient close',orbit:'uncommon space control',tome:'uncommon arcane',
+    wand:'uncommon arcane control',hive:'uncommon nature control',flask:'uncommon fire control',
+    tow:'uncommon industrial mobility control',blower:'uncommon whimsy control rapid',balloon:'uncommon whimsy control',
+    sniper:'rare industrial easy sniper',hammer:'rare industrial ancient easy close',fan:'rare eastern nature close mobility',
+    trident:'rare sea close',drill:'rare industrial close mobility',guitar:'rare whimsy close',crossbow:'rare ancient sniper',
+    coin:'rare western sniper',prism:'rare arcane space sniper',bass:'rare whimsy close control',
+    microwave:'rare whimsy space rapid control',storm:'rare storm control',scroll:'rare arcane eastern mobility',
+    staff:'rare ice arcane control',chrono:'rare arcane space control',pearl:'rare sea arcane mobility',
+    camera:'rare whimsy control',claymore:'rare industrial explosive control',
+    minigun:'epic industrial easy rapid',mortar:'epic industrial explosive',rod:'epic storm explosive',tnt:'epic western explosive',
+    elephant:'legendary western sniper',
+    // Spin-offs sit one tier above their classic and never count as easy.
+    arcdriver:'uncommon storm industrial',trickshot:'uncommon western whimsy',dracula:'uncommon arcane control',
+    tripletap:'uncommon western rapid',coldfront:'uncommon ice close control',piledriver:'uncommon industrial close control',
+    dragonfire:'uncommon fire close',cyclone:'uncommon storm close control',phasedagger:'uncommon arcane blade close mobility',
+    stormcaller:'uncommon storm blade close',souleater:'uncommon arcane blade close',quakemaul:'uncommon ancient blade close control',
+    locust:'rare nature explosive rapid',bloodhound:'rare industrial explosive',limpet:'rare industrial explosive control',
+    blackhole:'rare space explosive control',supernova:'rare space explosive control',gossamer:'rare ice nature control',
+    nullfield:'rare space control',riftwalker:'rare space mobility',rime:'rare ice sniper',knell:'rare industrial explosive close',
+    bloom:'relic arcane',godhammer:'relic storm ancient close',eclipse:'relic space arcane explosive',gorgon:'relic ancient control',
+    armor:'common industrial',air:'common mobility',boots:'uncommon ice mobility',socks:'uncommon whimsy mobility',
+    ember:'uncommon fire mobility',spikes:'uncommon ancient close',dynamo:'uncommon storm rapid',shield:'uncommon ancient close',
+    plug:'uncommon arcane mobility',bubble:'rare sea whimsy',mirror:'rare arcane',recall:'rare arcane mobility',
+    jet:'rare space mobility',stealth:'rare eastern',leash:'rare western control',shrink:'rare whimsy mobility',
+    grow:'epic whimsy close',arms:'epic arcane rapid'
+  }).map(([k,v])=>{const [rarity,...t]=v.split(' ');return [k,{rarity,themes:t}];}));
+  const rarityOf=k=>items[k]?.rarity;
+  const themesOf=k=>items[k]?.themes||[];
+  // Ready-made decks for the Arsenal picker. `from` lists the themes and
+  // categories a preset deals from, and `extra` adds named items.
+  // `gear:false` leaves out every gear pickup. A preset deals as a named deck: lootChoice('snipers') ticks
+  // exactly these items.
+  const presets={
+    classic:{name:'Classic',desc:'Simple, easy weapons. No spin-offs, gear or relics.',from:['easy'],gear:false},
+    knives:{name:'Knives',desc:'Throwing knives, stars and blades only.',from:['blade']},
+    snipers:{name:'Snipers',desc:'Long-range scopes and bolts only.',from:['sniper']},
+    explosives:{name:'Explosives',desc:'Rockets, shells, bombs and charges only.',from:['explosive']},
+    guns:{name:'Guns',desc:'Every gun.',from:['gun']},
+    melee:{name:'Melee',desc:'Every melee weapon, with the God Hammer.',from:['melee'],extra:['godhammer']},
+    magic:{name:'Magic',desc:'Every spell, with Abracadabra and the Arcane relics.',from:['magic'],extra:['bloom','eclipse','gorgon']}
+  };
+  // A preset's weapons and gear, in picker order.
+  function presetItems(key){
+    const p=presets[key],tagged=w=>p.from.some(t=>themes[t]?themesOf(w).includes(t):weaponKinds[t].list.includes(w));
+    return lootOrder().filter(k=>gearKind(k)?p.gear!==false:tagged(k)||!!p.extra?.includes(k));
+  }
+  for(const key of Object.keys(presets))if(key!=='melee')
+    Object.defineProperty(decks,key,{enumerable:true,get:()=>presetItems(key).filter(w=>decks.all.includes(w))});
   const gearKinds={
     defence:{name:'Defence',title:'Defence',list:'armor shield bubble mirror recall'.split(' ')},
     movement:{name:'Movement',title:'Movement',list:'plug jet air boots socks ember'.split(' ')},
@@ -322,25 +364,27 @@ const Sim = (() => {
     ...Object.entries(gearKinds).map(([key,k])=>({key,title:'Gear · '+k.title,filter:'gear',list:k.list}))
   ];
   const lootFilters=()=>[...new Map(lootGroups().map(g=>[g.filter,g.filter==='gear'?'Gear':g.title]))];
-  // Every relic, and everything the Arsenal picker offers in picker order.
-  const relicOrder=()=>Object.keys(relics);
+  // Everything the Arsenal picker offers, in picker order.
   const lootOrder=()=>lootGroups().flatMap(g=>g.list);
-  // An arsenal setting is 'wild', 'classic', a named deck or 'all' for every
-  // weapon, relic and gear, or 'all.pistol.sword.godhammer.jet' for a chosen
-  // deck: what is ticked in the picker. A chosen deck needs one weapon that
-  // deals damage so every opening pad is armed. Each arena keeps its own gear
-  // when that gear is ticked and fills its other gear pads from the rest.
+  // An arsenal setting is 'wild', a preset such as 'classic' or 'snipers',
+  // 'all' for every weapon and gear, or 'all.pistol.sword.godhammer.jet' for
+  // a chosen deck: what is ticked in the picker. A preset is shorthand for
+  // its own ticked list. A chosen deck needs one weapon that deals damage so
+  // every opening pad is armed. 'original' is the
+  // default with no setting: each arena's hand-placed original five weapons,
+  // which Horde and bare test matches use. The menus don't offer it.
   function lootChoice(value){
     const [kind,...ids]=String(value??'').split('.');
     if(kind==='all'&&ids.length){
       const pick=list=>list.filter(k=>ids.includes(k)),some=(name,list,all)=>list.length<all.length?{[name]:list}:{};
       const all=weaponOrder(),weapons=pick(all);
-      return {loot:'all',...weapons.some(w=>stats[w].damage)?some('weapons',weapons,all):{},
-        ...some('relics',pick(relicOrder()),relicOrder()),...some('kit',pick(gearOrder()),gearOrder())};
+      return {loot:'all',...weapons.some(w=>stats[w].damage)?some('weapons',weapons,all):{},...some('kit',pick(gearOrder()),gearOrder())};
     }
-    return {loot:!ids.length&&(Object.hasOwn(decks,kind)||kind==='wild'||kind==='classic')?kind:null};
+    if(!ids.length&&Object.hasOwn(presets,kind))return {...lootChoice('all.'+presetItems(kind).join('.')),loot:kind};
+    return {loot:!ids.length&&['all','wild','original'].includes(kind)?kind:null};
   }
-  const lootValue=s=>s.weapons||s.relics||s.kit?'all.'+[...s.weapons||weaponOrder(),...s.relics||relicOrder(),...s.kit||gearOrder()].join('.'):s.loot||'classic';
+  const lootValue=s=>Object.hasOwn(presets,s.loot)?s.loot:
+    s.weapons||s.kit?'all.'+[...s.weapons||weaponOrder(),...s.kit||gearOrder()].join('.'):s.loot||'original';
   const perks={
     air:{name:'Double jump',desc:'Tap jump again in midair.',color:'#83eeff'},
     siphon:{name:'Blood pact',desc:'Heal 15% of damage dealt to rivals.',color:'#ff7c90'},
@@ -516,13 +560,14 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     }
     Arena.select(s.map,s.integrity);
     delete s.sundaeUntil;delete s.coins;delete s.strikes;delete s.fireballs;
-    delete s.relic;delete s.eclipses;
+    delete s.eclipses;
     const puck=Arena.at(s.map).puck;
     if(puck&&s.destructible)s.puck={...puck};
     else delete s.puck;
     const n=s.players.length,prior=s.horde?s.players.slice():null;
     s.time=s.limit; s.phase='live'; s.winner=-1; s.outcome=''; s.bell=0; s.rockets=[];
-    s.pickups=Arena.pickups.map(q=>({...point(q),type:q.type,ammo:stats[q.type].ammo}));
+    s.pickups=Arena.pickups.map(q=>({...point(q),type:q.type,ammo:stats[q.type].ammo,
+      ...Object.fromEntries(requestKeys.filter(k=>q[k]).map(k=>[k,q[k]]))}));
     for(let i=0;i<n;i++){
       const index=n===2?[0,1,2,3,1,0,3,2][(2*(s.round-1)+i)%8]:(i+s.round-1)%4;
       const b=Arena.spawns[index];
@@ -576,10 +621,9 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(opts.teams)count=4;
     const s={players:Array.from({length:clamp(count|0,1,4)},()=>({score:0})),round:1,elapsed:0,seed:12345,limit:roundLimit(opts.time)};
     Object.assign(s,{map:Number.isInteger(opts.map)&&Arena.maps[opts.map]?opts.map:0,teams:!!opts.teams,
-      loot:lootChoice(opts.loot).loot??(opts.wild?'wild':'classic'),rotate:!!opts.rotate,seed:opts.seed??12345});
-    const {weapons,relics,kit}=lootChoice(opts.loot);
+      loot:lootChoice(opts.loot).loot??(opts.wild?'wild':'original'),rotate:!!opts.rotate,seed:opts.seed??12345});
+    const {weapons,kit}=lootChoice(opts.loot);
     if(weapons)s.weapons=weapons;
-    if(relics)s.relics=relics;
     if(kit)s.kit=kit;
     if(opts.props)s.destructible=true;
     if(['draft','chaos','mutations'].includes(opts.extras)){
@@ -595,12 +639,11 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       const prior=opts.resume;
       tour(s,prior?.rotate&&!!prior.shuffle===!!s.shuffle&&String(prior.pool)===String(s.pool)?prior:null);
     }
-    s.wild=s.loot!=='classic';
+    s.wild=s.loot!=='original';
     // A rematch keeps the current deck, even in a single-arena room.
     if(s.wild&&opts.resume&&lootValue(opts.resume)===lootValue(s)&&opts.resume.armory){
       const prior=opts.resume.armory;
-      s.armory={...prior,queue:prior.queue.slice(),history:prior.history.map(row=>row.slice()),
-        ...(prior.families?{families:Object.fromEntries(Object.entries(prior.families).map(([f,q])=>[f,q.slice()]))}:{})};
+      s.armory={...prior,history:prior.history.map(row=>row.slice())};
     }
     if(opts.solo&&s.players.length===1)s.solo=true;
     if(typeof opts.grunts==='boolean')s.gruntsEnabled=opts.grunts;
@@ -609,7 +652,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(s.gruntsEnabled&&level&&level!=='normal'&&level!=='none')s.gruntCount=level;
     const t=tweakChoice(opts.tweaks);
     if(Object.keys(t).length)s.tweaks=t;
-    // Online Classic keeps a fixed spread seed. Vary its encounters per
+    // Online Original keeps a fixed spread seed. Vary its encounters per
     // match using the separate roster seed, preserving deterministic replay.
     if(s.gruntsEnabled&&opts.botSeed!=null)s.denSeed=opts.botSeed^0x76564321;
     if(opts.horde){
@@ -626,9 +669,11 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     return s.seed/4294967296-.5;
   }
 
-  // Retain authored openings, then fill the largest remaining gaps.
+  // Retain authored openings and every pad with a request, then fill the
+  // largest remaining gaps.
   function spacePads(s,count){
-    const sites=s.pickups.slice(),chosen=sites.filter(i=>i.type==='pistol').slice(0,4);
+    const sites=s.pickups.slice(),opening=sites.filter(i=>i.type==='pistol').slice(0,4);
+    const chosen=[...opening,...sites.filter(i=>!opening.includes(i)&&asks(i))];
     const remaining=sites.filter(i=>!chosen.includes(i));
     while(chosen.length<count&&remaining.length){
       let best=0,score=-1;
@@ -642,152 +687,141 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     }
     s.pickups=chosen;
   }
-  // The weapons a non-themed arsenal deals from, without Abracadabra.
-  const deckOf=s=>(s.weapons||decks[s.loot])?.filter(w=>w!=='bloom');
-  // Deal without replacement across rounds. The queue belongs to the host.
-  // We use a separate RNG so neither firing nor choosing a perk can change
-  // the order. Only the resulting pads need to go to online clients.
-  function dealWeapons(s,local,count){
-    const a=s.armory??={seed:s.seed^0x53485546,queue:[],history:[],turn:0};
-    function shuffle(list){
+  // A pad's request, authored in Arena. Every field is optional:
+  //   kind    'weapon', 'gear' or 'any'. Openings deal only weapons.
+  //   tiers   the rarities it may deal. Openings default to common to rare.
+  //   themes  deal an item with one of these themes when the deck has one.
+  //   want    deal one of these when the deck has one.
+  //   deny    never deal these.
+  const requestKeys=['kind','tiers','themes','want','deny'];
+  const asks=pad=>requestKeys.some(k=>pad[k]);
+  const openingTiers=['common','uncommon','rare'];
+  // At most this many gear pickups per round.
+  const GEAR_PADS=3;
+  // What a match deals from: the ticked items of a chosen deck or preset,
+  // or every weapon and gear for Map weapons and a full catalogue.
+  const lootPool=s=>[...s.weapons||decks.all,...s.kit||gearOrder()];
+  // An item fits a pad if its own needs are met. The God Hammer calls its
+  // lightning, so it needs open sky.
+  const fits=(k,pad)=>k!=='godhammer'||openSky(pad);
+  // Each pad draws one item when the round starts and keeps it until the
+  // round ends: a restock brings back the same item. The draw is weighted by
+  // rarity, so a Rare is unlikely, but once dealt it stays for the round.
+  // Items in the map's flavour themes or its favour list are likelier, and
+  // so are items not dealt last round. `lean` pads deal from the favour
+  // list when they can, so each arena keeps its signature items.
+  function dealPad(s,a,pad,pool,{opening,taken,lean,gear}){
+    const loot=mapLoot[s.map]||{},kind=pad.kind||(opening?'weapon':'any');
+    let options=pool.filter(k=>{
+      const isGear=!stats[k];
+      if(isGear?kind==='weapon'||gear>=GEAR_PADS:kind==='gear')return false;
+      if(opening&&!stats[k].damage)return false;
+      return !pad.deny?.includes(k)&&fits(k,pad);
+    });
+    const narrow=test=>{const next=options.filter(test);if(next.length)options=next;};
+    const tiers=pad.tiers||(opening?openingTiers:null);
+    // Openings must be armed, so their tiers bend. Other pads stay empty.
+    if(tiers&&!opening)options=options.filter(k=>tiers.includes(rarityOf(k)));
+    if(tiers)narrow(k=>tiers.includes(rarityOf(k)));
+    // A tier-limited pad stays empty rather than repeat a prize.
+    if(tiers&&!opening)options=options.filter(k=>!taken.includes(k));
+    narrow(k=>!taken.includes(k));
+    if(pad.want)narrow(k=>pad.want.includes(k));
+    if(pad.themes)narrow(k=>themesOf(k).some(t=>pad.themes.includes(t)));
+    if(lean&&loot.favour)narrow(k=>loot.favour.includes(k));
+    if(!options.length)return null;
+    const weight=k=>rarities[rarityOf(k)].weight*(loot.themes?.some(t=>themesOf(k).includes(t))?2:1)*
+      (loot.favour?.includes(k)?2:1)*(a.last?.includes(k)?.35:1);
+    let total=0;
+    for(const k of options)total+=weight(k);
+    a.seed=(Math.imul(a.seed,1664525)+1013904223)>>>0;
+    let r=a.seed/4294967296*total;
+    for(const k of options)if((r-=weight(k))<0)return k;
+    return options[options.length-1];
+  }
+  // Deal every pad for the round. The host owns the armory, a separate RNG,
+  // so neither firing nor choosing a perk can change the deal. Only the
+  // resulting pads need to go to online clients. Gear dealt to a pad goes
+  // to s.gear and never restocks.
+  function dealPads(s){
+    const a=s.armory??={seed:s.seed^0x53485546,history:[],turn:0};
+    const shuffle=list=>{
       for(let i=list.length-1;i>0;i--){
         a.seed=(Math.imul(a.seed,1664525)+1013904223)>>>0;
         const j=Math.floor((i+1)*a.seed/4294967296);
         [list[i],list[j]]=[list[j],list[i]];
       }
       return list;
+    };
+    const pool=lootPool(s),taken=[],themed=s.loot==='wild';
+    const opening=s.pickups.slice(0,4),rest=s.pickups.slice(4);
+    // On a fresh tour of the newest maps the openings deal the featured pair.
+    const pair=themed&&Arena.at(s.map).features;
+    const dealt=new Map();
+    for(const [i,pad] of opening.entries()){
+      const k=dealPad(s,a,pair&&i<pair.length?{...pad,want:pair,tiers:tierOrder()}:pad,pool,{opening:true,taken});
+      if(k){dealt.set(pad,k);taken.push(k);}
     }
-    const themed=s.loot==='wild',pool=themed?Object.keys(hints).filter(w=>w!=='bloom'&&!variants[w]&&stats[w].damage):deckOf(s);
-    const guests=[],selected=themed?local.slice():[];
-    // Keep at least one classic-family weapon alongside the local specials.
-    const slots=themed?min(2,max(0,count-local.length-1)):count;
-    for(let i=0;i<slots;i++){
-      const available=w=>!selected.includes(w);
-      let j=a.queue.findIndex(available);
-      if(j<0){
-        // A partially spent queue can end on weapons already in this arena.
-        // Keep those at the front for the next map without duplicating a pad.
-        const rest=shuffle(pool.filter(w=>!a.queue.includes(w)));
-        // At the boundary of two decks, leave this round's cards until
-        // last and favour anything that wasn't dealt in the previous round.
-        const rank=w=>selected.includes(w)?2:a.last?.includes(w)?1:0;
-        rest.sort((x,y)=>rank(x)-rank(y));
-        a.queue.push(...rest);
-        j=a.queue.findIndex(available);
-      }
-      // A chosen deck smaller than the pads repeats its weapons.
-      if(j<0){if(themed||!pool.length)break;selected.push(pool[i%pool.length]);continue;}
-      const w=a.queue.splice(j,1)[0];
-      selected.push(w);
-      if(themed)guests.push(w);
+    // Pads with a request go first, rotating equal requests by round so no
+    // entrance owns a summit. Every other pad leans to the map's favourites.
+    const asked=rest.filter(asks),plain=rest.filter(q=>!asks(q)),turn=(s.round-1)%(asked.length||1);
+    let gear=0;
+    for(const [i,pad] of [...asked.slice(turn),...asked.slice(0,turn),...plain].entries()){
+      const k=dealPad(s,a,pad,pool,{taken,lean:i%2===0,gear});
+      if(!k)continue;
+      dealt.set(pad,k);taken.push(k);
+      if(!stats[k])gear++;
     }
     // Sort each player's options by how recently they started with that
     // weapon. Spawn slots change every round, so match pads by position.
-    const opening=s.pickups.slice(0,4),order=shuffle(selected.slice());
-    const seats=opening.map((pad,i)=>{
-      const player=s.players.find(p=>distance(p,pad)<5);
-      return {i,seat:player?.id};
-    });
-    seats.sort((a,b)=>(a.seat??4)-(b.seat??4));
-    a.last=themed?guests:selected;
+    const seats=opening.map((pad,i)=>({i,seat:s.players.find(p=>distance(p,pad)<5)?.id}));
+    seats.sort((x,y)=>(x.seat??4)-(y.seat??4));
     // The first two seats can be the only humans in an online room. Let
     // them try a new arena's pair first, then rotate priority on revisits.
     // Empty pads are always filled after the occupied openings.
-    const pair=themed&&Arena.at(s.map).features;
     const visits=a.visits?.[s.map]||0;
     if(pair)a.visits={...a.visits,[s.map]:visits+1};
     const occupied=seats.filter(o=>o.seat!=null).length;
-    const first=(pair?visits*pair.length:guests.length?a.turn+1:0)%(occupied||1);
+    const first=(pair?visits*pair.length:a.turn+1)%(occupied||1);
     const waiting=seats.splice(0,first);
     seats.splice(occupied-first,0,...waiting);
-    const history=[],result=[];
+    const order=shuffle(opening.map(q=>dealt.get(q)).filter(Boolean)),history=[];
     for(const {i,seat} of seats){
-      const options=order.filter(w=>stats[w].damage>0);
       const recent=w=>a.history.findIndex(row=>row[seat]===w);
       const score=w=>{
         const ago=seat==null?-1:recent(w);
-        const fresh=ago<0?8:ago;
-        const home=pair&&pair.includes(w);
-        return fresh*4+(home?3:guests.includes(w)?2:0);
+        return (ago<0?8:ago)*4+(pair&&pair.includes(w)?3:0);
       };
       // A small chosen deck can run out of armed openings. Repeat one.
-      const pick=options.sort((a,b)=>score(b)-score(a))[0];
-      if(pick===undefined){
-        result[i]=pool.find(w=>stats[w].damage)||'pistol';
-        if(seat!=null)history[seat]=result[i];
-        continue;
-      }
-      result[i]=pick;
+      const pick=order.sort((x,y)=>score(y)-score(x))[0]??pool.find(w=>stats[w]?.damage)??'pistol';
+      if(order.length)order.splice(order.indexOf(pick),1);
+      dealt.set(opening[i],pick);
       if(seat!=null)history[seat]=pick;
-      order.splice(order.indexOf(pick),1);
     }
     a.history.unshift(history);a.history.length=min(5,a.history.length);a.turn++;
-    // Map weapons adds one weapon from each classic family, each family dealt
-    // without replacement across rounds.
-    const core=themed?shuffle(Object.keys(families)).map(f=>{
-      const queue=(a.families??={})[f]??=[];
-      if(!queue.length)queue.push(...shuffle(families[f].slice()));
-      return queue.shift();
-    }):[];
-    return result.concat(order,core).slice(0,count);
+    a.last=[...dealt.values()];
+    s.pickups=[];
+    for(const [pad,type] of dealt){
+      if(stats[type])s.pickups.push({...pad,type,ammo:stats[type].ammo});
+      else s.gear.push({x:pad.x,y:pad.y,z:pad.z,type});
+    }
   }
   function setupWild(s){
     s.gear=[];s.traps=[];
     const index=s.map||0,map=Arena.maps[index];
-    const deck=deckOf(s)||arsenal[index].filter(w=>w!=='bloom');
-    // Reserve the highest authored non-opening pad before spacing the rest.
-    // Alternate equal-height sites so neither entrance owns the prize.
-    let relic;
-    if(arsenal[index].includes('bloom')&&(s.weapons?s.weapons.includes('bloom'):['wild','all','magic'].includes(s.loot))){
-      const sites=s.pickups.filter(q=>q.type!=='pistol');
-      const peak=max(...sites.map(q=>q.y)),high=sites.filter(q=>q.y===peak);
-      relic=high[(s.round-1)%high.length];
-      s.pickups.splice(s.pickups.indexOf(relic),1);
-    }
-    const draw=arr=>arr.splice(Math.floor((noise(s)+.5)*arr.length),1)[0];
     const cap=index===0?9:map.mini?10:index<9?12:14;
-    // Each signature weapon appears once. Even the smallest room gets
-    // four different offensive openings. Wild adds one weapon per classic family.
-    spacePads(s,min(cap-(relic?1:0),deck.length+(s.loot==='wild'?Object.keys(families).length:0)));
-    const roll=dealWeapons(s,deck,s.pickups.length);
-    for(const [i,pad] of s.pickups.entries()){
-      pad.type=roll[i];pad.ammo=stats[pad.type].ammo;
-    }
-    if(relic)s.pickups.push({...relic,type:'bloom',ammo:1});
-    const free=[],limit=(map.extent||18)-6;
-    for(let x=-limit;x<=limit;x+=3)for(let z=-limit;z<=limit;z+=3){
-      const at={x,y:0,z};
-      if(!map.boxes.some(b=>b.y<0&&abs(x-b.x)<=b.w/2-R&&abs(z-b.z)<=b.d/2-R))continue;
-      if(!room(at,0,H)||s.pickups.some(b=>distance(b,at)<3.5))continue;
-      if(map.hazards.some(b=>distance(b,at)<b.r+1)||map.spawns.some(b=>distance(b,at)<4))continue;
-      free.push(at);
-    }
-    const floor=()=>{
-      const spot=draw(free);
-      for(let i=free.length-1;i>=0;i--)if(distance(free[i],spot)<5)free.splice(i,1);
-      return spot;
-    };
-    // Gear is rare: each arena has one or two themed items, one pad each.
-    // A chosen deck keeps the ticked ones and fills the rest from its picks.
-    const themed=gearThemes[index]||[];
-    let offered=themed;
-    if(s.kit){
-      const rest=s.kit.filter(g=>!themed.includes(g));
-      offered=themed.filter(g=>s.kit.includes(g));
-      while(offered.length<themed.length&&rest.length)offered.push(draw(rest));
-    }
-    for(const type of offered){
-      if(!free.length)break;
-      s.gear.push({...floor(),type});
-    }
-    placeRelic(s,free);
+    // Enough pads for the deck's weapons, at least the four openings, plus
+    // room for the gear they may deal.
+    const kit=(s.kit||gearOrder()).length,arms=(s.weapons||decks.all).length;
+    spacePads(s,min(cap+(kit?2:0),max(4,arms)+min(GEAR_PADS,kit)));
+    dealPads(s);
   }
-  // One separate, non-restocking prize every four eligible rounds. The
-  // offset follows a rematch without disturbing the shuffled weapon deck.
+  // The relics that wield() runs instead of attack(). Abracadabra is a
+  // relic too, but it casts through attack(). Their rarity is in `items`.
   const relics={
-    godhammer:{name:'God Hammer',uses:3,color:'#7df5ff'},
-    eclipse:{name:'Pocket Eclipse',uses:2,color:'#dc91ff'},
-    gorgon:{name:"Gorgon's Eye",uses:1,color:'#9bff78'}
+    godhammer:{name:'God Hammer',color:'#7df5ff'},
+    eclipse:{name:'Pocket Eclipse',color:'#dc91ff'},
+    gorgon:{name:"Gorgon's Eye",color:'#9bff78'}
   };
   function openSky(p){
     // Arena.ceiling is also the flight limit on outdoor maps. Only
@@ -795,66 +829,50 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     const o=point(p,p.eye||1.55),up={x:0,y:1,z:0};
     return walls(o,up,100,true)===100&&bellRay(o,up,0)===Infinity;
   }
-  // Only relics ticked in the Arsenal turn up. The God Hammer needs open sky,
-  // so a covered arena offers one of the others instead.
-  function placeRelic(s,free){
-    const pool=s.loot==='guns'?[]:s.loot==='melee'?['godhammer']:s.relics||relicOrder();
-    if(!free.length||!pool.length)return;
-    const a=s.armory;
-    a.relicOffset??=(a.seed>>>12)%12;
-    const index=(a.turn-1+a.relicOffset)%12;
-    if(index%4)return;
-    let type=pool[index/4%pool.length];
-    let sites=type==='godhammer'?free.filter(openSky):free;
-    if(!sites.length){
-      const others=pool.filter(r=>r!=='godhammer');
-      if(!others.length)return;
-      type=others[(s.round+1)%others.length];sites=free;
-    }
-    const at=sites[(s.seed>>>8)%sites.length];
-    s.relic={...at,type};
-  }
-  // Gear offered on each arena, by map index. Every item appears somewhere.
-  const gearThemes=[
-    ['armor','air'],          // Bell Foundry
-    ['boots','leash'],        // Last Train
-    ['shield','armor'],       // Crownfall
-    ['jet','ember'],          // Afterburn
-    ['boots','spikes'],       // Frostline
-    ['stealth','air'],        // Night Market
-    ['mirror','bubble'],      // Sunken Choir
-    ['jet','recall'],         // Switchback
-    ['dynamo','shrink'],      // Parallax
-    ['jet','dynamo'],         // Sky Temple
-    ['ember','recall'],       // Tomb of the Sun
-    ['mirror','stealth'],     // Hollow House
-    ['jet','shield'],         // Starliner
-    ['grow','shrink'],        // Open Wide
-    ['armor','boots'],        // Cold Storage
-    ['ember','grow'],         // Inferno
-    ['spikes','shield'],      // The Pit
-    ['leash','air'],          // Hexspire
-    ['stealth','spikes'],     // Mirewood
-    ['boots','air'],          // The Press
-    ['arms','socks'],         // Etcher's Staircase
-    ['arms','ember'],         // Sugar Badlands
-    ['socks','air'],          // Powder Keg
-    ['plug','jet'],           // Bird's Nest
-    ['plug','arms'],          // Knife Edge
-    ['socks','plug'],         // Spin Cycle
-    ['arms','boots'],         // Tilt City
-    ['dynamo','air'],         // Pressure Dome
-    ['plug','mirror'],        // Petal Shrine
-    ['socks','grow'],         // Sunny Side Up
-    ['plug','arms'],          // Gold Rush
-    ['bubble','jet'],         // Thunderhead
-    ['stealth','armor'],      // Rat Run
-    ['ember','shield'],       // Boiler Room
-    ['jet','boots'],          // Stack Yard
-    ['plug','air'],           // Sky Garden
-    ['plug','socks'],         // Orbit Lab
-    ['recall','stealth']      // Pharaoh's Crypt
-  ];
+  // Each arena's loot, by map index. `themes` are the flavours that suit
+  // it and `favour` its signature weapons and gear: both make those items
+  // likelier on every pad, and half its pads deal from `favour` when the
+  // deck has one. Pads add their own requests in Arena.
+  const mapLoot=[
+    {themes:'industrial ancient',favour:'bomb axe smg knife disc spring tow armor air'}, // Bell Foundry
+    {themes:'industrial western',favour:'rifle smg sniper knife disc orbit chrono crossbow claymore boots leash'}, // Last Train
+    {themes:'ancient',favour:'tome axe knife flask bomb tar tow flail tnt shield armor'}, // Crownfall
+    {themes:'fire industrial space',favour:'disc bomb rifle smg flask orbit tar mortar minigun jet ember'}, // Afterburn
+    {themes:'ice',favour:'sniper axe tome knife flask orbit spring storm staff boots spikes'}, // Frostline
+    {themes:'eastern whimsy',favour:'flask disc smg knife tome orbit chrono storm microwave shuriken stealth air'}, // Night Market
+    {themes:'sea arcane',favour:'tome storm knife tow flask orbit tar chrono wand mirror bubble'}, // Sunken Choir
+    {themes:'western',favour:'rifle mortar sniper tow bomb spring tar flask elephant claymore jet recall'}, // Switchback
+    {themes:'arcane space',favour:'disc storm mortar smg sniper chrono orbit spring scroll dynamo shrink'}, // Parallax
+    {themes:'ancient storm',favour:'staff crossbow blower hammer spring storm orbit knife jet dynamo'}, // Sky Temple
+    {themes:'ancient fire',favour:'flail tome crossbow bomb axe scroll tar flask ember recall'}, // Tomb of the Sun
+    {themes:'arcane',favour:'wand knife scroll tome fish chrono tow crossbow claymore mirror stealth'}, // Hollow House
+    {themes:'space',favour:'minigun disc microwave orbit rifle hammer blower chrono jet shield'}, // Starliner
+    {themes:'whimsy',favour:'blower microwave knife disc fish smg spring flask grow shrink'}, // Open Wide
+    {themes:'ice industrial',favour:'rifle minigun storm hammer chrono sniper tow microwave armor boots'}, // Cold Storage
+    {themes:'fire',favour:'flail bomb mortar flask tar wand minigun hammer ember grow'}, // Inferno
+    {themes:'ancient',favour:'hammer flail axe knife elephant spring tow fish spikes shield'}, // The Pit
+    {themes:'arcane ancient',favour:'wand staff scroll tome storm crossbow orbit flail leash air'}, // Hexspire
+    {themes:'nature sea',favour:'fish blower staff elephant tar flask crossbow tow stealth spikes'}, // Mirewood
+    {themes:'industrial',favour:'disc hammer rifle smg bomb tow spring scroll tnt boots air'}, // The Press
+    {themes:'arcane whimsy',favour:'rapier whip camera scroll disc rings axe chrono arms socks'}, // Etcher's Staircase
+    {themes:'whimsy western',favour:'bass guitar whip elephant mortar bomb rifle flask arms ember'}, // Sugar Badlands
+    {themes:'ice whimsy',favour:'staff bass camera crossbow rapier fish sniper rings socks air'}, // Powder Keg
+    {themes:'nature',favour:'whip rings guitar bass tow blower flail spring plug jet'}, // Bird's Nest
+    {themes:'storm',favour:'rapier camera whip bass sniper hammer crossbow tow shuriken plug arms'}, // Knife Edge
+    {themes:'whimsy',favour:'guitar rings camera bass disc microwave wand blower socks plug'}, // Spin Cycle
+    {themes:'whimsy',favour:'coin balloon prism bass spring rings disc minigun arms boots'}, // Tilt City
+    {themes:'sea',favour:'trident pearl storm staff whip orbit crossbow balloon dynamo air'}, // Pressure Dome
+    {themes:'eastern nature',favour:'fan star rapier scroll knife guitar wand chrono shuriken plug mirror'}, // Petal Shrine
+    {themes:'whimsy',favour:'pan hive fish microwave balloon flask hammer tar socks grow'}, // Sunny Side Up
+    {themes:'western',favour:'drill duo coin mortar elephant bomb tow axe tnt plug arms'}, // Gold Rush
+    {themes:'storm',favour:'rod prism storm pearl disc blower star sniper bubble jet'}, // Thunderhead
+    {themes:'industrial',favour:'knife smg axe flask tow bomb rings scroll stealth armor'}, // Rat Run
+    {themes:'industrial fire',favour:'flail microwave smg hammer tar blower minigun spring ember shield'}, // Boiler Room
+    {themes:'industrial',favour:'rifle crossbow mortar tow sniper disc guitar spring jet boots'}, // Stack Yard
+    {themes:'nature',favour:'whip bass blower tow staff disc spring orbit plug air'}, // Sky Garden
+    {themes:'space',favour:'whip rings fish blower rapier camera bass knife plug socks'}, // Orbit Lab
+    {themes:'ancient',favour:'scroll staff flail crossbow wand axe tow storm recall stealth'} // Pharaoh's Crypt
+  ].map(m=>({themes:m.themes.split(' '),favour:m.favour.split(' ')}));
   // Pickups that expire, in seconds. Leash, mirror and cinder boots last until
   // used or timed out; double jump works for its whole duration. Draft perks
   // hold `true` and stay for the whole round.
@@ -864,7 +882,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   // available to the trigger, so bots and auto-stow see all four magazines.
   // Only hand zero is real when the effect ends or the weapon is dropped.
   function readyHands(p){
-    if(!p.arms||p.hands?.weapon===p.weapon)return;
+    // Four Arms doesn't multiply a relic's uses.
+    if(!p.arms||p.hands?.weapon===p.weapon||Object.hasOwn(relics,p.weapon))return;
     p.hands={weapon:p.weapon,ammo:Array(4).fill(p.ammo),next:0,ages:[2,2,2,2]};
     if(p.ammo>0)p.ammo*=4;
     p.handCredit=0;
@@ -898,11 +917,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     p.cd=max(0,delay);
   }
   function grantGear(p,type,at=p,perk=false){
-    if(Object.hasOwn(relics,type)){
-      cancelAttack(p);
-      p.relic={type,uses:relics[type].uses,drawn:true,delay:.18,charge:0,raise:0,flash:0,age:3};
-      return;
-    }
+    if(!gearKind(type))return;
     if(gearTimers[type]&&!perk){
       // A drafted perk is permanent (true). Don't swap it for a countdown.
       if(p[type]===true)return;
@@ -3844,35 +3859,25 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       delete p.bind;delete q.bind;
     }
   }
-  // Relics occupy a third slot. Stowing one preserves charges and both
-  // normal weapons, including magazines and the Four Arms firing order.
-  const nearRelic=(s,p)=>s.relic&&!p.relic&&distance(s.relic,p)<1.66&&visible(eye(p),point(s.relic,.7));
-  function equipRelic(s,p,input,dt,events,locked){
-    const canChange=!locked&&!p.stun&&!p.cuffed&&!p.shieldUp&&!p.bind;
-    if(canChange&&input.use&&!p.useConsumed&&nearRelic(s,p)){
-      const type=s.relic.type;
-      grantGear(p,type);
-      p.useConsumed=true;p.relic.held=!!input.fire;
-      fx(events,'relicPickup',p,s.relic,{weapon:type,mod:''});
-      delete s.relic;
-    }
+  // A relic is a weapon like any other, but wield() runs it from a little
+  // state of its own: p.relic exists exactly while a relic is in hand.
+  // Its uses are its ammo. Swapping away and back starts a fresh draw.
+  function holdRelic(p){
+    if(Object.hasOwn(relics,p.weapon)){
+      if(p.relic?.type!==p.weapon)p.relic={type:p.weapon,drawn:true,delay:.18,charge:0,raise:0,flash:0,age:3};
+    }else delete p.relic;
+  }
+  function tickRelic(s,p,dt,events){
     const r=p.relic;
-    if(!r)return;
     r.age=min(3,r.age+dt);
     r.flash=max(0,r.flash-dt);r.delay=max(0,r.delay-dt);
-    if(!r.uses&&r.age>=.43&&!s.eclipses?.some(b=>b.id===p.id)){
-      delete p.relic;p.cd=max(p.cd,.16);
+    // A spent relic breaks once its last use has played out.
+    if(!p.ammo&&r.age>=.43&&!s.eclipses?.some(b=>b.id===p.id)){
       fx(events,'relicBreak',p,point(p,1.1),{weapon:r.type,mod:''});
-      return;
+      stowEmpty(p,events);
+      p.cd=max(p.cd,.16);
+      holdRelic(p);
     }
-    const toggle=input.relic&&!p.relicHeld||r.drawn&&input.swap&&!p.swapHeld;
-    p.relicHeld=!!input.relic;
-    if(r.drawn)p.swapHeld=!!input.swap;
-    if(!toggle||!canChange||r.wind||r.flash>.35||!r.uses)return;
-    cancelAttack(p);
-    r.drawn=!r.drawn;r.held=!!input.fire;
-    r.delay=max(.18,r.delay);p.cd=max(.15,p.cd);
-    fx(events,'relicSwap',p,eye(p),{weapon:r.type,mod:'',drawn:r.drawn});
   }
   function meetsGaze(p,q){
     if(!q.hp||q===p||q.bind||sameTeam(p,q)||q.shieldUp||q.bubble||q.shieldTick||distance(q,p)>18)return false;
@@ -3914,7 +3919,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(r.wind){
       r.wind=max(0,r.wind-dt);
       if(r.wind>EPS)return;
-      r.wind=0;r.uses--;r.age=0;r.delay=.68;
+      r.wind=0;p.ammo--;r.age=0;r.delay=.68;
       if(w==='godhammer'){
         r.charged=false;
         hammerBlow(s,p,events);
@@ -3923,9 +3928,9 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     }
     // Keep a fresh press through the short draw animation or the return
     // from the sky. A trigger already down on pickup never spends a use.
-    if(pressed&&r.uses&&r.delay<=.18&&(w!=='godhammer'||r.charged))r.queued=true;
+    if(pressed&&p.ammo&&r.delay<=.18&&(w!=='godhammer'||r.charged))r.queued=true;
     if(w==='godhammer'){
-      const calling=input.alt&&r.uses&&!r.delay&&!r.charged;
+      const calling=input.alt&&p.ammo&&!r.delay&&!r.charged;
       const clear=calling&&openSky(p);
       if(calling&&!clear&&!r.blocked)action('roof');
       r.blocked=!!(calling&&!clear);
@@ -3938,19 +3943,19 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
           action('thunder');
         }
       }
-      if(!(pressed||r.queued)||r.delay||!r.uses||r.raise>.1)return;
+      if(!(pressed||r.queued)||r.delay||!p.ammo||r.raise>.1)return;
       delete r.queued;
       if(!r.charged){action(openSky(p)?'unlit':'roof');return;}
       p.stealth=0;r.wind=.24;
       action('heave');
-    }else if(r.queued&&!r.delay&&r.uses){
+    }else if(r.queued&&!r.delay&&p.ammo){
       delete r.queued;
       if(w==='gorgon'){
         p.stealth=0;r.wind=.52;
         action('glare');
       }else if(w==='eclipse'&&!s.eclipses?.some(b=>b.id===p.id)){
         const d=dir(p.yaw,p.pitch),speed=26;
-        p.stealth=0;r.uses--;r.delay=.61;r.age=0;
+        p.stealth=0;p.ammo--;r.delay=.61;r.age=0;
         (s.eclipses??=[]).push({...eye(p),id:p.id,uid:++s.nextProjectile,
           vx:d.x*speed,vy:d.y*speed,vz:d.z*speed,flight:.92,life:1.56});
         action('castStar');
@@ -3992,7 +3997,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       }
     }
   }
-  const restockTime=type=>stats[type].restock??(stats[type].damage>=70?22:16);
+  const restockTime=type=>rarities[rarityOf(type)].restock;
   function refill(p){
     if(p.ammo!==0)return;
     p.ammo=stats[p.weapon].ammo;
@@ -4020,24 +4025,24 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     const previous=p.weapon;
     p.pickDelay=max(0,p.pickDelay-dt);
     if(!input.use)p.useConsumed=false;
-    if(s.relic||p.relic){
-      equipRelic(s,p,input,dt,events,locked);
-      if(p.relic?.drawn){p.guard=false;return;}
-    }
-    if(!locked&&input.swap&&!p.swapHeld&&p.backup!=='fists'&&p.stun<=0){
+    holdRelic(p);
+    if(p.relic)tickRelic(s,p,dt,events);
+    // Hold a relic while it winds up or its strike is still flashing.
+    const busy=p.relic&&(p.relic.wind||p.relic.flash>.35);
+    if(!locked&&!busy&&input.swap&&!p.swapHeld&&p.backup!=='fists'&&p.stun<=0){
       [p.weapon,p.backup]=[p.backup,p.weapon];
       [p.ammo,p.backupAmmo]=[p.backupAmmo,p.ammo];
       if(p.arms){
         [p.hands,p.backupHands]=[p.backupHands,p.hands];
         readyHands(p);
-        p.hands.ages.fill(2);
+        p.hands?.ages.fill(2);
       }
       p.cd=stats[previous].damage?max(.09,p.cd):.09; p.swing=null;
       fx(events,'swap',p);
     }
     p.swapHeld=!!input.swap;
     const detonator=p.weapon==='tnt'&&wired(s,p);
-    if(!locked&&((input.use&&!p.useConsumed)||p.weapon==='fists'||(!s.horde&&p.ammo===0&&!detonator))&&!p.pickDelay){
+    if(!locked&&!busy&&((input.use&&!p.useConsumed)||p.weapon==='fists'||(!s.horde&&p.ammo===0&&!detonator))&&!p.pickDelay){
       let which=-1,near=1.55;
       for(let i=0;i<s.pickups.length;i++){
         const item=s.pickups[i],dist=distance(p,item);
@@ -4068,10 +4073,12 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       }
     }
     if(s.horde)horde.reload(p,dt,events);
-    else if(!p.bloom&&p.ammo===0&&!p.cd&&!(p.weapon==='balloon'&&hasBalloons(s,p))&&!(p.weapon==='tnt'&&wired(s,p))&&
+    else if(!p.bloom&&!p.relic&&p.ammo===0&&!p.cd&&!(p.weapon==='balloon'&&hasBalloons(s,p))&&!(p.weapon==='tnt'&&wired(s,p))&&
         !((p.weapon==='star'||p.weapon==='pearl')&&s.rockets.some(r=>r.weapon===p.weapon&&r.id===p.id)))
       stowEmpty(p,events);
     if(previous!==p.weapon){
+      holdRelic(p);
+      if(p.relic)p.relic.held=!!input.fire;
       p.aim=p.buffer=p.counter=p.combo=p.comboTime=0;
       p.burst=p.heat=0;
       p.swing=null;delete p.windup;
@@ -4117,7 +4124,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       const a={x,y:0,z};
       if(!floor.some(b=>abs(x-b.x)<b.w/2&&abs(z-b.z)<b.d/2)||!room(a,0,H))continue;
       if(map.hazards.some(h=>distance(h,a)<h.r+1.5)||map.spawns.some(b=>distance(b,a)<6))continue;
-      if(s.pickups.some(b=>distance(b,a)<2)||s.gear?.some(b=>distance(b,a)<2)||s.relic&&distance(s.relic,a)<2)continue;
+      if(s.pickups.some(b=>distance(b,a)<2)||s.gear?.some(b=>distance(b,a)<2))continue;
       candidates.push(a);
     }
     for(let i=0;i<n;i++){
@@ -4472,5 +4479,5 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     point,eye,unit,distance,fx,visible,room,move,hurt,kick,supply,floorAt,cancelAttack,
     freshPlayer,gruntAt,steerGrunt,steerImp,throwEmber,embers,stats,openDraft,deal,boxRay,ignite,chip,trace,dir
   });
-  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,gearThemes,perks,choose,extras,mutations,tweaks,tweakChoice,gruntLevel,gruntValue,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,variants,base,style,create,reset,step,visible,floorAt,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue,decks,weaponOrder,weaponKinds,weaponKind,gearKinds,gearKind,gearOrder,relicOrder,lootOrder,lootGroups,lootFilters,lootChoice,lootValue};
+  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,mapLoot,perks,choose,extras,mutations,tweaks,tweakChoice,gruntLevel,gruntValue,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,variants,base,style,create,reset,step,visible,floorAt,predict,bellBands,mapRay,mapOrder,mapChoice,mapValue,decks,presets,presetItems,rarities,tierOrder,themes,items,rarityOf,themesOf,dealPad,weaponOrder,weaponKinds,weaponKind,gearKinds,gearKind,gearOrder,lootOrder,lootGroups,lootFilters,lootChoice,lootValue};
 })();

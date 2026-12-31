@@ -108,10 +108,11 @@ test('large levels keep all spawn pairs out of sight and give each a clear openi
 
 test('Open Wide keeps the side lanes clear and preserves the four opening pickups',()=>{
   for(const loot of ['classic','wild','all','melee','guns','magic']){
-    const s=Sim.create(4,{map:13,loot,seed:1})
-    assert.ok(s.pickups.length<=10)
-    if(['classic','wild','all'].includes(loot))assert.equal(s.pickups.length,10)
-    for(const pad of s.pickups)for(const side of [-1,1]){
+    const s=Sim.create(4,{map:13,loot,seed:1}),pads=Arena.pickups.length,dealt=[...s.pickups,...s.gear]
+    // Pads deal weapons or gear, and the large decks fill every authored pad.
+    assert.ok(dealt.length<=pads)
+    if(['classic','wild','all'].includes(loot))assert.equal(dealt.length,pads)
+    for(const pad of dealt)for(const side of [-1,1]){
       assert.ok(Math.hypot(pad.x-side*26,pad.z)>8,JSON.stringify({loot,pad}))
     }
     for(let t=0;t<36;t++)Sim.step(s,s.players.map(()=>({forward:1})))

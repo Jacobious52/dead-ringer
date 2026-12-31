@@ -32,9 +32,11 @@ test('Encore tours, map weapons and gear are available from host links',()=>{
     s.round++;Sim.reset(s)
   }
   for(const w of guns)assert.ok(deck.has(w)&&Sim.hints[w]&&Models.names[w]&&Kit.glyphs[w],w)
-  for(const w of ['arms','plug','socks'])assert.ok(gear.has(w)&&Kit.equipment[w],w)
+  // Pads deal gear on these maps, and each newer gear item is some map's favourite.
+  assert.ok(gear.size)
+  for(const w of ['arms','plug','socks'])assert.ok(fresh.some(id=>Sim.mapLoot[id].favour.includes(w))&&Kit.equipment[w],w)
 })
-test('every new Classic pad and spawn has a walkable route, all breakables and random supplies have ground',()=>{
+test('every new Classic pad and spawn has a walkable route, all breakables and random supplies have ground, and gear sits on a pad',()=>{
   for(const map of fresh){
     const m=Arena.select(map),nav=Bots.navigation()
     nav.flood(m.spawns[0])
@@ -45,7 +47,9 @@ test('every new Classic pad and spawn has a walkable route, all breakables and r
     for(const b of m.props)if(!b.floor)for(const a of [-1,1])for(const c of [-1,1])assert.ok(supported(b,a*b.w/2,c*b.d/2))
     for(let seed=1;seed<11;seed++){
       const s=Sim.create(4,{map,seed,props:true,wild:true,grunts:!!(seed%2)})
-      for(const p of [...s.gear,...s.packs,...s.grunts])assert.ok(supported(p))
+      for(const p of [...s.packs,...s.grunts])assert.ok(supported(p))
+      // Gear is dealt on pads, and every pad is walkable above.
+      for(const g of s.gear)assert.ok(m.pickups.some(q=>Math.hypot(g.x-q.x,g.z-q.z)<.01&&Math.abs(g.y-q.y)<.01),m.name)
     }
   }
 })
@@ -343,7 +347,6 @@ test('shooting the sundae freezes nearby fighters once and opens a shatter combo
 test('the spin drum reverses every cycle and socks keep their grip',()=>{
   for(const [time,sign] of [[6,-1],[15,1]]){
     const s=Sim.create(2,{map:25,props:true,wild:true}),[p,q]=s.players
-    assert.ok(s.gear.some(g=>g.type==='socks'))
     s.cycleTime=time
     for(const a of [p,q])Object.assign(a,{x:-2,z:0})
     Sim.grantGear(q,'socks')

@@ -2,7 +2,12 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const {load}=require('./support/load.cjs')
 const {Graphics,Models,Sim}=load(['arena','sim','render','looks','models'],{edit:code=>code.replace('return {view,items','return {boltAction,view,items')})
-const fighter=w=>({...Sim.create(2).players[0],weapon:w,ammo:Sim.stats[w].ammo})
+// A relic in hand carries its own runtime state, so let the sim draw it.
+const fighter=w=>{
+ const s=Sim.create(2),p=Object.assign(s.players[0],{weapon:w,ammo:Sim.stats[w].ammo})
+ if(Object.hasOwn(Sim.relics,w))Sim.step(s,[{},{}])
+ return {...p}
+}
 const view=(p,options={},switching=0)=>Models.view(p,1,0,0,switching,0,options)
 const same=(a,b)=>assert.deepEqual(a.instances.map(o=>[o.o,o.c]),b.instances.map(o=>[o.o,o.c]))
 test('the outgoing weapon holsters, the next rises, and firing can interrupt either phase',()=>{

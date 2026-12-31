@@ -13,28 +13,26 @@ test('the Codex lists every weapon and gear pickup once, under one group each',(
   const ids=Codex.entries.map(e=>e.id)
   assert.equal(new Set(ids).size,ids.length)
   const weapons=Object.keys(Sim.stats).filter(w=>w!=='fists')
-  assert.deepEqual(Codex.entries.filter(e=>e.id.startsWith('w:')).map(e=>e.key).sort(),weapons.sort())
+  assert.deepEqual(Codex.entries.filter(e=>/^[wr]:/.test(e.id)).map(e=>e.key).sort(),weapons.sort())
   // The classics' spin-offs are weapons like any other, with no separate section.
   assert.ok(Object.keys(Sim.variants).every(w=>ids.includes('w:'+w)))
   assert.ok(!Codex.groups.some(g=>g.key==='variants'))
-  // Every themed arena pickup, plus the perk-only and range-only items.
-  const gear=new Set([...Sim.gearThemes.flat(),'arms','plug','socks','jet','dynamo'])
-  for(const key of gear)assert.ok(ids.includes('g:'+key),key)
+  assert.deepEqual(Codex.entries.filter(e=>e.kind==='gear').map(e=>e.key).sort(),Sim.gearOrder().slice().sort())
   for(const e of Codex.entries){
     assert.ok(Codex.groups.some(g=>g.key===e.group),e.id)
     assert.ok(e.name&&e.color,e.id)
     assert.ok(e.desc||e.moves.length,e.id+' says what it does')
     for(const line of [e.desc,...e.moves.map(m=>m[1])])assert.ok(line.length<=110,e.id+' description is short')
-    for(const [key] of e.moves)assert.match(key,/^(LMB|RMB|Space|R|V)$/,e.id)
+    for(const [key] of e.moves)assert.match(key,/^(LMB|RMB|Space|R)$/,e.id)
     if(e.kind==='gear'){assert.ok(Wild.equipment[e.key],e.id);assert.ok(e.glyph,e.id)}
     else assert.ok(Models.names[e.key],e.id)
   }
   // Weapons and gear sit under the same category the Arsenal picker tags them with.
-  for(const e of Codex.entries.filter(e=>e.id.startsWith('w:')))assert.equal(e.group,Sim.weaponKind(e.key)||'horde',e.id)
+  for(const e of Codex.entries.filter(e=>/^[wr]:/.test(e.id)))assert.equal(e.group,Sim.weaponKind(e.key)||'horde',e.id)
   assert.deepEqual(Codex.entries.filter(e=>e.group==='horde').map(e=>e.key).sort(),['knell','rime'])
   for(const e of Codex.entries.filter(e=>e.kind==='gear'))assert.equal(e.group,Sim.gearKind(e.key),e.id)
-  // Legendaries come first, and the gear categories share one Gear filter.
-  assert.equal(Codex.groups[0].key,'legendary')
+  // Relics come first, and the gear categories share one Gear filter.
+  assert.equal(Codex.groups[0].key,'relic')
   assert.deepEqual(Codex.groups.filter(g=>g.filter==='gear').map(g=>g.key),Object.keys(Sim.gearKinds))
 })
 
@@ -48,7 +46,7 @@ test('every weapon lists its attack first and its right click second, if it has 
   assert.equal(Codex.entries.find(e=>e.id==='w:sword').moves[1][0],'RMB')
 })
 
-test('kills are tallied per weapon and legendary, and saved',()=>{
+test('kills are tallied per weapon and relic, and saved',()=>{
   const {Codex,store}=load()
   assert.equal(Codex.killsOf('w:sword'),0)
   Codex.kill('quakemaul');Codex.kill('sword');Codex.kill('tripletap')
@@ -78,17 +76,17 @@ test('variant kills saved before spin-offs were weapons carry over to the new en
   assert.ok(!Object.keys(JSON.parse(store['dr.kills'])).some(k=>k.startsWith('v:')))
 })
 
-test('legendaries, Abracadabra included, have their own group of big cards',()=>{
+test('relics, Abracadabra included, have their own group of big cards',()=>{
   const {Sim,Codex,Models}=load()
-  assert.deepEqual(Codex.entries.filter(e=>e.group==='legendary').map(e=>e.key).sort(),[...Object.keys(Sim.relics),'bloom'].sort())
-  assert.match(read('shell.html'),/\.codexGroup\[data-group=legendary\] \.codexGrid\{grid-template-columns:repeat\(auto-fill,minmax\(clamp\(230px/)
+  assert.deepEqual(Codex.entries.filter(e=>e.group==='relic').map(e=>e.key).sort(),Sim.weaponKinds.relic.list.slice().sort())
+  assert.ok(/\.codexGroup\[data-group=relic\] \.codexGrid\{grid-template-columns:/.test(read('shell.html')),'the relic group lays out bigger cards')
   const entries=Codex.entries.filter(e=>e.kind==='relic')
   assert.deepEqual(entries.map(e=>e.key).sort(),Object.keys(Sim.relics).sort())
   for(const e of entries){
-    assert.equal(e.group,'legendary')
+    assert.equal(e.group,'relic')
     assert.equal(e.name,Models.names[e.key])
-    assert.equal(e.uses,Sim.relics[e.key].uses)
-    assert.ok(e.moves.some(([key])=>key==='V'),e.id)
+    // Uses are the relic's ammo, like any other weapon.
+    assert.equal(e.uses,Sim.stats[e.key].ammo)
   }
 })
 

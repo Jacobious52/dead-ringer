@@ -191,31 +191,28 @@ test('teammates do not absorb a shot or take blast damage, and team timeouts cou
 })
 
 test('arsenal rules hold on every layout and keep the four opening pads offensive',()=>{
- const pools={
-   melee:'axe sword phasedagger stormcaller souleater quakemaul hammer fish flail whip rapier rings guitar trident fan pan drill',magic:'tome bloom wand scroll staff rod chrono pearl hive',
-   guns:'rifle pistol arcdriver trickshot dracula tripletap shotgun coldfront piledriver dragonfire cyclone smg rocket locust bloodhound limpet blackhole crossbow sniper minigun mortar elephant coin duo'
- }
  const seen=new Set()
- for(const loot of ['melee','magic','guns','all','wild']){
+ for(const loot of ['melee','magic','guns','snipers','all','wild']){
+   const deck=Sim.presets[loot]?Sim.presetItems(loot):Sim.lootOrder()
    for(let map=0;map<Arena.maps.length;map++){
      const s=Sim.create(4,{map,loot,seed:map+694})
-     const weapons=s.pickups.map(q=>q.type)
-     assert.equal(new Set(weapons).size,weapons.length)
-     assert.ok(weapons.slice(0,4).every(w=>Sim.stats[w].damage>0))
-     if(pools[loot])assert.ok(weapons.every(w=>pools[loot].split(' ').includes(w)))
-     if(loot==='all'){
-       for(const type of weapons)seen.add(type)
-       // A second round deals on from the same deck.
-       s.round++;Sim.reset(s)
-       for(const q of s.pickups)seen.add(q.type)
+     for(let round=1;round<=(loot==='all'?6:1);round++){
+       if(round>1){s.round=round;Sim.reset(s)}
+       const weapons=s.pickups.map(q=>q.type),gear=s.gear.map(g=>g.type)
+       // Items are unique per round until the deck runs short. A pad with a
+       // request may repeat an item when nothing else meets it.
+       const armed=deck.filter(k=>Sim.stats[k]),asked=s.pickups.filter(q=>q.want||q.tiers||q.themes||q.kind).length
+       assert.ok(new Set(weapons).size>=Math.min(armed.length,weapons.length)-asked,loot+' '+map+' '+weapons)
+       assert.ok(weapons.slice(0,4).every(w=>Sim.stats[w].damage>0))
+       assert.ok([...weapons,...gear].every(k=>deck.includes(k)),loot+' deals only its deck')
+       if(loot==='all')for(const type of [...weapons,...gear])seen.add(type)
+       if(loot==='wild'&&map>=9)assert.ok(s.pickups.some(q=>q.y>1),Arena.maps[map].name)
      }
-     if(loot==='wild'&&map>=9)assert.ok(s.pickups.some(q=>q.y>1),Arena.maps[map].name)
    }
  }
- // Everything but fists and Horde's own two guns.
- assert.equal(seen.size,Object.keys(Sim.stats).length-3)
- assert.ok(!seen.has('rime')&&!seen.has('knell'))
- assert.equal(Sim.create(2,{loot:'constructor'}).loot,'classic')
+ // Every weapon and gear item, relics included, turns up somewhere.
+ assert.deepEqual(Sim.lootOrder().filter(k=>!seen.has(k)),[])
+ assert.equal(Sim.create(2,{loot:'constructor'}).loot,'original')
 })
 test('a pad counts down, stays empty while carried and restocks once on release',()=>{
  const s=Sim.create(2,{loot:'melee'}),p=s.players[0],point={...s.pickups[0]}

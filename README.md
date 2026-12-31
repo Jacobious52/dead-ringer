@@ -57,7 +57,7 @@ The host sets **Mutators** when creating the room or from lobby **Settings**. Lo
 
 ## Codex
 
-Select **Codex** on the main menu for a journal of every weapon and piece of gear, grouped as in the Arsenal picker. Horde's Rime Lance and Knell Cannon have their own Horde section. Entries show the in-game weapon or legendary model, or the gear’s HUD icon, with a short note on how to use it. The journal keeps a kill count for each weapon in this browser. Horde counts your enemy kills, including those with Rime Lance and Knell Cannon. Friendly fire in Horde and Firing range kills are excluded.
+Select **Codex** on the main menu for a journal of every weapon and piece of gear, grouped as in the Arsenal picker. Horde's Rime Lance and Knell Cannon have their own Horde section. Entries show the in-game model or the gear’s HUD icon, its rarity in that tier's colour, its themes and a short note on how to use it. The journal keeps a kill count for each weapon in this browser. Horde counts your enemy kills, including those with Rime Lance and Knell Cannon. Friendly fire in Horde and Firing range kills are excluded.
 
 ## Arenas and Wild arsenal
 
@@ -101,13 +101,28 @@ Look for buildings with doors, windows you can jump through and half-lowered shu
 
 Select **Maps** at the top of the Practice, Host or lobby Settings screen to open the map grid on the right. Type in the search box to find a map by name or tag. Each card shows the arena, its name and its tags: **NEW** for the latest arenas, **MINI** for the small ones and **↓ VOID** where a fall eliminates you. Use **Show** to list only the maps with one tag. Each tag shows how many of its maps are on, such as **Mini 2/5**. Click the active tag again to show every map. Click a card to turn that map on or off. **Select all** and **Clear** turn on or off every map shown, and **Only** keeps just the maps shown. **Order** at the bottom sets how the chosen maps rotate. With one map on, every round is played there. With two or more on, the match moves one map per round. **Shuffle** visits each chosen map once in random order before reshuffling. **In order** follows the grid order. Rotations continue through rematches in the same room or local session. A new room, or a settings change in the lobby, starts a new rotation.
 
-Select **Arsenal** on the same screen to open the weapon and gear grid. It works like the map grid. Each card shows a render of the item and one tag: **Gun**, **Melee**, **Magic** or **Special** for weapons, and **Gear** for pickups such as the jetpack, Bulwark shield, armour and Magic Plug. Search by name or tag, use the tags to show one kind, and use **Select all**, **Clear** and **Only** on what is shown. **Deal** at the bottom picks how items reach the pads:
+Select **Arsenal** on the same screen to open the weapon and gear grid. It works like the map grid. Each card shows a render, its category (**Relic**, **Melee**, **Gun**, **Tech**, **Magic**, **Thrown**, **Gadget**, or **Gear** and its kind), its rarity and its themes. A coloured bar along the bottom of the card shows the rarity too.
 
-- **Chosen** deals only what is ticked. Weapons are shuffled, and a small deck repeats weapons to fill the pads. The deck needs at least one weapon that deals damage. Tick Abracadabra to keep its wand on the high pads. Each arena keeps its own gear if it is ticked and fills its other gear pads from the gear you ticked. Untick all gear for none.
-- **Map weapons** deals each arena's own weapons and gear. Touching the grid switches back to Chosen, and the grid keeps your picks while you try another mode.
-- **Classic** deals each arena's original weapons and no gear.
+### Rarity and themes
 
-For the widest variety, choose **Arsenal → Select all** with **Chosen**. The host deals 53 regular weapons without replacement and avoids repeating a weapon from the previous round. The deck continues across rematches, even on one map. Each player’s opening weapon also takes their last five starts into account. Abracadabra stays on its designated high pads.
+Every weapon and piece of gear has a rarity: **Common**, **Uncommon**, **Rare**, **Epic**, **Legendary** or **Relic**. When a round starts, each weapon pad picks one item and keeps it for the whole round. Rarer items are less likely to be picked, but once a Rare lands on a pad it comes back on that pad every time it restocks. Rarer items take longer to restock: 16 seconds for Common and Uncommon, up to 60 seconds for a Relic.
+
+Themes describe each item. Flavours such as **Fire**, **Ice**, **Storm**, **Sea**, **Arcane**, **Western** or **Whimsy** say where it feels at home. Each arena has its own flavours and favourite items, and these turn up there more often. Roles such as **Easy**, **Close range**, **Blade**, **Sniper**, **Explosive**, **Rapid fire**, **Control** and **Mobility** say how it fights, and the presets are built from them. Some pads ask for particular items or tiers. For example, the summit pads in Afterburn, Sunken Choir, Sky Temple, Inferno and Hexspire deal Abracadabra or another top-tier prize. Search by name or tag, use the category buttons to show one kind, and use **Select all**, **Clear** and **Only** on what is shown.
+
+**Presets** tick a ready-made deck in one click:
+
+- **Classic** — the simple, easy weapons: Magnum, High Noon, Viper SMG, Overload AR, Double Barrel, Longshot, Minigun, Hellfire, Cluster Bomb, Bellblade, War Axe, Rail Hammer, Throwing Knives and Ninja Stars. No spin-offs, gear or relics.
+- **Knives** — Throwing Knives, Ninja Stars, Return Star, Bellblade, Rapier and War Axe.
+- **Snipers** — Longshot, Elephant Gun, Fusebow and Overload AR.
+- **Explosives** — Hellfire, Siege Drum, Cluster Bomb, Claymore and Remote TNT.
+- **Guns**, **Melee** and **Magic** — every weapon in that category. Melee adds the God Hammer and Magic adds Abracadabra, the Pocket Eclipse and the Gorgon’s Eye.
+
+Presets other than Classic include every gear pickup. Change any tick and the deck becomes your own pick. Tick exactly a preset's items and its button lights up again. **Deal** at the bottom picks how items reach the pads:
+
+- **Chosen** deals only what is ticked, including a preset. Weapons are shuffled, and a small deck repeats weapons to fill the pads. The deck needs at least one weapon that deals damage. Pads deal gear only from the gear you ticked, at most three per round. Untick all gear for none.
+- **Map weapons** deals from everything, leaning on each arena's own weapons and gear. Touching the grid switches back to Chosen, and the grid keeps your picks while you try another mode.
+
+For the widest variety, choose **Arsenal → Select all** with **Chosen**. Each pad draws by rarity, no item appears twice in a round while the deck has others, and items dealt last round are less likely. Each player’s opening weapon also takes their last five starts into account. Opening pads deal only weapons that do damage, usually Common to Rare.
 
 **Map weapons** keeps each arena’s signature weapons, rotates in one or two visiting weapons and adds one weapon from each classic family: the classic itself or one of its spin-offs. On a fresh tour of the six newest maps, the first two players can run straight ahead for the featured pair. The starting priority rotates on repeat visits.
 
@@ -134,7 +149,7 @@ For the widest variety, choose **Arsenal → Select all** with **Chosen**. The h
 
 Hold left click with the War Axe to chain a sweep, rising backhand and grounded overhead chop. Right click leaps and slams. Use **9** in the firing range to equip the axe.
 
-**Classic** preserves the original five weapons and their positions. **Map weapons** deals different openings by arena, with 9–14 weapon pads per round. **Chosen** with every weapon ticked shuffles the full catalogue into a different subset each round, and any smaller pick restricts the deck. Every non-Classic mode gives each spawn a different offensive weapon. A depleted pad recharges in 16 seconds, 22 for high damage weapons or 60 for Abracadabra. The ring fills as it charges. In non-Classic matches a weapon stays unavailable while carried, stowed or lying on the ground. Dropped weapons expire after 12 seconds. Enable Gameplay hints to see alternate attacks. Spin-offs are listed after the other weapons in the **Firing range** weapon picker.
+Each arena uses 9–14 weapon pads per round, plus a couple more that may deal gear. Each spawn gets a different offensive weapon when the deck has enough. A depleted pad recharges with the same item, and rarer items take longer. The ring fills as it charges. A weapon stays unavailable while carried, stowed or lying on the ground. Dropped weapons expire after 12 seconds. Enable Gameplay hints to see alternate attacks. Spin-offs are listed after the other weapons in the **Firing range** weapon picker.
 
 Each of the five classics has four spin-offs. A spin-off is a weapon in its own right, with its own name, pickup, Codex entry and kill count. It handles like its classic, with one twist.
 
@@ -182,7 +197,7 @@ Try these combinations with the rest of the arsenal.
 - The Elephant Gun penetrates a line of targets. The Minigun spins up with right click. The Overload AR rewards landing a complete burst. Fusebow bolts explode after a delay.
 - Redirect rockets or move fire with the Leaf Blower. Right click reverses its flow. The Microwave heats a target, then right click detonates the heat.
 - **Abracadabra** has one charge. Click once to commit to a 1.5-second wind-up, then strike the first enemy in your sights. Guards, armour, shields and recall cannot save them. Solid cover stops the strike. The lightning bends with your aim for 1.2 seconds but stays pinned to the original impact, even on a miss. The wand crumbles and your reserve comes out automatically.
-- Look for the green sparks on the highest weapon pads in Afterburn, Sunken Choir, Sky Temple, Inferno and Hexspire. In Map weapons, and in Chosen with Abracadabra ticked, each of these arenas has one wand with a 60-second restock. A carried or dropped wand blocks another spawn.
+- Look for the green sparks on the highest weapon pads in Afterburn, Sunken Choir, Sky Temple, Inferno and Hexspire. These summit pads ask for Abracadabra when the deck has it, and it restocks after 60 seconds like every Relic. A carried or dropped wand blocks another spawn.
 - The Swap Scroll exchanges positions or blinks on right click. The Winter Staff shatters frozen targets. The Chaos Wand converts enemy missiles to friendly wisps.
 - Grow and Shrink change speed and hitboxes for 12 seconds. Cloak hides your body for up to seven seconds, leaving glints at close range. Firing or taking damage ends it.
 - Hold **R** to raise a 90-durability shield. It blocks from the front and prevents firing. With spike traps equipped instead, tap **R** on solid ground. Traps arm after 0.55 seconds. Either item shows an **R** tile above the top-left of the weapon panel that says what the key does.
@@ -193,11 +208,11 @@ Try these combinations with the rest of the arsenal.
 - Fire the Tesla Fork into the rising water in Sunken Choir. Its current reaches nearby enemies standing in the flood. Higher ground keeps you dry.
 - Shoot a Drift Coil field with the Microwave. The burst pushes enemies away, breaks overlapping stasis and sends hostile missiles back with their remaining fuse.
 
-### Legendary pickups
+### Relics
 
-A special pad appears once every four rounds in **Map weapons**, **All** and **Magic**. The starting round varies. **Melee** can offer the hammer on maps with an open patch of sky. Take the item with **E** and press **V** to stow or draw it. Both normal weapons stay with you. The item breaks when you spend its last use.
+Relics are the rarest weapons. Any pad that allows the Relic tier can deal one, and the summit pads favour them. The God Hammer only appears on pads under open sky. Take a relic with **E** like any weapon. It uses a weapon slot, and **Q** swaps it with your other weapon. Swapping away resets a hammer charge. A relic breaks when you spend its last use, and your other weapon comes out.
 
-| Item | Uses | How to play it |
+| Relic | Uses | How to play it |
 | --- | --- | --- |
 | God Hammer | 3 | Hold right-click under open sky. Look up as the bolt hits, then left-click to slam an 11 m shockwave into the ground. You can carry a charge indoors. Solid cover stops the blast. |
 | Pocket Eclipse | 2 | Left-click to throw a miniature black hole. It pulls in enemies and bends rockets before it explodes. Right-click to detonate it early, even in flight. |
@@ -225,7 +240,7 @@ Scroll through every weapon in the firing range or use these keys. For a moving 
 
 Try catching a volley in an Hourglass, then shooting the field with the Tesla Fork to release the volley early. Lay a slick under a Drift Coil, then pull someone into the trap with Anchorline. Adjacent slicks can ignite each other.
 
-Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear. **Try equipment → Double jump** in the range pause menu grants the double jump pickup. Mirror reflects one projectile. Cinder Boots protect against fire and lava, and give a burst of speed in flames. Dynamo increases firing speed in the air. Mirror, Cinder Boots and Leash pickups expire after 40 seconds if unused. Gear is rare: in non-Classic rounds each arena offers one or two themed items with one pickup each. Open **Codex** from the main menu for a one-line summary of each item.
+Press **K** in the range to cycle Mirror, Cinder Boots, Dynamo and no extra gear. **Try equipment → Double jump** in the range pause menu grants the double jump pickup. Mirror reflects one projectile. Cinder Boots protect against fire and lava, and give a burst of speed in flames. Dynamo increases firing speed in the air. Mirror, Cinder Boots and Leash pickups expire after 40 seconds if unused. Gear comes from the same pads as weapons, weighted by rarity, with at most three pickups per round and none in the Classic preset. Open **Codex** from the main menu for a one-line summary of each item.
 
 ### Grunts and healing
 

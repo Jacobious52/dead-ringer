@@ -203,8 +203,8 @@ input{accent-color:var(--gold)}
 .pickSelect{display:flex;gap:6px;margin-left:auto}
 .pickSelect .small{height:34px;padding:0 8px;white-space:nowrap}
 .pickGrid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(150px,13vw,210px),1fr));grid-auto-rows:max-content;align-content:start;gap:10px;padding:3px;scrollbar-width:thin}
-.pickCard.legendaryCard{border-color:#ffd76a70;background:linear-gradient(135deg,#4a3a18,#1c1428)}
-.pickCard.legendaryCard[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 14px #ffbc4655}
+.pickCard.relicCard{border-color:#ffd76a70;background:linear-gradient(135deg,#4a3a18,#1c1428)}
+.pickCard.relicCard[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 14px #ffbc4655}
 .pickGroup{grid-column:1/-1;margin:8px 0 -2px;color:var(--gold)}
 .pickGroup:first-child{margin-top:0}
 .pickGroup[hidden]{display:none}
@@ -231,7 +231,14 @@ input{accent-color:var(--gold)}
 .pickTag.tech{background:#0f2a36;color:#6fe8ff}
 .pickTag.thrown{background:#2e2414;color:#ffb36b}
 .pickTag.gadget{background:#123028;color:#86f0c4}
-.pickTag.legendary{background:linear-gradient(90deg,#4a3608,#3a2a52);color:#ffe08a}
+.pickTag.relic{background:linear-gradient(90deg,#4a3608,#3a2a52);color:#ffe08a}
+.pickTag.rarity{background:color-mix(in srgb,var(--rarity) 18%,#0b111a);color:var(--rarity)}
+.pickTag.theme{background:none;color:#8d9aa9;padding:2px 3px;letter-spacing:.4px}
+.itemCard::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--rarity);pointer-events:none}
+.pickPresetRow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.pickPresetRow .micro{color:#b1becc;margin-right:6px}
+.pickPresetRow .choices{display:contents}
+.pickPresetRow .choices button{flex:none;height:30px;padding:0 10px}
 .pickTag.gear,.pickTag.defence,.pickTag.movement,.pickTag.power{background:#10283a;color:#8fd8ff}
 .pickFooter{display:flex;align-items:center;gap:10px}
 .pickFooter .micro{color:#b1becc}
@@ -280,6 +287,8 @@ input{accent-color:var(--gold)}
 .codexText{flex:1;padding:8px 10px 10px;background:#0b111ae6}
 .codexText b{display:block;font:italic 900 clamp(15px,2.1vh,20px) var(--impact);letter-spacing:.03em;text-transform:uppercase;color:var(--tone)}
 .codexText i{display:block;font:700 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#9faebe;font-style:normal;margin-top:2px}
+.codexText i em{font-style:normal}
+.codexCard:not(.relic){border-bottom:2px solid var(--rarity,#ffffff2a)}
 .codexText p{margin:5px 0 0;color:#c7ccd4;font:13px/1.38 Arial,sans-serif}
 .codexText dl{display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:baseline;margin:7px 0 0;padding-top:7px;border-top:1px solid #ffffff17}
 .codexText dt{margin:0}.codexText dt kbd{min-width:3.6em}
@@ -287,16 +296,16 @@ input{accent-color:var(--gold)}
 .codexKills{position:absolute;top:8px;right:8px;background:#0b111ad9;border:1px solid var(--tone);color:var(--tone);font:800 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:3px 6px}
 .codexKills.none{border-color:#ffffff2a;color:#8a96a6}
 /* Legendaries: bigger cards in a gold frame, with a slow sheen over the art. */
-.codexGroup[data-group=legendary] h3{font-size:13px;letter-spacing:.3em;text-shadow:0 0 12px #ffcf5c88}
-.codexGroup[data-group=legendary] .codexGrid{grid-template-columns:repeat(auto-fill,minmax(clamp(230px,19vw,340px),1fr));gap:16px}
-.codexCard.legendary{border:2px solid transparent;border-top-width:2px;background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--tone) 34%,#2e3d52),#0d1520 74%) padding-box,linear-gradient(135deg,#ffe9a3,var(--gold) 30%,var(--tone) 55%,#7a5a14 80%,#ffe9a3) border-box;box-shadow:0 0 0 1px #0008,0 0 26px color-mix(in srgb,var(--tone) 35%,transparent),inset 0 0 40px #0006}
-.codexCard.legendary::before{content:'';position:absolute;inset:0 0 auto;aspect-ratio:4/3;background:linear-gradient(105deg,transparent 35%,#ffffff1f 48%,#fff3 50%,#ffffff1f 52%,transparent 65%) -150% 0/250% 100% no-repeat;animation:codexSheen 5.5s ease-in-out infinite;pointer-events:none;mix-blend-mode:screen}
-.codexCard.legendary::after{content:'★ Legendary';position:absolute;top:10px;left:10px;padding:3px 8px;background:linear-gradient(90deg,#ffe28a,var(--gold));color:#2a1a00;font:900 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;box-shadow:0 2px 8px #0008}
-.codexCard.legendary .codexText{background:linear-gradient(180deg,#0b111af0,#140f06f2);border-top:1px solid #ffd76a55}
-.codexCard.legendary .codexText b{font-size:clamp(20px,2.8vh,28px);text-shadow:0 0 14px color-mix(in srgb,var(--tone) 60%,transparent)}
-.codexCard.legendary .codexText i{color:var(--gold)}
+.codexGroup[data-group=relic] h3{font-size:13px;letter-spacing:.3em;text-shadow:0 0 12px #ffcf5c88}
+.codexGroup[data-group=relic] .codexGrid{grid-template-columns:repeat(auto-fill,minmax(clamp(230px,19vw,340px),1fr));gap:16px}
+.codexCard.relic{border:2px solid transparent;border-top-width:2px;background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--tone) 34%,#2e3d52),#0d1520 74%) padding-box,linear-gradient(135deg,#ffe9a3,var(--gold) 30%,var(--tone) 55%,#7a5a14 80%,#ffe9a3) border-box;box-shadow:0 0 0 1px #0008,0 0 26px color-mix(in srgb,var(--tone) 35%,transparent),inset 0 0 40px #0006}
+.codexCard.relic::before{content:'';position:absolute;inset:0 0 auto;aspect-ratio:4/3;background:linear-gradient(105deg,transparent 35%,#ffffff1f 48%,#fff3 50%,#ffffff1f 52%,transparent 65%) -150% 0/250% 100% no-repeat;animation:codexSheen 5.5s ease-in-out infinite;pointer-events:none;mix-blend-mode:screen}
+.codexCard.relic::after{content:'★ Relic';position:absolute;top:10px;left:10px;padding:3px 8px;background:linear-gradient(90deg,#ffe28a,var(--gold));color:#2a1a00;font:900 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;box-shadow:0 2px 8px #0008}
+.codexCard.relic .codexText{background:linear-gradient(180deg,#0b111af0,#140f06f2);border-top:1px solid #ffd76a55}
+.codexCard.relic .codexText b{font-size:clamp(20px,2.8vh,28px);text-shadow:0 0 14px color-mix(in srgb,var(--tone) 60%,transparent)}
+.codexCard.relic .codexText i{color:var(--gold)}
 @keyframes codexSheen{0%,55%{background-position:-150% 0}100%{background-position:250% 0}}
-@media(prefers-reduced-motion:reduce){.codexCard.legendary::before{animation:none;opacity:0}}
+@media(prefers-reduced-motion:reduce){.codexCard.relic::before{animation:none;opacity:0}}
 #menu:has(#codex:not([hidden])) #wardrobe{display:none}
 @media(max-aspect-ratio:6/5){#codex{inset:2vh 3vw}}
 /* Wardrobe: the fighter is drawn on the canvas. JS pins each control beside its body part. */
@@ -415,9 +424,10 @@ input{accent-color:var(--gold)}
 </aside>
 <aside id="weapons" class="picker" hidden aria-labelledby="weaponsTitle">
 <header><h2 id="weaponsTitle">Weapons</h2><input type="search" class="pickSearch" id="weaponSearch" placeholder="Search weapons and gear" aria-label="Search weapons and gear" autocomplete="off" spellcheck="false"><span class="micro pickCount" id="weaponsCount"></span><button class="small" id="weaponsDone">Done</button></header>
-<div class="pickFilterRow"><div class="choices" id="weaponFilter" role="group" aria-label="Show weapons"><button value="all">All</button><button value="legendary">Legendary</button><button value="melee">Melee</button><button value="gun">Guns</button><button value="tech">Tech</button><button value="magic">Magic</button><button value="thrown">Thrown</button><button value="gadget">Gadgets</button><button value="gear">Gear</button></div><div class="pickSelect"><button class="small" id="weaponsAll">Select all</button><button class="small" id="weaponsNone">Clear</button><button class="small" id="weaponsOnly">Only</button></div></div>
+<div class="pickFilterRow"><div class="choices" id="weaponFilter" role="group" aria-label="Show weapons"><button value="all">All</button><button value="relic">Relics</button><button value="melee">Melee</button><button value="gun">Guns</button><button value="tech">Tech</button><button value="magic">Magic</button><button value="thrown">Thrown</button><button value="gadget">Gadgets</button><button value="gear">Gear</button></div><div class="pickSelect"><button class="small" id="weaponsAll">Select all</button><button class="small" id="weaponsNone">Clear</button><button class="small" id="weaponsOnly">Only</button></div></div>
+<div class="pickPresetRow"><span class="micro">Presets</span><div class="choices" id="weaponPresets" role="group" aria-label="Weapon presets"><button value="classic">Classic</button><button value="knives">Knives</button><button value="snipers">Snipers</button><button value="explosives">Explosives</button><button value="guns">Guns</button><button value="melee">Melee</button><button value="magic">Magic</button></div></div>
 <div class="pickGrid" id="weaponGrid" role="group" aria-label="Weapons and gear in play"></div>
-<div class="pickFooter"><p class="pickHint" id="weaponsHint" role="status"></p><span class="micro">Deal</span><div class="choices" id="lootMode" role="group" aria-label="How weapons are dealt"><button value="all" title="Deal only the weapons and gear ticked above">Chosen</button><button value="wild" title="Each arena's own weapons plus a visitor or two">Map weapons</button><button value="classic" title="Each arena's original weapons with no modifiers">Classic</button></div></div>
+<div class="pickFooter"><p class="pickHint" id="weaponsHint" role="status"></p><span class="micro">Deal</span><div class="choices" id="lootMode" role="group" aria-label="How weapons are dealt"><button value="all" title="Deal only the weapons and gear ticked above">Chosen</button><button value="wild" title="Everything, by rarity, leaning on each arena's own items">Map weapons</button></div></div>
 </aside>
 <aside id="mutators" class="picker" hidden aria-labelledby="mutatorsTitle">
 <header><h2 id="mutatorsTitle">Mutators</h2><span class="micro pickCount" id="mutatorsCount"></span><button class="small" id="mutatorsReset">Reset all</button><button class="small" id="mutatorsDone">Done</button></header>
@@ -451,7 +461,7 @@ input{accent-color:var(--gold)}
 <header><h2 id="panelTitle">Controls</h2><span id="panelMap"></span></header>
 <div class="columns"><div>
 <h3 class="micro">Controls</h3>
-<div id="rangePicker" hidden><label class="row">Range target<select id="rangeTarget"><option value="0">Still</option><option value="1">Strafe</option><option value="2">Parry</option><option value="3">Movement</option><option value="4">Rocket return</option><option value="5">Guard</option><option value="6">Grunt</option><option value="7">Imp</option><option value="8">Gimp</option></select></label><label class="row">Range weapon<select id="rangeGun"></select></label><label class="row">Try equipment<select id="rangeKit"><option value="">Choose gear</option><option value="godhammer">★ God Hammer · 3 strikes</option><option value="eclipse">★ Pocket Eclipse · 2 throws</option><option value="gorgon">★ Gorgon’s Eye · 1 gaze</option><option value="arms">Four Arms · General Kenobi</option><option value="plug">Magic Plug</option><option value="socks">Socks</option><option value="grow">Grow</option><option value="shrink">Shrink</option><option value="shield">Held shield</option><option value="leash">Leash</option><option value="spikes">Spikes</option><option value="stealth">Cloak</option><option value="air">Double jump</option></select></label></div>
+<div id="rangePicker" hidden><label class="row">Range target<select id="rangeTarget"><option value="0">Still</option><option value="1">Strafe</option><option value="2">Parry</option><option value="3">Movement</option><option value="4">Rocket return</option><option value="5">Guard</option><option value="6">Grunt</option><option value="7">Imp</option><option value="8">Gimp</option></select></label><label class="row">Range weapon<select id="rangeGun"></select></label><label class="row">Try equipment<select id="rangeKit"><option value="">Choose gear</option><option value="arms">Four Arms · General Kenobi</option><option value="plug">Magic Plug</option><option value="socks">Socks</option><option value="grow">Grow</option><option value="shrink">Shrink</option><option value="shield">Held shield</option><option value="leash">Leash</option><option value="spikes">Spikes</option><option value="stealth">Cloak</option><option value="air">Double jump</option></select></label></div>
 <div id="normalGear" class="row">Shield / spike trap<span class="keys">hold <kbd>R</kbd> / tap <kbd>R</kbd></span></div>
 <div id="hordeGear" hidden class="row">Frost lure / spike trap<span class="keys"><kbd>G</kbd> / <kbd>R</kbd></span></div>
 <div id="normalKeys" class="row">Blade lock / possess grunt<span class="keys">tap <kbd>LMB</kbd> / <kbd>G</kbd></span></div>

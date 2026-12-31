@@ -183,7 +183,7 @@ test('old invite links drop their settings and keep your own',()=>{
  assert.equal(elements.rules.value,'ffa')
  assert.equal(elements.level.value,'off')
  assert.equal(elements.grunts.value,'none')
- assert.equal(elements.loot.value,'classic')
+ assert.equal(elements.loot.value,'original')
  assert.equal(host.link,'https://game.example/?room=TEST')
 })
 test('match settings are remembered between visits',()=>{
@@ -199,7 +199,7 @@ test('match settings are remembered between visits',()=>{
  saved['dr.match']='{"level":"9","loot":"lasers"}'
  const fresh=session(null,onlineHost('https://game.example/',{storage}))
  assert.equal(fresh.elements.level.value,'off')
- assert.equal(fresh.elements.loot.value,'classic')
+ assert.equal(fresh.elements.loot.value,'original')
 })
 test('guests see the room settings, hear about changes and get their own back on leaving',()=>{
  const host=onlineHost('https://game.example/?room=PLAY')
@@ -511,11 +511,11 @@ test('the arsenal grid picks weapons and gear by tag or search, switches deal mo
  const filter=value=>elements.weaponFilter.children.find(b=>b.value===value)
  const mode=value=>elements.lootMode.children.find(b=>b.value===value)
  const melee=api.Sim.decks.melee.length,items=api.Sim.lootOrder().length
- assert.equal(elements.weaponSummary.textContent,'Classic')
- assert.equal(mode('classic')['aria-pressed'],true)
+ // The hand-placed original arsenal has no deal button and leaves the grid idle.
+ assert.ok(elements.lootMode.children.every(b=>!b['aria-pressed']))
  assert.equal(elements.weaponGrid['data-idle'],true)
  // Every tag starts fully on.
- for(const tag of ['melee','gear','all','legendary'])assert.match(filter(tag)['data-count'],/^([1-9]\d*)\/\1$/,tag)
+ for(const tag of ['melee','gear','all','relic'])assert.match(filter(tag)['data-count'],/^([1-9]\d*)\/\1$/,tag)
  // Touching the grid switches to a chosen deck, starting from everything.
  filter('melee').onclick()
  assert.equal(elements.weaponsOnly.textContent,'Only melee')
@@ -562,5 +562,38 @@ test('the arsenal grid picks weapons and gear by tag or search, switches deal mo
  assert.deepEqual(api.s.weapons,['hammer'])
  assert.equal(api.s.kit,undefined)
  assert.ok(api.s.pickups.every(q=>q.type==='hammer'))
- assert.deepEqual(api.s.gear.map(g=>g.type),api.Sim.gearThemes[api.s.map])
+ // Every gear is ticked, so pads may deal any of it, up to three a round.
+ assert.ok(api.s.gear.length<=3&&api.s.gear.every(g=>api.Sim.gearOrder().includes(g.type)))
+})
+
+test('a weapon preset ticks its deck, survives a round trip through the grid and deals only its weapons',()=>{
+ const {api,run,elements}=botMatch(()=>({}))
+ const {Sim}=api,preset=key=>elements.weaponPresets.children.find(b=>b.value===key)
+ const mode=value=>elements.lootMode.children.find(b=>b.value===value)
+ // One button per preset, in registry order.
+ assert.deepEqual(elements.weaponPresets.children.map(b=>b.value),Object.keys(Sim.presets))
+ for(const key of Object.keys(Sim.presets)){
+   preset(key).onclick()
+   assert.equal(elements.loot.value,key)
+   assert.equal(preset(key)['aria-pressed'],true)
+   assert.equal(mode('all')['aria-pressed'],true)
+   assert.equal(elements.weaponGrid['data-idle'],false)
+   assert.equal(elements.play.disabled,false,key)
+ }
+ // Untick one of the preset's weapons and it becomes a chosen deck. Tick it
+ // back and the preset is recognised again.
+ preset('snipers').onclick()
+ elements.weaponSearch.value='crossbow';elements.weaponSearch.oninput()
+ elements.weaponsNone.onclick()
+ assert.ok(elements.loot.value.startsWith('all.')&&!elements.loot.value.includes('crossbow'))
+ assert.ok(elements.weaponPresets.children.every(b=>!b['aria-pressed']))
+ elements.weaponsAll.onclick()
+ assert.equal(elements.loot.value,'snipers')
+ // Classic deals its easy weapons with no gear, variants or relics.
+ elements.weaponSearch.value='';elements.weaponSearch.oninput()
+ preset('classic').onclick()
+ elements.play.onclick();run(3)
+ assert.equal(api.s.loot,'classic')
+ assert.ok(api.s.pickups.every(q=>Sim.decks.classic.includes(q.type)))
+ assert.deepEqual(api.s.gear,[])
 })

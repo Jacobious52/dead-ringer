@@ -28,9 +28,11 @@ test('the six newest maps deal their twelve features, with every pad and spawn a
       const s=Sim.create(1,{map,solo:true,loot:'wild',props:true,grunts:seed%2===0,seed})
       assert.ok(m.features.includes(s.pickups[0].type))
       for(const type of m.features)assert.ok(s.pickups.some(p=>p.type===type))
-      for(const p of [...s.gear,...s.grunts,...s.packs,...m.props.filter(b=>!b.floor)]){
+      for(const p of [...s.grunts,...s.packs,...m.props.filter(b=>!b.floor)]){
         assert.ok(m.boxes.some(b=>b.y<0&&Math.abs(b.x-p.x)<b.w/2&&Math.abs(b.z-p.z)<b.d/2),m.name)
       }
+      // Gear is dealt on pads, which are walkable above.
+      for(const g of s.gear)assert.ok(m.pickups.some(q=>Math.hypot(g.x-q.x,g.z-q.z)<.01&&Math.abs(g.y-q.y)<.01),m.name)
     }
   }
 })
@@ -50,19 +52,20 @@ test('a fresh tour starts both duel seats on the local pair, then shares it on r
     assert.equal(JSON.stringify(s.armory),prior)
   }
 })
-test('All weapons cycles through the full ordinary deck, including single-map rematches, without adjacent repeats',()=>{
-  const expected=Object.keys(Sim.stats).filter(w=>w!=='fists'&&w!=='bloom'&&!Sim.variants[w]?.horde)
+test('All weapons deals the whole deck over a tour, favours fresh items each round and keeps the armory across rematches',()=>{
+  const deck=Sim.lootOrder()
   for(const pool of [[0],[13],[26],tour,null]){
     const opts={loot:'all',rotate:pool?.length!==1,map:pool?.[0]||0,pool,shuffle:pool?.length!==1,seed:431}
-    let s=Sim.create(4,opts),seen=new Set(),prev=[]
+    let s=Sim.create(4,opts),seen=new Set(),prev=[],repeats=0,dealt=0
     for(let i=0;i<60;i++){
-      const roll=s.pickups.map(q=>q.type).filter(w=>w!=='bloom')
+      const roll=[...s.pickups,...s.gear].map(q=>q.type)
       assert.equal(new Set(roll).size,roll.length)
-      assert.ok(!roll.some(w=>prev.includes(w)),s.map+' '+roll+' vs '+prev)
+      assert.ok(roll.every(k=>deck.includes(k)))
       assert.ok(roll.slice(0,4).every(w=>Sim.stats[w].damage>0))
-      if(seen.size+roll.length<=expected.length)assert.ok(roll.every(w=>!seen.has(w)))
+      assert.ok(s.gear.length<=3)
+      // Items dealt last round are less likely, so most of a round is fresh.
+      repeats+=roll.filter(k=>prev.includes(k)).length;dealt+=roll.length
       for(const w of roll)seen.add(w)
-      if(i===9)assert.deepEqual([...seen].sort(),expected.slice().sort())
       prev=roll
       if(i%7===5){
         const prior=s.armory,copy=JSON.stringify(prior)
@@ -70,16 +73,27 @@ test('All weapons cycles through the full ordinary deck, including single-map re
         assert.equal(JSON.stringify(prior),copy)
       }else{s.round++;Sim.reset(s)}
     }
+    assert.ok(repeats<dealt/2,String(pool))
+    // A full tour reaches every weapon and gear item below Relic, and a relic or two.
+    if(!pool){
+      assert.deepEqual(deck.filter(k=>!seen.has(k)&&Sim.rarityOf(k)!=='relic'),[])
+      assert.ok(deck.some(k=>seen.has(k)&&Sim.rarityOf(k)==='relic'))
+    }
+  }
+  // The same seed deals the same rounds.
+  const a=Sim.create(4,{loot:'all',rotate:true,seed:77}),b=Sim.create(4,{loot:'all',rotate:true,seed:77})
+  for(let i=0;i<4;i++){
+    assert.deepEqual([a.pickups,a.gear],[b.pickups,b.gear])
+    for(const s of [a,b]){s.round++;Sim.reset(s)}
   }
 })
-test('themed weapons keep their home pads and rotate guests and personal openings across matches',()=>{
+test('each arena deals its favourites every round, rotates guests and never repeats a personal opening',()=>{
   for(const count of [1,2,3,4]){
     let s=Sim.create(count,{loot:'wild',map:29,seed:105})
-    const guests=new Set(),prev=[]
+    const guests=new Set(),prev=[],favour=Sim.mapLoot[29].favour
     for(let n=0;n<26;n++){
-      const home=Sim.arsenal[s.map]
-      assert.ok(home.every(w=>s.pickups.some(q=>q.type===w)))
-      for(const pad of s.pickups)if(!home.includes(pad.type)&&!['pistol','shotgun','rocket','sword','gravity'].includes(Sim.base(pad.type)))guests.add(pad.type)
+      assert.ok([...s.pickups,...s.gear].some(q=>favour.includes(q.type)))
+      for(const pad of s.pickups)if(!favour.includes(pad.type))guests.add(pad.type)
       for(const p of s.players){
         const q=s.pickups.find(i=>Math.hypot(i.x-p.x,i.z-p.z)<4)
         assert.notEqual(q.type,prev[p.id])
@@ -149,13 +163,15 @@ test('bots cross the conveyor seam against the flow before turning onto the bank
 test('a pilot can fall off either new bottomless map and respawn with a fresh deck',()=>{
   for(const map of tour.filter(i=>Arena.maps[i].voidY!=null)){
     const s=Sim.create(1,{solo:true,map,props:true,loot:'all'}),p=s.players[0]
-    const opening=s.pickups.map(p=>p.type)
+    const opening=s.pickups.map(p=>p.type),turn=s.armory.turn
     Object.assign(p,{x:28.5,z:19,yaw:Math.PI/2})
     const down=run(s,78,{forward:1})
     assert.equal(down.filter(e=>e.type==='death'&&e.weapon==='void').length,1)
     run(s,114)
     assert.equal(s.phase,'live');assert.equal(s.players[0].hp,100)
-    assert.ok(!s.pickups.some(p=>opening.includes(p.type)))
+    // The respawn deals every pad afresh.
+    assert.equal(s.armory.turn,turn+1)
+    assert.notDeepEqual(s.pickups.map(p=>p.type),opening)
   }
 })
 test('jumping the Thunderhead pulse clears it and one ring damages a grounded target once',()=>{

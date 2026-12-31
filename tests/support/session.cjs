@@ -14,9 +14,9 @@ function session(botInput,host){
    return {parentElement:{},firstElementChild:{},hidden:true,classList:{toggle:(key,v)=>active=v,contains:()=>active},style:{},children:[],value:'10',setAttribute(k,v){this[k]=v},removeAttribute:noop,addEventListener:on,getContext:()=>ctx,requestPointerLock(){doc.pointerLockElement=this;listeners.pointerlockchange()}}
  }
  const doc={getElementById:id=>elements[id]??=element(),addEventListener:on,exitPointerLock(){this.pointerLockElement=null;listeners.pointerlockchange()}}
- // Tests start in Bell Foundry with the classic arsenal unless they pick otherwise.
+ // Tests start in Bell Foundry with the hand-placed original arsenal unless they pick otherwise.
  doc.getElementById('arena').value='0'
- doc.getElementById('loot').value='classic'
+ doc.getElementById('loot').value='original'
  const html=read('shell.html')
  for(const [,id,buttons] of html.matchAll(/<div class="choices" id="(\w+)"[^>]*>(.*?)<\/div>/g)){
    doc.getElementById(id).children=Array.from(buttons.matchAll(/<button value="([^"]+)"/g),([,value])=>({...element(),value}))
@@ -66,7 +66,7 @@ function onlineHost(href,extra={}){
  return host
 }
 function lobbyState(host,patch={}){
- const s=host.create(4,{loot:'classic',grunts:false,map:0})
+ const s=host.create(4,{loot:'original',grunts:false,map:0})
  return Object.assign(s,{phase:'lobby',host:0,level:1,names:['HOST','GUEST','',''],ready:[false,false,null,null]},patch)
 }
 function feedbackSession(){

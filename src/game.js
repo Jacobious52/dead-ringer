@@ -100,7 +100,7 @@ const itemMesh=new Graphics.Mesh(),itemCam={x:0,y:0,z:0,yaw:0,pitch:0}
 const ITEM_BACK=[.11,.157,.22],ITEM_FOV=30,ITEM_DISTANCE=2
 const itemViews={weapon:[[-PI/2+.38,.2],[-PI/2+.5,.75],[-PI/2+.3,1.25]],gear:[[.62,.32],[.62,.8]],relic:[[0,0]]}
 function photoItem(key,gear,thumb){
- const relic=Sim.relicOrder().includes(key)
+ const relic=Object.hasOwn(Sim.relics,key)
  const make=g=>gear?Wild.item(g,key):relic?Models.relicPose(g,key):Models.weapon(g,key)
  const aspect=thumb.width/thumb.height,view=canvas.width/canvas.height,reach=Math.tan(ITEM_FOV*PI/360)*ITEM_DISTANCE
  const halfH=view>=aspect?reach:reach*view/aspect,halfW=halfH*aspect
@@ -394,11 +394,12 @@ function picker(key,o){
        tags.className='pickTags'
        for(const tag of o.tags(k)){
          const chip=document.createElement('span')
-         chip.className='pickTag '+tag;chip.textContent=o.tagNames[tag]||tag
+         chip.className='pickTag '+(o.tagClass?.(tag)||tag);chip.textContent=o.tagNames[tag]||tag
          tags.append(chip)
        }
        card.append(tags)
      }
+     o.decorate?.(k,card)
      card.onclick=()=>{const pool=o.pool();o.set(pool.includes(k)?pool.filter(x=>x!==k):[...pool,k]);click()}
      card.onmouseenter=card.onfocus=()=>o.hover?.(k)
      card.onblur=()=>o.hover?.(null,k)
@@ -508,63 +509,76 @@ function renderMaps(){
 for(const button of $('mapOrder').children)button.onclick=()=>{setPool(mapPool(),button.value);SFX.play('click',null,.3)}
 
 // Weapons and gear. The hidden #loot input holds the room setting: 'wild'
-// deals each arena's own weapons and gear, 'classic' its original weapons,
-// and 'all' or 'all.pistol.sword.jet' deals only what is ticked in the grid.
-// The grid remembers your picks while an arena-based mode is on, and touching
-// it switches back to Chosen. Each weapon is tagged with its category from
-// Sim.weaponKinds, and each gear pickup with gear and its Sim.gearKinds category.
-// Cards follow Sim.lootOrder, category by category, legendaries first.
+// deals each arena's own weapons and gear, a preset key such as 'classic' or
+// 'snipers' deals that Sim.presets deck, and 'all' or 'all.pistol.sword.jet'
+// deals only what is ticked in the grid. A preset ticks its items in the grid,
+// and ticking exactly a preset's items shows that preset again. The grid
+// remembers your picks while Map weapons is on, and touching it switches back
+// to Chosen. Each weapon is tagged with its category from Sim.weaponKinds and
+// its Sim.weaponTags, and each gear pickup with gear and its Sim.gearKinds
+// category. Cards follow Sim.lootOrder, category by category, legendaries first.
 const lootItems=Sim.lootOrder
 const isGear=k=>Sim.gearOrder().includes(k)
-const isRelic=k=>Sim.relicOrder().includes(k)
 const gearName=k=>Wild.equipment[k].name.split('  /')[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
 let weaponMemory=lootItems(),weaponHover=null
-const lootMode=()=>['wild','classic'].includes($('loot').value)?$('loot').value:'all'
+// 'original' is the hand-placed arsenal that bare matches default to. The
+// menu doesn't offer it, but a room in that mode still shows its name.
+const lootMode=()=>['wild','original'].includes($('loot').value)?$('loot').value:'all'
+const presetOf=(value=$('loot').value)=>Object.hasOwn(Sim.presets,value)?value:null
 function chosenWeapons(value=$('loot').value){
  if(value==='none')return []
  const [kind,...ids]=value.split('.')
  if(kind==='all')return ids.length?lootItems().filter(k=>ids.includes(k)):lootItems()
- return Sim.decks[kind]?[...Sim.decks[kind],...kind==='magic'?['bloom']:[],...Sim.gearOrder()]:null
+ return presetOf(value)?Sim.presetItems(value):null
 }
 const weaponPool=()=>lootMode()==='all'?chosenWeapons():weaponMemory
 // A chosen deck needs a weapon that deals damage so every start is armed.
 const lootReady=()=>lootMode()!=='all'||weaponPool().some(k=>Sim.stats[k]?.damage)
 function setWeapons(pool){
- const all=lootItems(),on=all.filter(k=>pool.includes(k))
+ const all=lootItems(),on=all.filter(k=>pool.includes(k)),same=key=>String(Sim.presetItems(key))===String(on)
  weaponMemory=on
- $('loot').value=!on.length?'none':on.length===all.length?'all':'all.'+on.join('.')
+ $('loot').value=!on.length?'none':on.length===all.length?'all':Object.keys(Sim.presets).find(same)||'all.'+on.join('.')
  menuChanged()
 }
 const weaponPicker=picker('weapon',{
- items:lootItems,groups:Sim.lootGroups,filterNames:Object.fromEntries(Sim.lootFilters()),tags:k=>isGear(k)?['gear',Sim.gearKind(k)]:[Sim.weaponKind(k)],name:k=>isGear(k)?gearName(k):Models.names[k],
- tagNames:Object.fromEntries([...Object.entries({...Sim.weaponKinds,...Sim.gearKinds}).map(([k,v])=>[k,v.name]),['gear','Gear']]),
+ items:lootItems,groups:Sim.lootGroups,filterNames:Object.fromEntries(Sim.lootFilters()),name:k=>isGear(k)?gearName(k):Models.names[k],
+ // Category, then rarity, then themes. Search matches all of them.
+ tags:k=>[...new Set([...isGear(k)?['gear',Sim.gearKind(k)]:[Sim.weaponKind(k)],Sim.rarityOf(k),...Sim.themesOf(k)])],
+ tagNames:Object.fromEntries([...Object.entries({...Sim.weaponKinds,...Sim.gearKinds,...Sim.rarities,...Sim.themes}).map(([k,v])=>[k,v.name]),['gear','Gear']]),
+ tagClass:t=>Sim.rarities[t]?'rarity':Sim.themes[t]?'theme':t,
+ decorate:(k,card)=>card.style.setProperty('--rarity',Sim.rarities[Sim.rarityOf(k)].color),
  pool:weaponPool,set:setWeapons,
- cardClass:k=>isGear(k)?'itemCard gearCard':Sim.weaponKind(k)==='legendary'?'itemCard legendaryCard':'itemCard',
+ cardClass:k=>isGear(k)?'itemCard gearCard':Sim.rarityOf(k)==='relic'?'itemCard relicCard':'itemCard',
  photo:(k,thumb)=>photoItem(k,isGear(k),thumb),
  hover:(k,left)=>{if(left==null||weaponHover===left){weaponHover=k;renderWeapons()}}
 })
 function renderWeapons(){
- const mode=lootMode(),pool=weaponPool(),all=lootItems().length
- const arms=pool.filter(k=>Sim.stats[k]),relics=pool.filter(isRelic),kit=pool.filter(isGear),n=arms.length
+ const mode=lootMode(),pool=weaponPool(),all=lootItems().length,preset=Sim.presets[presetOf()]
+ const arms=pool.filter(k=>Sim.stats[k]),kit=pool.filter(isGear),n=arms.length
  const count=(k,one,many)=>k+' '+(k===1?one:many)
- $('weaponSummary').textContent=mode==='wild'?'Map weapons':mode==='classic'?'Classic':
+ $('weaponSummary').textContent=mode==='wild'?'Map weapons':mode==='original'?'Original five':preset?preset.name:
    !pool.length?'Nothing chosen':pool.length===all?'Everything · Shuffle':
    (n===1?Models.names[arms[0]]:count(n,'weapon','weapons'))+(kit.length<Sim.gearOrder().length?' · '+count(kit.length,'gear','gear'):'')
- $('weaponsCount').textContent=mode==='all'?pool.length+' of '+all+' on':mode==='wild'?'Map weapons':'Classic'
+ $('weaponsCount').textContent=mode==='all'?pool.length+' of '+all+' on':mode==='wild'?'Map weapons':'Original five'
  const hint=k=>isGear(k)?Wild.equipment[k].hint.replace(/\s+\/\s+/g,' · '):Sim.hints[k]
  const tip=weaponHover&&(isGear(weaponHover)?gearName(weaponHover):Models.names[weaponHover])+(hint(weaponHover)?' · '+hint(weaponHover).replace(/\s+/g,' '):'')
- const relicNote=relics.length===Sim.relicOrder().length?'':!relics.length?' No relics.':' Relics: '+relics.map(k=>Models.names[k]).join(', ')+'.'
- const gearNote=!kit.length?' No gear.':kit.length===Sim.gearOrder().length?' Each arena keeps its own gear.':' Arenas offer gear from your '+count(kit.length,'pick','picks')+'.'
- $('weaponsHint').textContent=tip||(mode==='wild'?'Each arena deals its own weapons and gear plus a visiting weapon or two. Tick items to deal only those instead.':
-   mode==='classic'?'Each arena deals its original weapons with no gear. Tick items to deal only those instead.':
+ const gearNote=!kit.length?' No gear.':kit.length===Sim.gearOrder().length?' Pads deal gear too, up to three a round.':' Pads deal gear from your '+count(kit.length,'pick','picks')+'.'
+ $('weaponsHint').textContent=tip||(mode==='wild'?'Pads deal from everything by rarity, leaning on each arena\'s own weapons and gear. Tick items to deal only those instead.':
+   mode==='original'?'Each arena deals its hand-placed original weapons with no gear. Tick items to deal only those instead.':
    !n?'Turn on at least one weapon to play.':!lootReady()?'Add a weapon that deals damage so every start is armed.':
-   (n===1?'Every pad deals this one weapon.':'Deals these '+n+' weapons in shuffled order, each once before any repeats.')+relicNote+gearNote)
+   (preset?preset.desc+' ':'')+(n===1?'Every pad deals this one weapon.':'Pads deal from these '+n+' weapons, rarer ones less often.')+
+   (preset&&!kit.length?'':gearNote))
  renderChoices($('lootMode'),false,mode)
+ renderChoices($('weaponPresets'),false,presetOf())
  $('weaponGrid').setAttribute('data-idle',mode!=='all')
  weaponPicker.render()
 }
+for(const button of $('weaponPresets').children){
+ button.title=Sim.presets[button.value].desc
+ button.onclick=()=>{setWeapons(Sim.presetItems(button.value));SFX.play('click',null,.3)}
+}
 for(const button of $('lootMode').children)button.onclick=()=>{
- if(button.value==='all')setWeapons(weaponMemory)
+ if(button.value==='all')setWeapons(lootMode()==='all'?weaponPool():weaponMemory)
  else{$('loot').value=button.value;menuChanged()}
  SFX.play('click',null,.3)
 }
@@ -928,7 +942,7 @@ function home(){
 }
 let dislodged=false,range=false,mode=0,respawn=0,rangeKills=0,chosen='pistol',confirmation=null,flashes=[]
 let targetSpawn,targetBorn=0
-const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand','bloom','bass','whip','rapier','guitar','rings','camera','coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','shuriken','claymore','tnt']
+const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand','bloom','bass','whip','rapier','guitar','rings','camera','coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','shuriken','claymore','tnt','godhammer','eclipse','gorgon']
 // Every spin-off of the classics, Horde's two guns included, after the rest.
 loadout.push(...Object.keys(Sim.variants))
 $('rangeGun').innerHTML=loadout.map(key=>'<option value="'+key+'">'+Wild.name(key)+'</option>').join('')
@@ -1024,7 +1038,6 @@ $('codexOpen').onclick=()=>{SFX.init();SFX.play('click');closePickers();$('home'
 $('codexBack').onclick=closeCodex
 function equipRange(type){
  const p=state.players[0]
- if(p.relic)Object.assign(p.relic,{drawn:false,charge:0,raise:0,wind:0,flash:0,blocked:false,held:false,queued:false})
  const previous=p.weapon!==type?{weapon:p.weapon,ammo:p.ammo}:null
  chosen=type
  delete p.bloom;delete p.hands;delete p.backupHands;delete p.windup
@@ -1293,7 +1306,7 @@ function commands(){
  evadeTap=null
  const local=state.players[me],firearm=!local.relic?.drawn&&!!Sim.stats[local.weapon].ads,right=k('right')||k('KeyX')
  const packet={forward:tap?tap[0]:k('KeyW')-k('KeyS'),strafe:tap?tap[1]:k('KeyD')-k('KeyA'),yaw:yaw+sideKick,pitch:clamp(pitch+punch,-1.55,1.55),aim:firearm&&right,
-  fire:k('fire')||k('KeyF'),alt:!firearm&&right,jump:k('Space'),sprint:k('ShiftLeft')||k('ShiftRight')||k('modifier'),slide:!!tap||k('KeyC'),swap:k('KeyQ'),use:k('KeyE'),gear:k('KeyR'),relic:k('KeyV'),possess:!range&&k('KeyG')}
+  fire:k('fire')||k('KeyF'),alt:!firearm&&right,jump:k('Space'),sprint:k('ShiftLeft')||k('ShiftRight')||k('modifier'),slide:!!tap||k('KeyC'),swap:k('KeyQ'),use:k('KeyE'),gear:k('KeyR'),possess:!range&&k('KeyG')}
  if(state.horde)packet.spot=k('KeyT')
  press={}
  return packet
@@ -2117,7 +2130,7 @@ function motionHud(p,W,H,X,Y){
  }
  ctx.restore()
 }
-const lootLabel=()=>(state.weapons?state.weapons.length+' weapons':{wild:'map weapons',all:'all weapons'}[state.loot]||state.loot||'classic').toUpperCase()
+const lootLabel=()=>(Sim.presets[state.loot]?.name||(state.weapons?state.weapons.length+' weapons':{wild:'map weapons',all:'all weapons',original:'original five'}[state.loot]||state.loot)).toUpperCase()
 // Silhouettes share a 72 x 40 view box. Keep their alpha independent of the scene.
 const glyphs=Object.fromEntries(Object.entries({
  ...Kit.glyphs,
@@ -2319,10 +2332,10 @@ function inventory(p,W,H){
      const tint=open?info.color:'#ff9780'
      icon(r.type,-276,-71,.95,tint)
      txt(info.name.toUpperCase(),-14,-58,22,cream,'right','impact')
-     const size=254/info.uses
-     for(let i=0;i<info.uses;i++){
-       rect(-272+i*size,-29,size-4,7,i<r.uses?tint:'#393854')
-       if(i===r.uses-1&&sky&&!r.charged){
+     const uses=Sim.stats[r.type].ammo,size=254/uses
+     for(let i=0;i<uses;i++){
+       rect(-272+i*size,-29,size-4,7,i<p.ammo?tint:'#393854')
+       if(i===p.ammo-1&&sky&&!r.charged){
          rect(-272+i*size,-29,(size-4)*min(1,r.charge/.92),7,'#fff')
        }
      }
@@ -2330,12 +2343,9 @@ function inventory(p,W,H){
        r.type==='gorgon'?'[LMB] PETRIFY':active?'[RMB] COLLAPSE':'[LMB] THROW'
      if(p.cuffed||p.stone)ctx.globalAlpha=.39
      hint(action,-284,9,12,tint,'left')
-     hint('[V] STOW',-5,9,12,cream,'right')
+     if(p.backup!=='fists')hint('[Q] SWAP',-5,9,12,cream,'right')
      ctx.restore();return
    }
-   const y=p.spikes||p.shield?-143:-104
-   rect(-290,y-14,171,27,glass)
-   hint('[V] '+info.name.toUpperCase()+'  ×'+r.uses,-283,y,11,info.color,'left')
  }
  if(!range){
    ctx.globalAlpha=carry?.55:.3
@@ -2705,7 +2715,7 @@ function display(p,vp,viewAngle,cam,spectator){
  const pilot=vp.grunt?vp:p
  const cue=state.horde&&state.phase==='live'?lureCue(pilot):null
  const relic=pilot.relic?.drawn?pilot.relic:null
- const held=relic?Sim.relics[relic.type].name+', '+relic.uses+(relic.uses===1?' use.':' uses.')+(relic.charged?' Charged.':''):
+ const held=relic?Sim.relics[relic.type].name+', '+pilot.ammo+(pilot.ammo===1?' use.':' uses.')+(relic.charged?' Charged.':''):
    pilot.grunt?(pilot.kind==='imp'?'Fireballs.':'Claws.'):
    Wild.name(pilot.weapon)+(pilot.ammo>=0?', '+pilot.ammo+' shots.':'.')
  const label=(range?'Firing range. ':state.horde?'Horde. Wave '+state.horde.wave+' of 9'+(state.outcome?'. '+state.outcome:''):'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+(state.horde?a.kills+(a.kills===1?' kill':' kills'):a.score)).join(', ')+'. '+pilot.hp+' health. '+held+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+rangeTarget().hp:'')+(watching?fall[p.id].portrait?' Death camera. Killer focus.':' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
@@ -2857,12 +2867,7 @@ function display(p,vp,viewAngle,cam,spectator){
       rect(X-131,Y+58,262,44,dark)
       hint('HOLD [E] REVIVE '+humanName(patient.id),X,Y+77,15,'#85ffd0')
       rect(X-131,Y+98,262*(patient.rescue||0)/Sim.horde.reviveTime,4,'#85ffd0')
-    }else if(Sim.nearRelic(state,p)&&!p.bloom){
-      const r=Sim.relics[state.relic.type]
-      rect(X-127,Y+63,254,52,glass)
-      txt(r.name.toUpperCase(),X,Y+79,19,r.color,'center','impact')
-      hint('[E] TAKE LEGENDARY   ×'+r.uses,X,Y+101,11,gold)
-    }else if(!p.bloom&&!p.relic?.drawn&&!p.counter&&near&&p.weapon!=='fists'&&!lastHit?.kill)pickupPrompt(p,near,X,Y+80)
+    }else if(!p.bloom&&!p.relic?.wind&&!p.counter&&near&&p.weapon!=='fists'&&!lastHit?.kill)pickupPrompt(p,near,X,Y+80)
     else if(!p.counter&&noticeTime>0&&!lastHit?.kill&&!p.bind)hint(notice.toUpperCase(),X,Y+72,16,gold)
     if(hintsOn()&&!range&&p.weapon==='fists'&&warmup<=0&&clock-visibleSince<7)hint('[WASD] RUN OVER A WEAPON',X,H-74,16,cream)
     if(hintsOn()&&p.swing?.weapon==='axe'){

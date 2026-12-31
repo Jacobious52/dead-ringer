@@ -82,7 +82,7 @@ const Codex=(()=>{
    ['rime','Freeze up to three in a line. A teammate who shatters your ice heals both of you.','Aim down the sights.'],
    ['knell','One sonic slug. Hit a target to blast nearby bodies. Shatter ice for extra damage.','Aim down the sights.']
  ]
- // Legendaries and gear list their controls as [key, what it does] rows.
+ // Relics and gear list their controls as [key, what it does] rows.
  const relics={
    godhammer:[['LMB','Slam for an 11 m shockwave.'],['RMB','Hold under open sky to call lightning.']],
    eclipse:[['LMB','Throw to drag in enemies and bend rockets.'],['RMB','Detonate early.']],
@@ -116,7 +116,7 @@ const Codex=(()=>{
  const order=k=>Sim.lootOrder().indexOf(k)
  const entries=[
    ...[...Object.entries(relics).map(([key,moves])=>({id:'r:'+key,kind:'relic',group:Sim.weaponKind(key),key,desc:'',
-     moves:[...moves,['V','Draw or stow.']],...Sim.relics[key]})),
+     moves,...Sim.relics[key],uses:Sim.stats[key].ammo})),
    ...weapons.map(([key,attack,special])=>
      ({id:'w:'+key,kind:'weapon',group:Sim.weaponKind(key)||'horde',key,desc:'',moves:[['LMB',attack],...special?[['RMB',special]]:[]],
        name:Models.names[key],color:Models.tones[key]}))].sort((a,b)=>order(a.key)-order(b.key)),
@@ -145,8 +145,8 @@ const Codex=(()=>{
  // Photography. Each weapon is drawn twice by the viewmodel pass, over black
  // and over white, so the difference gives exact coverage for the matte. One mesh is reused, and shots are kept for the session.
  const W=320,H=240,shots=new Map(),mesh=new Graphics.Mesh()
- // Legendaries get bigger cards, so they are shot at twice the size.
- const scale=e=>e.group==='legendary'?2:1
+ // Relics get bigger cards, so they are shot at twice the size.
+ const scale=e=>e.group==='relic'?2:1
  let scratch=null
  // Face the sun, as the menu fighter does, with the muzzle to the right.
  const SUN=2.2,FOV=24,DIST=2.4
@@ -207,8 +207,10 @@ const Codex=(()=>{
  const isOpen=()=>built&&!$('codex').hidden
  const plural=n=>n+(n===1?' kill':' kills')
  function text(e){
-   const detail=e.kind==='relic'?'Legendary · '+e.uses+(e.uses===1?' use':' uses'):
-     e.group==='legendary'?'Legendary · 1 charge':''
+   // Rarity in its tier colour, then the item's themes, flavours first.
+   const tier=Sim.rarities[Sim.rarityOf(e.key)],uses=e.uses&&e.uses+(e.uses===1?' use':' uses')
+   const tags=Sim.themesOf(e.key).map(t=>Sim.themes[t]).sort((a,b)=>(a.kind>b.kind)-(a.kind<b.kind)).map(t=>t.name)
+   const detail=[tier&&'<em style="color:'+tier.color+'">'+tier.name+'</em>',uses,...tags].filter(Boolean).join(' · ')
    const moves=e.moves.map(([key,what])=>'<dt><kbd>'+key+'</kbd></dt><dd>'+what+'</dd>').join('')
    return '<b>'+e.name+'</b>'+(detail?'<i>'+detail+'</i>':'')+(e.desc?'<p>'+e.desc+'</p>':'')+(moves?'<dl>'+moves+'</dl>':'')
  }
@@ -226,8 +228,9 @@ const Codex=(()=>{
      grid.className='codexGrid'
      for(const e of entries.filter(e=>e.group===g.key)){
        const card=document.createElement('article'),art=document.createElement('canvas'),info=document.createElement('div')
-       card.className='codexCard'+(g.key==='legendary'?' legendary':'')
+       card.className='codexCard'+(g.key==='relic'?' relic':'')
        card.style.setProperty('--tone',e.color)
+       card.style.setProperty('--rarity',Sim.rarities[Sim.rarityOf(e.key)].color)
        art.width=W*scale(e);art.height=H*scale(e)
        info.className='codexText';info.innerHTML=text(e)
        card.append(art,info)
