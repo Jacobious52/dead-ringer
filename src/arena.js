@@ -2,7 +2,7 @@
 // This module is also loaded by the server. Meshes are generated on the client only.
 const Arena = (() => {
   const boxes = [], spawns = [], pickups = [], lights = [];
-  const solid = (x,y,z,w,h,d) => boxes.push({x,y,z,w,h,d});
+  const solid = (x,y,z,w,h,d,kind) => boxes.push(kind?{x,y,z,w,h,d,kind}:{x,y,z,w,h,d});
   const pickup = (type,x,y,z) => pickups.push({type,x,y,z});
   // The compass side facing each side, for mirrored layouts.
   const reverse = {n:'s',s:'n',e:'w',w:'e'};
@@ -15,7 +15,7 @@ const Arena = (() => {
     pickup('pistol',a*10.48,0,b*13.38);
     solid(a*9.55,1.075,b*8.55,2.6,2.15,4.4); // Break diagonal spawn fire
     for (let j=1; j<=12; j++) {
-      solid(16*a,j*.125,(16.25-.5*j)*b,4,j*.25,.5);
+      solid(16*a,j*.125,(16.25-.5*j)*b,4,j*.25,.5,'step');
     }
     lights.push({x:a*6.9,y:1.95,z:b*16.55,r:7.5});
   }
@@ -2219,7 +2219,13 @@ const Arena = (() => {
       for(const {u,v,at,wall} of turns){
         spawn(...at(32.4,12),v,-u)
         const [cx,cz]=at(32.4,12),turn=Math.atan2(v,-u)
-        arc(cx,cz,4.5,turn+.55,turn+2*PI-.55,5,'log',.75)
+        // A log stockade round each start. Logs that would leave a slot too
+        // narrow to use against the outer wall stand flush against it.
+        const flush=v=>abs(v)>E-1.55?Math.sign(v)*(E-.75):v
+        for(let i=0;i<=32;i++){
+          const a=turn+.55+(2*PI-1.1)*i/32
+          D(flush(cx+4.5*sin(a)),flush(cz+4.5*cos(a)),.75,5,'log')
+        }
         D(...at(32.4,1.5),1.6,11,'tree')
         arc(...at(32.4,2),6.5,turn-.8,turn+.8,3.2,'log',.8)
         lamp(...at(28,0),3.5,12)
@@ -2232,7 +2238,7 @@ const Arena = (() => {
         stair(-14.2*s,-15.5*s,0,s,10,2,3)
         A(-14*s,13*s,9,7,5,'hut')
         A(22*s,2*s,7,7,5,'hut')
-        D(-6*s,23*s,1.5,11,'tree')
+        D(-6*s,22.8*s,1.5,11,'tree')
         D(19*s,22*s,1.6,13,'tree')
         D(-25*s,6*s,1.4,10,'tree')
         D(4*s,-12*s,1.3,11,'tree')
@@ -2258,11 +2264,12 @@ const Arena = (() => {
         const cabin=K.room({x:-18.2*s,z:-14.5*s,w:6,d:6,open:[
           [s>0?'e':'w',1.5*s,1.8,'door'],[s>0?'n':'s',0,1.8,'window'],[s>0?'s':'n',0,1.6,'shutter']]})
         cabin.stair(s>0?'w':'e',-s)
-        // A smokehouse whose roof meets the boardwalk, and a fallen cypress
-        // to duck under between it and the next tree.
+        // A smokehouse whose stair tops out level with the boardwalk, clear
+        // of the peat store wall, and a fallen cypress to duck under between
+        // it and the next tree.
         const smoke=K.room({x:-6*s,z:-12.25*s,w:5,d:4.5,h:2.75,open:[
           [s>0?'e':'w',0,1.8,'door'],[s>0?'w':'e',0,1.6,'window'],[s>0?'s':'n',-1*s,1.6,'window']]})
-        smoke.stair(s>0?'n':'s',-s)
+        smoke.stair(s>0?'n':'s',s,1.2)
         K.pipe(-.4*s,-12*s,6.2,'x',1.9,.45)
         // A boat shed on the far bank with a lookout roof.
         const shed=K.room({x:-16.5*s,z:-27.5*s,w:7,d:5,open:[

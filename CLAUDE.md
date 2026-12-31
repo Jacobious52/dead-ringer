@@ -54,7 +54,7 @@ card, `Sim.tweakChoice` and the server read from those registries.
 | Draft perk | `perks` | `grantGear`, or `flagPerks` for a plain flag |
 | Weapon | `stats`, `hints`, a `weaponKinds` list, `arsenal`/`decks` | `attack()`. Recoil that moves the shooter also goes in `predict()` |
 | Gear or relic | `gearKinds`/`relics`, `gearTimers` if timed | `grantGear`, `useGear` |
-| Map | `Arena.maps` in `arena.js` | The all-maps tests in `tests/maps.cjs` cover spawns and colliders |
+| Map | `Arena.maps` in `arena.js` | The all-maps tests in `tests/maps.cjs` cover spawns and colliders. Run `node tools/mapcheck.cjs <map>` for layout findings (see below) |
 
 Then:
 
@@ -65,6 +65,21 @@ Then:
   far a tweak moves a fighter. One table-driven test over the values beats
   a test per value.
 - Update the README section players read.
+
+## Map layout rules
+
+`tests/support/mapcheck.cjs` reads each arena's colliders and reports stair
+landings and headroom, openings too close together, slots too narrow for a
+fighter and undersized void holes. `tests/playability.cjs` fails on any
+finding not listed in `tests/support/playability-known.json`.
+
+- `node tools/mapcheck.cjs [map] [--plan dir]` prints findings and draws a
+  plan. The `map-playability` skill in `.claude/skills` explains each rule.
+- A new or edited map must add no findings. Fix the geometry, in the shared
+  generator or kit when several maps share the fault.
+- The known list is a backlog to shrink. Add an entry only for a finding the
+  designer wants to keep, with a `why`.
+- Tag stairs `kind:'step'` (the kit does this), or the stair rules skip them.
 
 ## Tests
 
