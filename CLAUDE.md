@@ -2,7 +2,7 @@
 
 The README is the player-facing manual. This file holds the engineering
 rules. Most of this code is written by LLMs, so these rules are the guard
-rails. Read them before you add a weapon, mechanic, tweak, mutation or perk.
+rails. Read them before you add a weapon, mechanic, tweak or perk.
 
 ## Layout
 
@@ -16,7 +16,7 @@ rails. Read them before you add a weapon, mechanic, tweak, mutation or perk.
 
 ## Simulation contracts
 
-`tests/invariants.cjs` enforces these over every tweak, mutation, perk,
+`tests/invariants.cjs` enforces these over every tweak, perk,
 weapon and map. Don't weaken it to get a change through.
 
 1. **Match state is plain JSON.** `server.cjs` sends players with
@@ -33,7 +33,7 @@ weapon and map. Don't weaken it to get a change through.
    or cooldowns must be stored on the fighter. See `stampTweaks`.
 4. **One place per rule.** Damage scaling belongs in `hurt()` and knockback
    scaling in `kick()`. Don't scale a hit at the call site, and don't write
-   `vx`, `vy` or `vz` directly for a hit, or tweaks and mutations will miss it.
+   `vx`, `vy` or `vz` directly for a hit, or tweaks will miss it.
    Anything that predicts a jump arc uses `fall(p)`, not the normal-gravity
    constant. Grunts get the same treatment in `stampGrunt`, and every
    rival-only effect (homing, siphon, tether) checks `teammate()`, which
@@ -47,16 +47,22 @@ weapon and map. Don't weaken it to get a change through.
 Every option is defined once in a registry in `sim.js`. Menus, the lobby
 card, `Sim.tweakChoice` and the server read from those registries.
 
+Every weapon and gear item is defined once in `catalog`: its name, colour,
+category, rarity, themes, hints, Codex text and how its photo is posed. The
+category lists, `items`, `hints`, `relics`, `Models.names` and `tones`,
+`Wild.equipment`, the pickers and the Codex all derive from it. Don't add a
+per-item name, colour, description or pose anywhere else.
+
 | Adding | Register it in | Also wire |
 | --- | --- | --- |
 | Match tweak (Mutators panel) | `tweaks` (values, labels, descriptions) and `tweakScale` | `stampTweaks`, then read the stamped fighter field where the rule applies |
-| Round mutation | `mutations` | Compare `p.mutation==='key'` where it applies. The invariant test requires one such read |
+| Party mutator | A tweak in `tweaks` with `party:true` | Nothing else. Party mode deals it, and the menu puts it in the Party section |
 | Draft perk | `perks` | `grantGear`, or `flagPerks` for a plain flag |
-| Weapon | `stats` (a `rig` and `effect` to reuse another weapon's model and firing), `hints`, a `weaponKinds` list, `items` (rarity and themes) | `attack()`, or `wield()` for a slot-run relic listed in `relics`. Recoil that moves the shooter also goes in `predict()`. Add it to a map's `mapLoot` favour list if it belongs there |
+| Weapon | `catalog` (kind, name, tone, rarity, themes, hint, Codex lines, photo pose, and a `rig` and `effect` to reuse another weapon's model and firing), and its numbers in `stats` | `attack()`, or `wield()` for a slot-run relic listed in `relics`. Recoil that moves the shooter also goes in `predict()`. Add it to a map's `mapLoot` favour list if it belongs there |
 | Weapon preset | `presets` (a `themes` or `weaponKinds` key in `from`), and a button in `#weaponPresets` in `shell.html` | Nothing else. `lootChoice` turns it into a ticked list |
 | Rarity tier or theme | `rarities` or `themes` | Nothing else. Pads, the picker and the Codex read them |
 | Pad request | `opening`, `kind`, `tiers`, `themes`, `want` or `deny` on the pad in `arena.js` (see `summits`) | Nothing else. `dealPad` reads it. A map's flavours and favourites go in `mapLoot`. Every weapon and gear item reaches a match through a pad, with no other spawn path |
-| Gear | `gearKinds`, `items` (rarity and themes), `gearTimers` if timed | `grantGear`, `useGear` |
+| Gear | `catalog` (kind, name, tone, rarity, themes, HUD toast, status glyph, Codex lines, photo pose), `gearTimers` if timed | `grantGear`, `useGear` |
 | Map | `Arena.maps` in `arena.js` | The all-maps tests in `tests/maps.cjs` cover spawns and colliders. Run `node tools/mapcheck.cjs <map>` for layout findings (see below) |
 
 Then:

@@ -1,6 +1,6 @@
 # Dead Ringer
 
-Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose **Practice**. Bots and Grunts start off. Choose a difficulty to play against bots. In Free for all, **Lobby size** counts you and the bots. Teams is always 2 vs 2. Leave **Bots** and **Grunts** off to explore the map alone with unlimited time and automatic respawns. After match point, the results card has three buttons: **Rematch** plays again on the same settings, **Settings** lets you change them first, then **Play again**, and **Exit to menu** leaves. Each round opens on a frozen 3, 2, 1 countdown, then GO, and starts unarmed. The last player or team standing scores a point. First to five wins. **Round time** is Fast (1:00), Mid (1:30, the default), Slow (3:00) or Unlimited. When time runs out the highest total surviving health wins. Ties are draws. **Unlimited** removes the time limit: the clock counts up and the round lasts until one player or team is left. The result shows for 15 seconds before the next round. While it does, the camera cuts to the round winner standing in the arena with the weapon they finished on. At match point the winners stand with a fist in the air and everyone they beat lies slumped behind them. The scoreboard and result cards show each player's head and hat. Press **R** to ready up. Once every connected player is ready the next round starts straight away. Nobody, including the host, can skip the wait alone.
+Browser FPS playtest with arenas, Wild weapons and online lobbies. Open outputs/DeadRinger.html in desktop Chrome with WebGL 2 enabled. No network or dependencies are required for bot matches. Choose **Practice**, then **Free for all**, **Teams 2v2**, **Practice** or **Horde** along the top. Free for all and Teams play against bots at the difficulty you choose. In Free for all, **Lobby size** counts you and the bots. Teams is always 2 vs 2. The **Practice** tab drops you into the map alone, with no bots, no time limit and automatic respawns, to learn the maps and weapons. Grunts start off. After match point, the results card has three buttons: **Rematch** plays again on the same settings, **Settings** lets you change them first, then **Play again**, and **Exit to menu** leaves. Each round opens on a frozen 3, 2, 1 countdown, then GO, and starts unarmed. The last player or team standing scores a point. First to five wins. **Round time** is Fast (1:00), Mid (1:30, the default), Slow (3:00) or Unlimited. When time runs out the highest total surviving health wins. Ties are draws. **Unlimited** removes the time limit: the clock counts up and the round lasts until one player or team is left. The result shows for 15 seconds before the next round. While it does, the camera cuts to the round winner standing in the arena with the weapon they finished on. At match point the winners stand with a fist in the air and everyone they beat lies slumped behind them. The scoreboard and result cards show each player's head and hat. Press **R** to ready up. Once every connected player is ready the next round starts straight away. Nobody, including the host, can skip the wait alone.
 
 ## Horde · Last Bell
 
@@ -38,9 +38,9 @@ Use **Test ping** in the online menu to measure 20 HTTPS round trips to the game
 
 ## Versus match rules
 
-The host sets **Mutators** when creating the room or from lobby **Settings**. Local bot matches have the same options. Select **Mutators** under the game options to open the panel on the right. Each card has a short description of the chosen value, changed cards are marked in gold, and **Reset all** returns to the standard rules. The button and the lobby card list what is changed. Horde keeps its own rules.
+The host sets **Mutators** when creating the room or from lobby **Settings**. Local bot matches have the same options. Select **Mutators** under the game options to open the panel on the right. It works like the map and weapon panels: type in the search box to find a mutator by name or description, select **Done** at the top right to close it, and **Reset all** underneath returns to the standard rules. Each card has a short description of the chosen value, and changed cards are marked in gold. The button and the lobby card list what is changed. Horde keeps its own rules.
 
-- **Round mutations** (off by default) applies one shared rule each round. Moonwalk halves gravity, Big Heads enlarges head hitboxes, Last Laugh makes fallen fighters explode, Pinball bounces hitscan shots once, Rubber Bones doubles knockback and Overdrive gives unlimited stamina and faster sprinting. Each rule appears once per shuffle. Melee-only and magic-only games skip Pinball.
+- **Party mode** (off by default) shuffles the party mutators: Move speed, Gravity, Stamina, Knockback, Big heads, Pinball and Deaths. They sit together in the **Party** section. With Party mode on, their cards are locked and each round deals one to three of them, each at a setting other than Normal, and never one from the round before. The round's party shows at the top of the screen. Melee-only and magic-only games skip Pinball. With Party mode off, set each one yourself.
 - **Roguelike draft** (off by default) offers up to three perks between rounds. Press **1**, **2** or **3**, or click a card when the pointer is free. The first card locks in automatically after eight seconds. The next round starts early once everyone picks. Each perk lasts until the match ends. A rematch resets all builds.
 - **Damage** is Low (60%), Normal, High (150%) or Brutal (300%) for every hit.
 - **Stamina** is Normal or Endless. Endless never drains the bar for sprints, wall runs, slides or dashes.
@@ -52,7 +52,9 @@ The host sets **Mutators** when creating the room or from lobby **Settings**. Lo
 - **Headshots only** makes aimed hits (bullets, projectiles and blades) count only on the head. Blasts, fire, traps and other area damage deal 35%. Self-inflicted damage and hazards are unchanged.
 - **Friendly fire** applies in Teams only: Off, Reduced (35%) or Full. Teamkills never count as kills.
 - **Health regen** is Off, Slow (3 HP a second after 5 seconds unhurt) or Fast (8 HP a second after 2.5 seconds unhurt).
-- **Deaths** is Normal or Gory. Gory deaths explode like Last Laugh, spray blood and, with Dismemberment on, throw the head and every limb free.
+- **Big heads** is Off or On. On enlarges helmets and head hitboxes.
+- **Pinball** is Off or On. On bounces hitscan shots off a wall once.
+- **Deaths** is Normal or Gory. Gory deaths explode, spray blood and, with Dismemberment on, throw the head and every limb free.
 - Turn on both to combine them. In a players-only duel, losing an opponent pauses the draft timer and preserves locked picks until play can resume.
 
 ## Codex
@@ -93,11 +95,11 @@ Five small, busy arenas for fast rounds, each with its own look. Every map has t
 - **Sky Garden** (↓ VOID): a floating lawn round one big central hole. Glass bridges lead to the obelisk, and a terrace hangs over the edge.
 - **Orbit Lab** (↓ VOID): station modules over open space, joined by bare catwalks and pressurised tubes. Ramps climb onto a plus of walkable roofs with a glass skylight over the core.
 
-Maps marked **↓ VOID** have no floor between platforms or beyond the edge. A fall counts as an elimination. The last rival to hit you within three seconds earns the kill. Solo practice respawns you automatically. A Magic Plug can save you once.
+Maps marked **↓ VOID** have no floor between platforms or beyond the edge. A fall counts as an elimination. The last rival to hit you within three seconds earns the kill. The Practice tab respawns you automatically. A Magic Plug can save you once.
 
 Shoot through glass, break crates and doors to open routes, or detonate barrels to hit nearby opponents. Every map carries nine to sixteen pieces of cover: doors and glass panes fitted to real doorways, plus crates, small boxes, tall crate stacks and barrels set against the walls. A door never seals an area, so there is always another way round. Cover resets each round.
 
-Look for buildings with doors, windows you can jump through and half-lowered shutters to crawl under, plus pipes, crawl ducts and low girders. Hold **C** while moving to crouch-walk under them. Grate catwalks carry you, but sight, shots and blasts pass straight through, so you can fight across levels. Glass floors carry you too and stop shots, but enough fire shatters them and drops whoever is standing on them. Every roof, catwalk and glass floor has stairs. A vault, ledge climb or wall run is a shortcut, never the only way up.
+Look for buildings with doors, windows you can jump through and half-lowered shutters to crawl under, plus pipes, crawl ducts and low girders. Hold **C** while moving to crouch-walk under them. Grate catwalks carry you, but sight, shots and blasts pass straight through, so you can fight across levels. Glass floors carry you too and stop shots, but enough fire shatters them and drops whoever is standing on them. Every roof, catwalk and glass floor has stairs, and a flight walks like a ramp, so you glide up and down it rather than bumping over each step. A vault, ledge climb or wall run is a shortcut, never the only way up.
 
 Select **Maps** at the top of the Practice, Host or lobby Settings screen to open the map grid on the right. Type in the search box to find a map by name or tag. Each card shows the arena, its name and its tags: **NEW** for the latest arenas, **MINI** for the small ones and **↓ VOID** where a fall eliminates you. Use **Show** to list only the maps with one tag. Each tag shows how many of its maps are on, such as **Mini 2/5**. Click the active tag again to show every map. Click a card to turn that map on or off. **Select all** and **Clear** turn on or off every map shown, and **Only** keeps just the maps shown. **Order** at the bottom sets how the chosen maps rotate. With one map on, every round is played there. With two or more on, the match moves one map per round. **Shuffle** visits each chosen map once in random order before reshuffling. **In order** follows the grid order. Rotations continue through rematches in the same room or local session. A new room, or a settings change in the lobby, starts a new rotation.
 
@@ -157,7 +159,7 @@ Each arena uses 9–14 weapon pads per round, plus a couple more that may deal g
 | Rime Lance, Knell Cannon | Rime Lance pierces and freezes up to three targets. Knell Cannon blasts a crowd and shatters ice |
 | Cold Front, Pile Driver, Dragonfire, Cyclone | Cold Front slows, Pile Driver launches a slug, Dragonfire ignites, Cyclone pulls |
 | Locust, Bloodhound, Limpet, Black Hole | Locust splits into three, Bloodhound flies slowly and homes in hard for less damage, Limpet lays mines, Black Hole leaves a vortex |
-| Phase Dagger, Stormcaller, Soul Eater, Quake Maul | Phase Dagger trades reach for quick, lighter stabs and blinks, Stormcaller throws lightning, Soul Eater heals, Quake Maul erupts on the finisher |
+| Phase Dagger, Soul Eater, Quake Maul | Phase Dagger trades reach for quick, lighter stabs and blinks, Soul Eater heals, Quake Maul erupts on the finisher |
 | Supernova, Gossamer, Null Field, Riftwalker | Supernova pushes in all directions, Gossamer lays frost traps, Null Field draws enemies in, Riftwalker teleports |
 
 ### New weapons and equipment
@@ -199,7 +201,7 @@ Try these combinations with the rest of the arsenal.
 - Look for the green sparks on the highest weapon pads in Afterburn, Sunken Choir, Sky Temple, Inferno and Hexspire. These summit pads ask for Abracadabra when the match has it, and it restocks after 60 seconds like every Relic. A carried or dropped wand blocks another spawn.
 - The Swap Scroll exchanges positions or blinks on right click. The Winter Staff shatters frozen targets. The Chaos Wand converts enemy missiles to friendly wisps.
 - Grow and Shrink change speed and hitboxes for 12 seconds. Cloak hides your body for up to seven seconds, leaving glints at close range. Firing or taking damage ends it.
-- Hold **R** to raise a 90-durability shield. It blocks from the front and prevents firing. With spike traps equipped instead, tap **R** on solid ground. Traps arm after 0.55 seconds. Either item shows an **R** tile above the top-left of the weapon panel that says what the key does.
+- Hold **R** to raise a 90-durability shield. It blocks from the front and prevents firing. It shows an **R** tile above the top-left of the weapon panel that says what the key does.
 
 ### Weapon combinations
 
@@ -230,7 +232,7 @@ Scroll through every weapon in the firing range or use these keys. For a moving 
 
 | Range key | Weapon | Primary | Secondary |
 | --- | --- | --- | --- |
-| Z | Hourglass | Suspend projectiles and their fuses for 3.6 seconds. Spells and Stormcaller lightning stop at its edge. Hitscan, the Tesla Fork and the Microwave pass through | Cast around yourself |
+| Z | Hourglass | Suspend projectiles and their fuses for 3.6 seconds. Spells stop at its edge. Hitscan, the Tesla Fork and the Microwave pass through | Cast around yourself |
 | N | Tesla Fork | Chain a bolt through overlapping fields | Emit a pulse around yourself |
 | B | Anchorline | Reel an opponent in | Grapple to a surface |
 | H | Siege Drum | Launch a heavy arcing shell | Airburst after a short fuse |
@@ -330,9 +332,10 @@ Start by moving forward for the Magnum. The Bellblade and double barrel are on t
 
 - **Empty hands** deal 29 damage per punch or 15 per shove.
 - **War Axe** chains 76, 66 and 100 damage. The leap deals 100 on direct contact.
-- **Claymores** come in packs of four. Left click plants one on the floor where you aim, up to 4.5 metres away, one per click. Aim at a wall and it drops to the floor at its foot. It arms after 0.8 seconds, then anyone who comes within 2.2 metres trips it, including you, your teammates and grunts. It beeps and blows 0.3 seconds later for up to 75 damage across 4.6 metres. Armed claymores blink red and show two red tripwire beams. You take half damage from your own. Each player keeps up to eight down. Find them on Last Train, Switchback and Hollow House.
+- **Claymores** come in packs of four. Left click plants one on the floor where you aim, up to 4.5 metres away, one per click. Aim at a wall and it drops to the floor at its foot. It faces the way you were looking. It arms after 0.8 seconds, then anyone who comes within 2.2 metres in front of it, up to 60 degrees either side of its face, trips it, including you, your teammates and grunts. You can walk up behind or beside it safely. It beeps and blows 0.3 seconds later for up to 75 damage across 4.6 metres. Armed claymores blink red and show two red tripwire beams along the edges of the trip zone. You take half damage from your own. Each player keeps up to eight down. Find them on Last Train, Switchback and Hollow House.
 - **Remote TNT** carries two bundles of dynamite with a timer board on top. Left click sticks one to the wall, floor or ceiling you aim at within 3.2 metres, or drops it at your feet. Your hand then holds the detonator. Left click again, from anywhere, to blow it for up to 140 damage across 7.5 metres. It breaks cover and hurts teammates, and you take half. The charge goes dead if you die or lose the detonator. Find it on Crownfall, The Press and Gold Rush.
 - A blast sets off any other claymore or TNT caught in it.
+- **Spikes** are a gadget in packs of three. Left click plants a spike trap on the floor where you aim, up to 4.5 metres away, one per click. It arms after 0.55 seconds, and the next rival to step on it takes 45 damage and is thrown up. Jump over one to clear it.
 - **Ninja Stars** come in packs of 18. Hold left click to throw five per second with no wind-up. Each flies straight for 36 metres and deals 24 body damage. Find them on Petal Shrine, Knife Edge and Night Market, or select them in the firing range.
 - **Throwing Knives** carry six blades, travel at 58 metres per second and deal 65 damage to the body. Hold left click to wind up for 1 second. When the blade is fully drawn it glints with a ringing *shing*, and it throws when you let go. Letting go early drops the throw without spending a blade. You walk at 40% speed and cannot sprint while wound. Hold right click the same way to throw a fan of three.
 - **Magnum** fires rapidly with 18 rounds. Hold the trigger to keep firing.

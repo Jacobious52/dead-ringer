@@ -6,14 +6,19 @@ const {Arena}=require('./support/load.cjs').load(['arena'])
 // Expected map ids come from the tags, so adding a map doesn't break these tests.
 const tagged=tag=>Arena.maps.flatMap((m,i)=>m.tags.includes(tag)?[i]:[])
 const total=Arena.maps.length
-test('Practice starts solo by default and lobby size counts the player',()=>{
+test('Practice offers bots in a free-for-all, a Solo practice tab, and lobby size counts the player',()=>{
  const {elements,api}=session()
  elements.practice.onclick()
- assert.equal(elements.level.children[0]['aria-pressed'],true)
- for(const group of [elements.count,elements.rules]){
-   assert.ok(!group.parentElement.hidden)
-   for(const button of group.children)assert.equal(button.disabled,button.value!=='horde')
- }
+ // A saved or default Bots Off reads as Normal, since Off has its own tab.
+ assert.equal(elements.rules.children[0]['aria-pressed'],true)
+ assert.equal(elements.level.children.find(b=>b['aria-pressed']).value,'1')
+ const solo=elements.rules.children.find(b=>b.value==='solo')
+ solo.onclick()
+ assert.equal(solo['aria-pressed'],true)
+ assert.ok(!solo.hidden&&elements.rules.children.every(b=>!b.disabled))
+ // Solo practice has no bots or lobby size to pick, and Bots offers no Off.
+ assert.ok(elements.countRow.hidden&&elements.level.parentElement.hidden)
+ assert.ok(elements.level.children.find(b=>b.value==='off').hidden)
  elements.play.onclick()
  assert.equal(api.s.solo,true)
  for(const size of [2,3,4]){
@@ -31,10 +36,10 @@ test('fixed team size and solo practice preserve the free-for-all selection',()=
  rules.children[1].onclick()
  assert.ok(count.children.every(button=>button.disabled))
  assert.equal(count.children[2]['aria-pressed'],true)
- level.children[0].onclick()
- assert.ok(count.children.every(button=>!button['aria-pressed']))
- level.children[1].onclick()
+ rules.children.find(b=>b.value==='solo').onclick()
+ assert.ok(elements.countRow.hidden&&level.parentElement.hidden)
  rules.children[0].onclick()
+ assert.equal(level.children[1]['aria-pressed'],true)
  assert.equal(count.children[1]['aria-pressed'],true)
  assert.equal(count.children[1].disabled,false)
 })
@@ -342,17 +347,24 @@ test('practice uses the same settings menu between matches and plays again with 
  assert.equal(elements.grunts.value,'more')
  elements.grunts.value='normal';elements.grunts.onchange()
  // Mutator values live in hidden inputs and reach the next match.
- for(const [k,v] of [['gravity','crushing'],['wallrun','off'],['extras','mutations']]){elements[k].value=v;elements[k].onchange()}
- assert.equal(elements.mutatorSummary.textContent,'Round mutations · Crushing gravity +2')
- assert.equal(elements.mutatorsCount.textContent,'4 changed')
+ for(const [k,v] of [['gravity','crushing'],['wallrun','off']]){elements[k].value=v;elements[k].onchange()}
+ assert.equal(elements.mutatorSummary.textContent,'Crushing gravity · No wall running +1')
+ assert.equal(elements.mutatorsCount.textContent,'3 changed')
  elements.play.onclick()
  assert.equal(elements.menu.hidden,true)
  assert.notEqual(api.s,finished)
  assert.equal(api.s.players.length,2)
  assert.equal(api.s.gruntsEnabled,true)
  assert.deepEqual(api.s.tweaks,{gravity:'crushing',wallrun:'off'})
- assert.equal(api.s.extras,'mutations')
  assert.ok(api.s.players.every(p=>p.weight===2.2&&p.noWallRun))
+ // Party mode takes over its mutators, so a hand-set gravity drops out.
+ tap('KeyP');elements.quit.onclick()
+ elements.extras.value='party';elements.extras.onchange()
+ assert.equal(elements.mutatorSummary.textContent,'Party mode · No wall running +1')
+ elements.play.onclick()
+ assert.equal(api.s.extras,'party')
+ assert.deepEqual(api.s.tweaks,{wallrun:'off'})
+ assert.ok(Object.keys(api.s.partyRound).length>=1)
  // Leaving the match returns to the practice setup.
  tap('KeyP');elements.quit.onclick()
  assert.equal(elements.setupTitle.textContent,'Practice')

@@ -136,9 +136,9 @@ test('leash tugs rivals on hit then breaks behind cover',()=>{
   advance(s)
   assert.equal(a.tether,undefined)
 })
-test('a held gear key places one trap. Victims can clear it with a jump',()=>{
+test('a held gear key places one Horde spike trap. Victims can clear it with a jump',()=>{
   const s=arena(),[a,b]=s.players
-  Sim.grantGear(a,'spikes')
+  a.spikes=2
   advance(s,42,[{gear:true}])
   assert.equal(a.spikes,1);assert.equal(s.traps.length,1)
   assert.equal(a.hp,100)
@@ -167,9 +167,21 @@ test('cloak breaks on attack or damage, expires and cancels bot targeting',()=>{
   advance(s,421)
   assert.equal(b.stealth,0)
 })
+test('the Spikes gadget plants one trap per press on the floor where you aim',()=>{
+  const s=arena(),[a,b]=s.players
+  Object.assign(a,{weapon:'spikes',ammo:Sim.stats.spikes.ammo,pitch:-.5})
+  advance(s,42,[{fire:true}])
+  assert.equal(s.traps.length,1);assert.equal(a.ammo,Sim.stats.spikes.ammo-1)
+  const t=s.traps[0]
+  assert.ok(t.z>a.z+1&&t.z-a.z<=Sim.stats.spikes.reach&&Math.abs(t.y-a.y)<.1,JSON.stringify(t))
+  advance(s,60)
+  Object.assign(b,{x:t.x,z:t.z,y:a.y,ground:true})
+  advance(s)
+  assert.equal(b.hp,100-Sim.stats.spikes.damage)
+})
 test('all new gear, cables, held shield and sprung spikes render finite triangles',()=>{
   const state=arena(),[a,b]=state.players
-  state.gear=['spikes','shield','stealth','grow','shrink','leash','air','plug','socks','arms'].map((type,x)=>({type,x,y:0,z:0}))
+  state.gear=['shield','stealth','grow','shrink','leash','air','plug','socks','arms'].map((type,x)=>({type,x,y:0,z:0}))
   state.traps=[{mod:'spikes',x:0,y:.03,z:0,arm:0,sprung:true,life:.28}]
   a.tether={id:1,life:1}
   a.air=b.air=true;b.airUsed=true

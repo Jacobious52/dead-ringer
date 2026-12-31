@@ -91,7 +91,7 @@ test('two real socket clients share snapshots, input, ping and occupancy with no
   a.net.close();await flush();
   assert.deepEqual(health(),{humans:0});
 });
-test('WebSocket peers carry their draft into a new arena with fresh cover and mutation',wsTest,async t=>{
+test('WebSocket peers carry their draft into a new arena with fresh cover and party deal',wsTest,async t=>{
   const {add,play,room}=harness(t);
   const a=await add('HOST',{extras:'chaos',map:'rotate',loot:'wild'});
   const b=await add('GUEST',{extras:'standard'});
@@ -101,7 +101,7 @@ test('WebSocket peers carry their draft into a new arena with fresh cover and mu
   await play(190);
   assert.equal(a.state.phase,'live');
   assert.equal(b.state.map,1);
-  const original=a.state.mutation;
+  const original=a.state.partyRound;
   // Idle until timeout, draining the socket every snapshot.
   for(let i=0;i<2400&&a.state.phase!=='draft';i++){
     room.advance();room.advance();room.advance();await flush();
@@ -115,12 +115,12 @@ test('WebSocket peers carry their draft into a new arena with fresh cover and mu
   for(const {state} of [a,b]){
     assert.equal(state.phase,'live');
     assert.equal(state.map,2);
-    assert.notEqual(state.mutation,original);
+    assert.notDeepEqual(state.partyRound,original);
     assert.deepEqual(state.builds,builds);
     assert.ok(state.integrity.length&&state.integrity.every(hp=>hp>0));
     assert.ok(state.cycleTime<1);
   }
-  assert.equal(a.state.mutation,b.state.mutation);
+  assert.deepEqual(a.state.partyRound,b.state.partyRound);
 });
 test('WebSocket reconnect keeps the original seat and previous match state',wsTest,async t=>{
   const {add,play,health,peers}=harness(t);

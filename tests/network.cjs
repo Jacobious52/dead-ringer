@@ -683,7 +683,7 @@ test('mixed lobby drafts use host rules, one vote per player, shared builds and 
   const a=await add('DRAFT',{skill:'off',extras:'chaos',map:0})
   const b=await add('DRAFT',{extras:'standard'})
   assert.equal(b.state.extras,'chaos')
-  assert.equal(a.state.mutation,b.state.mutation)
+  assert.deepEqual(a.state.partyRound,b.state.partyRound)
   const epoch=streams[0].packet.epoch
   for(let i=0;i<7300&&a.state.phase!=='draft';i++)lobby.advance()
   assert.equal(a.state.phase,'draft')
@@ -713,7 +713,7 @@ test('a human-only draft holds votes and time across a disconnect and a map chan
   assert.equal(a.packet.state.phase,'draft')
   input(a,2,{pick:2})
   step(6)
-  const {time,offers,mutation,map}=a.packet.state
+  const {time,offers,partyRound,map}=a.packet.state
   b.close()
   step(540)
   assert.equal(a.packet.state.phase,'draft')
@@ -729,7 +729,7 @@ test('a human-only draft holds votes and time across a disconnect and a map chan
   assert.equal(a.packet.state.phase,'live')
   assert.equal(a.packet.state.round,2)
   assert.notEqual(a.packet.state.map,map)
-  assert.notEqual(a.packet.state.mutation,mutation)
+  assert.notDeepEqual(a.packet.state.partyRound,partyRound)
   assert.deepEqual(a.packet.state.builds,[[offers[0][2]],[offers[1][1]],[],[]])
   assert.deepEqual(back.packet.state.builds,a.packet.state.builds)
   assert.deepEqual(back.packet.state.integrity,a.packet.state.integrity)

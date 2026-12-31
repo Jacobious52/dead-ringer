@@ -35,7 +35,7 @@ function poseBuffer(){
   return {
     clear(){history.fill(undefined);},
     record(tick,players,grunts){
-      const poses=players.map(({x,y,z,yaw,wall,slide,walk,hp,recalled,scale,mutation})=>({x,y,z,yaw,wall,slide,walk,hp,recalled,scale,mutation}));
+      const poses=players.map(({x,y,z,yaw,wall,slide,walk,hp,recalled,scale,bigHead})=>({x,y,z,yaw,wall,slide,walk,hp,recalled,scale,bigHead}));
       if(grunts)for(const g of grunts)if(g.hp){
         const {x,y,z,yaw,scale,kind,stride,vx,vz,ground,wind,cd,hp,serial,tell,cool}=g;
         poses[g.id]={id:g.id,x,y,z,yaw,scale,kind,stride,vx,vz,ground,wind,cd,hp,serial,tell,cool,grunt:true};

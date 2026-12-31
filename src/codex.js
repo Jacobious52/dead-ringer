@@ -2,125 +2,16 @@
 // with a tally of the kills this browser has landed with each weapon.
 // Weapons are photographed with the game's own renderer.
 const Codex=(()=>{
- // Each weapon lists its attack and, where it has one, its right click.
- // Groups and order come from Sim.weaponKinds, as in the Arsenal picker.
- const weapons=[
-   ['sword','A three-cut combo.','Guard. Block as a swing lands to parry, then strike back.'],
-   ['axe','Hold to chain a sweep, backhand and overhead chop.','Leap into a slam.'],
-   ['rapier','Quick, narrow lunges.','Parry on contact, then thrust for a lethal riposte.'],
-   ['flail','A spiked ball on a chain that hits hardest at full reach.','Guard.'],
-   ['hammer','Slow, crushing swings that throw a shockwave past the head.','Guard.'],
-   ['fish','Slap rivals off their feet and send them flying.','Guard.'],
-   ['pan','Clobber anyone close.','Guard to bounce gunfire back. Time a parry to return more.'],
-   ['trident','Skewer at full reach to drag a rival in.','Erupt a geyser.'],
-   ['fan','Flick it open for a wide steel sweep.','Gust upward, then hold to glide down.'],
-   ['drill','Rapid thrusts that bore through cover.','Rush forward, auger spinning.'],
-   ['whip','Cracks hardest at the tip of its long reach.','Hook a rival or a wall.'],
-   ['guitar','Chop to bank charge.','Play a ranged power chord.'],
-   ['rings','A punch combo with a rising finisher.','Repel fighters and return missiles.'],
-   ['pistol','A heavy revolver that rewards headshots.','Aim down the sights.'],
-   ['shotgun','A wide spread of pellets. Fire at the floor in midair to blast yourself up.','Aim to tighten the spread.'],
-   ['rocket','Rockets that splash on impact. A direct hit hurts most.','Aim down the sights.'],
-   ['smg','Full auto up close. Tap the trigger to keep it accurate.','Aim down the sights.'],
-   ['rifle','Three-round bursts. Land the whole burst to overload the target.','Aim down the sights.'],
-   ['sniper','A bolt action. Huge hits, slow to cycle.','Scope in.'],
-   ['elephant','One punishing round that pierces a whole line of targets.','Brace.'],
-   ['minigun','Hold to spin up and shred.','Spin the barrels early.'],
-   ['microwave','Cooks a target with heat.','Detonate the heat.'],
-   ['mortar','Lobs a heavy arcing shell.','Airburst it after a short fuse.'],
-   ['crossbow','Bolts stick to whatever they hit, then explode.','Aim down the sights.'],
-   ['bass','A sonic cone that shatters frost, smashes cover and reflects missiles.','Bass jump.'],
-   ['camera','Photograph a rival to mark their spot.','Rewind them to it.'],
-   ['coin','Shoot a tossed coin to explode it. The farther it flew, the bigger the blast.','Toss a coin up to 18 m.'],
-   ['balloon','Stick balloons on a rival to float them.','Pop them and slam the rival down.'],
-   ['duo','Twin pistols that take turns.','Fan every round at once.'],
-   ['prism','A beam that banks off walls and hits harder on the way back.','Split it five ways.'],
-   ['gravity','Blast rivals away and slam them into walls.','Pull them in.'],
-   ['tome','Fires wisps that seek out rivals.','Cast an ice nova.'],
-   ['wand','Hexes rivals.','Turn enemy missiles into your own wisps.'],
-   ['scroll','Trade places with whoever you hit.','Blink forward.'],
-   ['staff','Freezes rivals solid.','Shatter the ice. A blade or bullet does too.'],
-   ['storm','Lightning that chains through water and fields.','Pulse around you.'],
-   ['orbit','Casts a zero-gravity field. Shoot against where you want to drift.','Cast it on yourself.'],
-   ['chrono','Freezes missiles and fuses in mid air.','Cast it around you.'],
-   ['pearl','Throw a heavy pearl.','Blink to it in flight.'],
-   ['hive','Honey shots mark and slow a target.','Send bees after them.'],
-   ['rod','Calls down a delayed lightning strike.','Strike around you.'],
-   ['star','A throwing star that cuts on the way out and back. Catch it to keep the throw.','Recall it early.'],
-   ['bomb','A bouncing bomb that bursts into bomblets.','Lob it short.'],
-   ['shuriken','Hold to flick five stars a second. They fly straight and disappear on impact.'],
-   ['claymore','Plants a mine where you aim. Once armed, anyone who walks up sets it off, you and teammates too.'],
-   ['tnt','Sticks TNT where you aim and hands you the detonator. Fire again to blow it from anywhere.'],
-   ['knife','Hold to wind up a throw, release to let fly.','Fan three blades.'],
-   ['disc','A saw blade that banks off walls.','Throw a triple fan.'],
-   ['flask','Shatters into a burning pool.','Toss it short.'],
-   ['tar','Lays an oil slick. Shoot the slick to set it ablaze.'],
-   ['spring','Places a spring that tosses players and low missiles.','Launch yourself.'],
-   ['tow','Reels a rival in on a cable.','Grapple to a surface.'],
-   ['blower','Blows rivals and rockets away.','Reverse it into a vacuum.'],
-   ['bloom','One charge. After a wind-up, a strike no guard, armour or shield can stop.'],
-   ['arcdriver','Each shot arcs lightning on to a nearby enemy.','Aim down the sights.'],
-   ['trickshot','Shots ricochet off walls and hit harder after the bounce.','Aim down the sights.'],
-   ['dracula','Hits drain life and reel the wounded in.','Aim down the sights.'],
-   ['tripletap','Fires three shots in a fan.','Aim to focus them.'],
-   ['coldfront','Freezes what it hits. Switch weapons to shatter the ice.','Aim to tighten the spread.'],
-   ['piledriver','A single slug that pins a rival to the wall.','Aim down the sights.'],
-   ['dragonfire','Sets targets and the floor alight.','Aim to tighten the spread.'],
-   ['cyclone','Each blast leaves a vortex at your feet that drags rivals in.','Aim to tighten the spread.'],
-   ['locust','Splits into three mini rockets.','Aim down the sights.'],
-   ['bloodhound','A slow rocket that homes in hard.','Aim down the sights.'],
-   ['limpet','Plants proximity mines.','Aim down the sights.'],
-   ['blackhole','Leaves a black hole that traps survivors.','Aim down the sights.'],
-   ['phasedagger','Quick, short stabs that each lunge forward.','Guard. Block as a swing lands to parry, then strike back.'],
-   ['stormcaller','Throws lightning arcs. A full combo reaches further.','Guard. Block as a swing lands to parry, then strike back.'],
-   ['souleater','Drains life, harder the lower your health.','Guard. Block as a swing lands to parry, then strike back.'],
-   ['quakemaul','Sends waves along the ground. The third swing erupts.','Guard. Block as a swing lands to parry, then strike back.'],
-   ['supernova','A blast in every direction that clears fields.','Pull them in.'],
-   ['gossamer','Every push lays a frost trap.','Pull them in.'],
-   ['nullfield','Every push leaves a vacuum that draws enemies in.','Pull them in.'],
-   ['riftwalker','Blast rivals away.','Blink forward.'],
-   ['rime','Freeze up to three in a line. A teammate who shatters your ice heals both of you.','Aim down the sights.'],
-   ['knell','One sonic slug. Hit a target to blast nearby bodies. Shatter ice for extra damage.','Aim down the sights.']
- ]
- // Relics and gear list their controls as [key, what it does] rows.
- const relics={
-   godhammer:[['LMB','Slam for an 11 m shockwave.'],['RMB','Hold under open sky to call lightning.']],
-   eclipse:[['LMB','Throw to drag in enemies and bend rockets.'],['RMB','Detonate early.']],
-   gorgon:[['LMB','Petrify foes who meet your gaze. Hit them within 2.8 seconds to shatter them.']]
- }
- // Gear uses its HUD tile glyph and colour from Wild.
- const gear=[
-   ['arms','ARMS','Four Arms · General Kenobi','Hold fire to cycle through four independent magazines at 4× speed for nine seconds.'],
-   ['plug','PLUG','Magic Plug','Saves you from one fall. Or crouch and jump to blast off.'],
-   ['socks','SOCKS','Socks','Silent steps, longer slides and grip on ice, oil, jam and belts.'],
-   ['jet','JET','Jetpack','',[['Space','Hold in the air to fly. Empty, it glides you down.']]],
-   ['armor','ARMOUR','Armour','A steel vest that soaks up damage until it breaks.'],
-   ['bubble','BUBBLE','Bubble','Blocks the next hit.'],
-   ['recall','RECALL','Recall','On a lethal hit, brings you back to the pickup.'],
-   ['shield','SHIELD','Shield','',[['R','Hold to block attacks from the front.']]],
-   ['spikes','SPIKES','Spikes','',[['R','Tap to drop a spike trap.']]],
-   ['boots','SPRINT','Sprint boots','Run faster.'],
-   ['air','AIR','Double jump','',[['Space','Tap again in the air for a second jump.']]],
-   ['grow','GIANT','Giant','Bigger, slower and much harder in melee for a while.'],
-   ['shrink','MINI','Mini','Smaller and faster for a while.'],
-   ['stealth','CLOAK','Cloak','Turns you invisible. Attacking breaks it.'],
-   ['leash','LEASH','Leash','Your next hit reels the rival in.'],
-   ['mirror','MIRROR','Mirror','Reflects the next projectile.'],
-   ['ember','EMBER','Cinder boots','Fireproof, with a burst of speed in flames.'],
-   ['dynamo','DYNAMO','Dynamo','Faster firing while airborne.']
- ]
- // The Arsenal picker's sections.
+ // Every entry comes from Sim.catalog, in the Arsenal picker's order: its
+ // name, colour, Codex lines and, for gear, its HUD icon. Weapons list their
+ // attack and right click, relics and gear their own [key, what it does] rows.
  const groups=Sim.lootGroups(),filters=Sim.lootFilters()
- const order=k=>Sim.lootOrder().indexOf(k)
- const entries=[
-   ...[...Object.entries(relics).map(([key,moves])=>({id:'r:'+key,kind:'relic',group:Sim.weaponKind(key),key,desc:'',
-     moves,...Sim.relics[key],uses:Sim.stats[key].ammo})),
-   ...weapons.map(([key,attack,special])=>
-     ({id:'w:'+key,kind:'weapon',group:Sim.weaponKind(key),key,desc:'',moves:[['LMB',attack],...special?[['RMB',special]]:[]],
-       name:Models.names[key],color:Models.tones[key]}))].sort((a,b)=>order(a.key)-order(b.key)),
-   ...gear.map(([key,glyph,name,desc,moves=[]])=>({id:'g:'+key,kind:'gear',group:Sim.gearKind(key),key,glyph,name,desc,moves,
-     color:Wild.equipment[key]?.color||'#ffffff'})).sort((a,b)=>order(a.key)-order(b.key))
- ]
+ const entries=Sim.lootOrder().map(key=>{
+   const c=Sim.catalog[key],kind=Sim.gearKind(key)?'gear':Object.hasOwn(Sim.relics,key)?'relic':'weapon'
+   const moves=c.moves||(c.attack?[['LMB',c.attack],...c.special?[['RMB',c.special]]:[]]:[])
+   return {id:kind[0]+':'+key,kind,group:Sim.gearKind(key)||Sim.weaponKind(key),key,name:c.name,color:c.tone,desc:c.desc||'',moves,
+     ...kind==='gear'?{glyph:c.glyph}:{},...kind==='relic'?{uses:Sim.stats[key].ammo}:{}}
+ })
  const byId=new Map(entries.map(e=>[e.id,e]))
  // Kills are saved as {entry id: count}. Some weapons were once rolled
  // modifiers saved as 'v:<effect>', so carry those tallies over.
@@ -148,12 +39,21 @@ const Codex=(()=>{
  let scratch=null
  // Face the sun, as the menu fighter does, with the muzzle to the right.
  const SUN=2.2,FOV=24,DIST=2.4
- // Blades and discs lie flat in their models, so roll them to show the face.
- const flat=['sword','axe','rapier','knife','shuriken','star','fan','drill','trident','guitar','pan']
+ // Every item sits in its photo the same way in the Codex and the pickers.
+ // Guns show their profile, muzzle right, and gear stands as its pickup
+ // does. The catalog's `pose` can roll a flat blade to show its face, stand
+ // an item tip up or turn it end for end. A rigged weapon takes its rig's.
  function pose(g,e){
    if(e.kind==='relic')return Models.relicPose(g,e.key)
-   const roll=flat.includes(Sim.rig(e.key))?Math.PI/2:0
-   g.group([0,0,0],Math.PI/2+.42,-.12,0,1,()=>g.group([0,0,0],0,0,roll,1,()=>Models.weapon(g,e.key)))
+   const c=Sim.catalog[e.key],look=(c.pose??Sim.catalog[Sim.rig(e.key)]?.pose??'').split(' ')
+   // `spin` swings the item further round, in radians, after any turn.
+   const turn=(look.includes('turned')?Math.PI:0)+(c.spin||0)
+   if(e.kind==='gear')return g.group([0,0,0],.62+turn,.32,0,1,()=>Wild.item(g,e.key))
+   const roll=look.includes('face')?Math.PI/2:0
+   // The pose is built in camera space, so the outer roll tilts the picture.
+   const tilt=look.includes('upright')?Math.PI/2:0
+   g.group([0,0,0],0,0,tilt,1,()=>g.group([0,0,0],Math.PI/2+.42,-.12,0,1,
+     ()=>g.group([0,0,0],turn,0,roll,1,()=>Models.weapon(g,e.key))))
  }
  // `crop` is the share of the frame's height the thumbnail keeps.
  function frame(e,crop){
@@ -198,6 +98,28 @@ const Codex=(()=>{
    }
    return out
  }
+ // A shot as a canvas, with the box its pixels cover, so a card of any shape
+ // can fit the item rather than the frame.
+ function still(data){
+   const c=document.createElement('canvas');c.width=data.width;c.height=data.height
+   c.getContext('2d').putImageData(data,0,0)
+   const a=data.data,w=data.width
+   let x0=w,y0=data.height,x1=-1,y1=-1
+   for(let i=3;i<a.length;i+=4)if(a[i]>8){const p=(i-3)/4,x=p%w,y=(p-x)/w;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+   c.box=x1<0?[0,0,w,data.height]:[x0,y0,x1-x0+1,y1-y0+1]
+   return c
+ }
+ function shoot(render,canvas,e,t){
+   if(!shots.has(e.id)){
+     scratch??=document.createElement('canvas')
+     shots.set(e.id,still(capture(render,canvas,e,t)||new ImageData(W*scale(e),H*scale(e))))
+   }
+   return shots.get(e.id)
+ }
+ // The pickers show the same photo as the Codex, so an item looks the same
+ // wherever it appears.
+ const byKey=new Map(entries.map(e=>[e.key,e]))
+ const photo=(render,canvas,key,t)=>byKey.has(key)&&canvas.width?shoot(render,canvas,byKey.get(key),t):null
 
  // Interface.
  const $=id=>document.getElementById(id)
@@ -243,25 +165,25 @@ const Codex=(()=>{
    for(const b of $('codexFilter').children)b.onclick=()=>{filter=b.value;refresh()}
  }
  function paint(e,view){
+   const shot=shots.get(e.id)
+   if(!shot)return false
    const c=view.art.getContext('2d')
    c.clearRect(0,0,view.art.width,view.art.height)
+   c.drawImage(shot,0,0)
+   // Gear keeps its HUD tile in the corner, so the icon reads in a match.
    if(e.kind==='gear'){
-     const glyph=Wild.statusIcons[e.glyph],size=150,x=(W-size)/2,y=(H-size)/2
+     const glyph=Wild.statusIcons[e.glyph],size=54,x=12,y=12
      c.save()
-     c.fillStyle=e.color+'26';c.strokeStyle=e.color+'80';c.lineWidth=3
-     c.beginPath();c.roundRect(x,y,size,size,14);c.fill();c.stroke()
+     c.fillStyle='#0b1018cc';c.strokeStyle=e.color+'99';c.lineWidth=2
+     c.beginPath();c.roundRect(x,y,size,size,9);c.fill();c.stroke()
      if(glyph){
-       c.translate(W/2,H/2);c.scale(5.4,5.4)
+       c.translate(x+size/2,y+size/2);c.scale(1.9,1.9)
        c.lineCap=c.lineJoin='round';c.lineWidth=2;c.strokeStyle=e.color
-       c.shadowColor=e.color;c.shadowBlur=8
+       c.shadowColor=e.color;c.shadowBlur=6
        c.stroke(glyph)
      }
      c.restore()
-     return true
    }
-   const shot=shots.get(e.id)
-   if(!shot)return false
-   c.putImageData(shot,0,0)
    return true
  }
  function refresh(){
@@ -294,7 +216,6 @@ const Codex=(()=>{
  // menu repaints its backdrop straight after, before the frame is shown.
  function photograph(render,canvas,t){
    if(!isOpen()||!canvas.width)return
-   scratch??=document.createElement('canvas')
    if(changed)refresh()
    let taken=0
    // The tab on show first, then everything else.
@@ -302,12 +223,11 @@ const Codex=(()=>{
    const order=filter==='all'?entries:[...entries.filter(e=>shown.has(e.group)),...entries]
    for(const e of order){
      if(taken>=2)break
-     if(e.kind==='gear'||shots.has(e.id))continue
-     const shot=capture(render,canvas,e,t)
-     shots.set(e.id,shot||new ImageData(W*scale(e),H*scale(e)))
+     if(shots.has(e.id))continue
+     shoot(render,canvas,e,t)
      taken++
    }
    if(taken)refresh()
  }
- return {entries,groups,kill,killsOf,open,close,isOpen,photograph}
+ return {entries,groups,kill,killsOf,open,close,isOpen,photograph,photo}
 })()

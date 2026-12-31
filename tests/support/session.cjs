@@ -41,7 +41,7 @@ function session(botInput,host){
    draws.push({cam,fov,gun:gun&&{emitter:!!gun.emitter,size:gun.packed().length}})
  }
  `+read('game')+`
- return {loop,events,Sim,get gore(){return gore},get feed(){return feed},get roundKills(){return roundKills},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
+ return {loop,events,Sim,get gore(){return gore},get feed(){return feed},get roundKills(){return roundKills},get bearings(){return hitBearings},get claw(){return motion.claw},get track(){return SFX.track},get swingTime(){return motion.swing?.t},get s(){return state},get yaw(){return yaw},set yaw(v){yaw=v},get ads(){return motion.ads},get range(){return range},get mode(){return mode},get paused(){return paused},get label(){return hud['aria-label']}}
  `
  let i=0
  const api=new Function('doc','addEventListener','recordings','draws','check','botInput','host','time',code)(doc,on,tones,draws,assert.ok,botInput,host,()=>i*1000/60)
@@ -54,6 +54,7 @@ function session(botInput,host){
 function botMatch(input){
  const client=session(input)
  client.elements.practice.onclick()
+ client.elements.rules.children.find(b=>b.value==='ffa').onclick()
  client.elements.level.children[1].onclick()
  client.elements.grunts.value='none';client.elements.grunts.onchange()
  return client

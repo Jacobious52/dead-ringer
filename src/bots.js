@@ -374,7 +374,7 @@ const Bots = (() => {
       case 'sniper': return range>15?10:range>7?6:2;
       case 'knife': return range<8?8:range<15?6:3;
       case 'bomb': return range<5?0:range<17?8:2;
-      case 'claymore': return range<9?6:2;
+      case 'claymore': case 'spikes': return range<9?6:2;
       case 'tnt': return range<12?7:2;
       case 'tome': return range<20?8:4;
       case 'axe':
@@ -436,7 +436,7 @@ const Bots = (() => {
       out.alt=true;
       return;
     }
-    if(w==='claymore'||w==='tnt'){
+    if(w==='claymore'||w==='tnt'||w==='spikes'){
       // Hold on to the detonator. Blow the charge once a rival is close to
       // it and the bot is clear of the blast.
       const charge=w==='tnt'&&s.mines?.find(m=>m.weapon==='tnt'&&m.id===p.id);

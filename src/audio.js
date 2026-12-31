@@ -526,6 +526,7 @@ const SFX=(()=>{
         air(.017,.277,.54,116,2201,.007,4,.28)
         break
       case 'claymore':
+      case 'spikes':
         // Legs snap open, the slab is pressed into the ground, a soft arm chirp.
         level=.5;wet=.2
         bolt(0,.4,.9);metal(.012,.12,1830,.09)

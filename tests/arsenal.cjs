@@ -264,6 +264,20 @@ test('a claymore aimed level drops to the floor at its reach, or at the foot of 
   const t=Math.min(wall?wall.distance:Infinity,Sim.stats.claymore.reach)-.3
   assert.ok(Math.abs(m.x-(p.x+t))<.02&&Math.abs(m.y)<.01,'dropped at '+(m.x-p.x))
 })
+test('an armed claymore trips only on someone in front of its face, not behind or beside it',()=>{
+  const {range,arc}=Sim.stats.claymore
+  // Bearings from the claymore's face, in radians, and whether each trips it.
+  for(const [bearing,trips] of [[0,true],[arc*.8,true],[-arc*.8,true],[arc+.3,false],[-(arc+.3),false],
+    [Math.PI/2,false],[-Math.PI/2,false],[Math.PI,false]]){
+    const s=duel('claymore',12),q=s.players[1]
+    run(s,1,{fire:true,pitch:-.5})
+    const [m]=s.mines
+    run(s,Math.round(Sim.stats.claymore.arm*60)+2,{})
+    const a=m.yaw+bearing,d=range*.6
+    Object.assign(q,{x:m.x+d*Math.sin(a),z:m.z+d*Math.cos(a)})
+    assert.equal(run(s,3,{}).some(e=>e.type==='trip'),trips,'bearing '+bearing.toFixed(2))
+  }
+})
 test('the owner trips their own armed claymore and takes half the blast',()=>{
   const s=duel('claymore',12),[p]=s.players
   run(s,1,{fire:true,pitch:-.5})

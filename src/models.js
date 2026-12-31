@@ -3,40 +3,10 @@ const Models=(()=>{
  // Use the default matte surface for wraps, pages and grips. Material 3
  // maps world-space floorboard seams across moving objects.
  const iron='#394350',ebony='#171d29',gold='#dc943b',silver='#98abb2',leather='#773723',ivory='#fff0ba',hot='#ff5b15',blue='#58eaff',bronze='#b36b32'
- const tones={
-   coin:'#ffdf57',balloon:'#ff509d',trident:'#39ecff',pearl:'#60ffce',fan:'#ff71a4',star:'#74ff94',shuriken:'#ff5377',claymore:'#b5d65a',tnt:'#ff3f2e',
-   pan:'#ffbf2b',hive:'#ffab28',drill:'#ff672e',duo:'#62dfff',rod:'#ce8dff',prism:'#a9faff',
-   bass:'#ef5aff',whip:'#ffb543',rapier:'#98f6ff',guitar:'#ff4779',rings:'#50ffd2',camera:'#7cffff',
-   fish:'#ff8592',flail:'#ffa844',hammer:'#55ddff',elephant:'#ffc25d',crossbow:'#ff6753',minigun:'#f8ba46',
-   bloom:'#39ff78',staff:'#8afaff',wand:'#ff78ec',scroll:'#66f1bc',microwave:'#a1ff4e',blower:'#51e8ff',pistol:'#ffd570',shotgun:'#ff8b40',gravity:blue,rocket:'#ff3c29',sword:'#99ffbb',fists:ivory,
-   bomb:'#ff7327',tome:'#d693ff',axe:'#ff384d',knife:'#74ffbb',smg:'#eeff57',rifle:'#36cfff',sniper:'#ff669a',
-   chrono:'#cc8dff',storm:'#ffea4e',mortar:'#ff7526',spring:'#ff63c9',tow:'#38ffca',tar:'#cdd155',
-   orbit:'#6efaff',disc:'#beff42',flask:'#ff7634',
-   arcdriver:'#71ecff',trickshot:'#fff79c',dracula:'#fc477e',tripletap:'#ffa75f',
-   coldfront:'#91ddff',piledriver:'#ffde65',dragonfire:'#ff652c',cyclone:'#a5ffaa',
-   locust:'#ffca4e',bloodhound:'#ff5680',limpet:'#ffaa3c',blackhole:'#bd93ff',
-   phasedagger:'#59fafa',stormcaller:'#829aff',souleater:'#ff5377',quakemaul:'#ffc64a',
-   supernova:'#ffb667',gossamer:'#99ddff',nullfield:'#bb84ff',riftwalker:'#61ffbe',
-   rime:'#6cffff',knell:'#ffb341'}
- const names={
-   coin:'Dead Mint',balloon:'Party Animal',trident:'Riptide Trident',pearl:'Slip Pearl',fan:'Petal Fan',star:'Return Star',shuriken:'Ninja Stars',claymore:'Claymore',tnt:'Remote TNT',
-   pan:'Cast Iron',hive:'Hive Mind',drill:'Rock Drill',duo:'High Noon',rod:'Storm Rod',prism:'Prism',
-   bass:'Drop the Bass',whip:'Cracklash Whip',rapier:'Rapier',guitar:'Shredder Axe',rings:'Riot Rings',camera:'Snapshot',
-   fish:'Holy Mackerel',flail:'Iron Comet',hammer:'Rail Hammer',elephant:'Elephant Gun',crossbow:'Fusebow',minigun:'Minigun',
-   bloom:'Abracadabra',staff:'Winter Staff',wand:'Chaos Wand',scroll:'Swap Scroll',microwave:'Microwave',blower:'Leaf Blower',pistol:'Magnum',shotgun:'Double Barrel',gravity:'Gravity Well',rocket:'Hellfire',sword:'Bellblade',fists:'Empty hands',
-   bomb:'Cluster Bomb',tome:'Rift Tome',axe:'War Axe',knife:'Throwing Knives',smg:'Viper SMG',rifle:'Overload AR',sniper:'Longshot',
-   chrono:'Hourglass',storm:'Tesla Fork',mortar:'Siege Drum',spring:'Jackbox',tow:'Anchorline',tar:'Pitch Pump',
-   orbit:'Drift Coil',disc:'Ripsaw',flask:'Firewater',
-   arcdriver:'Arc Driver',trickshot:'Trickshot',dracula:'Dracula',tripletap:'Triple Tap',
-   coldfront:'Cold Front',piledriver:'Pile Driver',dragonfire:'Dragonfire',cyclone:'Cyclone',
-   locust:'Locust',bloodhound:'Bloodhound',limpet:'Limpet',blackhole:'Black Hole',
-   phasedagger:'Phase Dagger',stormcaller:'Stormcaller',souleater:'Soul Eater',quakemaul:'Quake Maul',
-   supernova:'Supernova',gossamer:'Gossamer',nullfield:'Null Field',riftwalker:'Riftwalker',
-   rime:'Rime Lance',knell:'Knell Cannon'}
+ // Every weapon's name and colour come from the catalog in Sim.
+ const tones=Object.fromEntries(Object.entries(Sim.catalog).map(([k,c])=>[k,c.tone]))
+ const names=Object.fromEntries(Object.entries(Sim.catalog).map(([k,c])=>[k,c.name]))
  const teams=['#36e1fa','#ff4234','#b189ff','#fbbb28']
- if(typeof Sim!=='undefined')for(const [key,r] of Object.entries(Sim.relics||{})){
-   names[key]=r.name;tones[key]=r.color
- }
  const barrel=(g,x,y,z,r,l,c,m=2)=>g.cyl(x,y,z,r,r,l,10,c,m,Math.PI/2)
  // A weapon with an effect is its rig's model with runes machined into the
  // same attachment points, on carried and dropped weapons alike.
@@ -124,18 +94,11 @@ const Models=(()=>{
          b(s*.079,0,.668,.012,.039,.81,c,4)
          for(let i=0;i<3;i++){
            const z=.335+.173*i
-           if(mod==='storm')b(.088*s,0,z,.024,.034,.171,c,4,s*.44)
            if(mod==='blood')g.tri([s*.067,0,z],[s*.124,0,z+.145],[s*.067,0,z+.079],c,4)
          }
        }
      }
-     if(mod==='storm'){
-       for(const a of [-1,1]){
-         g.bar([a*.13,0,.39],[a*.206,0,.72],.061,.051,gold,2)
-         g.bar([a*.206,0,.72],[a*.128,0,1.13],.047,.038,c,4)
-         g.cyl(a*.127,0,1.173,.044,.002,.154,5,c,4,Math.PI/2)
-       }
-     }else if(mod==='blood'){
+     if(mod==='blood'){
        for(const a of [-1,1]){
          g.cyl(a*.096,0,.49,.085,.009,.54,6,'#80333c',2,Math.PI/2)
          g.bar([a*.195,0,.2],[a*.215,0,.411],.045,.046,c,4)
@@ -220,6 +183,11 @@ const Models=(()=>{
  // wells and arming light on top. Local +Z is the face that throws the
  // blast. The body sits .115 above the floor.
  const olive='#56643a',drab='#3d4a2a'
+ // A spike trap: an iron plate with three stakes, the middle one tallest.
+ function spikeTrap(g){
+   g.box(0,-.05,0,.26,.045,.14,iron,2)
+   for(let j=-1;j<=1;j++){const h=j?.15:.2;g.cyl(.08*j,-.028+h/2,0,.04,0,h,5,tones.spikes,4)}
+ }
  function claymore(g){
    const b=g.box.bind(g)
    for(const i of [-1,0,1])g.group([.089*i,0,-.014*Math.abs(i)],-.33*i,0,0,1,()=>{
@@ -1265,6 +1233,7 @@ const Models=(()=>{
    if(type==='tome')return grimoire(g)
    if(type==='bomb')return cluster(g)
    if(type==='claymore')return claymore(g)
+   if(type==='spikes')return spikeTrap(g)
    if(type==='tnt')return tntBundle(g)
    if(type==='detonator')return detonator(g)
    if(type==='axe'||type==='knife')return edgeWeapon(g,type)
@@ -1760,7 +1729,7 @@ const Models=(()=>{
    if(w==='pistol'||w==='smg'||w==='duo'||w==='coin')return carry.short
    if(w==='rifle'||w==='sniper'||w==='shotgun'||w==='crossbow'||w==='elephant')return carry.long
    if(Sim.stats[w].blade||w==='fists')return carry.blade
-   if(w==='bomb'||w==='flask'||w==='knife'||w==='star'||w==='shuriken'||w==='claymore'||w==='tnt')return carry.thrown
+   if(w==='bomb'||w==='flask'||w==='knife'||w==='star'||w==='shuriken'||w==='claymore'||w==='tnt'||w==='spikes')return carry.thrown
    if(w==='bloom'||w==='tome'||w==='wand'||w==='staff'||w==='scroll'||w==='rod'||w==='pearl')return carry.magic
    return carry.heavy
  }
@@ -1872,7 +1841,7 @@ const Models=(()=>{
      if(draw&&p.ammo!==0)g.group([grip[0]+.023,grip[1]+.18,grip[2]+.14],.38,-1.18+carry.pitch,tilt,.767*draw,()=>{
        g.group([0,0,0],(motion.clock||0)*1.6+7*draw,0,0,1,()=>weapon(g,w))
      })
-   }else if(w==='claymore'||w==='tnt'){
+   }else if(w==='claymore'||w==='tnt'||w==='spikes'){
      planting(g,p,motion.clock||0,dx,dy,tilt,age)
    }else if(w==='tome'){
      cast(g,motion.clock||0,dx,dy,tilt,age,heavy)
@@ -1949,7 +1918,6 @@ const Models=(()=>{
         g.box(0,0,-.218,.105,.106,.095,gold,2,0,.785)
         g.box(0,0,-.259,.077,.079,.045,tones.sword,4,0,.785)
      })
-     if(p.weapon==='stormcaller')g.emitter=Graphics.add(grip,Graphics.rotate([0,0,.48],ry,rx-.13*jolt,rz+tilt))
      const arc=(x-.268)*.21
      wrist(g,grip,[.45+arc,-.56+.12*(y+.232),.17],-.33+.38*rz)
      const support=axe||bind>.2?1:swing?.heavy?
@@ -2215,7 +2183,7 @@ const Models=(()=>{
        g.group([0,1.24,0],0,0,0,1,()=>Looks.torso(g,look,c,glow))
        if(p.armor>0)g.group([0,1.24,0],0,0,0,1,()=>vest(g,p.armor))
        const helmet=()=>g.group([0,1.65,0],0,0,0,1,()=>Looks.head(g,look,c,glow,head&&recoil>0?hot:ivory))
-       if(p.mutation==='heads')g.group([0,-1.46*.8,0],0,0,0,1.8,helmet)
+       if(p.bigHead)g.group([0,-1.46*.8,0],0,0,0,1.8,helmet)
        else helmet()
        if(p.cuffed&&!climbing)shackles(g,p,t,false,{sleeve,forearm,glove})
        else if(p.relic?.drawn&&!climbing)holdRelic(g,p,t,false,walk,{sleeve,forearm,glove})
@@ -2333,7 +2301,7 @@ const Models=(()=>{
               g.group([0,0,0],0,0,p.spin?t*22:0,1,()=>g.instance('spindle',spindle))
             }
             else weapon(g,p.weapon)
-            if(k>.64&&!['fists','bloom','shuriken','claymore','tnt'].includes(p.weapon))flashCone(g,p.weapon,k)
+            if(k>.64&&!['fists','bloom','shuriken','claymore','tnt','spikes'].includes(p.weapon))flashCone(g,p.weapon,k)
          })
        }
      })
@@ -2371,8 +2339,9 @@ const Models=(()=>{
          const lit=tripped?Math.sin(t*70)>0:!armed||Math.sin(t*6+m.uid)>.2
          if(lit)g.box(0,.075,-.024,.018,.014,.018,tripped?'#ffffff':armed?'#ff2f2f':'#ffb43a',4)
        })
+       // The beams trace the edges of the trip zone in front of the face.
        if(armed&&!tripped)for(const side of [-1,1]){
-         const a=m.yaw+side*.42,flick=.006+.002*Math.sin(t*13+side)
+         const a=m.yaw+side*Sim.stats.claymore.arc,flick=.006+.002*Math.sin(t*13+side)
          g.bar([m.x+.1*Math.sin(m.yaw)+.06*side*Math.cos(m.yaw),m.y+.17,m.z+.1*Math.cos(m.yaw)-.06*side*Math.sin(m.yaw)],
            [m.x+2.1*Math.sin(a),m.y+.17,m.z+2.1*Math.cos(a)],flick,flick,'#ff3b30',4)
        }

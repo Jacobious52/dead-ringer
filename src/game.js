@@ -93,30 +93,15 @@ function snap(thumb){
  if(sw/sh>aspect)sw=sh*aspect;else sh=sw/aspect
  thumb.getContext('2d').drawImage(canvas,(canvas.width-sw)/2,(canvas.height-sh)/2,sw,sh,0,0,thumb.width,thumb.height)
 }
-// Photograph one weapon or gear model on the flat card background. Try a few
-// three-quarter views and keep the one that fills the frame best, favouring
-// the side view, so guns show their profile and fans and stars their face.
-const itemMesh=new Graphics.Mesh(),itemCam={x:0,y:0,z:0,yaw:0,pitch:0}
-const ITEM_BACK=[.11,.157,.22],ITEM_FOV=30,ITEM_DISTANCE=2
-const itemViews={weapon:[[-PI/2+.38,.2],[-PI/2+.5,.75],[-PI/2+.3,1.25]],gear:[[.62,.32],[.62,.8]],relic:[[0,0]]}
-function photoItem(key,gear,thumb){
- const relic=Object.hasOwn(Sim.relics,key)
- const make=g=>gear?Wild.item(g,key):relic?Models.relicPose(g,key):Models.weapon(g,key)
- const aspect=thumb.width/thumb.height,view=canvas.width/canvas.height,reach=Math.tan(ITEM_FOV*PI/360)*ITEM_DISTANCE
- const halfH=view>=aspect?reach:reach*view/aspect,halfW=halfH*aspect
- let best
- for(const [i,[yaw,tilt]] of itemViews[gear?'gear':relic?'relic':'weapon'].entries()){
-   const probe=itemMesh.reset();probe.group([0,0,0],yaw,tilt,0,1,()=>make(probe))
-   const data=probe.packed(),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
-   for(let j=0;j<data.length;j+=10)for(let k=0;k<3;k++){lo[k]=min(lo[k],data[j+k]);hi[k]=max(hi[k],data[j+k])}
-   const w=max(hi[0]-lo[0],.01),h=max(hi[1]-lo[1],.01),k=.8*min(2*halfW/w,2*halfH/h)
-   const fill=k*k*w*h/(4*halfW*halfH)*(i?1:1.6)
-   if(!best||fill>best.fill)best={fill,yaw,tilt,k,at:[0,1,2].map(n=>(lo[n]+hi[n])/2)}
- }
- const {yaw,tilt,k,at}=best,mesh=itemMesh.reset()
- mesh.group([-k*at[0],-k*at[1],ITEM_DISTANCE-k*at[2]],yaw,tilt,0,k,()=>make(mesh))
- render({...itemCam,backdrop:ITEM_BACK},meshes.menu.reset(),mesh,t,[],[0,0,0,0],ITEM_FOV,ITEM_FOV,itemCam)
- snap(thumb)
+// Weapon and gear cards show the Codex's photo of the item, fitted to the
+// card over its flat background, so the item looks the same in both places.
+const ITEM_BACK='#1c2838',ITEM_FILL=.84
+function photoItem(key,thumb){
+ const shot=Codex.photo(render,canvas,key,t),c=thumb.getContext('2d')
+ c.fillStyle=ITEM_BACK;c.fillRect(0,0,thumb.width,thumb.height)
+ if(!shot)return
+ const [x,y,w,h]=shot.box,k=ITEM_FILL*min(thumb.width/w,thumb.height/h)
+ c.drawImage(shot,x,y,w,h,(thumb.width-w*k)/2,(thumb.height-h*k)/2,w*k,h*k)
 }
 // The menu fighter hides while the map grid covers the right of the menu.
 function backdrop(dressing=false){
@@ -242,7 +227,7 @@ const legacyKeys=['skill','mode','map','grunts','loot','extras','time']
 const choices=id=>id==='arena'?['shuffle']:id==='loot'?['wild']:id==='extras'?Object.keys(Sim.extras):
  Sim.tweaks[id]?Sim.tweaks[id].values.map(v=>v[0]):Array.from($(id).children,option=>option.value)
 // Maps and weapons are free-form values. Read them back in their tidy form.
-const tidy={arena:v=>Sim.mapValue(Sim.mapChoice(v)),loot:v=>{const c=Sim.lootChoice(v);return c.loot&&Sim.lootValue(c)},grunts:v=>Sim.gruntLevel(v)}
+const tidy={extras:v=>{const e=Sim.extrasAlias[v]||v;return Object.hasOwn(Sim.extras,e)&&e},arena:v=>Sim.mapValue(Sim.mapChoice(v)),loot:v=>{const c=Sim.lootChoice(v);return c.loot&&Sim.lootValue(c)},grunts:v=>Sim.gruntLevel(v)}
 function renderChoices(group,disabled=false,value=group.value){
  group.setAttribute('aria-disabled',disabled)
  for(const button of group.children){
@@ -252,9 +237,14 @@ function renderChoices(group,disabled=false,value=group.value){
    button.setAttribute('aria-pressed',selected)
  }
 }
+// Offline, a match without bots is the Practice tab, so Bots Off is
+// not offered there and a saved Off reads as Normal. Online, Off means a
+// room of humans only, and there is no solo tab.
+const botLevel=()=>!netMode&&$('level').value==='off'?'1':$('level').value
 function options(){
- const extras=$('extras').value,skill=$('level').value
- return {...(Object.hasOwn(Sim.extras,extras)?{extras}:{}),mode:$('rules').value,time:$('time').value,map:$('arena').value,loot:$('loot').value,skill:skill==='off'?'off':Number(skill),...Object.fromEntries(tweakKeys.map(k=>[k,$(k).value]))}
+ const extras=$('extras').value,solo=$('rules').value==='solo',skill=solo?'off':botLevel()
+ // Practice is a free-for-all with no bots.
+ return {...(Object.hasOwn(Sim.extras,extras)?{extras}:{}),mode:solo?'ffa':$('rules').value,time:$('time').value,map:$('arena').value,loot:$('loot').value,skill:skill==='off'?'off':Number(skill),...Object.fromEntries(tweakKeys.map(k=>[k,$(k).value]))}
 }
 const stageTips=[
  'Lead a pack onto the striped rails. Shoot the amber target to drop the crusher.',
@@ -280,6 +270,7 @@ for(const [i,id] of Arena.hordeRoute.entries()){
  card.onmouseleave=card.onblur=()=>previewStage(false)
 }
 function renderMenu(){
+ if(netMode&&$('rules').value==='solo')$('rules').value='ffa'
  renderMaps()
  renderWeapons()
  const horde=$('rules').value==='horde'
@@ -298,24 +289,26 @@ function renderMenu(){
    Arena.select(mapHover??mapPool()[0]??Sim.mapChoice($('arena').value).map)
    $('mapName').textContent=Arena.current.name
  }
- const off=$('level').value==='off'
- const solo=!netMode&&off
+ const off=botLevel()==='off'
+ const solo=!netMode&&$('rules').value==='solo'
  const teams=$('rules').value==='teams'
  const fixedSize=netMode||teams
  // Teams is always two against two, so there is no size to pick.
- $('countRow').hidden=teams
  // The PvP banner names the mode, who plays it and how a match is won.
- const banner=solo?['Solo · No bots','Free play','Solo practice','No opponents. Learn the maps and weapons, or add bots for a match.']:
+ const banner=solo?['Solo · No bots','Free play','Solo practice','No opponents and no clock. Learn the maps and weapons.']:
    teams?['PvP · 2v2','First to 5 rounds','Teams 2v2','Pair up. The last team standing takes the round.']:
    ['PvP · 2–4','First to 5 rounds','Free for all','Every fighter for themselves. Last one standing takes the round.']
  for(const [i,id] of ['pvpSize','pvpGoal','pvpTitle','pvpPitch'].entries())$(id).textContent=banner[i]
- renderChoices($('level'))
+ renderChoices($('level'),false,botLevel())
+ for(const b of $('rules').children)if(b.value==='solo')b.hidden=netMode
+ for(const b of $('level').children)if(b.value==='off')b.hidden=!netMode
+ $('level').parentElement.hidden=$('time').parentElement.hidden=solo
  renderChoices($('gruntToggle'),false,$('grunts').value==='none'?'off':'on')
  renderMutators()
  renderChoices($('time'))
- renderChoices($('rules'),false,solo&&!horde?null:$('rules').value)
- if(solo)for(const b of $('rules').children)b.disabled=b.value==='teams'||!horde&&b.value==='ffa'
- renderChoices($('count'),solo||fixedSize,solo?null:fixedSize?'4':$('count').value)
+ renderChoices($('rules'))
+ renderChoices($('count'),fixedSize,fixedSize?'4':$('count').value)
+ $('countRow').hidden=teams||solo
  $('botHint').textContent=horde?'Invite friends in the lobby. Late arrivals join on the next wave.':(off?'At least two players must join.':'Bots fill empty seats.')+' You can change any of this from the lobby.'
 }
 // Your own choices, kept between visits. A room's settings are copied into
@@ -518,7 +511,6 @@ for(const button of $('mapOrder').children)button.onclick=()=>{setPool(mapPool()
 // category, rarity and themes. Cards follow Sim.lootOrder, relics first.
 const lootItems=Sim.lootOrder
 const isGear=k=>Sim.gearOrder().includes(k)
-const gearName=k=>Wild.equipment[k].name.split('  /')[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
 let weaponMemory=lootItems(),weaponHover=null
 const lootMode=()=>$('loot').value==='wild'?'wild':'all'
 const presetOf=(value=$('loot').value)=>Object.hasOwn(Sim.presets,value)?value:null
@@ -538,7 +530,7 @@ function setWeapons(pool){
  menuChanged()
 }
 const weaponPicker=picker('weapon',{
- items:lootItems,groups:Sim.lootGroups,filterNames:Object.fromEntries(Sim.lootFilters()),name:k=>isGear(k)?gearName(k):Models.names[k],
+ items:lootItems,groups:Sim.lootGroups,filterNames:Object.fromEntries(Sim.lootFilters()),name:k=>Sim.catalog[k].name,
  // Category, then rarity, then themes. Search matches all of them.
  tags:k=>[...new Set([...isGear(k)?['gear',Sim.gearKind(k)]:[Sim.weaponKind(k)],Sim.rarityOf(k),...Sim.themesOf(k)])],
  tagNames:Object.fromEntries([...Object.entries({...Sim.weaponKinds,...Sim.gearKinds,...Sim.rarities,...Sim.themes}).map(([k,v])=>[k,v.name]),['gear','Gear']]),
@@ -546,7 +538,7 @@ const weaponPicker=picker('weapon',{
  decorate:(k,card)=>card.style.setProperty('--rarity',Sim.rarities[Sim.rarityOf(k)].color),
  pool:weaponPool,set:setWeapons,
  cardClass:k=>isGear(k)?'itemCard gearCard':Sim.rarityOf(k)==='relic'?'itemCard relicCard':'itemCard',
- photo:(k,thumb)=>photoItem(k,isGear(k),thumb),
+ photo:(k,thumb)=>photoItem(k,thumb),
  hover:(k,left)=>{if(left==null||weaponHover===left){weaponHover=k;renderWeapons()}}
 })
 function renderWeapons(){
@@ -557,8 +549,8 @@ function renderWeapons(){
    !pool.length?'Nothing chosen':pool.length===all?'Everything · Shuffle':
    (n===1?Models.names[arms[0]]:count(n,'weapon','weapons'))+(kit.length<Sim.gearOrder().length?' · '+count(kit.length,'gear','gear'):'')
  $('weaponsCount').textContent=mode==='all'?pool.length+' of '+all+' on':'Map weapons'
- const hint=k=>isGear(k)?Wild.equipment[k].hint.replace(/\s+\/\s+/g,' · '):Sim.hints[k]
- const tip=weaponHover&&(isGear(weaponHover)?gearName(weaponHover):Models.names[weaponHover])+(hint(weaponHover)?' · '+hint(weaponHover).replace(/\s+/g,' '):'')
+ const hint=k=>Sim.catalog[k].hint.replace(/\s+\/\s+/g,' · ')
+ const tip=weaponHover&&Sim.catalog[weaponHover].name+(hint(weaponHover)?' · '+hint(weaponHover).replace(/\s+/g,' '):'')
  const gearNote=!kit.length?' No gear.':kit.length===Sim.gearOrder().length?' Pads deal gear too, up to three a round.':' Pads deal gear from your '+count(kit.length,'pick','picks')+'.'
  $('weaponsHint').textContent=tip||(mode==='wild'?'Pads deal from everything by rarity, leaning on each arena\'s own weapons and gear. Tick items to deal only those instead.':
    !n?'Turn on at least one weapon to play.':!lootReady()?'Add a weapon that deals damage so every start is armed.':
@@ -579,22 +571,29 @@ for(const button of $('lootMode').children)button.onclick=()=>{
  SFX.play('click',null,.3)
 }
 // Mutators. The match tweaks and the two round rules open in a panel on the
-// right of the menu, one card each with a line on the chosen value. Round
-// mutations and the draft share the hidden #extras field.
+// right of the menu, one card each with a line on the chosen value. Party
+// mode and the draft share the hidden #extras field.
+const partyKeys=Sim.partyKeys
+const partyNames=partyKeys.map(k=>Sim.tweaks[k].name).join(', ')
 const ruleCards={
- mutations:{name:'Round mutations',desc:'One random twist each round.',values:[['off','Off','Every round plays straight.'],
-   ['on','On','Each round deals one: '+Object.values(Sim.mutations).map(m=>m[0]).join(', ')+'.']]},
+ party:{name:'Party mode',desc:'A random mix of the party mutators each round.',values:[['off','Off','Set the party mutators yourself.'],
+   ['on','On','Each round deals one to three of: '+partyNames+'.']]},
  draft:{name:'Roguelike draft',desc:'Perks that stack across the match.',values:[['off','Off','Fighters start every round bare.'],
    ['on','On','Pick one of three perks before each round. Builds grow all match.']]}
 }
-const extrasOf={standard:[0,0],mutations:[1,0],draft:[0,1],chaos:[1,1]}
-const ruleValue=k=>(extrasOf[$('extras').value]||[0,0])[k==='mutations'?0:1]?'on':'off'
+const extrasOf={standard:[0,0],party:[1,0],draft:[0,1],chaos:[1,1]}
+const ruleValue=k=>(extrasOf[$('extras').value]||[0,0])[k==='party'?0:1]?'on':'off'
 function setRule(k,v){
- const [m,d]=extrasOf[$('extras').value]||[0,0],next=k==='mutations'?[+(v==='on'),d]:[m,+(v==='on')]
+ const [m,d]=extrasOf[$('extras').value]||[0,0],next=k==='party'?[+(v==='on'),d]:[m,+(v==='on')]
  $('extras').value=Object.keys(extrasOf).find(e=>extrasOf[e][0]===next[0]&&extrasOf[e][1]===next[1])
 }
-const mutatorSections=[['Rules',['mutations','draft','headshots','friendly']],['Combat',['damage','knockback','regen','deaths']],
- ['Movement',['gravity','speed','wallrun','stamina']],['Arena',['grunts']]]
+// Party mode takes over its mutators, so their cards rest while it is on.
+const partyOwns=k=>partyKeys.includes(k)&&ruleValue('party')==='on'
+// Five-choice cards take a row of their own, so they go last to keep the
+// two-up cards paired.
+const byWidth=keys=>[...keys.filter(k=>Sim.tweaks[k].values.length<=4),...keys.filter(k=>Sim.tweaks[k].values.length>4)]
+const mutatorSections=[['Rules',['draft','headshots','friendly']],['Party',['party',...byWidth(partyKeys)]],
+ ['Combat',['damage','regen']],['Movement',['wallrun']],['Arena',['grunts']]]
 // Any tweak not placed above still gets a card.
 mutatorSections.at(-1)[1].push(...tweakKeys.filter(k=>!mutatorSections.some(([,keys])=>keys.includes(k))))
 const mutatorCard=k=>Sim.tweaks[k]||ruleCards[k]
@@ -602,17 +601,17 @@ const mutatorDefault=k=>Sim.tweaks[k]?.def??'off'
 const mutatorValue=k=>ruleCards[k]?ruleValue(k):$(k).value
 // Each setting keeps its value in a hidden input, like Maps and Weapons. The
 // cards are built the first time the panel opens.
-const mutatorGroups=new Map()
+const mutatorGroups=new Map(),mutatorHeads=new Map()
 function buildMutators(){
  for(const [title,keys] of mutatorSections){
    const head=document.createElement('h3')
    head.className='micro';head.textContent=title
-   $('tweakList').append(head)
+   $('tweakList').append(head);mutatorHeads.set(title,head)
    for(const k of keys){
      const t=mutatorCard(k),card=document.createElement('div'),name=document.createElement('b'),blurb=document.createElement('small')
      const group=document.createElement('div'),note=document.createElement('p')
      // Five choices need the full width to keep their labels whole.
-     card.className=t.values.length>4?'tweak wide':'tweak';card.id=k+'Card'
+     card.className=k==='party'?'tweak party':t.values.length>4?'tweak wide':'tweak';card.id=k+'Card'
      name.id=k+'Name';name.textContent=t.name
      blurb.textContent=t.desc
      note.id=k+'Note'
@@ -626,7 +625,7 @@ function buildMutators(){
      }
      card.append(name,blurb,group,note)
      $('tweakList').append(card)
-     mutatorGroups.set(k,{group,card,note})
+     mutatorGroups.set(k,{group,card,note,title,text:(t.name+' '+t.desc+' '+title).toLowerCase()})
    }
  }
 }
@@ -641,10 +640,10 @@ function setMutator(k,value){
 function matchTwists(s){
  if(s.horde)return []
  const [m,d]=extrasOf[s.extras]||[0,0]
- return [...m?['Round mutations']:[],...d?['Roguelike draft']:[],
+ return [...m?['Party mode']:[],...d?['Roguelike draft']:[],
    ...Object.entries(s.tweaks||{}).filter(([k])=>k!=='friendly'||s.teams).map(([k,v])=>mutatorLabel(k,v))]
 }
-// "Low gravity", "No wall running", "Round mutations".
+// "Low gravity", "No wall running", "Party mode".
 function mutatorLabel(k,value){
  const t=mutatorCard(k),label=t.values.find(v=>v[0]===value)?.[1]||value
  return value==='on'||value==='normal'?t.name:value==='off'||value==='none'?'No '+t.name.toLowerCase():label+' '+t.name.toLowerCase()
@@ -653,18 +652,33 @@ function renderMutators(){
  const changed=[],teams=$('rules').value==='teams'
  for(const [,keys] of mutatorSections)for(const k of keys){
    // Friendly fire only applies to Teams.
-   const value=mutatorValue(k),idle=k==='friendly'&&!teams,on=value!==mutatorDefault(k),built=mutatorGroups.get(k)
+   const party=partyOwns(k),value=mutatorValue(k),idle=k==='friendly'&&!teams||party
+   const on=value!==mutatorDefault(k),built=mutatorGroups.get(k)
    if(on&&!idle)changed.push(mutatorLabel(k,value))
    if(!built)continue
-   renderChoices(built.group,idle,value)
-   built.note.textContent=mutatorCard(k).values.find(v=>v[0]===value)?.[2]||''
-   built.card.classList.toggle('changed',on)
+   renderChoices(built.group,idle,party?null:value)
+   built.note.textContent=party?'Party mode deals this.':mutatorCard(k).values.find(v=>v[0]===value)?.[2]||''
+   built.card.classList.toggle('changed',on&&!party)
  }
+ searchMutators()
  $('mutatorSummary').textContent=!changed.length?'Standard':changed.length>2?changed.slice(0,2).join(' · ')+' +'+(changed.length-2):changed.join(' · ')
  $('mutatorPick').title=changed.join(', ')
  $('mutatorsCount').textContent=changed.length?changed.length+' changed':'All standard'
  $('mutatorsReset').disabled=!changed.length
 }
+// The search box hides cards whose name, line or section doesn't match, and
+// any section left empty.
+function searchMutators(){
+ const words=$('mutatorSearch').value.trim().toLowerCase().split(/\s+/).filter(Boolean)
+ let shown=0
+ for(const {card,text} of mutatorGroups.values()){
+   card.hidden=!words.every(w=>text.includes(w))
+   if(!card.hidden)shown++
+ }
+ for(const [title,head] of mutatorHeads)head.hidden=[...mutatorGroups.values()].every(g=>g.title!==title||g.card.hidden)
+ $('tweakList').setAttribute('data-empty',mutatorGroups.size>0&&!shown)
+}
+$('mutatorSearch').oninput=searchMutators
 const mutatorPicker={
  open:()=>!$('mutators').hidden,
  photograph(){},
@@ -962,14 +976,23 @@ $('rangeKit').onchange=()=>{
  $('back').onclick()
 }
 const reaction=()=>({age:3,drawAge:0,roll:0,raise:0,tilt:0,ads:0,guard:0,clash:0,heavy:false,swing:null})
-let motion=reaction(),react=[],punch=0,sideKick=0,impulseY=0,impulseX=0,lean=0,vertical=0,shakeRoll=0,stair=0,marks=[],fall=[],timeAimed=0,knifeDrawn=false
+let motion=reaction(),react=[],punch=0,sideKick=0,impulseY=0,impulseX=0,lean=0,vertical=0,shakeRoll=0,stair=0,stairFoot=null,stairView=null,stairGround=false,marks=[],fall=[],timeAimed=0,knifeDrawn=false
 let contact=null,recoilRate=30
 let wallLean=0,wallPulse=0,glide=0,burstFov=0,climbView=0
 const smooth=n=>n*n*(3-2*n)
+// The view follows the feet over a step up to STAIR_RISE high on a
+// critically damped spring, never trailing them by more than STAIR_LAG
+// metres. Rises no steeper than STAIR_PITCH are ramps and need no easing.
+const STAIR_RISE=.5,STAIR_LAG=1,STAIR_SPRING=28,STAIR_PITCH=1
+let stairVel=0
+function settleStair(dt){
+ const e=Math.exp(-STAIR_SPRING*dt),j=stairVel+STAIR_SPRING*stair
+ stair=(stair+j*dt)*e;stairVel=(stairVel-STAIR_SPRING*j*dt)*e
+}
 const adsFov={pistol:48,shotgun:55,rocket:44,smg:57,rifle:41,sniper:17,crossbow:34,elephant:38}
 function clearMotion(){
  Wild.reset();portals=[];recallCue=guardCue=null;healedAt=-10;controlled=null
- motion=reaction();punch=sideKick=impulseY=impulseX=lean=vertical=shakeRoll=stair=timeAimed=0
+ motion=reaction();punch=sideKick=impulseY=impulseX=lean=vertical=shakeRoll=stair=stairVel=timeAimed=0;stairFoot=stairView=null
  soundTracks.clear();nextProbe=0;hitBearings.length=0;threat=null;nextWarning=nextScan=0
  waves=[];shock=heat=chill=0
  wallLean=wallPulse=glide=burstFov=climbView=0
@@ -1338,10 +1361,7 @@ function tick(){
  }
  if(range){practice(cmd);return}
  const inputs=brains.map((b,i)=>i===me?cmd:state.phase==='live'?Bots.think(b,state,i,1/60):state.phase==='draft'?{autoDraft:true}:{})
- const foot=state.players[me].y
  events(Sim.step(state,inputs,1/60))
- const step=state.players[me].y-foot
- if(state.players[me].ground&&step>0&&step<.49)stair=Math.min(.32,stair+step)
  if(!state.players[me].hp&&state.players[me].possessing==null&&cmd.jump){
    for(let j=0;j<4&&state.phase==='live';j++){
      const fast=brains.map((b,i)=>i===me?{}:Bots.think(b,state,i,1/60))
@@ -1672,7 +1692,7 @@ function events(list){
    if(type==='shoot'){
      const melee=blade||weapon==='fists'
      if(weapon==='bloom')flash=[x,y,z,-2]
-     else if(!melee&&!['knife','shuriken','bomb','claymore','tnt'].includes(weapon))flash=[x,y,z,weapon==='tome'?-3:weapon==='smg'?.66:weapon==='sniper'?3.3:weapon==='shotgun'?2.2:weapon==='gravity'?-2:weapon==='rocket'?3:1.3]
+     else if(!melee&&!['knife','shuriken','bomb','claymore','tnt','spikes'].includes(weapon))flash=[x,y,z,weapon==='tome'?-3:weapon==='smg'?.66:weapon==='sniper'?3.3:weapon==='shotgun'?2.2:weapon==='gravity'?-2:weapon==='rocket'?3:1.3]
      const a=react[id]??={};a.shot=clock
      if(local){
        motion.age=0;motion.heavy=!!e.alt;motion.roll=(Math.random()-.5)*1.35
@@ -1802,7 +1822,7 @@ function events(list){
      burst([x,y,z],24,({boost:'#ffb546',portal:'#d483ff',stream:'#69ffdf'})[e.travel]||'#68efff',9)
      if(local){
        shock=e.travel==='portal'?-8:8
-       if(e.travel==='portal'){chill=.64;stair=0;prevPose=null}
+       if(e.travel==='portal'){chill=.64;stair=stairVel=0;stairFoot=null;prevPose=null}
        if(hintsOn())toast(({boost:'Speed strip',portal:'Gate',stream:'Updraft'})[e.travel]||'Launch pad',.56)
      }
    }
@@ -2381,8 +2401,7 @@ function inventory(p,W,H){
    })
  }else if(armed)txt(p.ammo<0?'∞':p.ammo,-16,-60,32,c,'right','impact')
  if(hintsOn()){
-   const classic={pistol:'[RMB] aim',rocket:'[RMB] aim',shotgun:'[RMB] aim',sword:'[RMB] guard',gravity:'[RMB] pull / return',fists:'[LMB] punch   [RMB] shove'}
-   hint((classic[type]||Sim.hints[type]).toUpperCase(),-4,10,12,cream,'right')
+   hint(Sim.catalog[type].hint.toUpperCase(),-4,10,12,cream,'right')
  }
  ctx.restore()
 }
@@ -2812,10 +2831,10 @@ function display(p,vp,viewAngle,cam,spectator){
    }else if(mode!==5&&hintsOn())hint(mode===3?'[W] + [SPACE] WALL RUN   [SPACE] KICK OFF   [R] RESET   [T] EXIT DRILL':'[P] LOADOUT   [WHEEL] ALL '+loadout.length+'   [K] GEAR   [J] JET   [T] DRILLS   [L] GUARD   [G] RETURN   [R] RESET',X,106,13,gold)
  }else{
    if(state.phase==='live'){
-     if(state.mutation){
-       const [name,desc]=Sim.mutations[state.mutation]
-       txt('◆  '+name.toUpperCase()+'  ◆',X,67,15,'#83f5ea')
-       if(Sim.roundAge(state)<5||keys.Tab)txt(desc.toUpperCase(),X,88,13,cream)
+     const party=Object.entries(state.partyRound||{})
+     if(party.length){
+       txt('◆  '+party.map(([k,v])=>mutatorLabel(k,v)).join('  ·  ').toUpperCase()+'  ◆',X,67,15,'#83f5ea')
+       if(Sim.roundAge(state)<5||keys.Tab)party.forEach(([k,v],i)=>txt(Sim.tweaks[k].values.find(x=>x[0]===v)[2].toUpperCase(),X,88+i*17,13,cream))
      }
      if(state.horde)hordeDisplay(p,vp,cam,viewAngle,W,H,cue)
      else if(state.solo)txt('SOLO PRACTICE',X,38,15,cream)
@@ -3039,7 +3058,7 @@ function roundStart(X,Y,W,H){
    const n=Math.ceil(state.time/Sim.BEAT),age=clamp(clock-countAt,0,1)
    rect(0,0,W,H,'#04091766')
    txt(state.horde?'LAST BELL   /   AREA '+state.round+' OF 3':'ROUND  '+state.round,X,Y-170,40,cream,'center','impact')
-   txt(Arena.at(state.map).name.toUpperCase()+(state.horde?'   /   WAVES '+state.horde.wave+' – '+(state.horde.wave+2):'   /   FIRST TO 5')+(state.mutation&&Sim.mutations?.[state.mutation]?'   /   '+Sim.mutations[state.mutation][0].toUpperCase():''),X,Y-132,15,gold)
+   txt(Arena.at(state.map).name.toUpperCase()+(state.horde?'   /   WAVES '+state.horde.wave+' – '+(state.horde.wave+2):'   /   FIRST TO 5')+(state.party?'   /   PARTY MODE':''),X,Y-132,15,gold)
    const punch=smooth(clamp(age/.16,0,1)),size=210*(1.45-.45*punch)
    ctx.globalAlpha=clamp((Sim.BEAT-age)*5,0,1)*punch
    txt(String(n),X,Y-6,size,n===1?gold:cream,'center','impact')
@@ -3372,6 +3391,15 @@ function frame(dt){
  // Settle the view, footsteps and movement effects once scoring locks.
  const live=state.phase==='live'&&!state.waitingForPlayers
  const cameraPose=pose(vp)
+ // Flights walk as ramps in the sim, so the eye follows them exactly. A
+ // lone step or kerb still lifts or drops the feet in one go: ease the eye
+ // over whatever rise is steeper than a ramp. Any bigger move (a jump,
+ // fall, blink or a new fighter) is followed exactly.
+ const foot=cameraPose.y,rise=stairFoot==null?0:foot-stairFoot.y
+ const snap=stairFoot==null?0:Math.sign(rise)*max(0,abs(rise)-STAIR_PITCH*hypot(cameraPose.x-stairFoot.x,cameraPose.z-stairFoot.z))
+ if(stairView===vp.id&&stairGround&&vp.ground&&abs(rise)<STAIR_RISE)stair=clamp(stair+snap,-STAIR_LAG,STAIR_LAG)
+ else stair=stairVel=0
+ stairFoot={x:cameraPose.x,y:foot,z:cameraPose.z};stairView=vp.id;stairGround=!!vp.ground
  const speed=live?hypot(vp.vx,vp.vz):0,walk=vp.hp&&vp.ground&&!vp.slide&&!vp.dash?min(1,speed/8):0
  const prev=stepPhase
  const sprint=live&&vp.sprinting?clamp((speed/(Sim.sprint.base*(vp.pace||1))-1)/(Sim.sprint.boost-1),0,1):0
@@ -3507,7 +3535,7 @@ function frame(dt){
  impact=max(0,impact-dt)
  if(!impact)kick*=Math.exp(-dt*(recoilRate<30?14:19))
  motion.age+=dt;motion.drawAge+=dt
- shakeRoll*=Math.exp(-dt*16);vertical*=Math.exp(-dt*15);stair*=Math.exp(-dt*22)
+ shakeRoll*=Math.exp(-dt*16);vertical*=Math.exp(-dt*15);settleStair(dt)
  shock*=Math.exp(-dt*12);heat*=Math.exp(-dt*8);chill*=Math.exp(-dt*9)
  flash[3]*=Math.exp(-dt*16);switching=max(0,switching-dt*6);damage=max(0,damage-dt*1.65)
  shake*=Math.exp(-dt*17);dip*=Math.exp(-dt*14);look*=Math.exp(-dt*10)

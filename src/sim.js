@@ -1,7 +1,7 @@
 // Fixed-step, engine-independent arena simulation shared by the browser and server.
 // The only external dependency is Arena. State and commands are plain JSON values.
 const Sim = (() => {
-  const R=.36, H=1.8, STEP=.47, SPEED=7.9, EPS=.00001, TICK=1/60;
+  const R=.36, H=1.8, STEP=.47, RAMP_PITCH=1, SPEED=7.9, EPS=.00001, TICK=1/60;
   // One stamina reserve feeds every move. `drain` is seconds to empty a full bar
   // per tier, matching the HUD chevrons: 1 sprint, 2 wall run, 3 wall climb.
   // Evasions take a fixed chunk up front. `wall` caps one wall run (chained).
@@ -55,9 +55,11 @@ const Sim = (() => {
     rifle:   { ammo:30, cd:.32, range:100, damage:20, ads:true, zones:{head:1.8,body:1,arm:.85,leg:.72} },
     sniper:  { ammo:5, cd:1.23, range:130, damage:80, ads:true, zones:{head:2.1,body:1,arm:.75,leg:.68} },
     bomb:    { ammo:5, cd:.89, range:28, damage:72, speed:21 },
-    // Placed charges. A claymore trips on anyone who walks close, teammates
-    // included. Remote TNT waits for its owner to press fire again.
-    claymore:{ ammo:4, cd:.55, range:2.2, reach:4.5, damage:75, blast:4.6, arm:.8, fuse:.3 },
+    // Placed charges. A claymore trips on anyone who walks close in front of
+    // it, within `arc` radians either side of its face, teammates included.
+    // Remote TNT waits for its owner to press fire again.
+    spikes:  { ammo:3, cd:.55, range:4.5, reach:4.5, damage:45, arm:.55, life:26 },
+    claymore:{ ammo:4, cd:.55, range:2.2, arc:1.05, reach:4.5, damage:75, blast:4.6, arm:.8, fuse:.3 },
     tnt:     { ammo:2, cd:.45, range:3.2, damage:140, blast:7.5 },
     shuriken:{ ammo:18, cd:.2, range:36, damage:24, speed:66, zones:{head:1.8,body:1,arm:.85,leg:.75} },
     // A knife winds up before release and slows the thrower while wound.
@@ -74,83 +76,135 @@ const Sim = (() => {
     spring:  { ammo:5, cd:.69, range:17, damage:0 },
     flask:   { ammo:4, cd:1.04, range:22, damage:10, speed:19 }
   };
-  const hints={
-    coin:'[RMB] toss coin   [LMB] shoot for a blast',
-    balloon:'Lift enemies   [RMB] pop your balloons',
-    trident:'Skewer at reach   [RMB] erupt a geyser',
-    pearl:'Launch a pearl   [RMB] blink to it',
-    fan:'Wide sweeps   [RMB] gust and glide',
-    star:'Cut out and back   [RMB] recall early',
-    pan:'Clobber   [RMB] parry gunfire back',
-    hive:'Mark with honey   [RMB] send a swarm',
-    drill:'Bore through cover   [RMB] rush',
-    duo:'Alternate pistols   [RMB] six-shot fan',
-    rod:'Call lightning   [RMB] strike around you',
-    prism:'Bank a beam   [RMB] split into a fan',
-    bass:'Sonic blast   [RMB] bass jump + shockwave',
-    whip:'Crack at full reach   [RMB] hook rival or wall',
-    rapier:'Thrust   [RMB] parry for a lethal lunge',
-    guitar:'Chop to charge   [RMB] power chord',
-    rings:'Punch combo   [RMB] reflect missiles',
-    camera:'Mark a rival   [RMB] rewind their position',
-    flail:'Sweet spot at reach   [RMB] guard',
-    fish:'Slap to launch   [RMB] guard',
-    hammer:'Rail shockwave   [RMB] guard',
-    elephant:'Pierce ranks   [RMB] brace',
-    crossbow:'Fuse bolts   [RMB] aim',
-    minigun:'Hold to spin   [RMB] pre-spin',
-    blower:'Blow away   [RMB] vacuum',
-    microwave:'Pop zero G   [RMB] detonate heat',
-    scroll:'Swap places   [RMB] blink',
-    bloom:'One cast   /   Bypasses guards',
-    godhammer:'Slam a shockwave   [RMB] call lightning under open sky',
-    eclipse:'Throw a collapsing star   [RMB] detonate early',
-    gorgon:'Petrify rivals who meet your gaze',
-    wand:'Hex   [RMB] steal missiles',
-    staff:'Freeze   [RMB], melee or guns shatter',
-    bomb:'Cluster bomb   [RMB] short toss',
-    tome:'Seeking wisps   [RMB] ice nova',
-    axe:'Hold for combo   [RMB] leap',
-    shuriken:'Hold to rapid-fire stars',
-    claymore:'Plant a mine where you aim   /   Trips on anyone',
-    tnt:'Plant TNT   /   Fire again to detonate',
-    knife:'Throw   [RMB] three-blade fan',
-    smg:'Full auto / tap for accuracy',
-    rifle:'Land a full burst to overload',
-    sniper:'Bolt action   [RMB] scope',
-    orbit:'Zero G   [RMB] cast on self',
-    disc:'Bank shots   [RMB] triple fan',
-    chrono:'Freeze missiles   [RMB] self',
-    storm:'Chain via water + fields   [RMB] pulse',
-    tow:'Reel target   [RMB] grapple',
-    mortar:'Siege shell   [RMB] airburst',
-    tar:'Oil slick / shoot to ignite',
-    spring:'Launch pad   [RMB] underfoot',
-    flask:'Fire pool   [RMB] short toss'
+  // The catalog: every weapon and gear pickup, defined once. Pads, the
+  // Arsenal picker, the Codex, the HUD, models and presets all read it.
+  //   kind     its picker and Codex section (weaponKinds, gearKinds)
+  //   name     what players see, and tone its colour
+  //   rarity   a tier in `rarities`, and themes its flavours and roles
+  //   rig      another weapon whose model, handling, sounds and firing
+  //            routine it uses, with an `effect` added to what it fires.
+  //            It starts from its rig's numbers in `stats`.
+  //   pose     how its photo stands: 'face' rolls a flat blade or disc to
+  //            show its face, 'upright' stands it tip up, and 'turned'
+  //            spins it end for end. A rigged weapon takes its rig's pose.
+  //   spin     swings the photo a further angle round, in radians
+  //   hint     the HUD line under the ammo, or the toast on a gear pickup
+  //   attack, special   the Codex lines for left and right click
+  //   moves    the Codex [key, what it does] rows for relics and gear
+  //   glyph    a gear item's HUD status icon, and desc its Codex line
+  // `stats` holds the numbers each weapon fights with.
+  const catalog={
+    // Relics
+    godhammer:{kind:'relic',name:'God Hammer',tone:'#7df5ff',rarity:'relic',themes:'storm ancient close',hint:'Slam a shockwave   [RMB] call lightning under open sky',moves:[['LMB','Slam for an 11 m shockwave.'],['RMB','Hold under open sky to call lightning.']]},
+    eclipse:{kind:'relic',name:'Pocket Eclipse',tone:'#dc91ff',rarity:'relic',themes:'space arcane explosive',hint:'Throw a collapsing star   [RMB] detonate early',moves:[['LMB','Throw to drag in enemies and bend rockets.'],['RMB','Detonate early.']]},
+    gorgon:{kind:'relic',name:'Gorgon\'s Eye',tone:'#9bff78',rarity:'relic',themes:'ancient control',hint:'Petrify rivals who meet your gaze',moves:[['LMB','Petrify foes who meet your gaze. Hit them within 2.8 seconds to shatter them.']]},
+    bloom:{kind:'relic',name:'Abracadabra',tone:'#39ff78',rarity:'relic',themes:'arcane',hint:'One cast   /   Bypasses guards',attack:'One charge. After a wind-up, a strike no guard, armour or shield can stop.'},
+    // Melee
+    trident:{kind:'melee',name:'Riptide Trident',tone:'#39ecff',rarity:'rare',themes:'sea close',pose:'face',hint:'Skewer at reach   [RMB] erupt a geyser',attack:'Skewer at full reach to drag a rival in.',special:'Erupt a geyser.'},
+    fan:{kind:'melee',name:'Petal Fan',tone:'#ff71a4',rarity:'rare',themes:'eastern nature close mobility',pose:'face',hint:'Wide sweeps   [RMB] gust and glide',attack:'Flick it open for a wide steel sweep.',special:'Gust upward, then hold to glide down.'},
+    pan:{kind:'melee',name:'Cast Iron',tone:'#ffbf2b',rarity:'uncommon',themes:'whimsy close',pose:'face',hint:'Clobber   [RMB] parry gunfire back',attack:'Clobber anyone close.',special:'Guard to bounce gunfire back. Time a parry to return more.'},
+    drill:{kind:'melee',name:'Rock Drill',tone:'#ff672e',rarity:'rare',themes:'industrial close mobility',pose:'face',hint:'Bore through cover   [RMB] rush',attack:'Rapid thrusts that bore through cover.',special:'Rush forward, auger spinning.'},
+    whip:{kind:'melee',name:'Cracklash Whip',tone:'#ffb543',rarity:'uncommon',themes:'western close control',hint:'Crack at full reach   [RMB] hook rival or wall',attack:'Cracks hardest at the tip of its long reach.',special:'Hook a rival or a wall.'},
+    rapier:{kind:'melee',name:'Rapier',tone:'#98f6ff',rarity:'uncommon',themes:'ancient blade close',pose:'face',hint:'Thrust   [RMB] parry for a lethal lunge',attack:'Quick, narrow lunges.',special:'Parry on contact, then thrust for a lethal riposte.'},
+    guitar:{kind:'melee',name:'Shredder Axe',tone:'#ff4779',rarity:'rare',themes:'whimsy close',pose:'face',hint:'Chop to charge   [RMB] power chord',attack:'Chop to bank charge.',special:'Play a ranged power chord.'},
+    rings:{kind:'melee',name:'Riot Rings',tone:'#50ffd2',rarity:'uncommon',themes:'whimsy close',hint:'Punch combo   [RMB] reflect missiles',attack:'A punch combo with a rising finisher.',special:'Repel fighters and return missiles.'},
+    flail:{kind:'melee',name:'Iron Comet',tone:'#ffa844',rarity:'uncommon',themes:'ancient close',hint:'Sweet spot at reach   [RMB] guard',attack:'A spiked ball on a chain that hits hardest at full reach.',special:'Guard.'},
+    fish:{kind:'melee',name:'Holy Mackerel',tone:'#ff8592',rarity:'common',themes:'sea whimsy close',hint:'Slap to launch   [RMB] guard',attack:'Slap rivals off their feet and send them flying.',special:'Guard.'},
+    hammer:{kind:'melee',name:'Rail Hammer',tone:'#55ddff',rarity:'rare',themes:'industrial ancient easy close',hint:'Rail shockwave   [RMB] guard',attack:'Slow, crushing swings that throw a shockwave past the head.',special:'Guard.'},
+    sword:{kind:'melee',name:'Bellblade',tone:'#99ffbb',rarity:'common',themes:'ancient eastern easy blade close',pose:'face',hint:'[RMB] guard',attack:'A three-cut combo.',special:'Guard. Block as a swing lands to parry, then strike back.'},
+    axe:{kind:'melee',name:'War Axe',tone:'#ff384d',rarity:'uncommon',themes:'ancient nature easy blade close',pose:'face',hint:'Hold for combo   [RMB] leap',attack:'Hold to chain a sweep, backhand and overhead chop.',special:'Leap into a slam.'},
+    phasedagger:{kind:'melee',name:'Phase Dagger',tone:'#59fafa',rarity:'uncommon',themes:'arcane blade close mobility',rig:'sword',effect:'blink',hint:'Quick stabs that lunge forward',attack:'Quick, short stabs that each lunge forward.',special:'Guard. Block as a swing lands to parry, then strike back.'},
+    souleater:{kind:'melee',name:'Soul Eater',tone:'#ff5377',rarity:'uncommon',themes:'arcane blade close',rig:'sword',effect:'blood',hint:'Drain life, harder at low health',attack:'Drains life, harder the lower your health.',special:'Guard. Block as a swing lands to parry, then strike back.'},
+    quakemaul:{kind:'melee',name:'Quake Maul',tone:'#ffc64a',rarity:'uncommon',themes:'ancient blade close control',rig:'sword',effect:'quake',hint:'Ground waves   /   third swing erupts',attack:'Sends waves along the ground. The third swing erupts.',special:'Guard. Block as a swing lands to parry, then strike back.'},
+    // Guns
+    pistol:{kind:'gun',name:'Magnum',tone:'#ffd570',rarity:'common',themes:'western industrial easy',hint:'[RMB] aim',attack:'A heavy revolver that rewards headshots.',special:'Aim down the sights.'},
+    arcdriver:{kind:'gun',name:'Arc Driver',tone:'#71ecff',rarity:'uncommon',themes:'storm industrial',rig:'pistol',effect:'arc',hint:'Each shot arcs to a nearby enemy',attack:'Each shot arcs lightning on to a nearby enemy.',special:'Aim down the sights.'},
+    trickshot:{kind:'gun',name:'Trickshot',tone:'#fff79c',rarity:'uncommon',themes:'western whimsy',rig:'pistol',effect:'bank',hint:'Shots bounce off walls',attack:'Shots ricochet off walls and hit harder after the bounce.',special:'Aim down the sights.'},
+    dracula:{kind:'gun',name:'Dracula',tone:'#fc477e',rarity:'uncommon',themes:'arcane control',rig:'pistol',effect:'leech',hint:'Drain life   /   reel in the wounded',attack:'Hits drain life and reel the wounded in.',special:'Aim down the sights.'},
+    tripletap:{kind:'gun',name:'Triple Tap',tone:'#ffa75f',rarity:'uncommon',themes:'western rapid',rig:'pistol',effect:'fan',hint:'Three-shot fan   [RMB] focus it',attack:'Fires three shots in a fan.',special:'Aim to focus them.'},
+    rime:{kind:'gun',name:'Rime Lance',tone:'#6cffff',rarity:'rare',themes:'ice sniper',rig:'pistol',effect:'rime',hint:'Pierce and freeze up to three',attack:'Freeze up to three in a line. A teammate who shatters your ice heals both of you.',special:'Aim down the sights.'},
+    duo:{kind:'gun',name:'High Noon',tone:'#62dfff',rarity:'uncommon',themes:'western easy rapid',hint:'Alternate pistols   [RMB] six-shot fan',attack:'Twin pistols that take turns.',special:'Fan every round at once.'},
+    shotgun:{kind:'gun',name:'Double Barrel',tone:'#ff8b40',rarity:'common',themes:'western industrial easy close',hint:'[RMB] aim',attack:'A wide spread of pellets. Fire at the floor in midair to blast yourself up.',special:'Aim to tighten the spread.'},
+    coldfront:{kind:'gun',name:'Cold Front',tone:'#91ddff',rarity:'uncommon',themes:'ice close control',rig:'shotgun',effect:'frost',hint:'Freeze   /   switch weapons to shatter',attack:'Freezes what it hits. Switch weapons to shatter the ice.',special:'Aim to tighten the spread.'},
+    piledriver:{kind:'gun',name:'Pile Driver',tone:'#ffde65',rarity:'uncommon',themes:'industrial close control',rig:'shotgun',effect:'slug',hint:'Slug pins a rival to the wall',attack:'A single slug that pins a rival to the wall.',special:'Aim down the sights.'},
+    dragonfire:{kind:'gun',name:'Dragonfire',tone:'#ff652c',rarity:'uncommon',themes:'fire close',rig:'shotgun',effect:'dragon',hint:'Ignite targets and the floor',attack:'Sets targets and the floor alight.',special:'Aim to tighten the spread.'},
+    cyclone:{kind:'gun',name:'Cyclone',tone:'#a5ffaa',rarity:'uncommon',themes:'storm close control',rig:'shotgun',effect:'cyclone',hint:'Each blast leaves a vortex at your feet',attack:'Each blast leaves a vortex at your feet that drags rivals in.',special:'Aim to tighten the spread.'},
+    knell:{kind:'gun',name:'Knell Cannon',tone:'#ffb341',rarity:'rare',themes:'industrial explosive close',rig:'shotgun',effect:'knell',hint:'Blast a crowd   /   shatter ice',attack:'One sonic slug. Hit a target to blast nearby bodies. Shatter ice for extra damage.',special:'Aim down the sights.'},
+    smg:{kind:'gun',name:'Viper SMG',tone:'#eeff57',rarity:'common',themes:'industrial easy rapid',hint:'Full auto / tap for accuracy',attack:'Full auto up close. Tap the trigger to keep it accurate.',special:'Aim down the sights.'},
+    rifle:{kind:'gun',name:'Overload AR',tone:'#36cfff',rarity:'common',themes:'industrial easy sniper',hint:'Land a full burst to overload',attack:'Three-round bursts. Land the whole burst to overload the target.',special:'Aim down the sights.'},
+    sniper:{kind:'gun',name:'Longshot',tone:'#ff669a',rarity:'rare',themes:'industrial easy sniper',hint:'Bolt action   [RMB] scope',attack:'A bolt action. Huge hits, slow to cycle.',special:'Scope in.'},
+    elephant:{kind:'gun',name:'Elephant Gun',tone:'#ffc25d',rarity:'legendary',themes:'western sniper',hint:'Pierce ranks   [RMB] brace',attack:'One punishing round that pierces a whole line of targets.',special:'Brace.'},
+    minigun:{kind:'gun',name:'Minigun',tone:'#f8ba46',rarity:'epic',themes:'industrial easy rapid',hint:'Hold to spin   [RMB] pre-spin',attack:'Hold to spin up and shred.',special:'Spin the barrels early.'},
+    rocket:{kind:'gun',name:'Hellfire',tone:'#ff3c29',rarity:'uncommon',themes:'industrial space easy explosive',hint:'[RMB] aim',attack:'Rockets that splash on impact. A direct hit hurts most.',special:'Aim down the sights.'},
+    locust:{kind:'gun',name:'Locust',tone:'#ffca4e',rarity:'rare',themes:'nature explosive rapid',rig:'rocket',effect:'swarm',hint:'Three mini rockets',attack:'Splits into three mini rockets.',special:'Aim down the sights.'},
+    bloodhound:{kind:'gun',name:'Bloodhound',tone:'#ff5680',rarity:'rare',themes:'industrial explosive',rig:'rocket',effect:'seeker',hint:'Slow rocket that homes in',attack:'A slow rocket that homes in hard.',special:'Aim down the sights.'},
+    limpet:{kind:'gun',name:'Limpet',tone:'#ffaa3c',rarity:'rare',themes:'industrial explosive control',rig:'rocket',effect:'mine',hint:'Plant proximity mines',attack:'Plants proximity mines.',special:'Aim down the sights.'},
+    blackhole:{kind:'gun',name:'Black Hole',tone:'#bd93ff',rarity:'rare',themes:'space explosive control',rig:'rocket',effect:'vortex',hint:'Leaves a black hole that traps',attack:'Leaves a black hole that traps survivors.',special:'Aim down the sights.'},
+    mortar:{kind:'gun',name:'Siege Drum',tone:'#ff7526',rarity:'epic',themes:'industrial explosive',hint:'Siege shell   [RMB] airburst',attack:'Lobs a heavy arcing shell.',special:'Airburst it after a short fuse.'},
+    crossbow:{kind:'gun',name:'Fusebow',tone:'#ff6753',rarity:'rare',themes:'ancient sniper',hint:'Fuse bolts   [RMB] aim',attack:'Bolts stick to whatever they hit, then explode.',special:'Aim down the sights.'},
+    coin:{kind:'gun',name:'Dead Mint',tone:'#ffdf57',rarity:'rare',themes:'western sniper',hint:'[RMB] toss coin   [LMB] shoot for a blast',attack:'Shoot a tossed coin to explode it. The farther it flew, the bigger the blast.',special:'Toss a coin up to 18 m.'},
+    // Tech
+    microwave:{kind:'tech',name:'Microwave',tone:'#a1ff4e',rarity:'rare',themes:'whimsy space rapid control',hint:'Pop zero G   [RMB] detonate heat',attack:'Cooks a target with heat.',special:'Detonate the heat.'},
+    prism:{kind:'tech',name:'Prism',tone:'#a9faff',rarity:'rare',themes:'arcane space sniper',hint:'Bank a beam   [RMB] split into a fan',attack:'A beam that banks off walls and hits harder on the way back.',special:'Split it five ways.'},
+    bass:{kind:'tech',name:'Drop the Bass',tone:'#ef5aff',rarity:'rare',themes:'whimsy close control',hint:'Sonic blast   [RMB] bass jump + shockwave',attack:'A sonic cone that shatters frost, smashes cover and reflects missiles.',special:'Bass jump.'},
+    storm:{kind:'tech',name:'Tesla Fork',tone:'#ffea4e',rarity:'rare',themes:'storm control',hint:'Chain via water + fields   [RMB] pulse',attack:'Lightning that chains through water and fields.',special:'Pulse around you.'},
+    gravity:{kind:'tech',name:'Gravity Well',tone:'#58eaff',rarity:'uncommon',themes:'space control',hint:'[RMB] pull / return',attack:'Blast rivals away and slam them into walls.',special:'Pull them in.'},
+    supernova:{kind:'tech',name:'Supernova',tone:'#ffb667',rarity:'rare',themes:'space explosive control',rig:'gravity',effect:'nova',hint:'Radial blast that clears fields',attack:'A blast in every direction that clears fields.',special:'Pull them in.'},
+    gossamer:{kind:'tech',name:'Gossamer',tone:'#99ddff',rarity:'rare',themes:'ice nature control',rig:'gravity',effect:'web',hint:'Every push lays a frost trap',attack:'Every push lays a frost trap.',special:'Pull them in.'},
+    nullfield:{kind:'tech',name:'Null Field',tone:'#bb84ff',rarity:'rare',themes:'space control',rig:'gravity',effect:'void',hint:'Every push leaves a vacuum',attack:'Every push leaves a vacuum that draws enemies in.',special:'Pull them in.'},
+    riftwalker:{kind:'tech',name:'Riftwalker',tone:'#61ffbe',rarity:'rare',themes:'space mobility',rig:'gravity',effect:'warp',hint:'[RMB] pull to blink forward',attack:'Blast rivals away.',special:'Blink forward.'},
+    orbit:{kind:'tech',name:'Drift Coil',tone:'#6efaff',rarity:'uncommon',themes:'space control',hint:'Zero G   [RMB] cast on self',attack:'Casts a zero-gravity field. Shoot against where you want to drift.',special:'Cast it on yourself.'},
+    // Magic
+    tome:{kind:'magic',name:'Rift Tome',tone:'#d693ff',rarity:'uncommon',themes:'arcane',pose:'face upright turned',hint:'Seeking wisps   [RMB] ice nova',attack:'Fires wisps that seek out rivals.',special:'Cast an ice nova.'},
+    wand:{kind:'magic',name:'Chaos Wand',tone:'#ff78ec',rarity:'uncommon',themes:'arcane control',pose:'upright',hint:'Hex   [RMB] steal missiles',attack:'Hexes rivals.',special:'Turn enemy missiles into your own wisps.'},
+    scroll:{kind:'magic',name:'Swap Scroll',tone:'#66f1bc',rarity:'rare',themes:'arcane eastern mobility',pose:'turned',spin:.6,hint:'Swap places   [RMB] blink',attack:'Trade places with whoever you hit.',special:'Blink forward.'},
+    staff:{kind:'magic',name:'Winter Staff',tone:'#8afaff',rarity:'rare',themes:'ice arcane control',pose:'upright',hint:'Freeze   [RMB], melee or guns shatter',attack:'Freezes rivals solid.',special:'Shatter the ice. A blade or bullet does too.'},
+    rod:{kind:'magic',name:'Storm Rod',tone:'#ce8dff',rarity:'epic',themes:'storm explosive',pose:'upright',hint:'Call lightning   [RMB] strike around you',attack:'Calls down a delayed lightning strike.',special:'Strike around you.'},
+    chrono:{kind:'magic',name:'Hourglass',tone:'#cc8dff',rarity:'rare',themes:'arcane space control',hint:'Freeze missiles   [RMB] self',attack:'Freezes missiles and fuses in mid air.',special:'Cast it around you.'},
+    pearl:{kind:'magic',name:'Slip Pearl',tone:'#60ffce',rarity:'rare',themes:'sea arcane mobility',hint:'Launch a pearl   [RMB] blink to it',attack:'Throw a heavy pearl.',special:'Blink to it in flight.'},
+    hive:{kind:'magic',name:'Hive Mind',tone:'#ffab28',rarity:'uncommon',themes:'nature control',hint:'Mark with honey   [RMB] send a swarm',attack:'Honey shots mark and slow a target.',special:'Send bees after them.'},
+    // Thrown
+    knife:{kind:'thrown',name:'Throwing Knives',tone:'#74ffbb',rarity:'common',themes:'eastern easy blade',pose:'face',hint:'Throw   [RMB] three-blade fan',attack:'Hold to wind up a throw, release to let fly.',special:'Fan three blades.'},
+    shuriken:{kind:'thrown',name:'Ninja Stars',tone:'#ff5377',rarity:'uncommon',themes:'eastern easy blade rapid',pose:'face',hint:'Hold to rapid-fire stars',attack:'Hold to flick five stars a second. They fly straight and disappear on impact.'},
+    star:{kind:'thrown',name:'Return Star',tone:'#74ff94',rarity:'uncommon',themes:'eastern blade',pose:'face',hint:'Cut out and back   [RMB] recall early',attack:'A throwing star that cuts on the way out and back. Catch it to keep the throw.',special:'Recall it early.'},
+    disc:{kind:'thrown',name:'Ripsaw',tone:'#beff42',rarity:'common',themes:'space',hint:'Bank shots   [RMB] triple fan',attack:'A saw blade that banks off walls.',special:'Throw a triple fan.'},
+    bomb:{kind:'thrown',name:'Cluster Bomb',tone:'#ff7327',rarity:'common',themes:'industrial easy explosive',hint:'Cluster bomb   [RMB] short toss',attack:'A bouncing bomb that bursts into bomblets.',special:'Lob it short.'},
+    flask:{kind:'thrown',name:'Firewater',tone:'#ff7634',rarity:'uncommon',themes:'fire control',hint:'Fire pool   [RMB] short toss',attack:'Shatters into a burning pool.',special:'Toss it short.'},
+    // Gadgets
+    spring:{kind:'gadget',name:'Jackbox',tone:'#ff63c9',rarity:'common',themes:'whimsy mobility',hint:'Launch pad   [RMB] underfoot',attack:'Places a spring that tosses players and low missiles.',special:'Launch yourself.'},
+    tow:{kind:'gadget',name:'Anchorline',tone:'#38ffca',rarity:'uncommon',themes:'industrial mobility control',hint:'Reel target   [RMB] grapple',attack:'Reels a rival in on a cable.',special:'Grapple to a surface.'},
+    blower:{kind:'gadget',name:'Leaf Blower',tone:'#51e8ff',rarity:'uncommon',themes:'whimsy control rapid',hint:'Blow away   [RMB] vacuum',attack:'Blows rivals and rockets away.',special:'Reverse it into a vacuum.'},
+    tar:{kind:'gadget',name:'Pitch Pump',tone:'#cdd155',rarity:'common',themes:'industrial fire control',hint:'Oil slick / shoot to ignite',attack:'Lays an oil slick. Shoot the slick to set it ablaze.'},
+    balloon:{kind:'gadget',name:'Party Animal',tone:'#ff509d',rarity:'uncommon',themes:'whimsy control',hint:'Lift enemies   [RMB] pop your balloons',attack:'Stick balloons on a rival to float them.',special:'Pop them and slam the rival down.'},
+    camera:{kind:'gadget',name:'Snapshot',tone:'#7cffff',rarity:'rare',themes:'whimsy control',hint:'Mark a rival   [RMB] rewind their position',attack:'Photograph a rival to mark their spot.',special:'Rewind them to it.'},
+    claymore:{kind:'gadget',name:'Claymore',tone:'#b5d65a',rarity:'rare',themes:'industrial explosive control',hint:'Plant a mine where you aim   /   Trips on anyone in front',attack:'Plants a mine facing your aim. Once armed, anyone who walks up in front sets it off, you and allies too.'},
+    tnt:{kind:'gadget',name:'Remote TNT',tone:'#ff3f2e',rarity:'epic',themes:'western explosive',hint:'Plant TNT   /   Fire again to detonate',attack:'Sticks TNT where you aim and hands you the detonator. Fire again to blow it from anywhere.'},
+    spikes:{kind:'gadget',name:'Spikes',tone:'#ff5682',rarity:'uncommon',themes:'ancient close control',hint:'Plant a spike trap where you aim',attack:'Plants a spike trap on the floor where you aim. Once armed, it skewers the next rival to step on it.'},
+    // Defence
+    armor:{kind:'defence',name:'Armour',tone:'#60cfff',rarity:'common',themes:'industrial',hint:'+40 ARMOUR',glyph:'ARMOUR',desc:'A steel vest that soaks up damage until it breaks.'},
+    shield:{kind:'defence',name:'Bulwark',tone:'#5acbff',rarity:'uncommon',themes:'ancient close',hint:'HOLD [R] FACE ATTACKER TO BLOCK',glyph:'SHIELD',moves:[['R','Hold to block attacks from the front.']]},
+    bubble:{kind:'defence',name:'Bubble',tone:'#5bffec',rarity:'rare',themes:'sea whimsy',hint:'BUBBLE   /   BLOCKS THE NEXT HIT',glyph:'BUBBLE',desc:'Blocks the next hit.'},
+    mirror:{kind:'defence',name:'Mirror',tone:'#c7a2ff',rarity:'rare',themes:'arcane',hint:'MIRROR  /  REFLECT NEXT PROJECTILE',glyph:'MIRROR',desc:'Reflects the next projectile.'},
+    recall:{kind:'defence',name:'Recall',tone:'#f19aff',rarity:'rare',themes:'arcane mobility',hint:'RECALL   /   RETURN HERE ON DEATH',glyph:'RECALL',desc:'On a lethal hit, brings you back to the pickup.'},
+    // Movement
+    plug:{kind:'movement',name:'Magic Plug',tone:'#db91ff',rarity:'uncommon',themes:'arcane mobility',hint:'MAGIC PLUG  /  FALL RESCUE OR [C] + [SPACE] TO POP',glyph:'PLUG',desc:'Saves you from one fall. Or crouch and jump to blast off.'},
+    jet:{kind:'movement',name:'Jetpack',tone:'#ffbb39',rarity:'rare',themes:'space mobility',hint:'JETPACK   HOLD [SPACE] IN THE AIR',glyph:'JET',moves:[['Space','Hold in the air to fly. Empty, it glides you down.']]},
+    air:{kind:'movement',name:'Double Jump',tone:'#83eeff',rarity:'common',themes:'mobility',hint:'DOUBLE JUMP   TAP [SPACE] IN THE AIR',glyph:'AIR',moves:[['Space','Tap again in the air for a second jump.']]},
+    boots:{kind:'movement',name:'Sprint Boots',tone:'#92ffa8',rarity:'uncommon',themes:'ice mobility',hint:'SPRINT BOOTS',glyph:'SPRINT',desc:'Run faster.'},
+    socks:{kind:'movement',name:'Socks',tone:'#7affc4',rarity:'uncommon',themes:'whimsy mobility',pose:'turned',hint:'SOCKS  /  SILENT STEPS + LONG SLIDES',glyph:'SOCKS',desc:'Silent steps, longer slides and grip on ice, oil, jam and belts.'},
+    ember:{kind:'movement',name:'Cinder Boots',tone:'#ff8449',rarity:'uncommon',themes:'fire mobility',pose:'turned',hint:'FIREPROOF  /  SPRINT THROUGH FLAMES',glyph:'EMBER',desc:'Fireproof, with a burst of speed in flames.'},
+    // Power-ups
+    stealth:{kind:'power',name:'Cloak',tone:'#b589ff',rarity:'rare',themes:'eastern',hint:'CLOAK   /   BREAKS ON ATTACK OR DAMAGE',glyph:'CLOAK',desc:'Turns you invisible. Attacking breaks it.'},
+    grow:{kind:'power',name:'Giant',tone:'#ff7c53',rarity:'epic',themes:'whimsy close',hint:'GIANT   /   STRONGER MELEE',glyph:'GIANT',desc:'Bigger, slower and much harder in melee for a while.'},
+    shrink:{kind:'power',name:'Mini',tone:'#96ed42',rarity:'rare',themes:'whimsy mobility',hint:'MINI   /   SMALLER + FASTER',glyph:'MINI',desc:'Smaller and faster for a while.'},
+    arms:{kind:'power',name:'Four Arms',tone:'#ffcb45',rarity:'epic',themes:'arcane rapid',hint:'GENERAL KENOBI  /  4× FIRE RATE  ·  9 SECONDS',glyph:'ARMS',desc:'Hold fire to cycle through four independent magazines at 4× speed for nine seconds.'},
+    dynamo:{kind:'power',name:'Dynamo',tone:'#ffec64',rarity:'uncommon',themes:'storm rapid',hint:'DYNAMO  /  FASTER FIRE IN THE AIR',glyph:'DYNAMO',desc:'Faster firing while airborne.'},
+    leash:{kind:'power',name:'Leash',tone:'#ffd256',rarity:'rare',themes:'western control',hint:'LEASH   /   NEXT HIT PULLS A RIVAL IN',glyph:'LEASH',desc:'Your next hit reels the rival in.'},
+    // Not a pickup
+    fists:{name:'Empty hands',tone:'#fff0ba',hint:'[LMB] punch   [RMB] shove'}
   };
-  // Weapons that share another weapon's model, handling, sounds and firing
-  // routine (`rig`), and add an `effect` to what they fire. Each starts from
-  // its rig's numbers and is otherwise a weapon like any other.
-  for(const [w,rig,effect] of [
-    ['arcdriver','pistol','arc'],['trickshot','pistol','bank'],['dracula','pistol','leech'],['tripletap','pistol','fan'],
-    ['rime','pistol','rime'],['coldfront','shotgun','frost'],['piledriver','shotgun','slug'],['dragonfire','shotgun','dragon'],
-    ['cyclone','shotgun','cyclone'],['knell','shotgun','knell'],['locust','rocket','swarm'],['bloodhound','rocket','seeker'],
-    ['limpet','rocket','mine'],['blackhole','rocket','vortex'],['phasedagger','sword','blink'],['stormcaller','sword','storm'],
-    ['souleater','sword','blood'],['quakemaul','sword','quake'],['supernova','gravity','nova'],['gossamer','gravity','web'],
-    ['nullfield','gravity','void'],['riftwalker','gravity','warp']
-  ])stats[w]={...stats[rig],rig,effect};
-  Object.assign(hints,{
-    arcdriver:'Each shot arcs to a nearby enemy',trickshot:'Shots bounce off walls',
-    dracula:'Drain life   /   reel in the wounded',tripletap:'Three-shot fan   [RMB] focus it',
-    coldfront:'Freeze   /   switch weapons to shatter',piledriver:'Slug pins a rival to the wall',
-    dragonfire:'Ignite targets and the floor',cyclone:'Each blast leaves a vortex at your feet',
-    locust:'Three mini rockets',bloodhound:'Slow rocket that homes in',limpet:'Plant proximity mines',
-    blackhole:'Leaves a black hole that traps',phasedagger:'Quick stabs that lunge forward',
-    stormcaller:'Swings throw five lightning arcs',souleater:'Drain life, harder at low health',
-    quakemaul:'Ground waves   /   third swing erupts',supernova:'Radial blast that clears fields',
-    gossamer:'Every push lays a frost trap',nullfield:'Every push leaves a vacuum',riftwalker:'[RMB] pull to blink forward',
-    rime:'Pierce and freeze up to three',knell:'Blast a crowd   /   shatter ice'
-  });
+  for(const [w,c] of Object.entries(catalog))if(c.rig)stats[w]={...stats[c.rig],rig:c.rig,effect:c.effect};
+  const hints=Object.fromEntries(Object.entries(catalog).map(([k,c])=>[k,c.hint]));
   // The weapon whose model, handling and firing routine a weapon uses.
   const rig=w=>stats[w]?.rig||w;
   // The effect a weapon's shots carry, or ''.
@@ -239,14 +293,15 @@ const Sim = (() => {
   // Every weapon and gear pickup sits in exactly one category. The Arsenal
   // picker and the Codex both read these, in this order. `name` labels one
   // item and `title` a group. Relics are the four one-of-a-kind weapons.
+  const kindList=kind=>Object.keys(catalog).filter(k=>catalog[k].kind===kind);
   const weaponKinds={
-    relic:{name:'Relic',title:'Relics',list:'godhammer eclipse gorgon bloom'.split(' ')},
-    melee:{name:'Melee',title:'Melee',list:Object.keys(stats).filter(w=>stats[w].blade)},
-    gun:{name:'Gun',title:'Guns',list:'pistol arcdriver trickshot dracula tripletap rime duo shotgun coldfront piledriver dragonfire cyclone knell smg rifle sniper elephant minigun rocket locust bloodhound limpet blackhole mortar crossbow coin'.split(' ')},
-    tech:{name:'Tech',title:'Tech',list:'microwave prism bass storm gravity supernova gossamer nullfield riftwalker orbit'.split(' ')},
-    magic:{name:'Magic',title:'Magic',list:'tome wand scroll staff rod chrono pearl hive'.split(' ')},
-    thrown:{name:'Thrown',title:'Thrown',list:'knife shuriken star disc bomb flask'.split(' ')},
-    gadget:{name:'Gadget',title:'Gadgets',list:'spring tow blower tar balloon camera claymore tnt'.split(' ')}
+    relic:{name:'Relic',title:'Relics',list:kindList('relic')},
+    melee:{name:'Melee',title:'Melee',list:kindList('melee')},
+    gun:{name:'Gun',title:'Guns',list:kindList('gun')},
+    tech:{name:'Tech',title:'Tech',list:kindList('tech')},
+    magic:{name:'Magic',title:'Magic',list:kindList('magic')},
+    thrown:{name:'Thrown',title:'Thrown',list:kindList('thrown')},
+    gadget:{name:'Gadget',title:'Gadgets',list:kindList('gadget')}
   };
   const weaponKind=w=>Object.keys(weaponKinds).find(k=>weaponKinds[k].list.includes(w));
   // Rarity tiers, commonest first. `weight` is how likely a pad is to deal
@@ -272,41 +327,9 @@ const Sim = (() => {
     sniper:{name:'Sniper',kind:'role'},explosive:{name:'Explosive',kind:'role'},rapid:{name:'Rapid fire',kind:'role'},
     control:{name:'Control',kind:'role'},mobility:{name:'Mobility',kind:'role'}
   };
-  // Every weapon and gear pickup: its rarity, then its themes. Pads, the
-  // Arsenal picker, the Codex and the presets all read this.
-  const items=Object.fromEntries(Object.entries({
-    pistol:'common western industrial easy',shotgun:'common western industrial easy close',
-    smg:'common industrial easy rapid',rifle:'common industrial easy sniper',bomb:'common industrial easy explosive',
-    sword:'common ancient eastern easy blade close',knife:'common eastern easy blade',disc:'common space',
-    fish:'common sea whimsy close',spring:'common whimsy mobility',tar:'common industrial fire control',
-    rocket:'uncommon industrial space easy explosive',gravity:'uncommon space control',duo:'uncommon western easy rapid',
-    axe:'uncommon ancient nature easy blade close',shuriken:'uncommon eastern easy blade rapid',star:'uncommon eastern blade',
-    rapier:'uncommon ancient blade close',pan:'uncommon whimsy close',whip:'uncommon western close control',
-    rings:'uncommon whimsy close',flail:'uncommon ancient close',orbit:'uncommon space control',tome:'uncommon arcane',
-    wand:'uncommon arcane control',hive:'uncommon nature control',flask:'uncommon fire control',
-    tow:'uncommon industrial mobility control',blower:'uncommon whimsy control rapid',balloon:'uncommon whimsy control',
-    sniper:'rare industrial easy sniper',hammer:'rare industrial ancient easy close',fan:'rare eastern nature close mobility',
-    trident:'rare sea close',drill:'rare industrial close mobility',guitar:'rare whimsy close',crossbow:'rare ancient sniper',
-    coin:'rare western sniper',prism:'rare arcane space sniper',bass:'rare whimsy close control',
-    microwave:'rare whimsy space rapid control',storm:'rare storm control',scroll:'rare arcane eastern mobility',
-    staff:'rare ice arcane control',chrono:'rare arcane space control',pearl:'rare sea arcane mobility',
-    camera:'rare whimsy control',claymore:'rare industrial explosive control',
-    minigun:'epic industrial easy rapid',mortar:'epic industrial explosive',rod:'epic storm explosive',tnt:'epic western explosive',
-    elephant:'legendary western sniper',
-    arcdriver:'uncommon storm industrial',trickshot:'uncommon western whimsy',dracula:'uncommon arcane control',
-    tripletap:'uncommon western rapid',coldfront:'uncommon ice close control',piledriver:'uncommon industrial close control',
-    dragonfire:'uncommon fire close',cyclone:'uncommon storm close control',phasedagger:'uncommon arcane blade close mobility',
-    stormcaller:'uncommon storm blade close',souleater:'uncommon arcane blade close',quakemaul:'uncommon ancient blade close control',
-    locust:'rare nature explosive rapid',bloodhound:'rare industrial explosive',limpet:'rare industrial explosive control',
-    blackhole:'rare space explosive control',supernova:'rare space explosive control',gossamer:'rare ice nature control',
-    nullfield:'rare space control',riftwalker:'rare space mobility',rime:'rare ice sniper',knell:'rare industrial explosive close',
-    bloom:'relic arcane',godhammer:'relic storm ancient close',eclipse:'relic space arcane explosive',gorgon:'relic ancient control',
-    armor:'common industrial',air:'common mobility',boots:'uncommon ice mobility',socks:'uncommon whimsy mobility',
-    ember:'uncommon fire mobility',spikes:'uncommon ancient close',dynamo:'uncommon storm rapid',shield:'uncommon ancient close',
-    plug:'uncommon arcane mobility',bubble:'rare sea whimsy',mirror:'rare arcane',recall:'rare arcane mobility',
-    jet:'rare space mobility',stealth:'rare eastern',leash:'rare western control',shrink:'rare whimsy mobility',
-    grow:'epic whimsy close',arms:'epic arcane rapid'
-  }).map(([k,v])=>{const [rarity,...t]=v.split(' ');return [k,{rarity,themes:t}];}));
+  // Every weapon and gear pickup's rarity and themes, from the catalog.
+  const items=Object.fromEntries(Object.entries(catalog).filter(([,c])=>c.rarity)
+    .map(([k,c])=>[k,{rarity:c.rarity,themes:c.themes.split(' ')}]));
   const rarityOf=k=>items[k]?.rarity;
   const themesOf=k=>items[k]?.themes||[];
   // Weapon sets: ready-made picks for the Arsenal picker. `from` lists the
@@ -328,9 +351,9 @@ const Sim = (() => {
     return lootOrder().filter(k=>gearKind(k)?p.gear!==false:tagged(k)||!!p.extra?.includes(k));
   }
   const gearKinds={
-    defence:{name:'Defence',title:'Defence',list:'armor shield bubble mirror recall'.split(' ')},
-    movement:{name:'Movement',title:'Movement',list:'plug jet air boots socks ember'.split(' ')},
-    power:{name:'Power-up',title:'Power-ups',list:'stealth grow shrink arms dynamo leash spikes'.split(' ')}
+    defence:{name:'Defence',title:'Defence',list:kindList('defence')},
+    movement:{name:'Movement',title:'Movement',list:kindList('movement')},
+    power:{name:'Power-up',title:'Power-ups',list:kindList('power')}
   };
   const gearKind=g=>Object.keys(gearKinds).find(k=>gearKinds[k].list.includes(g));
   // Every gear pickup, in picker order.
@@ -379,39 +402,39 @@ const Sim = (() => {
   // Draft perks (versus and Horde) that are a plain flag on the fighter.
   // Every other perk goes through grantGear.
   const flagPerks=new Set(['air','spring','siphon','medic','blackIce','trapper']);
-  const extras={standard:'Standard',mutations:'Round mutations',draft:'Roguelike draft',chaos:'Draft + mutations'};
-  const mutations={
-    moon:['Moonwalk','Gravity is halved'],
-    heads:['Big heads','Oversized helmets and head hitboxes'],
-    volatile:['Last laugh','Fallen fighters explode'],
-    pinball:['Pinball','Hitscan rounds bounce once'],
-    rubber:['Rubber bones','Double knockback on impact'],
-    haste:['Overdrive','Unlimited stamina and faster sprint']
-  };
+  // Party mode deals one to three of the `party` tweaks each round, at a
+  // value other than normal, in place of the menu's settings for them.
+  // 'mutations' is the old name for party mode that links may still carry.
+  const extras={standard:'Standard',party:'Party mode',draft:'Roguelike draft',chaos:'Draft + party'};
+  const extrasAlias={mutations:'party'};
   // Match tweaks. Each setting lists its values in menu order as
   // [value, label, description]. `normal` (or the listed default) changes
   // nothing and is never stored, so a standard match carries no tweak state.
   // Values ride on each fighter (see stampTweaks) so client prediction runs
   // the same physics as the server.
   const tweaks={
-    speed:{name:'Move speed',desc:'How fast everyone runs.',def:'normal',values:[
+    speed:{name:'Move speed',desc:'How fast everyone runs.',def:'normal',party:true,values:[
       ['slow','Slow','Everyone runs at 75% speed.'],['normal','Normal','Standard running speed.'],['fast','Fast','Everyone runs 30% faster.']]},
-    gravity:{name:'Gravity',desc:'How hard everyone falls.',def:'normal',values:[
+    gravity:{name:'Gravity',desc:'How hard everyone falls.',def:'normal',party:true,values:[
       ['none','None','Float free. Jumps drift up and slowly settle.'],['low','Low','Floaty jumps and long falls.'],
       ['normal','Normal','Standard gravity.'],['high','High','Short hops and fast drops.'],['crushing','Crushing','You barely leave the ground.']]},
     wallrun:{name:'Wall running',desc:'Run along walls in the air.',def:'on',values:[
       ['off','Off','No wall runs. Wall kicks from a wall still work.'],['on','On','Run along walls by jumping at them.']]},
-    stamina:{name:'Stamina',desc:'Sprints, wall runs, slides and dashes.',def:'normal',values:[
+    stamina:{name:'Stamina',desc:'Sprints, wall runs, slides and dashes.',def:'normal',party:true,values:[
       ['normal','Normal','Moves drain the stamina bar.'],['endless','Endless','The bar never drains.']]},
     damage:{name:'Damage',desc:'How hard every hit lands.',def:'normal',values:[
       ['low','Low','Hits deal 60% damage. Longer fights.'],['normal','Normal','Standard damage.'],
       ['high','High','Hits deal 150% damage.'],['brutal','Brutal','Triple damage. Most hits kill.']]},
-    knockback:{name:'Knockback',desc:'How far hits, blasts and recoil throw fighters.',def:'normal',values:[
+    knockback:{name:'Knockback',desc:'How far hits, blasts and recoil throw fighters.',def:'normal',party:true,values:[
       ['light','Light','Half the push from every hit.'],['normal','Normal','Standard knockback.'],
       ['heavy','Heavy','Double knockback.'],['extreme','Extreme','Triple knockback. Mind the edges.']]},
     headshots:{name:'Headshots only',desc:'Only hits to the head do damage.',def:'off',values:[
       ['off','Off','Every hit counts.'],['on','On','Body shots deal nothing. Blasts, fire and traps deal less.']]},
-    deaths:{name:'Deaths',desc:'What happens when a fighter falls.',def:'normal',values:[
+    heads:{name:'Big heads',desc:'Helmets and the heads under them.',def:'off',party:true,values:[
+      ['off','Off','Normal heads.'],['on','On','Oversized helmets and head hitboxes.']]},
+    pinball:{name:'Pinball',desc:'Whether rounds bounce off walls.',def:'off',party:true,values:[
+      ['off','Off','Rounds stop at walls.'],['on','On','Hitscan rounds bounce once.']]},
+    deaths:{name:'Deaths',desc:'What happens when a fighter falls.',def:'normal',party:true,values:[
       ['normal','Normal','Fighters drop where they fall.'],['gory','Gory','Fallen fighters explode and burst apart.']]},
     friendly:{name:'Friendly fire',desc:'Teams only. Whether you can hurt teammates.',def:'off',values:[
       ['off','Off','Your attacks pass teammates by.'],['reduced','Reduced','Teammates take 35% damage.'],['full','Full','Teammates take full damage.']]},
@@ -441,8 +464,11 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   // 'on' and 'off' are the values older links and clients send.
   const gruntLevel=v=>v==='on'?'normal':v==='off'?'none':tweaks.grunts.values.some(([value])=>value===v)?v:null;
   const gruntValue=s=>s.gruntsEnabled?s.gruntCount||'normal':'none';
+  // The tweaks in play this round: the menu's, plus party mode's deal.
+  const liveTweaks=s=>s.partyRound?{...s.tweaks,...s.partyRound}:s.tweaks;
+  const partyKeys=Object.keys(tweaks).filter(k=>tweaks[k].party);
   function stampTweaks(s,p){
-    const t=s.tweaks;
+    const t=liveTweaks(s);
     if(!t)return;
     if(t.speed)p.pace=tweakScale.speed[t.speed];
     if(t.gravity)p.weight=tweakScale.gravity[t.gravity];
@@ -454,11 +480,13 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(t.deaths==='gory')p.gore=true;
     if(t.friendly&&s.teams)p.ff=tweakScale.friendly[t.friendly];
     if(t.regen)p.regen=tweakScale.regen[t.regen];
+    if(t.heads==='on')p.bigHead=true;
+    if(t.pinball==='on')p.pinball=true;
   }
   // Grunts share the arena's gravity but keep their own pace and damage.
   function stampGrunt(s,g){
-    if(s.tweaks?.gravity)g.weight=tweakScale.gravity[s.tweaks.gravity];
-    if(s.mutation==='moon')g.mutation='moon';
+    const gravity=liveTweaks(s)?.gravity;
+    if(gravity)g.weight=tweakScale.gravity[gravity];
     return g;
   }
   // Separate rules RNG so a draft never consumes a spread or loot roll.
@@ -466,21 +494,23 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     s.ruleSeed=(Math.imul(s.ruleSeed,1664525)+1013904223)>>>0;
     return bag.splice(Math.floor(s.ruleSeed*bag.length/4294967296),1)[0];
   }
-  // Skip a mutation the match already plays by: Pinball without guns, Last
-  // laugh when every death is already gory.
-  const mutationRedundant=(s,k)=>k==='pinball'&&['magic','melee'].includes(s.loot)||k==='volatile'&&s.tweaks?.deaths==='gory';
-  function setRules(s){
-    if(s.mutationRound!==s.round&&(s.extras==='chaos'||s.extras==='mutations')){
-      if(!s.mutationBag?.length)s.mutationBag=Object.keys(mutations).filter(k=>!mutationRedundant(s,k));
-      if(s.mutationBag.length>1&&s.mutationBag.includes(s.mutation)){
-        const pool=s.mutationBag.filter(k=>k!==s.mutation);
-        s.mutation=deal(s,pool);
-        s.mutationBag.splice(s.mutationBag.indexOf(s.mutation),1);
-      }else s.mutation=deal(s,s.mutationBag);
-      s.mutationRound=s.round;
+  // Deal this round's party: one to three party tweaks, none of them from
+  // last round so every round plays differently, each at a value other than
+  // normal. Pinball is skipped when nobody has a gun. Runs once a round, so a
+  // reconnect reset keeps the deal.
+  function dealParty(s){
+    if(!s.party||s.partyDealt===s.round)return;
+    const last=Object.keys(s.partyRound||{});
+    const bag=partyKeys.filter(k=>!last.includes(k)&&!(k==='pinball'&&['magic','melee'].includes(s.loot)));
+    const round={};
+    for(let n=deal(s,[1,2,3]);n>0&&bag.length;n--){
+      const k=deal(s,bag);
+      round[k]=deal(s,tweaks[k].values.map(([v])=>v).filter(v=>v!==tweaks[k].def));
     }
+    s.partyRound=round;s.partyDealt=s.round;
+  }
+  function setRules(s){
     for(const p of s.players){
-      if(s.mutation)p.mutation=s.mutation;
       for(const k of s.builds?.[p.id]||[]){
         if(flagPerks.has(k)){
           p[k]=true;
@@ -541,6 +571,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(puck&&s.destructible)s.puck={...puck};
     else delete s.puck;
     const n=s.players.length,prior=s.horde?s.players.slice():null;
+    if(!s.horde)dealParty(s);
     s.time=s.limit; s.phase='live'; s.winner=-1; s.outcome=''; s.bell=0; s.rockets=[];
     // Arena pads are sites with optional requests. dealPads gives each an item.
     s.pickups=Arena.pickups.map(q=>({...point(q),...Object.fromEntries(padKeys.filter(k=>q[k]).map(k=>[k,q[k]]))}));
@@ -602,9 +633,11 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(weapons)s.weapons=weapons;
     if(kit)s.kit=kit;
     if(opts.props)s.destructible=true;
-    if(['draft','chaos','mutations'].includes(opts.extras)){
-      s.extras=opts.extras;s.ruleSeed=s.seed^0x5716b36f;
-      if(s.players.length>1&&s.extras!=='mutations')s.builds=s.players.map(()=>[]);
+    const twist=extrasAlias[opts.extras]||opts.extras;
+    if(['draft','chaos','party'].includes(twist)){
+      s.extras=twist;s.ruleSeed=s.seed^0x5716b36f;
+      if(s.players.length>1&&s.extras!=='party')s.builds=s.players.map(()=>[]);
+      if(s.extras!=='draft')s.party=true;
     }
     if(opts.shuffle){s.shuffle=true;s.rotate=true;}
     if(s.rotate&&Array.isArray(opts.pool)){
@@ -626,6 +659,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     const level=gruntLevel(opts.gruntCount)??(typeof opts.grunts==='string'?gruntLevel(opts.grunts):null);
     if(s.gruntsEnabled&&level&&level!=='normal'&&level!=='none')s.gruntCount=level;
     const t=tweakChoice(opts.tweaks);
+    // Party mode sets its own tweaks each round.
+    if(s.party)for(const k of partyKeys)delete t[k];
     if(Object.keys(t).length)s.tweaks=t;
     // Vary encounters per match using the separate roster seed, preserving
     // deterministic replay.
@@ -789,12 +824,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     dealPads(s);
   }
   // The relics that wield() runs instead of attack(). Abracadabra is a
-  // relic too, but it casts through attack(). Their rarity is in `items`.
-  const relics={
-    godhammer:{name:'God Hammer',color:'#7df5ff'},
-    eclipse:{name:'Pocket Eclipse',color:'#dc91ff'},
-    gorgon:{name:"Gorgon's Eye",color:'#9bff78'}
-  };
+  // relic too, but it casts through attack(). Names and colours are in the catalog.
+  const relics=Object.fromEntries('godhammer eclipse gorgon'.split(' ').map(k=>[k,{name:catalog[k].name,color:catalog[k].tone}]));
   function openSky(p){
     // Arena.ceiling is also the flight limit on outdoor maps. Only
     // solid geometry above the wielder can intercept a lightning bolt.
@@ -903,7 +934,6 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       case 'plug':p.plug=point(at);break;
       case 'recall':p.recall=point(at);break;
       case 'shield':p.shield=90;p.spikes=0;break;
-      case 'spikes':p.spikes=2;p.shield=0;p.shieldUp=false;break;
       case 'stealth':p.stealth=7;break;
       case 'grow':case 'shrink':
         p.grow=p.shrink=0;p[type]=12;break;
@@ -935,9 +965,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       }
     }
     if(p.spikes&&input.gear&&!p.gearHeld&&p.ground&&!p.bind&&!p.stun&&!p.cuffed&&!p.relic?.drawn){
-      trap(s,p,point(p,.03),'spikes','spikes');
-      const b=s.traps[s.traps.length-1];
-      b.arm=.55;b.life=26;p.spikes--;
+      const b=spikeTrap(s,p,point(p,.03));p.spikes--;
       fx(events,'gearPulse',p,b,{gear:'spikes'});
     }
     if(p.spikes||p.gearHeld)p.gearHeld=!!input.gear;
@@ -988,13 +1016,21 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(s.traps.length>=16)s.traps.shift();
     s.traps.push({...point(at),id:p.id,mod,weapon,life:mine?18:mod==='web'?7:1.35,arm:mine?.4:0});
   }
+  // A spike trap, from the Spikes gadget or Horde's spikes, arms after a
+  // moment and waits for a rival to step on it.
+  function spikeTrap(s,p,at){
+    trap(s,p,at,'spikes','spikes');
+    const b=s.traps[s.traps.length-1],{arm,life}=stats.spikes;
+    b.arm=arm;b.life=life;
+    return b;
+  }
   // Claymores and remote TNT share one list of placed charges.
   const wired=(s,p)=>!!s.mines?.some(m=>m.weapon==='tnt'&&m.id===p.id);
-  // A claymore goes on the floor under the crosshair, facing the way the
-  // owner looks. Aimed at a wall, it drops to the floor at its foot. Aimed
-  // past its reach, it drops to the floor below the furthest point.
-  function floorSpot(p){
-    const o=eye(p),d=dir(p.yaw,p.pitch),reach=stats.claymore.reach;
+  // A claymore or spike trap goes on the floor under the crosshair, facing
+  // the way the owner looks. Aimed at a wall, it drops to the floor at its
+  // foot. Aimed past its reach, it drops to the floor below the furthest point.
+  function floorSpot(p,reach){
+    const o=eye(p),d=dir(p.yaw,p.pitch);
     const t=min(walls(o,d,reach,true),bellRay(o,d,0));
     const spot=floorAt(add(o,d,max(0,t-.3)));
     return spot&&{...spot,y:spot.y-.075,yaw:p.yaw};
@@ -1023,7 +1059,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       for(const m of s.mines.filter(m=>m.weapon==='tnt'&&m.id===p.id))blow(s,m,events);
       return;
     }
-    const spot=w==='tnt'?stickSpot(p):floorSpot(p);
+    const spot=w==='tnt'?stickSpot(p):floorSpot(p,info.reach);
     if(!spot){p.cd=.15;return;}
     if(p.ammo>0)p.ammo--;
     if(h){
@@ -1034,7 +1070,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     // Each fighter keeps at most eight claymores down, oldest first.
     const own=s.mines.filter(m=>m.id===p.id&&m.weapon==='claymore');
     if(w==='claymore'&&own.length>=8)s.mines.splice(s.mines.indexOf(own[0]),1);
-    s.mines.push({...spot,id:p.id,weapon:w,uid:++s.nextProjectile,...(w==='claymore'?{arm:info.arm}:{})});
+    if(w==='spikes')spikeTrap(s,p,{...spot,y:spot.y+.03});
+    else s.mines.push({...spot,id:p.id,weapon:w,uid:++s.nextProjectile,...(w==='claymore'?{arm:info.arm}:{})});
     if(w==='tnt')p.wired=true;
     fx(events,'shoot',p,spot,grip);
     if(h)stagger(p);
@@ -1071,6 +1108,11 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       else delete p.wired;
     }
   }
+  // Whether q stands within `arc` radians of the way the claymore faces.
+  function ahead(m,q,arc){
+    const dx=q.x-m.x,dz=q.z-m.z,len=hypot(dx,dz);
+    return len>EPS&&dx*sin(m.yaw)+dz*cos(m.yaw)>=len*cos(arc);
+  }
   function stepMines(s,dt,events){
     for(let i=s.mines.length-1;i>=0;i--){
       const m=s.mines[i];
@@ -1087,9 +1129,10 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         continue;
       }
       if(m.arm>0){m.arm=m.arm-dt>EPS?m.arm-dt:0;continue;}
-      // Anyone trips it once armed: rivals, teammates, grunts and the owner.
-      const at=point(m,.3),{range,fuse}=stats.claymore;
-      if(actors(s).some(q=>q.hp&&distance(at,point(q,.6))<range&&visible(at,point(q,q.eye*.7)))){
+      // Anyone in front trips it once armed: rivals, teammates, grunts and
+      // the owner. Walking up behind or beside it is safe.
+      const at=point(m,.3),{range,arc,fuse}=stats.claymore;
+      if(actors(s).some(q=>q.hp&&distance(at,point(q,.6))<range&&ahead(m,q,arc)&&visible(at,point(q,q.eye*.7)))){
         m.fuse=fuse;
         fx(events,'trip',p,m,{weapon:'claymore',mod:''});
       }
@@ -1132,7 +1175,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         fx(events,'gearPulse',p,b,{gear:'spikes',sprung:true});
         for(const q of caught){
           kick(q,{x:0,y:1,z:0},13);
-          hurt(p,q,'spikes',45,events,point(q,.24),'leg',{mod:''});
+          hurt(p,q,'spikes',stats.spikes.damage,events,point(q,.24),'leg',{mod:''});
         }
         continue;
       }
@@ -1220,6 +1263,96 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(hypot(p.x-Arena.bell.x,p.z-Arena.bell.z)<bellClearance(y,h,R*(p.scale||1))-EPS)return false;
     return !Arena.boxes.some(b=>b.y+b.h/2>y+EPS&&b.y-b.h/2<y+h-EPS&&footprint(p,b));
   }
+  // Stairs walk as ramps. The colliders stay boxes, but each tagged step
+  // casts a slope down from the tread or landing above it, and the bottom
+  // step one down to the floor, so feet rise and fall smoothly instead of
+  // a riser at a time. A slope starts where a fighter's footprint leaves
+  // the higher tread and ends where it would land on the lower one, so it
+  // meets the box tops exactly. Built once per map from Arena.boxes.
+  const rampCache=new WeakMap();
+  function ramps(){
+    let list=rampCache.get(Arena.boxes);
+    if(list)return list;
+    list=[];
+    const top=b=>b.y+b.h/2,isStep=b=>(b.kind==='step'||b.part==='step')&&!b.r;
+    const extent=(b,axis)=>axis==='x'?b.w:b.d;
+    // How the upper box meets the lower one: the axis they share a face on
+    // and the direction from upper to lower, or null.
+    const meet=(lower,upper)=>{
+      const ox=(lower.w+upper.w)/2-abs(lower.x-upper.x),oz=(lower.d+upper.d)/2-abs(lower.z-upper.z);
+      if(ox<-.05||oz<-.05||max(ox,oz)<.3)return null;
+      const axis=ox<oz?'x':'z',sign=Math.sign(lower[axis]-upper[axis]);
+      return sign?{axis,sign}:null;
+    };
+    const slope=(upper,lower,{axis,sign},y,k,len)=>{
+      const side=axis==='x'?'z':'x',half=extent(lower,side)/2;
+      list.push({axis,side,sign,y,k,len,lo:lower[side]-half,hi:lower[side]+half,
+        edge:lower[axis]-sign*extent(lower,axis)/2});
+    };
+    const steps=Arena.boxes.filter(isStep);
+    const riser=(lower,b)=>{const rise=top(b)-top(lower);return rise>=.01&&rise<=STEP+EPS&&b.y-b.h/2<=top(lower)+EPS;};
+    // Which way a step's flight runs, from the steps above or below it, so a
+    // wall or ledge beside a tread is never taken for the next one.
+    const course=lower=>{
+      for(const b of steps)if(b!==lower&&riser(lower,b)){const m=meet(lower,b);if(m)return m;}
+      for(const b of steps)if(b!==lower&&riser(b,lower)){const m=meet(b,lower);if(m)return m;}
+      return null;
+    };
+    for(const lower of steps){
+      let upper=null;
+      const way=course(lower);
+      for(const b of Arena.boxes){
+        if(b===lower||b.r||!riser(lower,b))continue;
+        const rise=top(b)-top(lower),m=meet(lower,b);
+        // Without a flight to follow, a lone step climbs across its tread.
+        if(!m||(way?m.axis!==way.axis||m.sign!==way.sign:extent(lower,m.axis)>extent(lower,m.axis==='x'?'z':'x')+EPS))continue;
+        const run=extent(lower,m.axis);
+        slope(b,lower,m,top(b),rise/run,run);
+        upper??={m,k:rise/run};
+      }
+      // The bottom step slopes on to the floor beyond it at the same pitch,
+      // past any apron of steps at its own height.
+      if(!upper||steps.some(b=>b!==lower&&riser(b,lower)&&meet(b,lower)))continue;
+      const {m:{axis,sign},k}=upper,side=axis==='x'?'z':'x';
+      let end=lower;
+      for(let next;(next=steps.find(b=>b!==end&&abs(top(b)-top(end))<.01&&meet(b,end)?.axis===axis&&(b[axis]-end[axis])*sign>0));)end=next;
+      const ahead={x:end.x,z:end.z,[axis]:end[axis]+sign*(extent(end,axis)/2+.05)};
+      // A floor, or a landing level with the step, ahead of the last edge.
+      const under=b=>b.r?hypot(ahead.x-b.x,ahead.z-b.z)<=b.r:abs(ahead.x-b.x)<=b.w/2&&abs(ahead.z-b.z)<=b.d/2;
+      const floor=Arena.boxes.filter(b=>b.y-b.h/2<top(end)-EPS&&under(b))
+        .reduce((y,b)=>max(y,top(b)),-Infinity);
+      const rise=top(end)-floor;
+      if(rise>.01&&rise<=STEP+EPS)list.push({axis,side,sign,y:top(end),k,len:rise/k,
+        lo:end[side]-extent(end,side)/2,hi:end[side]+extent(end,side)/2,edge:end[axis]+sign*extent(end,axis)/2});
+    }
+    rampCache.set(Arena.boxes,list);
+    return list;
+  }
+  // The height of the stair ramps under a fighter, or null off the stairs.
+  function rampAt(p){
+    let best=null;
+    const rad=R*(p.scale||1);
+    for(const r of ramps()){
+      const lat=p[r.side];
+      if(lat<r.lo||lat>r.hi)continue;
+      const along=(p[r.axis]-r.edge)*r.sign;
+      if(along<0||along>r.len+rad)continue;
+      const y=r.y-r.k*max(0,along-rad);
+      if(best==null||y>best)best=y;
+    }
+    return best;
+  }
+  // The highest floor no more than a step below `y` that the fighter can
+  // stand on, or null. The mirror of the step-up in horizontal().
+  function stepDown(p,y,height){
+    let best=null;
+    for(const b of Arena.boxes){
+      const top=b.y+b.h/2;
+      if(top>=y-EPS||top<y-STEP||best!=null&&top<=best||!footprint(p,b))continue;
+      best=top;
+    }
+    return best!=null&&room(p,best,height)?best:null;
+  }
   function horizontal(p,key,other,width,depth,dt,height){
     const rad=R*(p.scale||1),v='v'+key, delta=p[v]*dt;
     if(!delta) return;
@@ -1280,7 +1413,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   // Use a separate restart threshold to avoid toggling every tick at zero.
   // Overdrive keeps the bar full. Endurance only waives the sprint drain.
   function endurance(p,dt){
-    if(p.mutation==='haste'||p.endless){p.stamina=1;p.drain=p.sprintDelay=0;p.winded=false;return;}
+    if(p.endless){p.stamina=1;p.drain=p.sprintDelay=0;p.winded=false;return;}
     const free=p.spring;
     p.drain=p.wall?(p.climb?3:2):p.sprinting&&!free?1:0;
     if(p.drain){
@@ -1296,7 +1429,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     }
   }
   // Grunts carry no reserve and Overdrive is unlimited, so their evasions stay free.
-  const unlimited=p=>p.stamina===undefined||p.mutation==='haste'||p.endless;
+  const unlimited=p=>p.stamina===undefined||p.endless;
   const afford=(p,cost)=>unlimited(p)||p.stamina>=cost-EPS;
   function spend(p,cost){
     if(unlimited(p))return;
@@ -1309,7 +1442,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   // collide. A lip above that but within arm's reach starts a climb instead.
   // How strongly gravity pulls this fighter: the gravity tweak and Moonwalk.
   // Anything that predicts a jump arc must use this, not the normal-gravity constant.
-  const fall=p=>(p.weight??1)*(p.mutation==='moon'?.5:1);
+  const fall=p=>p.weight??1;
   const ledge={vault:1.32,reach:2.05,rate:5.6,cost:.14,limit:.9};
   // Probe from the capsule surface outward, along the view, the direction of
   // travel and either side of the view, so glancing or early approaches catch.
@@ -1540,7 +1673,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     // without adding another multiplier to wall runs, dashes or knockback.
     p.sprinting=!!input.sprint&&f>0&&p.ground&&!p.slide&&!p.dash&&!p.impulse&&
       !p.stun&&!p.aim&&!p.guard&&!blocking&&!p.shieldUp&&!p.winded&&!p.grunt&&!p.windup;
-    if(p.sprinting)target*=p.mutation==='haste'?2.1:sprint.boost;
+    if(p.sprinting)target*=sprint.boost;
     if(p.shieldUp)target*=.55;
     if(p.shrink)target*=1.24;
     if(p.grow)target*=.87;
@@ -1699,6 +1832,22 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       }else if(bottom>=y+height-EPS&&bottom<=p.y+height+EPS&&p.vy>0){
         p.y=bottom-height;
       }
+    }
+    const walking=p.vy<=0&&!p.impulse&&!p.thrust&&!p.zeroG&&!p.climbing&&!p.inflated&&p.kind!=='imp';
+    // On a stair the feet follow its ramp, up or down, but only on from where
+    // they were: no steeper than the ramps pitch, so stepping on to one from
+    // the side or landing on it keeps to the boxes until the next riser.
+    if(walking&&wasGround){
+      const ramp=rampAt(p),reach=RAMP_PITCH*hypot(beforeX,beforeZ)*dt+.02;
+      if(ramp!=null&&abs(ramp-y)<=reach&&(ramp>=p.y-EPS||!p.ground)&&room(p,ramp,height)){
+        p.y=ramp;p.ground=true;
+      }
+    }
+    // Walking off any other ledge a step high keeps the feet on the floor
+    // below, rather than dropping off it in a hop.
+    if(!p.ground&&wasGround&&walking){
+      const below=stepDown(p,y,height);
+      if(below!=null){p.y=below;p.ground=true;}
     }
     if(p.ground){
       p.wall=0;
@@ -1894,7 +2043,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       const at=boxRay(origin,direction,x,y,z,sx+r,sy+r,sz+r);
       if(at<t){zone=label;t=at;}
     }
-    const helmet=q.mutation==='heads'?1.8:1;
+    const helmet=q.bigHead?1.8:1;
     part('head',0,1.46+.2*helmet,.006*helmet,.222*helmet,.197*helmet,.235*helmet);
     part('body',0,1.235,0,.285,.233,.211);
     part('body',0,.91,0,.25,.15,.18);
@@ -1963,7 +2112,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   // Only the nearest face has to be exposed. Secondary barrel blasts append
   // to the same bounded queue. Each prop can break only once in a round.
   function blastCover(s,events){
-    const volatile=s.mutation==='volatile'||s.tweaks?.deaths==='gory';
+    const volatile=liveTweaks(s)?.deaths==='gory';
     if(!s.integrity&&!volatile)return;
     for(const e of events){
       if(e.type==='death'&&volatile){
@@ -1994,7 +2143,6 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     return {t,victim,bell,zone,at:add(o,d,t),wall:!victim&&!bell&&t<range};
   }
   function kick(p,d,power,lift=0){
-    if(p.mutation==='rubber'){power*=2;lift*=2;}
     if(p.knock){power*=p.knock;lift*=p.knock;}
     p.vx+=d.x*power;p.vz+=d.z*power;p.vy+=d.y*power+lift;
     p.impulse=max(p.impulse,min(.32,abs(power)*.025));
@@ -2271,7 +2419,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(ray.wall){
       chip(s,p,propAt(s,ray.at),damage,events);
       fx(events,'impact',p,ray.at);
-      if(!bounce&&(mod==='bank'||p.mutation==='pinball'||w==='prism')){
+      if(!bounce&&(mod==='bank'||p.pinball||w==='prism')){
         // The intersected face is flush with one axis of the struck box.
         const axis=struckAxis(ray.at);
         if(axis){
@@ -2393,21 +2541,6 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         if(a.weapon==='phasedagger'&&!a.counter){
           blink(s,p,dir(p.yaw,0),a.heavy?8:5.5,events);
           p.impulse=.2;
-        }
-        if(a.weapon==='stormcaller'){
-          // A fan of lightning reaches beyond the steel. Multiple rays
-          // crossing the same target count as a single arc.
-          const struck=new Set();
-          for(const n of [0,-1,1,-2,2]){
-            const axis=dir(p.yaw+n*.23,p.pitch),bolt=trace(s,eye(p),axis,p.id,a.heavy?17:10,.26);
-            const held=stasis(s,eye(p),axis,bolt.t);
-            if(held!==undefined){magic(p,events,eye(p),add(eye(p),axis,held),'storm',a.weapon,1);continue;}
-            magic(p,events,eye(p),bolt.at,'storm',a.weapon,1);
-            if(bolt.victim&&!bolt.victim.guard&&!struck.has(bolt.victim)){
-              struck.add(bolt.victim);
-              hurt(p,bolt.victim,a.weapon,a.heavy?43:27,events,bolt.at,bolt.zone,{aimed:true});
-            }
-          }
         }
         if(a.weapon==='quakemaul'){
           magic(p,events,point(p,.2),undefined,'quake',a.weapon);
@@ -3269,7 +3402,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         s.rockets.some(r=>r.id===p.id&&r.weapon===w&&(w!=='star'||!r.inbound))||
         w==='balloon'&&p.cd<=EPS&&hasBalloons(s,p))||w==='tnt'&&p.cd<=EPS&&wired(s,p);
       // Charges go down one per press, never on a held trigger.
-      if((w==='claymore'||w==='tnt')&&!p.buffer)return;
+      if((w==='claymore'||w==='tnt'||w==='spikes')&&!p.buffer)return;
       if(p.hp<=0||p.stun>0||(!command&&(p.cd>EPS||p.ammo===0))||(!trigger&&!p.buffer))return;
       const counter=info.blade&&p.counter>0;
       if(p.guard&&!counter)return;
@@ -3281,7 +3414,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         fx(events,'windup',p,eye(p),{alt:secondary});
         return;
       }
-      if(w==='claymore'||w==='tnt'){plant(s,p,events,hand);return;}
+      if(w==='claymore'||w==='tnt'||w==='spikes'){plant(s,p,events,hand);return;}
     }
     const counter=info.blade&&p.counter>0;
     const d=dir(p.yaw,p.pitch),o=muzzle(p,hand);
@@ -3359,7 +3492,6 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       if(w==='sword'&&!counter){
         const mod=effect(p.weapon);
         if(mod==='blood')cut={...cut,damage:42,total:.37+(cut.heavy?.25:0)};
-        if(mod==='storm')cut={...cut,damage:cut.heavy?61:33,total:cut.total+.1};
         if(mod==='quake')cut={...cut,damage:cut.heavy?86:63,windup:cut.windup+.09,total:cut.total+.19};
         if(mod==='blink')cut={...cut,damage:dagger.damage[cut.index-1],windup:cut.windup*dagger.pace,
           active:cut.active*dagger.pace,total:cut.total*dagger.pace};
@@ -4451,5 +4583,5 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     point,eye,unit,distance,fx,visible,room,move,hurt,kick,supply,floorAt,cancelAttack,
     freshPlayer,gruntAt,steerGrunt,steerImp,throwEmber,embers,stats,openDraft,deal,boxRay,ignite,chip,trace,dir
   });
-  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,mapLoot,perks,choose,extras,mutations,tweaks,tweakChoice,gruntLevel,gruntValue,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,rig,effect,create,reset,step,visible,floorAt,predict,bellBands,mapRay,mapOrder,mapChoice,mapValue,presets,presetItems,rarities,tierOrder,themes,items,rarityOf,themesOf,dealPad,weaponOrder,weaponKinds,weaponKind,gearKinds,gearKind,gearOrder,lootOrder,lootGroups,lootFilters,lootChoice,lootValue};
+  return {catalog,horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,mapLoot,perks,choose,extras,extrasAlias,partyKeys,liveTweaks,tweaks,tweakChoice,gruntLevel,gruntValue,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,rig,effect,create,reset,step,visible,floorAt,predict,bellBands,mapRay,mapOrder,mapChoice,mapValue,presets,presetItems,rarities,tierOrder,themes,items,rarityOf,themesOf,dealPad,weaponOrder,weaponKinds,weaponKind,gearKinds,gearKind,gearOrder,lootOrder,lootGroups,lootFilters,lootChoice,lootValue};
 })();

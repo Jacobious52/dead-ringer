@@ -95,3 +95,23 @@ test('only your own match kills reach the Codex and the pause menu has no gear g
   for(const gone of ['.locked','???','dr.codex'])assert.ok(!shell.includes(gone)&&!codex.includes(gone),gone)
   assert.match(shell,/id="codexOpen"/)
 })
+
+test('every pickup is defined once in the catalog, and the Codex, models and HUD read it from there',()=>{
+  const {Sim,Codex,Models,Wild}=load()
+  const poses=['face','upright','turned']
+  for(const k of Sim.lootOrder()){
+    const c=Sim.catalog[k]
+    assert.ok(c&&c.name&&/^#[0-9a-f]{6}$/i.test(c.tone)&&c.hint,k)
+    assert.ok(Sim.rarities[c.rarity],k)
+    assert.ok(c.themes.split(' ').every(t=>Sim.themes[t]),k)
+    assert.equal(c.kind,Sim.gearKind(k)||Sim.weaponKind(k),k)
+    assert.ok((c.pose||'').split(' ').filter(Boolean).every(p=>poses.includes(p)),k)
+    if(c.rig)assert.ok(Sim.catalog[c.rig]&&!Sim.catalog[c.rig].rig&&Sim.effect(k)===c.effect,k)
+    const e=Codex.entries.find(e=>e.key===k)
+    assert.equal(e.name,c.name);assert.equal(e.color,c.tone)
+    if(Sim.gearKind(k)){
+      assert.equal(Wild.equipment[k].color,c.tone);assert.equal(e.glyph,c.glyph)
+      assert.ok(c.desc||c.moves?.length,k)
+    }else assert.equal(Models.names[k],c.name)
+  }
+})

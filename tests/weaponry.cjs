@@ -73,11 +73,7 @@ test('hammer reaches outside melee, fish hurls sideways, flail rewards the sweet
  const far=duel('flail',4.3);run(far,26,{fire:true})
  assert.ok(far.players[1].hp<near.players[1].hp&&near.players[1].hp<100)
 })
-test('arc blade strikes distant targets and Soul Eater gains reach-independent damage when wounded',()=>{
- const lightning=duel('stormcaller',8)
- const events=run(lightning,15,{fire:true})
- assert.equal(events.filter(e=>e.type==='magic'&&e.mod==='storm').length,5)
- assert.ok(lightning.players[1].hp<100)
+test('Soul Eater gains reach-independent damage when wounded',()=>{
  const blood=duel('souleater',2)
  blood.players[0].hp=10;run(blood,20,{fire:true})
  assert.ok(blood.players[0].hp>35&&blood.players[1].hp<39)

@@ -183,3 +183,54 @@ test('network prediction replays unacknowledged rebound input without changing r
   assert.ok(view.players[0].kickTime&&view.players[0].vz<-10)
   assert.equal(view.players[1].vz,0);assert.equal(view.players[1].hp,100)
 })
+test('stairs walk as ramps: down and back up any straight flight, walking or sprinting, the feet stay on it at its pitch with prediction in sync',()=>{
+  const mc=require('./support/mapcheck.cjs')
+  const top=b=>b.y+b.h/2
+  let walked=0
+  for(const [map,arena] of Arena.maps.entries()){
+    for(const f of mc.flights(arena)){
+      const {axis,sign}=f.up
+      if(f.arrive.axis!==axis||f.arrive.sign!==sign)continue
+      const head=f.head,foot=f.foot,depth=axis==='x'?'w':'d'
+      // A riser snap moves the feet far more steeply than the flight climbs.
+      const pitch=(top(head)-top(foot))/Math.abs(head[axis]-foot[axis])
+      // A flight that ends over a drop has no foot to walk off on to.
+      const below=Sim.floorAt({x:foot.x,z:foot.z,y:top(foot)+.1,[axis]:foot[axis]-sign*(foot[depth]/2+.6)})
+      if(!below||top(foot)-below.y>.6)continue
+      // Start in a lane across the top tread that no wall or prop crowds.
+      const side=axis==='x'?'z':'x',span=head[side==='x'?'w':'d']/2-.4
+      const lane=[0,.25,-.25,.5,-.5,.75,-.75,1].map(k=>head[side]+k*span).find(c=>{
+        const at={[axis]:head[axis],[side]:c}
+        return !Arena.boxes.some(b=>!f.steps.includes(b)&&b.y+b.h/2>top(head)+.01&&b.y-b.h/2<top(head)+1.8&&
+          Math.abs(at.x-b.x)<b.w/2+.4&&Math.abs(at.z-b.z)<b.d/2+.4)
+      })
+      if(lane==null)continue
+      for(const sprint of [false,true]){
+        const s=Sim.create(1,{map}),p=s.players[0]
+        s.pickups=[];s.gear=[]
+        Object.assign(p,{[axis]:head[axis],[side]:lane,y:top(head),vx:0,vy:0,vz:0,ground:true})
+        let local=JSON.parse(JSON.stringify(p)),done=true
+        const legs=[
+          {yaw:axis==='x'?-sign*Math.PI/2:sign>0?Math.PI:0,end:foot[axis]-sign*foot[depth]/4,y:top(foot),dir:-1},
+          {yaw:axis==='x'?sign*Math.PI/2:sign>0?0:Math.PI,end:head[axis],y:top(head),dir:1}
+        ]
+        for(const leg of legs){
+          let reached=false
+          for(let i=0;i<240&&!reached;i++){
+            const input={forward:1,yaw:leg.yaw,sprint},was={y:p.y,at:p[axis]}
+            Sim.step(s,[input]);Sim.predict(local,input)
+            const where=arena.name+' flight at '+head.x+','+head.z+(sprint?' sprinting':' walking')+(leg.dir<0?' down':' up')+' tick '+i
+            assert.equal(local.y,p.y,where+' prediction')
+            assert.ok(p.ground,where+' left the ground')
+            assert.ok(Math.abs(p.y-was.y)<=pitch*1.3*Math.abs(p[axis]-was.at)+.005,where+' stepped '+(p.y-was.y).toFixed(3))
+            reached=(leg.end-p[axis])*sign*leg.dir<=0&&Math.abs(p.y-leg.y)<.5
+          }
+          // A flight blocked by props or a wall is the map checker's business.
+          if(!reached){done=false;break}
+        }
+        if(done)walked++
+      }
+    }
+  }
+  assert.ok(walked>=10,'walked '+walked+' flights')
+})

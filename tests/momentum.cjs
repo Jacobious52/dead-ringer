@@ -170,9 +170,9 @@ test('wall entries have a side and regularly spaced wall footfalls, with an audi
  assert.ok(events.filter(e=>e.type==='wallStep'&&e.side===-1).length>=2)
  assert.ok(Sim.step(s,[{forward:1,jump:true}]).some(e=>e.type==='jump'&&e.kick&&e.side===-1))
 })
-test('Overdrive keeps stamina full through sprints and evasions',()=>{
+test('endless stamina stays full through sprints and evasions',()=>{
  const {s,p}=runner()
- p.mutation='haste'
+ p.endless=true
  for(let i=0;i<400;i++){p.z=-11;Sim.step(s,[{forward:1,sprint:true}])}
  assert.equal(p.stamina,1);assert.ok(p.sprinting&&!p.winded)
  Sim.step(s,[{strafe:1,slide:true}])

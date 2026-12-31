@@ -51,31 +51,31 @@ test('all locked choices start early, absent seats do not stall, solo and standa
    assert.equal(q.builds,undefined)
  }
 })
-test('mutation bag rotates without repeats and a reconnect reset does not reroll',()=>{
+test('party mode never repeats last round, skips Pinball without guns, and a reconnect reset keeps the deal',()=>{
  for(const loot of ['classic','wild','melee','magic']){
-   const a=Sim.create(2,{extras:'mutations',loot,seed:111})
+   const a=Sim.create(2,{extras:'party',loot,seed:111})
    const b=Sim.create(2,{loot,seed:111})
-   const seen=new Set()
    for(let i=0;i<12;i++){
      assert.deepEqual(a.pickups,b.pickups)
-     const key=a.mutation
-     assert.ok(Sim.mutations[key])
-     assert.equal(a.players[1].mutation,key)
+     const deal=a.partyRound
      Sim.reset(a,false)
-     assert.equal(a.mutation,key)
+     assert.deepEqual(a.partyRound,deal)
      Sim.reset(b,false)
-     seen.add(key)
      a.round++;b.round++;Sim.reset(a);Sim.reset(b)
-     assert.notEqual(a.mutation,key)
+     for(const k of Object.keys(a.partyRound))assert.ok(!(k in deal),loot+' dealt '+k+' twice running')
+     if(['magic','melee'].includes(loot))assert.ok(!('pinball' in a.partyRound))
    }
-   assert.equal(seen.size,['magic','melee'].includes(loot)?5:6)
  }
+ // The old name for party mode still opens one.
+ assert.equal(Sim.create(2,{extras:'mutations'}).extras,'party')
+ assert.ok(Sim.create(2,{extras:'chaos'}).party)
+ assert.ok(!Sim.create(2,{extras:'draft'}).party)
 })
-function duel(key){
- const s=Sim.create(2,{extras:'draft'}),[p,q]=s.players
- Object.assign(p,{x:0,z:-10,yaw:0,weapon:'pistol',ammo:18,hp:50,mutation:key})
- Object.assign(q,{x:0,z:-4,yaw:Math.PI,mutation:key})
- s.pickups=[];s.mutation=key
+function duel(tweaks){
+ const s=Sim.create(2,{extras:'draft',tweaks}),[p,q]=s.players
+ Object.assign(p,{x:0,z:-10,yaw:0,weapon:'pistol',ammo:18,hp:50})
+ Object.assign(q,{x:0,z:-4,yaw:Math.PI})
+ s.pickups=[]
  return {s,p,q}
 }
 test('double jump is edge triggered, blood pact heals from hostile HP damage, ward prevents it',()=>{
@@ -92,30 +92,14 @@ test('double jump is edge triggered, blood pact heals from hostile HP damage, wa
  Sim.step(s,[]);Sim.step(s,[{jump:true}])
  assert.ok(p.vy<10)
 })
-test('mutations change hit volume, rebounds, fall speed, sprint, blast chains and kick',()=>{
- function hit(key){
-   const {s,q}=duel(key);q.x=.34
+test('big heads widen the head and pinball rounds rebound',()=>{
+ function hit(tweaks){
+   const {s,q}=duel(tweaks);q.x=.34
    return Sim.step(s,[{fire:true}]).some(e=>e.zone==='head')
  }
- assert.ok(hit('heads')&&!hit())
- for(const key of ['pinball','volatile']){
-   const {s,p,q}=duel(key)
-   if(key==='pinball')p.yaw=Math.PI
-   else {q.hp=1;q.z=-8}
-   const ev=Sim.step(s,[{fire:true}])
-   if(key==='pinball')assert.ok(ev.some(e=>e.bounce))
-   else assert.ok(ev.some(e=>e.type==='boom')&&p.hp<50)
- }
- function velocity(key,input){
-   const {s,p}=duel(key)
-   if(input.fire){p.weapon='elephant';p.ammo=2}
-   for(let i=0;i<(input.sprint?20:1);i++)Sim.step(s,[input])
-   return p
- }
- assert.ok(velocity('moon',{jump:true}).vy>velocity(null,{jump:true}).vy)
- const fast=velocity('haste',{sprint:true,forward:1})
- assert.equal(fast.stamina,1);assert.ok(fast.vz>13)
- assert.ok(Math.abs(velocity('rubber',{fire:true}).vz)>Math.abs(velocity(null,{fire:true}).vz))
+ assert.ok(hit({heads:'on'})&&!hit())
+ const {s,p}=duel({pinball:'on'});p.yaw=Math.PI
+ assert.ok(Sim.step(s,[{fire:true}]).some(e=>e.bounce))
 })
 
 test('unused human-only seats cannot reopen the draft after all active builds are full',()=>{

@@ -1,5 +1,5 @@
 // Guard rails for the ever-growing list of mechanics. These tests are
-// table-driven over the registries in sim.js (tweaks, mutations, perks,
+// table-driven over the registries in sim.js (tweaks, perks,
 // weapons, maps), so a new entry is covered automatically and a half-wired
 // one fails here instead of in a live match.
 //
@@ -9,10 +9,10 @@
 //    holes, Maps or functions anywhere in state desync prediction.
 // 2. Sim.step is deterministic for the same state and inputs.
 // 3. Sim.predict moves a lone fighter exactly as Sim.step does, for every
-//    tweak and mutation. Anything that changes movement must ride on the
+//    tweak and party deal. Anything that changes movement must ride on the
 //    fighter, not on match state that predict cannot see.
 // 4. Every registry entry is actually wired: each tweak value and perk
-//    changes the fighter, and each mutation is read somewhere.
+//    changes the fighter, and party mode deals only party tweaks.
 const assert=require('node:assert/strict'),test=require('node:test')
 const {load,read}=require('./support/load.cjs')
 const math=Object.create(Math)
@@ -39,7 +39,7 @@ function impure(v,path='state',seen=new Set()){
   return null
 }
 
-// Each config is one row of the soak matrix. A new tweak value or mutation
+// Each config is one row of the soak matrix. A new tweak value
 // joins the matrix automatically.
 const configs=[
   {name:'default duel'},
@@ -47,12 +47,10 @@ const configs=[
   {name:'props and rotation',count:3,opts:{props:true,rotate:true,shuffle:true,loot:'wild'}},
   ...Object.entries(Sim.tweaks).filter(([k])=>k!=='grunts').flatMap(([k,t])=>t.values.map(([v])=>v).filter(v=>v!==t.def)
     .map(v=>({name:`tweak ${k}=${v}`,count:k==='friendly'?4:2,opts:{teams:k==='friendly',loot:'wild',tweaks:{[k]:v}}}))),
-  ...Object.keys(Sim.mutations).map(m=>({name:`mutation ${m}`,mutation:m,opts:{extras:'mutations',loot:'wild'}})),
+  {name:'party mode',opts:{extras:'party',loot:'wild'}},
 ]
 function match(c){
-  const s=Sim.create(c.count||2,{botSeed:7,...c.opts})
-  if(c.mutation){s.mutationBag=[c.mutation];delete s.mutation;s.mutationRound=0;Sim.reset(s,false)}
-  return s
+  return Sim.create(c.count||2,{botSeed:7,...c.opts})
 }
 function soak(c,ticks){
   seed=11
@@ -61,7 +59,7 @@ function soak(c,ticks){
   for(let i=0;i<ticks;i++){
     if(s.phase==='over')break
     // Skip the results screen so the soak also covers resets, drafts and
-    // mutation rotation.
+    // party deals.
     if(s.phase==='end')s.time=twin.time=Math.min(s.time,.05)
     const inputs=s.phase==='live'?brains.map((b,id)=>Bots.think(b,s,id)):s.players.map(()=>({autoDraft:true}))
     Sim.step(s,inputs);Sim.step(twin,structuredClone(inputs))
@@ -93,7 +91,7 @@ test('a horde run stays JSON and deterministic',()=>{
 })
 
 // One fighter, no pickups: the server step and the client replay of a JSON
-// copy must agree on every movement field under every tweak and mutation.
+// copy must agree on every movement field under every tweak.
 const movement=['x','y','z','vx','vy','vz','ground','wall','slide','stamina','climb']
 for(const c of configs.filter(c=>!c.opts?.teams))test(`prediction matches the server: ${c.name}`,()=>{
   const s=match({...c,count:1}),p=s.players[0]
@@ -155,15 +153,27 @@ test('every draft perk changes the fighter who picks it',()=>{
   }
 })
 
-// Mutations are read by string key in sim.js and models.js. A key that is
-// never compared against is a menu entry with no effect.
-test('every round mutation is read somewhere',()=>{
-  const code=['sim','models','game','render'].map(read).join('\n')
-  for(const [k,[name,desc]] of Object.entries(Sim.mutations)){
-    assert.ok(name&&desc,k)
-    const uses=code.match(new RegExp(`mutation\\s*[!=]==?\\s*'${k}'`,'g'))||[]
-    assert.ok(uses.length,`mutation ${k} is never read`)
+// Party mode deals one to three party tweaks a round, each at a value the
+// tweak offers other than its default, and they reach the fighters.
+test('party mode deals one to three party tweaks a round and stamps them',()=>{
+  assert.ok(Sim.partyKeys.length>=3)
+  const s=Sim.create(2,{extras:'party',seed:5,tweaks:Object.fromEntries(Sim.partyKeys.map(k=>[k,Sim.tweaks[k].values.find(([v])=>v!==Sim.tweaks[k].def)[0]]))})
+  assert.equal(s.tweaks,undefined,'party mode ignores the menu for its own tweaks')
+  const seen=new Set()
+  for(let round=0;round<30;round++){
+    const deal=Object.entries(s.partyRound)
+    assert.ok(deal.length>=1&&deal.length<=3,JSON.stringify(s.partyRound))
+    for(const [k,v] of deal){
+      const t=Sim.tweaks[k]
+      assert.ok(t.party&&v!==t.def&&t.values.some(([x])=>x===v),k+'='+v)
+      seen.add(k)
+    }
+    const plain=Sim.create(2,{seed:5})
+    plain.round=s.round;Sim.reset(plain)
+    assert.notDeepEqual(s.players.map(({stride,...p})=>p),plain.players.map(({stride,...p})=>p),'the deal reaches the fighters')
+    s.round++;Sim.reset(s)
   }
+  assert.deepEqual([...seen].sort(),[...Sim.partyKeys].sort(),'every party tweak gets dealt')
 })
 
 test('every weapon and gear entry has stats, a hint and a kind',()=>{

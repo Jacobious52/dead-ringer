@@ -149,11 +149,12 @@ test('Off is sent in the room request, not the share URL, and hides vacant seats
  assert.ok(!labels.some(x=>['BOT','OPEN',...crew].includes(x)))
  for(const name of ['OPEN',...crew])assert.ok(!api.label.includes(name))
 })
-test('Off in local play allows untimed solo exploration with respawn',()=>{
+test('the Solo practice tab allows untimed solo exploration with respawn',()=>{
  const {elements,api,run}=session(()=>assert.fail('bot should never act'))
+ elements.practice.onclick()
  elements.rules.children[1].onclick()
- elements.level.children[0].onclick()
- assert.ok(elements.count.children.every(button=>button.disabled))
+ elements.rules.children.find(b=>b.value==='solo').onclick()
+ assert.ok(elements.countRow.hidden)
  elements.play.onclick();run(80)
  assert.equal(api.s.players.length,1)
  assert.equal(api.s.phase,'live')
@@ -292,8 +293,6 @@ test('range loadout opens from pause and R operates gear without restarting',()=
  assert.equal(api.s.players[0].weapon,'hammer')
  assert.ok(api.s.players[0].shieldUp)
  press('KeyR','keyup');run(2)
- tap('KeyP');elements.rangeKit.value='spikes';elements.rangeKit.onchange();run(1)
- tap('KeyR');run(3);assert.equal(api.s.traps[0].mod,'spikes')
 })
 
 test('raising the held shield stows the current weapon until it drops',()=>{
@@ -550,4 +549,37 @@ test('the range weapons offer all three relics and hammer charge overrides aim, 
   assert.equal(api.s.players[1].hp,0)
   run(35);assert.equal(api.s.players[1].hp,100)
   assert.equal(p.ammo,uses-1)
+})
+
+test('the camera glides up and down a flight of stairs at a steady rate, walking or sprinting',()=>{
+ const mc=require('./support/mapcheck.cjs'),{Arena,Sim}=require('./support/load.cjs').load(['arena','sim'])
+ const top=b=>b.y+b.h/2
+ // The first long straight flight, on any map, that a fighter can climb.
+ const climb=Arena.maps.flatMap((m,map)=>mc.flights(m).filter(f=>f.steps.length>=8&&f.up.axis===f.arrive.axis&&f.up.sign===f.arrive.sign)
+   .map(f=>({map,f}))).find(({map,f})=>{
+   const s=Sim.create(1,{map}),p=s.players[0],{axis,sign}=f.up,side=axis==='x'?'z':'x'
+   Object.assign(p,{[axis]:f.foot[axis]-sign*1.2,[side]:f.foot[side],y:top(f.foot)-f.foot.h,ground:true})
+   for(let i=0;i<120;i++)Sim.step(s,[{forward:1,yaw:axis==='x'?sign*Math.PI/2:sign>0?0:Math.PI}])
+   return Math.abs(p.y-top(f.head))<.01
+ })
+ assert.ok(climb,'a climbable flight exists')
+ const {map,f}=climb,{axis,sign}=f.up,side=axis==='x'?'z':'x'
+ for(const sprint of [false,true])for(const up of [true,false]){
+   const {elements,api,run,press,draws}=session()
+   elements.arena.value=String(map)
+   elements.practice.onclick();elements.rules.children.find(b=>b.value==='solo').onclick()
+   elements.play.onclick();run(90)
+   const p=api.s.players[0],from=up?f.foot:f.head,dir=up?sign:-sign
+   Object.assign(p,{[axis]:up?f.foot[axis]-sign*1.2:f.head[axis],[side]:f.foot[side],y:up?top(f.foot)-f.foot.h:top(f.head),vx:0,vy:0,vz:0,ground:true})
+   api.yaw=axis==='x'?dir*Math.PI/2:dir>0?0:Math.PI
+   press('KeyW');if(sprint)press('ShiftLeft')
+   const start=draws.length,end=up?top(f.head):top(f.foot)-f.foot.h
+   for(let i=0;i<150&&Math.abs(p.y-end)>.01;i++)run(1)
+   assert.ok(Math.abs(p.y-end)<.01,'reached the end of the flight')
+   // Skip the first steps while the fighter speeds up and the view picks up the climb.
+   const ys=draws.slice(start+14,draws.length-2).map(d=>d.cam.y),steps=ys.slice(1).map((y,i)=>(y-ys[i])*(up?1:-1))
+   const mean=steps.reduce((a,b)=>a+b)/steps.length
+   assert.ok(mean>.03,'the view climbs')
+   assert.ok(steps.every(d=>d>0&&d<1.5*mean),(sprint?'sprint ':'walk ')+(up?'up':'down')+' steps '+Math.min(...steps).toFixed(3)+'..'+Math.max(...steps).toFixed(3)+' mean '+mean.toFixed(3))
+ }
 })

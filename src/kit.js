@@ -1,13 +1,7 @@
 // Client presentation of field tools. Simulation state alone determines area and life.
 const Kit=(()=>{
-  const equipment={
-    plug:{name:'MAGIC PLUG',color:'#db91ff',hint:'MAGIC PLUG  /  FALL RESCUE OR [C] + [SPACE] TO POP'},
-    socks:{name:'SOCKS',color:'#7affc4',hint:'SOCKS  /  SILENT STEPS + LONG SLIDES'},
-    arms:{name:'FOUR ARMS',color:'#ffcb45',hint:'GENERAL KENOBI  /  4× FIRE RATE  ·  9 SECONDS'},
-    ember:{name:'CINDER BOOTS',color:'#ff8449',hint:'FIREPROOF  /  SPRINT THROUGH FLAMES'},
-    mirror:{name:'MIRROR',color:'#c7a2ff',hint:'MIRROR  /  REFLECT NEXT PROJECTILE'},
-    dynamo:{name:'DYNAMO',color:'#ffec64',hint:'DYNAMO  /  FASTER FIRE IN THE AIR'}
-  }
+  // The gear pickups Kit models. Their names, colours and hints are in Sim.catalog.
+  const equipment=Object.fromEntries('plug socks arms ember mirror dynamo'.split(' ').map(k=>[k,{color:Sim.catalog[k].tone}]))
   const glyphs={
     coin:'M2 12H36V15H52V22H32L30 26H21L15 39H5L11 23H2ZM19 16V21H29V16ZM49 10A10 10 0 1 0 69 10A10 10 0 1 0 49 10ZM53 10L59 4L65 10L59 16Z',
     balloon:'M24 9A9 9 0 1 0 42 9A9 9 0 1 0 24 9ZM7 16A8 8 0 1 0 23 16A8 8 0 1 0 7 16ZM9 26H42L56 19H62V39H56L42 33H27L22 40H14L17 33H9ZM46 9A6 6 0 1 0 58 9A6 6 0 1 0 46 9Z',

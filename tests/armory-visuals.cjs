@@ -73,7 +73,7 @@ test('placed claymores and TNT on every surface, and the detonator in hand, rend
   check(e)
 })
 test('all field tools, glyphs and rotating gear draw visible, finite geometry',()=>{
-  const kit=load(['kit'],{globals:{Models}}).Kit
+  const kit=load(['kit'],{globals:{Models,Sim}}).Kit
   const types=Object.keys(kit.glyphs)
   assert.equal(types.length,36)
   for(const type of types)assert.ok(Models.names[type]&&Sim.stats[type]&&Sim.hints[type]&&kit.glyphs[type].startsWith('M'))

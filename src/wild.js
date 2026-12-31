@@ -1,24 +1,11 @@
 // Client-only weapon presentation. Gear and spell contacts are server data.
 const Wild=(()=>{
- const equipment={
-   grow:{name:'GIANT',hint:'GIANT   /   STRONGER MELEE',color:'#ff7c53'},
-   shrink:{name:'MINI',hint:'MINI   /   SMALLER + FASTER',color:'#96ed42'},
-   shield:{name:'BULWARK',hint:'HOLD [R] FACE ATTACKER TO BLOCK',color:'#5acbff'},
-   leash:{name:'LEASH',hint:'LEASH   /   NEXT HIT PULLS A RIVAL IN',color:'#ffd256'},
-   spikes:{name:'SPIKES',hint:'[R] SET A SPIKE TRAP',color:'#ff5682'},
-   stealth:{name:'CLOAK',hint:'CLOAK   /   BREAKS ON ATTACK OR DAMAGE',color:'#b589ff'},
-   ...(typeof Kit!=='undefined'?Kit.equipment:{}),
-   bubble:{name:'BUBBLE  /  BLOCK 1 HIT',hint:'BUBBLE   /   BLOCKS THE NEXT HIT',color:'#5bffec'},
-   recall:{name:'RECALL  /  REVIVE 25 HP',hint:'RECALL   /   RETURN HERE ON DEATH',color:'#f19aff'},
-   armor:{name:'ARMOUR',hint:'+40 ARMOUR',color:'#60cfff'},
-   boots:{name:'SPRINT BOOTS',hint:'SPRINT BOOTS',color:'#92ffa8'},
-   jet:{name:'JETPACK',hint:'JETPACK   HOLD [SPACE] IN THE AIR',color:'#ffbb39'},
-   air:{name:'DOUBLE JUMP',hint:'DOUBLE JUMP   TAP [SPACE] IN THE AIR',color:'#83eeff'}
- }
+ // Every gear pickup's HUD name, toast, colour and status icon, from Sim.catalog.
+ const equipment=Object.fromEntries(Sim.gearOrder().map(k=>{const c=Sim.catalog[k];return [k,{name:c.name.toUpperCase(),hint:c.hint,color:c.tone,glyph:c.glyph}]}))
  const iron='#293144',goldTrim='#ed9f44'
  const {add,mul,sub,unit,cross}=Graphics
  const name=type=>type==='spikes'?'Spike trap':Models.names[type]||type
- const color=type=>type==='spikes'?equipment.spikes.color:Models.tones[type]||'#ffffff'
+ const color=type=>Models.tones[type]||'#ffffff'
  // Effects take the colour of the weapon that carries them, whichever
  // weapon casts them: a Winter Staff's frost matches Cold Front's.
  let tints
@@ -71,7 +58,7 @@ const Wild=(()=>{
    }
    if(e.type==='gearPulse'){
      if(e.gear==='plug'&&local){shock=8;toast(e.rescue?'PLUG SAVED YOU':'POP!',.82)}
-     const c=equipment[e.gear].color
+     const c=equipment[e.gear]?.color??Models.tones[e.gear]
      burst(point,e.broken||e.sprung?24:8,c,6)
      SFX.play(e.broken?'fragment':e.sprung?'chop':e.gear==='leash'?'grapple':'guard',null,local?.8:4/(4+distance),local?0:pan)
      if(e.gear==='shield'&&(local||e.attacker===me)){
@@ -174,9 +161,6 @@ const Wild=(()=>{
          m.box(0,.131*j,0,.199,.041,.059,goldTrim,2)
        }
      })
-   }else if(type==='spikes'){
-     m.box(0,-.124,0,.55,.103,.3,iron,2)
-     for(let j=-1;j<=1;j++)m.cyl(.176*j,.053,0,.091,0,j?.323:.441,5,c,4)
    }else if(type==='bubble'){
      for(let j=0;j<3;j++){
        const angle=j*PI/3,pt=a=>[sin(a)*cos(angle)*.313,.313*cos(a),sin(a)*sin(angle)*.313]
@@ -226,12 +210,12 @@ const Wild=(()=>{
    }
  }
  function trap(g,q){
-   const {x,y,z,mod}=q,c=mod==='spikes'?equipment.spikes.color:styleTint(mod)||'#ffcc41'
+   const {x,y,z,mod}=q,c=mod==='spikes'?Sim.catalog.spikes.tone:styleTint(mod)||'#ffcc41'
    const armed=q.arm<=0,t=clock
    const pt=(a,r,h)=>[x+r*sin(a),y+.075+h,z+r*cos(a)]
    if(mod==='spikes'){
      const k=q.sprung?Math.sin(PI*clamp(q.life/.45,0,1)):.09
-     const lit=q.linked!=null||q.charged?'#74faff':armed?equipment.spikes.color:'#f4a74d'
+     const lit=q.linked!=null||q.charged?'#74faff':armed?Sim.catalog.spikes.tone:'#f4a74d'
      g.cyl(x,y+.035,z,.73,.674,.076,8,iron,2)
      for(let i=0;i<8;i++){
        const a=i*PI/4
@@ -410,7 +394,7 @@ const Wild=(()=>{
    if(length<.025)return
    const dir=unit(axis),right=unit(cross(dir,abs(dir[1])>.94?[0,0,1]:[0,1,0])),up=cross(right,dir)
    const bloom=w.weapon==='bloom'&&w.aim
-   const zap=bloom||w.mod==='arc'||w.mod==='storm',heat=w.weapon==='microwave',fade=1-u
+   const zap=bloom||w.mod==='arc',heat=w.weapon==='microwave',fade=1-u
    const tint=heat?(w.mod==='nova'?'#ff9528':'#baff32'):w.tint
    const radial=(p,r,a)=>add(p,add(mul(right,r*cos(a)),mul(up,r*sin(a))))
    // Quadratic Bézier leaves along the current aim and returns to the locked hit.
@@ -949,9 +933,9 @@ const Wild=(()=>{
    if(p.armor>0)add('ARMOUR',p.armor/40,equipment.armor.color)
    if(p.tether)add('LEASH',p.tether.life/3.6,equipment.leash.color,true,'REEL')
    else if(p.leash)add('LEASH',timeLeft(p.leash),equipment.leash.color)
-   if(p.grow)add(equipment.grow.name,p.grow/12,equipment.grow.color)
-   if(p.shrink)add(equipment.shrink.name,p.shrink/12,equipment.shrink.color)
-   if(p.stealth)add(equipment.stealth.name,p.stealth/7,equipment.stealth.color)
+   if(p.grow)add(equipment.grow.glyph,p.grow/12,equipment.grow.color)
+   if(p.shrink)add(equipment.shrink.glyph,p.shrink/12,equipment.shrink.color)
+   if(p.stealth)add(equipment.stealth.glyph,p.stealth/7,equipment.stealth.color)
    if(p.boots)add('SPRINT',1,equipment.boots.color,false,'BOOTS')
    // Drains over the pickup's 60 s. Pulses in midair while the extra jump is ready.
    if(p.air)add('AIR',timeLeft(p.air,'air'),equipment.air.color,!p.ground&&!p.airUsed)
@@ -998,7 +982,7 @@ const Wild=(()=>{
  function ability(p,x,bottom,link){
    if(!p.hp||p.grunt||p.relic?.drawn||!(p.spikes||p.shield))return
    const size=26,top=bottom-size,spikes=!!p.spikes
-   const c=link?'#87fff4':equipment[spikes?'spikes':'shield'].color
+   const c=link?'#87fff4':spikes?Sim.catalog.spikes.tone:equipment.shield.color
    const amount=spikes?p.spikes/(p.trapper?3:2):p.shield/90
    const action=spikes?(link?'LINK SPIKES':'DROP TRAP')+'  ×'+p.spikes:p.shieldUp?'BLOCKING':'HOLD TO BLOCK'
    tile(spikes?'SPIKES':'SHIELD',amount,c,!!p.shieldUp,x,top,size)
