@@ -32,6 +32,33 @@ test('hands, pages and weapon grips never use the tiled plank material',()=>{
   }
 })
 
+test('Encore and After Hours spawn shelters block shots through the joint and keep both exits walkable',()=>{
+  const shelters=["Etcher's Staircase",'Sugar Badlands','Powder Keg',"Bird's Nest",'Knife Edge','Spin Cycle',
+    'Tilt City','Pressure Dome','Petal Shrine','Sunny Side Up','Gold Rush','Thunderhead']
+  for(const name of shelters){
+    const map=Arena.maps.findIndex(m=>m.name===name),world=Arena.select(map)
+    for(const spawn of world.spawns){
+      // The opening sprint goes towards smaller u. Larger v is outwards.
+      const turn=Math.abs(spawn.x)>Math.abs(spawn.z)
+      const at=(u,v,y=0)=>({x:Math.sign(spawn.x)*(turn?v:u),z:Math.sign(spawn.z)*(turn?u:v),y})
+      const where=name+' at '+spawn.x+','+spawn.z
+      // Even a crack too small for the layout checker can let shots through.
+      assert.ok(!Sim.visible(at(11,22.01,1.55),at(16,22.01,1.55)),where+' leaks fire')
+      // Walk past the free end of the screen, then try the lane behind the cap.
+      const routes=[[at(24.25,23),at(24.25,19)],[at(16,28.25),at(11.5,28.25)]]
+      // The reef must not force a fighter sideways off the top of the screen.
+      if(name==='Pressure Dome')routes.push([at(19,21.55,3.6),at(14,21.55,3.6)])
+      for(const [start,end] of routes){
+        const s=Sim.create(1,{map,solo:true}),p=s.players[0]
+        Object.assign(p,start,{yaw:Math.atan2(end.x-start.x,end.z-start.z)})
+        const distance=()=>Math.hypot(p.x-end.x,p.z-end.z)
+        for(let i=0;i<50&&distance()>.15;i++)Sim.step(s,[{forward:1}])
+        assert.ok(p.ground&&p.y===end.y&&distance()<=.15,where+' blocked towards '+end.x+','+end.z)
+      }
+    }
+  }
+})
+
 test('Afterburn stairs leave both a side lane and a turning space at the foot of each flight',()=>{
   const map=Arena.maps.findIndex(m=>m.name==='Afterburn')
   const boxes=Arena.maps[map].boxes

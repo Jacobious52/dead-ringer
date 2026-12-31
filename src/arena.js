@@ -2896,6 +2896,14 @@ const Arena = (() => {
     }
   }
 
+  // The screen masks diagonal fire and the cap hides the opposite start.
+  // Meet at the screen face, keeping the far end fixed for the outside exit.
+  function spawnCover(block,at,turn,capU,kind,height){
+    const screenV=21,depth=2,join=screenV+depth/2,tip=27.5
+    block('screen',...at(18,screenV),turn?depth:11,turn?11:depth,3.6)
+    block(kind,...at(capU,(join+tip)/2),turn?tip-join:1.5,turn?1.5:tip-join,height)
+  }
+
   // Encore. Only the slabs placed here support a fighter. Scenery below the
   // islands is deliberately outside the playable volume.
   function encore(id){
@@ -2932,18 +2940,15 @@ const Arena = (() => {
         block('rim',0,s*(extent+.5),extent*2,1,7)
       }
     }
-    // Sheltered starts. The end cap hides the opposite opening while the
-    // inner screen masks diagonal fire. Leave two exits around each screen.
     for(const [a,b] of corners){
       const turn=wash||id===22
       const at=(u,v)=>turn?[b*v,a*u]:[a*u,b*v]
       const [x,z]=at(23,25)
       map.spawns.push({x,z,y:0,yaw:turn?a>0?PI:0:-a*PI/2})
       pad('pistol',...at(20,25))
-      block('screen',...at(18,21),turn?2:11,turn?11:2,3.6)
       // The outer islands start at 11 m. Leave a full passing lane on
       // their inside edge so two fighters can get around this wall.
-      block('end',...at(nest||wash?14:12.5,25),turn?5:1.5,turn?1.5:5,4.5)
+      spawnCover(block,at,turn,nest||wash?14:12.5,'end',4.5)
       light(...at(15,22.5))
       if(nest||wash)slab(...at(20,20),18,18)
     }
@@ -3844,8 +3849,7 @@ const Arena = (() => {
       const [x,z]=at(23,25)
       map.spawns.push({x,z,y:0,yaw:turn?a>0?PI:0:-a*PI/2})
       pad('pistol',...at(20,25))
-      block('screen',...at(18,21),turn?2:11,turn?11:2,3.6)
-      block('screen',...at(12.5,25),turn?5:1.5,turn?1.5:5,4.2)
+      spawnCover(block,at,turn,12.5,'screen',4.2)
       light(...at(16,22.5))
     }
     if(tilt){
@@ -3893,7 +3897,8 @@ const Arena = (() => {
         for(const j of sides){
           drum('tank',s*12,j*10,3,8)
           drum('reef',s*8,j*4.8,1.4,3.4)
-          drum('reef',s*19,j*16,2.6,4.5)
+          // Leave a 0.9 m strip to walk along the top of the spawn screen.
+          drum('reef',s*18.5,j*16,2.6,4.5)
           drum('reef',s*26,j*7,2.45,5)
           pad('shotgun',s*17,j*9)
           pad('sword',s*12,j*20)
