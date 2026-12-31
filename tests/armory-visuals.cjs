@@ -2,13 +2,14 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const {load}=require('./support/load.cjs')
 const {Graphics,Models,Sim}=load(['arena','sim','render','looks','models'])
-const arsenal=['coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','bass','rapier','whip','guitar','rings','camera','bloom','flail','hammer','fish','elephant','crossbow','minigun','blower','microwave','scroll','wand','staff','chrono','storm','mortar','tar','spring','tow','bomb','tome','axe','knife','shuriken','claymore','tnt','smg','rifle','sniper','disc','orbit','flask']
+// Fists are never a pickup.
+const arsenal=Object.keys(Sim.stats).filter(w=>w!=='fists')
 function check(m){
   const data=m.packed()
   assert.ok(data.length&&data.length%30===0&&data.every(Number.isFinite))
   return data.length
 }
-test('new armory has distinct pickup silhouettes and valid weapon poses from release through recovery',()=>{
+test('every weapon has a distinct pickup silhouette and valid weapon poses from release through recovery',()=>{
   const s=Sim.create(2),p=s.players[0],meshes=new Set()
   for(const weapon of arsenal){
     const m=new Graphics.Mesh()

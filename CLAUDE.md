@@ -1,0 +1,84 @@
+# Working on Dead Ringer
+
+The README is the player-facing manual. This file holds the engineering
+rules. Most of this code is written by LLMs, so these rules are the guard
+rails. Read them before you add a weapon, mechanic, tweak, mutation or perk.
+
+## Layout
+
+- `src/sim.js` is the deterministic match simulation. The server runs it, and
+  the client runs it for offline play and to predict the local fighter.
+- `src/game.js` is the browser loop: menus, HUD, input, camera, local matches.
+- `src/online.js` is client networking and prediction replay. `server.cjs` is
+  the authoritative room server.
+- `build.cjs` joins `src/*.js` into one scope, in the order in `version.cjs`.
+  There are no imports. `tests/support/load.cjs` loads modules the same way.
+
+## Simulation contracts
+
+`tests/invariants.cjs` enforces these over every tweak, mutation, perk,
+weapon and map. Don't weaken it to get a change through.
+
+1. **Match state is plain JSON.** `server.cjs` sends players with
+   `JSON.stringify`, and the owner replays inputs from that copy. Keep
+   `Infinity`, `NaN`, `undefined` array slots, `Map`, `Set`, class instances,
+   functions and shared references out of state. Use `null` or a missing key
+   instead of `Infinity`, and plain objects or arrays instead of collections.
+2. **`Sim.step` is deterministic.** Don't use `Math.random`, `Date` or
+   `performance` in `sim.js`. Use `noise(s)` for host-side spread and
+   `deal(s, bag)` for rules rolls. Don't let results depend on object key
+   order you didn't create.
+3. **Prediction sees only the fighter.** `Sim.predict(p, input)` gets a single
+   player and no match state. Anything that changes movement, stamina, recoil
+   or cooldowns must be stored on the fighter. See `stampTweaks`.
+4. **One place per rule.** Damage scaling belongs in `hurt()` and knockback
+   scaling in `kick()`. Don't scale a hit at the call site, and don't write
+   `vx`, `vy` or `vz` directly for a hit, or tweaks and mutations will miss it.
+   Anything that predicts a jump arc uses `fall(p)`, not the normal-gravity
+   constant. Grunts get the same treatment in `stampGrunt`, and every
+   rival-only effect (homing, siphon, tether) checks `teammate()`, which
+   ignores friendly fire. `sameTeam()` is only for whether a hit lands.
+5. **No server-only state on remote fighters.** `server.cjs` strips the keys
+   in `ownerOnly` from other players. Client drawing code must not read them.
+   `tests/network.cjs` checks this.
+
+## Adding a mechanic
+
+Every option is defined once in a registry in `sim.js`. Menus, the lobby
+card, `Sim.tweakChoice` and the server read from those registries.
+
+| Adding | Register it in | Also wire |
+| --- | --- | --- |
+| Match tweak (Mutators panel) | `tweaks` (values, labels, descriptions) and `tweakScale` | `stampTweaks`, then read the stamped fighter field where the rule applies |
+| Round mutation | `mutations` | Compare `p.mutation==='key'` where it applies. The invariant test requires one such read |
+| Draft perk | `perks` | `grantGear`, or `flagPerks` for a plain flag |
+| Weapon | `stats`, `hints`, a `weaponKinds` list, `arsenal`/`decks` | `attack()`. Recoil that moves the shooter also goes in `predict()` |
+| Gear or relic | `gearKinds`/`relics`, `gearTimers` if timed | `grantGear`, `useGear` |
+| Map | `Arena.maps` in `arena.js` | The all-maps tests in `tests/maps.cjs` cover spawns and colliders |
+
+Then:
+
+- Run `node --test tests/*.cjs`. The invariant suite runs the new entry
+  through a bot soak, checks prediction against the server and checks that
+  it reaches the fighters.
+- Add a behaviour test only for what the invariants can't see, such as how
+  far a tweak moves a fighter. One table-driven test over the values beats
+  a test per value.
+- Update the README section players read.
+
+## Tests
+
+- Run `node --test tests/*.cjs` (about 20 s). `npm ci --ignore-scripts`
+  enables the WebSocket tests, which otherwise skip.
+- Test behaviour, not wording or constants. Don't assert README text, menu
+  copy, exact colours or numbers copied from `stats`, or they break on every
+  tweak and catch nothing.
+- Prefer one generic test over every map, weapon or tweak to many tests for
+  single cases.
+- Browser tests (`tests/play-*.cjs`) share the page harness in
+  `tests/support/session.cjs`. Put a new one in the file that matches its
+  area, or start a new `play-*.cjs`, because node runs files in parallel.
+- Derive expected counts from the registries (`Arena.maps`, `Sim.decks`,
+  `Sim.lootOrder()`), never literals like `38` maps.
+- Keep any helper that isn't a test in `tests/support/`, because
+  `node --test tests/*.cjs` runs every top-level file.

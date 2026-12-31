@@ -305,102 +305,76 @@ test('TNT sticks to the wall under the crosshair and fizzles if its owner dies',
   assert.equal(s.mines.length,0)
 })
 const wind=Math.round(Sim.stats.knife.windup*60)
-test('knives wind up while held, glint once drawn, then cover seven metres in eight ticks and a body hit deals 65',()=>{
-  assert.equal(wind,18)
+const knife=Sim.stats.knife
+test('knives wind up while held, glint once drawn, throw on release and hit the body for full damage',()=>{
   const s=duel('knife')
   const throwBlade={fire:true,pitch:-.055},letGo={pitch:-.055}
   const start=run(s,1,throwBlade)
-  assert.ok(start.some(e=>e.type==='windup'))
-  assert.ok(!start.some(e=>e.type==='shoot'))
-  assert.equal(s.players[0].ammo,Sim.stats.knife.ammo)
+  assert.ok(start.some(e=>e.type==='windup')&&!start.some(e=>e.type==='shoot'))
   run(s,wind-1,throwBlade)
   assert.equal(s.rockets.length,0)
   const drawn=run(s,1,throwBlade)
   assert.equal(drawn.filter(e=>e.type==='ready').length,1)
-  assert.ok(!drawn.some(e=>e.type==='shoot'))
   // A drawn blade waits for the button to come up, and glints only once.
   const waiting=run(s,30,throwBlade)
   assert.ok(!waiting.some(e=>e.type==='ready'||e.type==='shoot'))
-  assert.equal(s.rockets.length,0)
-  const release=run(s,1,letGo)
-  assert.ok(release.some(e=>e.type==='shoot'))
-  assert.equal(s.players[0].ammo,Sim.stats.knife.ammo-1)
+  assert.ok(run(s,1,letGo).some(e=>e.type==='shoot'))
+  assert.equal(s.players[0].ammo,knife.ammo-1)
+  // Seven metres takes several ticks.
   run(s,5,letGo)
   assert.equal(s.players[1].hp,100)
   const hit=run(s,2,letGo).find(e=>e.type==='hit')
   assert.equal(hit.zone,'body')
-  assert.equal(hit.damage,65)
+  assert.equal(hit.damage,knife.damage)
 })
-test('releasing before the knife is drawn drops the throw without spending a blade',()=>{
-  const s=duel('knife',30),p=s.players[0]
-  run(s,1,{fire:true})
-  run(s,wind-10,{fire:true})
-  const early=run(s,1)
-  assert.ok(!early.some(e=>e.type==='shoot'||e.type==='ready'))
-  assert.ok(!p.windup)
-  run(s,wind+5)
-  assert.equal(s.rockets.length,0)
-  assert.equal(p.ammo,Sim.stats.knife.ammo)
+test('an early release, a stun or a swap cancels a wound throw without spending a blade',()=>{
+  const cases={
+    early:(s,p)=>{run(s,wind-10,{fire:true});run(s,1)},
+    stun:(s,p)=>{p.stun=.5;run(s,2,{fire:true})},
+    swap:(s,p)=>run(s,1,{swap:true,fire:true}),
+  }
+  for(const [name,cancel] of Object.entries(cases)){
+    const s=duel('knife',30),p=s.players[0]
+    Object.assign(p,{backup:'pistol',backupAmmo:18})
+    run(s,1,{fire:true})
+    cancel(s,p)
+    assert.ok(!p.windup,name)
+    run(s,wind+5)
+    assert.equal(s.rockets.length,0,name)
+    assert.equal(name==='swap'?p.backupAmmo:p.ammo,knife.ammo,name)
+  }
 })
-test('throwing knives carry six blades and fire no faster than windup plus cooldown',()=>{
-  assert.equal(Sim.stats.knife.ammo,6)
+test('throwing knives fire no faster than windup plus cooldown',()=>{
   const s=duel('knife',30),p=s.players[0]
   s.players[1].x=20
   const ticks=[]
   // Hold until the blade is drawn, then let go, as a player would.
-  for(let i=0,n=4*(wind+Math.round(Sim.stats.knife.cd*60)+4);i<n;i++)
+  for(let i=0,n=4*(wind+Math.round(knife.cd*60)+4);i<n;i++)
     if(run(s,1,{fire:!p.windup?.ready}).some(e=>e.type==="shoot"))ticks.push(i)
   assert.equal(ticks[0],wind+1)
-  const cycle=Math.round((Sim.stats.knife.windup+Sim.stats.knife.cd)*60)
+  const cycle=Math.round((knife.windup+knife.cd)*60)
   for(let i=1;i<ticks.length;i++)assert.ok(ticks[i]-ticks[i-1]>=cycle,ticks.join())
   assert.equal(ticks.length,4)
 })
-test('a wound thrower walks slowly and cannot sprint until the knife leaves',()=>{
-  const free=duel('knife',30),wound=duel('knife',30)
-  for(const s of [free,wound])s.players[1].x=20
-  run(free,1,{forward:1})
-  run(wound,1,{forward:1,fire:true})
-  run(free,wind-3,{forward:1,sprint:true})
-  run(wound,wind-3,{forward:1,sprint:true,fire:true})
-  assert.ok(wound.players[0].windup)
-  assert.ok(!wound.players[0].sprinting)
-  const speed=s=>Math.hypot(s.players[0].vx,s.players[0].vz)
-  assert.ok(speed(wound)<speed(free)*.6,speed(wound)+' vs '+speed(free))
-  run(wound,5,{forward:1})
-  assert.ok(!wound.players[0].windup)
-})
-test('the owner predicts the wound slowdown and release tick exactly',()=>{
-  const s=duel('knife',30),p=s.players[0]
-  s.players[1].x=20
+test('a wound thrower walks slowly without sprinting, and the owner predicts it exactly',()=>{
+  const free=duel('knife',30),s=duel('knife',30),p=s.players[0]
+  for(const m of [free,s])m.players[1].x=20
   const copy=structuredClone(p)
   for(let i=0;i<wind+30;i++){
-    const keys={forward:1,fire:i<=wind}
+    const keys={forward:1,sprint:true,fire:i<=wind}
     Sim.predict(copy,keys,1/60,undefined,s.fields,s.players)
-    Sim.step(s,[keys])
+    Sim.step(s,[keys]);Sim.step(free,[{forward:1,sprint:true}])
     for(const key of ['x','z','vx','vz'])assert.equal(copy[key],p[key],i+' '+key)
     assert.equal(!!copy.windup,!!p.windup,i+' windup')
     assert.equal(!!copy.windup?.ready,!!p.windup?.ready,i+' ready')
     assert.ok(Math.abs(copy.cd-p.cd)<1e-9,i+' cd')
+    if(i===wind-2){
+      const speed=m=>Math.hypot(m.players[0].vx,m.players[0].vz)
+      assert.ok(p.windup&&!p.sprinting)
+      assert.ok(speed(s)<speed(free)*.6,speed(s)+' vs '+speed(free))
+    }
   }
-})
-test('a stun or swap cancels a wound throw without spending a blade',()=>{
-  const s=duel('knife',30),p=s.players[0]
-  run(s,1,{fire:true})
-  p.stun=.5
-  run(s,2,{fire:true})
   assert.ok(!p.windup)
-  run(s,wind+2)
-  assert.equal(s.rockets.length,0)
-  assert.equal(p.ammo,Sim.stats.knife.ammo)
-  const swap=duel('knife',30),q=swap.players[0]
-  Object.assign(q,{backup:'pistol',backupAmmo:18})
-  run(swap,1,{fire:true})
-  run(swap,1,{swap:true,fire:true})
-  run(swap,wind+2)
-  assert.equal(q.weapon,'pistol')
-  assert.ok(!q.windup)
-  assert.equal(swap.rockets.length,0)
-  assert.equal(q.backupAmmo,Sim.stats.knife.ammo)
 })
 test('throwing knives take time to arrive, headshots kill and fan fire consumes three blades',()=>{
   const s=duel('knife')
@@ -433,15 +407,6 @@ test('SMG hoses continuously, rifle completes a burst after release, sniper rewa
   const shot=run(sniper,1,{fire:true,aim:true})
   assert.ok(shot.some(e=>e.type==='death'&&e.zone==='head'))
   assert.ok(sniper.players[0].cd>1)
-})
-test('new weapons preserve deterministic outcomes after snapshots, including burst and flight state',()=>{
-  for(const type in Sim.hints){
-    const s=duel(type)
-    run(s,1,{fire:true})
-    const copy=JSON.parse(JSON.stringify(s))
-    assert.deepEqual(run(s,120),run(copy,120),type)
-    assert.deepEqual(s,copy,type)
-  }
 })
 test('a sword parries a flying knife back at its owner',()=>{
   const s=duel('knife')

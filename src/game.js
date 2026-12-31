@@ -126,7 +126,7 @@ function backdrop(dressing=false){
  ctx.clearRect(0,0,w,h)
  for(let i=1;i<97;i++){
     const x=w*((i*.61803399+.005*t+.018*sin(t*.4+i))%1),y=h*(1-((t*(.022+i%5*.006)+i*.389)%1))
-    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172','92,255,221','255,184,94','192,156,255','255,220,154','255,160,63','133,255,209','137,220,255','255,166,195','165,255,65','255,89,31','255,188,94','249,159,255','231,255,118','143,255,229','255,196,66','88,255,220','200,241,255','170,255,83','255,138,50','255,88,214','255,84,183','92,255,228','255,166,187','255,214,98','255,195,61','124,252,255'][Arena.current.theme??Arena.index]+','+(.45+.39*sin(t*2+i))+')'
+    ctx.fillStyle='rgba('+['255,165,55','144,224,255','170,255,173','255,98,24','184,242,255','255,81,172','92,255,221','255,184,94','192,156,255','255,220,154','255,160,63','133,255,209','137,220,255','255,166,195','165,255,65','255,89,31','255,188,94','249,159,255','231,255,118','143,255,229','255,196,66','88,255,220','200,241,255','170,255,83','255,138,50','255,88,214','255,84,183','92,255,228','255,166,187','255,214,98','255,195,61','124,252,255'][(Arena.current.theme??Arena.index)%32]+','+(.45+.39*sin(t*2+i))+')'
     ctx.fillRect(x,y,1+i%3,1+i%4)
  }
 }
@@ -970,7 +970,7 @@ function resetCamera(){
  flash=[0,0,0,0];particles=[];beams=[];glint=[];feed=[];roundKills=[];ring=-1
 }
 function start(training=false,resume=null){
- range=training===true;mode=0;rangeKills=0;chosen='pistol';respawn=0
+ range=training===true;mode=0;rangeKills=0;chosen='pistol';respawn=0;startWarned=-9
  SFX.init();settings();SFX.play('click');closePickers();playing=true;paused=false;$('menu').hidden=true;$('help').hidden=true
  clearInput();if(!netMode)mouseLock();acc=clock=0;last=performance.now();warmup=0
  if(netMode){
@@ -3363,7 +3363,7 @@ function frame(dt){
  const cameraPose=pose(vp)
  const speed=live?hypot(vp.vx,vp.vz):0,walk=vp.hp&&vp.ground&&!vp.slide&&!vp.dash?min(1,speed/8):0
  const prev=stepPhase
- const sprint=live&&vp.sprinting?clamp((speed/Sim.sprint.base-1)/(Sim.sprint.boost-1),0,1):0
+ const sprint=live&&vp.sprinting?clamp((speed/(Sim.sprint.base*(vp.pace||1))-1)/(Sim.sprint.boost-1),0,1):0
  stepPhase+=dt*walk*(13+3*sprint)
  spatialSteps(vp,live&&!watching,prev,stepPhase,dt)
  const force=+$('motion').value/100

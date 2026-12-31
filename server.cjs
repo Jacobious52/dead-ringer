@@ -65,7 +65,8 @@ const ownerOnly=new Set(['jumpHeld','slideHeld','swapHeld','useConsumed','posses
   'airTime','wallTime','wallDelay','wallGrace','wallBeat','wallX','wallZ','chainWall','slideQueue','jumpQueue','slideF','slideR',
   'slideCarry','pickDelay','comboTime','slamTime','slamAxe','mantled','ledgeX','ledgeZ','boostPad','burnUntil','bindDelay',
   'pusher','markedBy','tidePass','ventAlarm','scan']);
-const round=(k,v)=>typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1e4)/1e4:v;
+// cycleTime drives moving geometry that the owner's prediction replays, so it stays exact.
+const round=(k,v)=>typeof v==='number'&&!Number.isInteger(v)&&k!=='cycleTime'?Math.round(v*1e4)/1e4:v;
 const visual=(k,v)=>ownerOnly.has(k)?undefined:round(k,v);
 // Horde enemies never become player-controlled. Send their animated pose,
 // attack cues and recent death, keeping their navigation and AI on the server.

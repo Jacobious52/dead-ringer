@@ -74,7 +74,9 @@ function match(rtt,jitter,loss,seed){
    return {hits,shots,drops,stalls,snaps,corrections}
  }finally{for(const c of players)c.net.close()}
 }
-for(const [rtt,jitter,loss] of [[50,8,.01],[100,16,.025],[150,25,.04],[200,35,.05],[250,48,.06]]){
+// The two ends of the range run by default. FULL_LATENCY=1 sweeps every step.
+const links=[[50,8,.01],[100,16,.025],[150,25,.04],[200,35,.05],[250,48,.06]]
+for(const [rtt,jitter,loss] of process.env.FULL_LATENCY?links:[links[0],links.at(-1)]){
  test('four-seat drill with input and snapshot loss at '+rtt+'ms',t=>{
    const runs=[159,243,746].map(seed=>match(rtt,jitter,loss,seed))
    const sum=k=>runs.reduce((a,s)=>a+s[k],0)

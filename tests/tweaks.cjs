@@ -161,3 +161,17 @@ test('headshots only still lets blasts through at a fraction',()=>{
   // A body shot from a gun still deals nothing.
   assert.equal(shot({tweaks:{headshots:'on'}}).b.hp,100)
 })
+test('rules compose: perks outlast pickups, grunts share Moonwalk, gory skips Last laugh',()=>{
+  // A drafted perk is permanent. Walking over the same timed gear keeps it.
+  for(const k of ['air','leash','mirror']){
+    const p={}
+    Sim.grantGear(p,k,p,true);Sim.grantGear(p,k)
+    assert.equal(p[k],true,k)
+  }
+  const s=Sim.create(2,{grunts:true,extras:'mutations'})
+  s.deck=['moon'];delete s.mutation;s.mutationRound=0;Sim.reset(s,false)
+  assert.equal(s.mutation,'moon')
+  assert.ok(s.grunts.length&&s.grunts.every(g=>g.mutation==='moon'))
+  const gory=Sim.create(2,{extras:'mutations',tweaks:{deaths:'gory'}})
+  assert.ok(gory.mutation&&!gory.deck.includes('volatile')&&gory.mutation!=='volatile')
+})

@@ -347,6 +347,9 @@ const Sim = (() => {
     recall:{name:'Second life',desc:'Return to spawn with 25 HP on death.',color:'#fc96d5'}
   };
   for(const key of Object.keys(perks))perks[key].icon=key;
+  // Draft perks (versus and Horde) that are a plain flag on the fighter.
+  // Every other perk goes through grantGear.
+  const flagPerks=new Set(['air','spring','siphon','medic','blackIce','trapper']);
   const extras={standard:'Standard',mutations:'Round mutations',draft:'Roguelike draft',chaos:'Draft + mutations'};
   const mutations={
     moon:['Moonwalk','Gravity is halved'],
@@ -426,6 +429,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   // Grunts share the arena's gravity but keep their own pace and damage.
   function stampGrunt(s,g){
     if(s.tweaks?.gravity)g.weight=tweakScale.gravity[s.tweaks.gravity];
+    if(s.mutation==='moon')g.mutation='moon';
     return g;
   }
   // Separate rules RNG so a draft never consumes a spread or loot roll.
@@ -433,9 +437,12 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     s.ruleSeed=(Math.imul(s.ruleSeed,1664525)+1013904223)>>>0;
     return bag.splice(Math.floor(s.ruleSeed*bag.length/4294967296),1)[0];
   }
+  // Skip a mutation the match already plays by: Pinball without guns, Last
+  // laugh when every death is already gory.
+  const mutationRedundant=(s,k)=>k==='pinball'&&['magic','melee'].includes(s.loot)||k==='volatile'&&s.tweaks?.deaths==='gory';
   function setRules(s){
     if(s.mutationRound!==s.round&&(s.extras==='chaos'||s.extras==='mutations')){
-      if(!s.deck?.length)s.deck=Object.keys(mutations).filter(k=>k!=='pinball'||!['magic','melee'].includes(s.loot));
+      if(!s.deck?.length)s.deck=Object.keys(mutations).filter(k=>!mutationRedundant(s,k));
       if(s.deck.length>1&&s.deck.includes(s.mutation)){
         const pool=s.deck.filter(k=>k!==s.mutation);
         s.mutation=deal(s,pool);
@@ -446,7 +453,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     for(const p of s.players){
       if(s.mutation)p.mutation=s.mutation;
       for(const k of s.builds?.[p.id]||[]){
-        if(['air','spring','siphon','medic','blackIce','trapper'].includes(k)){
+        if(flagPerks.has(k)){
           p[k]=true;
           if(k==='trapper')p.spikes=3;
         }
@@ -892,6 +899,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       return;
     }
     if(gearTimers[type]&&!perk){
+      // A drafted perk is permanent (true). Don't swap it for a countdown.
+      if(p[type]===true)return;
       p[type]=gearTimers[type];
       if(type==='arms')readyHands(p);
       return;
@@ -1306,6 +1315,9 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   // Catch a reachable lip near the jump crest. A lip at waist height gets a
   // lift, never a position change: ceilings, corners and overhangs still
   // collide. A lip above that but within arm's reach starts a climb instead.
+  // How strongly gravity pulls this fighter: the gravity tweak and Moonwalk.
+  // Anything that predicts a jump arc must use this, not the normal-gravity constant.
+  const fall=p=>(p.weight??1)*(p.mutation==='moon'?.5:1);
   const ledge={vault:1.32,reach:2.05,rate:5.6,cost:.14,limit:.9};
   // Probe from the capsule surface outward, along the view, the direction of
   // travel and either side of the view, so glancing or early approaches catch.
@@ -1327,7 +1339,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       if(abs(ahead.x-b.x)>b.w/2||abs(ahead.z-b.z)>b.d/2)continue;
       if(b.r&&hypot(ahead.x-b.x,ahead.z-b.z)>b.r)continue;
       // Still rising fast enough to clear the lip unaided: let the jump carry.
-      if(p.vy>3&&p.vy*p.vy/84>rise+.12)continue;
+      if(p.vy>3&&p.vy*p.vy/(84*fall(p))>rise+.12)continue;
       // Require both the lift and the stand-up space over the landing.
       if(!room(p,p.y,height+rise)||!room(ahead,top,height))continue;
       if(climb&&!afford(p,ledge.cost))continue;
@@ -1340,7 +1352,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         p.vx=p.vz=p.vy=0;
         if(p.thrust||p.glide)p.thrust=p.glide=false;
       }else{
-        p.vy=max(p.vy,Math.sqrt(84*(rise+.12))+.35);
+        p.vy=max(p.vy,Math.sqrt(84*fall(p)*(rise+.12))+.35);
         p.mantle=.28;
         // Steer onto the lip that was found, even from a glancing approach.
         const along=p.vx*dx+p.vz*dz;
@@ -1666,7 +1678,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       else{
         const bubbles=Arena.index===27&&p.x*p.x+p.z*p.z<56.25&&p.y<6.2;
         const weight=p.weight??1;
-        p.vy=clamp(p.vy-(p.wall?9.5:p.vy>0?42:57)*dt*(p.mutation==='moon'?.5:1)*(bubbles?.34:1)*weight,p.wall?-2.4:-39,21*Math.sqrt(max(1,weight)));
+        p.vy=clamp(p.vy-(p.wall?9.5:p.vy>0?42:57)*dt*fall(p)*(bubbles?.34:1),p.wall?-2.4:-39,21*Math.sqrt(max(1,weight)));
         // Without gravity, air drag bleeds vertical speed so a jump drifts
         // up a few metres and settles instead of leaving the arena.
         if(weight<.1)p.vy-=p.vy*min(1,1.6*dt);
@@ -2081,7 +2093,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       fx(events,'magic',p,at,{weapon,mod:'web',combo:'shatter',target:q.id,...(q.serial?{primer:q.primer,radius:p.blackIce?5:3.2}:{})});
       delete q.primer;
     }
-    if(!fatal&&p.leash&&p!==q&&!q.grunt&&p.hp&&distance(p,q)<=22&&visible(eye(p),eye(q))){
+    if(!fatal&&p.leash&&p!==q&&!q.grunt&&!teammate(p,q)&&p.hp&&distance(p,q)<=22&&visible(eye(p),eye(q))){
       p.leash=false;p.tether={id:q.id,life:3.6};
       fx(events,'gearPulse',p,at,{gear:'leash',target:q.id});
     }
@@ -2100,7 +2112,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     }
     damage=min(q.hp,damage);
     q.hp-=damage;
-    if(weapon!=='void'&&p.siphon&&q!==p&&!q.grunt&&damage>0){
+    if(weapon!=='void'&&p.siphon&&q!==p&&!q.grunt&&!teammate(p,q)&&damage>0){
       const credit=(p.credit||0)+damage*15;
       p.credit=credit%100;
       if(credit>=100)supply(p,Math.floor(credit/100),'siphon',events);
@@ -3633,7 +3645,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         // Sidestepping or dashing across a wisp's path breaks its lock.
         let prey=null,best=w==='hive'?-.25:w==='tome'?.75:.7;
         for(const q of actors(s)){
-          if(!q.hp||p===q||sameTeam(p,q))continue;
+          // Homing never locks onto a teammate, even with friendly fire on.
+          if(!q.hp||p===q||teammate(p,q))continue;
           if(w==='hive'&&(!q.honey||q.keeper!==p.id))continue;
           const at=point(q,q.eye*.72),aim=unit(r,at),angle=dot(d,aim);
           if(angle>best&&visible(r,at)){prey=aim;best=angle;}
@@ -4216,6 +4229,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
           if(!victim.guard&&!victim.ember)hurt(s.grunts[r.id-4],victim,'ember',13,events);
         }else if(!wardsClaws(victim)&&!victim.ember)victim.hp-=clamp(victim.hp-1,0,6);
         const damage=before-victim.hp;
+        if(damage)victim.calm=0;
         fx(events,'gruntSwipe',victim,r,{grunt:r.id,fireball:true,damage});
       }
       fx(events,'cinder',s.grunts[r.id-4],r);
@@ -4241,6 +4255,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       // recall charm and can be dodged by stepping out during the windup.
       const protectedHit=wardsClaws(p),damage=protectedHit?0:clamp(p.hp-1,0,4);
       p.hp-=damage;
+      if(damage)p.calm=0;
       if(g.kind==='gimp'&&!protectedHit&&!p.cuffed){cancelAttack(p);p.cuffed=5;g.bound=true;}
       fx(events,'gruntSwipe',p,eye(g),{grunt:g.id,weapon:'fists',damage,cuffed:!!g.bound});
       break;
