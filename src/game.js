@@ -592,7 +592,7 @@ const partyOwns=k=>partyKeys.includes(k)&&ruleValue('party')==='on'
 // Five-choice cards take a row of their own, so they go last to keep the
 // two-up cards paired.
 const byWidth=keys=>[...keys.filter(k=>Sim.tweaks[k].values.length<=4),...keys.filter(k=>Sim.tweaks[k].values.length>4)]
-const mutatorSections=[['Rules',['draft','headshots','friendly']],['Party',['party',...byWidth(partyKeys)]],
+const mutatorSections=[['Rules',['draft','friendly']],['Party',['party',...byWidth(partyKeys)]],
  ['Combat',['damage','regen']],['Movement',['wallrun']],['Arena',['grunts']]]
 // Any tweak not placed above still gets a card.
 mutatorSections.at(-1)[1].push(...tweakKeys.filter(k=>!mutatorSections.some(([,keys])=>keys.includes(k))))

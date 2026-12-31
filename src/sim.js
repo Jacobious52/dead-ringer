@@ -428,7 +428,7 @@ const Sim = (() => {
     knockback:{name:'Knockback',desc:'How far hits, blasts and recoil throw fighters.',def:'normal',party:true,values:[
       ['light','Light','Half the push from every hit.'],['normal','Normal','Standard knockback.'],
       ['heavy','Heavy','Double knockback.'],['extreme','Extreme','Triple knockback. Mind the edges.']]},
-    headshots:{name:'Headshots only',desc:'Only hits to the head do damage.',def:'off',values:[
+    headshots:{name:'Headshots only',desc:'Only hits to the head do damage.',def:'off',party:true,values:[
       ['off','Off','Every hit counts.'],['on','On','Body shots deal nothing. Blasts, fire and traps deal less.']]},
     heads:{name:'Big heads',desc:'Helmets and the heads under them.',def:'off',party:true,values:[
       ['off','Off','Normal heads.'],['on','On','Oversized helmets and head hitboxes.']]},
