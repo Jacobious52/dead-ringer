@@ -301,7 +301,7 @@ const Bots = (() => {
     const needsGun = unarmed && (p.backup==='fists' || p.backupAmmo===0);
     const upgrade = p.backup==='fists' || (p.ammo>0 && p.ammo<=2);
     const space = !foe || distance(p,foe)>6;
-    b.gun = !p.bloom && gun && (needsGun || (upgrade && space && best<9 && b.favorite!==p.weapon)) ? gun : null;
+    b.gun = !p.bloom && gun && (needsGun || (upgrade && space && best<9 && b.favorite!==Sim.base(p.weapon))) ? gun : null;
     if(s.relic&&!p.bloom&&!p.relic&&nav.range(s.relic)<(needsGun?best+3:space?12:4))b.gun=s.relic;
     if(p.relic?.drawn)b.gun=null;
     if (!b.patrol || distance(p,b.patrol)<2 || b.patrolTime<=0) {
@@ -311,7 +311,7 @@ const Bots = (() => {
     }
     // When wounded, outnumbered or between bursts, break line of sight
     // and peek from another angle. Do not abandon a close blade engagement.
-    const reach=spacing[p.weapon];
+    const reach=spacing[Sim.base(p.weapon)];
     if(b.flank && (b.flankTime<=0 || distance(p,b.flank)<1)) b.flank=null;
     if(needsGun||reach<3){
       b.cover=null;b.flank=null;b.peek=0;
@@ -347,8 +347,9 @@ const Bots = (() => {
 
   const spacing = {coin:12,balloon:8,trident:3.9,pearl:13,fan:2.6,star:11,pan:2.2,hive:12,drill:2,duo:7,rod:9,prism:11,
     bass:8,whip:6.1,rapier:3,guitar:2.5,rings:1.8,camera:12,flail:3.6,hammer:3.1,fish:1.7,elephant:15,crossbow:13,blower:6,microwave:10,minigun:11,scroll:9,bloom:16,wand:10,staff:14,fists:1.15,sword:1.85,pistol:12,shotgun:6.5,rocket:12,gravity:7.3,axe:2,knife:8,shuriken:10,claymore:7,tnt:8,bomb:11,tome:10,smg:7,rifle:15,sniper:24,disc:9,orbit:11,flask:9,chrono:12,storm:9,spring:8,mortar:14,tow:10,tar:10};
-  function suitability(weapon,range,foe,favorite) {
-    const preferred=weapon===favorite;
+  function suitability(type,range,foe,favorite) {
+    // A spin-off is judged as its classic.
+    const weapon=Sim.base(type),preferred=weapon===favorite;
     switch(weapon){
       case 'trident': return range<5?10:range<16?6:2;
       case 'drill': case 'pan': case 'fan': return range<Sim.stats[weapon].range?10:range<7?6:2;
@@ -381,13 +382,13 @@ const Bots = (() => {
       case 'sword': return range<4?10:range<8?7:range<15?(preferred?6:5):1;
       case 'shotgun': return range<5?9:range<9?7:range<14?(preferred?6:5):1;
       case 'rocket': return range<5?0:foe.guard?2:range<18?8:4;
-      case 'gravity': return range>14.9?1:foe.guard||foe.weapon==='sword'?9:range<10?7:5;
+      case 'gravity': return range>14.9?1:foe.guard||Sim.base(foe.weapon)==='sword'?9:range<10?7:5;
       case 'pistol': return range<5?4:range<10?5:6;
       default: return 0;
     }
   }
   function duel(b,p,q,d,out,turn,s) {
-    const w=p.weapon, skill=b.skill;
+    const w=Sim.base(p.weapon), skill=b.skill;
     const close = Sim.stats[w].blade || w==='fists';
     const ready = b.attackTime<=0 && (close || (!b.cover && b.peek<=0 && !p.slide));
     // Track a little behind a moving target, compensate for rocket flight time.
@@ -508,8 +509,8 @@ const Bots = (() => {
     if (q && q.hp>0 && !q.stealth && Sim.visible(eye(p),eye(q))) {
       duel(b,p,q,d,out,turn,s);
       // Circle strafe in lanes, route around walls or up stairs when needed.
-      if (!b.gun && !b.cover && !b.flank && (b.clear || (d<14 && ['pistol','rocket','shotgun'].includes(p.weapon)))) {
-        const reach=p.relic?.drawn?(p.relic.type==='godhammer'?5:10):spacing[p.weapon]||4;
+      if (!b.gun && !b.cover && !b.flank && (b.clear || (d<14 && ['pistol','rocket','shotgun'].includes(Sim.base(p.weapon))))) {
+        const reach=p.relic?.drawn?(p.relic.type==='godhammer'?5:10):spacing[Sim.base(p.weapon)]||4;
         const push=clamp((d-reach)/Math.min(2,reach));
         let side=b.sign*b.skill.dodge*(Math.abs(push)>.8?.23:1);
         const x=(q.x-p.x)/Math.max(d,.01),z=(q.z-p.z)/Math.max(d,.01);
@@ -649,7 +650,7 @@ const Bots = (() => {
           out.forward=out.strafe=0;
         }
       }
-      if(out.fire&&['shotgun','sniper','elephant','rocket','bass','mortar'].includes(p.weapon)&&
+      if(out.fire&&['shotgun','sniper','elephant','rocket','bass','mortar'].includes(Sim.base(p.weapon))&&
           !supported(p.x-sin*2.5,p.z-cos*2.5)){
         if(Sim.stats[p.weapon].ads)out.aim=true;
         if(nav.clear(p,sin*1.3,cos*1.3)){

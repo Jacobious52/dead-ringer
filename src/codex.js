@@ -1,4 +1,4 @@
-// The Codex: a menu journal of every weapon, variant and piece of gear,
+// The Codex: a menu journal of every weapon and piece of gear,
 // with a tally of the kills this browser has landed with each weapon.
 // Weapons are photographed with the game's own renderer.
 const Codex=(()=>{
@@ -58,32 +58,29 @@ const Codex=(()=>{
    ['spring','Places a spring that tosses players and low missiles.','Launch yourself.'],
    ['tow','Reels a rival in on a cable.','Grapple to a surface.'],
    ['blower','Blows rivals and rockets away.','Reverse it into a vacuum.'],
-   ['bloom','One charge. After a wind-up, a strike no guard, armour or shield can stop.']
- ]
- // Variants are rolled onto the five classics. Names come from Sim.modInfo.
- const variants=[
-   ['rime','pistol','Horde · Freeze up to three in a line. A teammate who shatters your ice heals both of you.'],
-   ['knell','shotgun','Horde · One sonic slug. Hit a target to blast nearby bodies. Shatter ice for extra damage.'],
-   ['arc','pistol','Each shot arcs lightning on to a nearby enemy.'],
-   ['bank','pistol','Shots ricochet off walls.'],
-   ['leech','pistol','Hits drain life and reel the wounded in.'],
-   ['fan','pistol','Fires three shots in a fan. Aim to focus them.'],
-   ['frost','shotgun','Freezes what it hits. Switch weapons to shatter the ice.'],
-   ['slug','shotgun','A single slug that pins a rival to the wall.'],
-   ['dragon','shotgun','Sets targets and the floor alight.'],
-   ['cyclone','shotgun','Each blast spins up a vortex that drags rivals in.'],
-   ['swarm','rocket','Splits into three mini rockets.'],
-   ['seeker','rocket','A slow rocket that homes in hard.'],
-   ['mine','rocket','Plants proximity mines.'],
-   ['vortex','rocket','Leaves a black hole that traps survivors.'],
-   ['blink','sword','Quick, short stabs that each lunge forward.'],
-   ['storm','sword','Throws lightning arcs. A full combo reaches further.'],
-   ['blood','sword','Drains life, harder the lower your health.'],
-   ['quake','sword','Sends waves along the ground. The third swing erupts.'],
-   ['nova','gravity','A blast in every direction that clears fields.'],
-   ['web','gravity','Every push lays a frost trap.'],
-   ['void','gravity','Every push leaves a vacuum that draws enemies in.'],
-   ['warp','gravity','Pull to blink forward.']
+   ['bloom','One charge. After a wind-up, a strike no guard, armour or shield can stop.'],
+   ['arcdriver','Each shot arcs lightning on to a nearby enemy.','Aim down the sights.'],
+   ['trickshot','Shots ricochet off walls and hit harder after the bounce.','Aim down the sights.'],
+   ['dracula','Hits drain life and reel the wounded in.','Aim down the sights.'],
+   ['tripletap','Fires three shots in a fan.','Aim to focus them.'],
+   ['coldfront','Freezes what it hits. Switch weapons to shatter the ice.','Aim to tighten the spread.'],
+   ['piledriver','A single slug that pins a rival to the wall.','Aim down the sights.'],
+   ['dragonfire','Sets targets and the floor alight.','Aim to tighten the spread.'],
+   ['cyclone','Each blast leaves a vortex at your feet that drags rivals in.','Aim to tighten the spread.'],
+   ['locust','Splits into three mini rockets.','Aim down the sights.'],
+   ['bloodhound','A slow rocket that homes in hard.','Aim down the sights.'],
+   ['limpet','Plants proximity mines.','Aim down the sights.'],
+   ['blackhole','Leaves a black hole that traps survivors.','Aim down the sights.'],
+   ['phasedagger','Quick, short stabs that each lunge forward.','Guard. Block as a swing lands to parry, then strike back.'],
+   ['stormcaller','Throws lightning arcs. A full combo reaches further.','Guard. Block as a swing lands to parry, then strike back.'],
+   ['souleater','Drains life, harder the lower your health.','Guard. Block as a swing lands to parry, then strike back.'],
+   ['quakemaul','Sends waves along the ground. The third swing erupts.','Guard. Block as a swing lands to parry, then strike back.'],
+   ['supernova','A blast in every direction that clears fields.','Pull them in.'],
+   ['gossamer','Every push lays a frost trap.','Pull them in.'],
+   ['nullfield','Every push leaves a vacuum that draws enemies in.','Pull them in.'],
+   ['riftwalker','Blast rivals away.','Blink forward.'],
+   ['rime','Freeze up to three in a line. A teammate who shatters your ice heals both of you.','Aim down the sights.'],
+   ['knell','One sonic slug. Hit a target to blast nearby bodies. Shatter ice for extra damage.','Aim down the sights.']
  ]
  // Legendaries and gear list their controls as [key, what it does] rows.
  const relics={
@@ -112,30 +109,32 @@ const Codex=(()=>{
    ['ember','EMBER','Cinder boots','Fireproof, with a burst of speed in flames.'],
    ['dynamo','DYNAMO','Dynamo','Faster firing while airborne.']
  ]
- // The Arsenal picker's sections, with variants after the weapons.
+ // The Arsenal picker's sections, with Horde's own guns before the gear.
  const groups=Sim.lootGroups(),filters=Sim.lootFilters()
- groups.splice(groups.findIndex(g=>g.filter==='gear'),0,{key:'variants',title:'Variants',filter:'variants'})
- filters.splice(filters.findIndex(([f])=>f==='gear'),0,['variants','Variants'])
+ groups.splice(groups.findIndex(g=>g.filter==='gear'),0,{key:'horde',title:'Horde',filter:'horde'})
+ filters.splice(filters.findIndex(([f])=>f==='gear'),0,['horde','Horde'])
  const order=k=>Sim.lootOrder().indexOf(k)
  const entries=[
    ...[...Object.entries(relics).map(([key,moves])=>({id:'r:'+key,kind:'relic',group:Sim.weaponKind(key),key,desc:'',
      moves:[...moves,['V','Draw or stow.']],...Sim.relics[key]})),
    ...weapons.map(([key,attack,special])=>
-     ({id:'w:'+key,kind:'weapon',group:Sim.weaponKind(key),key,desc:'',moves:[['LMB',attack],...special?[['RMB',special]]:[]],
+     ({id:'w:'+key,kind:'weapon',group:Sim.weaponKind(key)||'horde',key,desc:'',moves:[['LMB',attack],...special?[['RMB',special]]:[]],
        name:Models.names[key],color:Models.tones[key]}))].sort((a,b)=>order(a.key)-order(b.key)),
-   ...variants.map(([mod,key,desc])=>({id:'v:'+mod,kind:'weapon',group:'variants',key,mod,desc,moves:[],
-     name:Sim.modInfo[mod].name,base:Models.names[key],color:Sim.modInfo[mod].color})),
    ...gear.map(([key,glyph,name,desc,moves=[]])=>({id:'g:'+key,kind:'gear',group:Sim.gearKind(key),key,glyph,name,desc,moves,
      color:Wild.equipment[key]?.color||'#ffffff'})).sort((a,b)=>order(a.key)-order(b.key))
  ]
  const byId=new Map(entries.map(e=>[e.id,e]))
- // Kills are saved as {entry id: count}. A variant kill also counts for its
- // base weapon.
+ // Kills are saved as {entry id: count}. Spin-offs of the classics were once
+ // rolled modifiers saved as 'v:<modifier>', so carry those tallies over.
  const kills=(()=>{try{return JSON.parse(localStorage.getItem('dr.kills'))||{}}catch{return {}}})()
+ for(const [w,v] of Object.entries(Sim.variants)){
+   const old='v:'+v.style
+   if(kills[old]){kills['w:'+w]=(kills['w:'+w]||0)+kills[old];delete kills[old]}
+ }
  let changed=true
  // Called for each rival the local fighter kills in a match.
- function kill(weapon,mod){
-   const ids=['w:'+weapon,'r:'+weapon,'v:'+mod].filter(id=>byId.get(id)?.key===weapon)
+ function kill(weapon){
+   const ids=['w:'+weapon,'r:'+weapon].filter(id=>byId.has(id))
    if(!ids.length)return
    for(const id of ids)kills[id]=(kills[id]||0)+1
    try{localStorage.setItem('dr.kills',JSON.stringify(kills))}catch{}
@@ -155,8 +154,8 @@ const Codex=(()=>{
  const flat=['sword','axe','rapier','knife','shuriken','star','fan','drill','trident','guitar','pan']
  function pose(g,e){
    if(e.kind==='relic')return Models.relicPose(g,e.key)
-   const roll=flat.includes(e.key)?Math.PI/2:0
-   g.group([0,0,0],Math.PI/2+.42,-.12,0,1,()=>g.group([0,0,0],0,0,roll,1,()=>Models.weapon(g,e.key,e.mod)))
+   const roll=flat.includes(Sim.base(e.key))?Math.PI/2:0
+   g.group([0,0,0],Math.PI/2+.42,-.12,0,1,()=>g.group([0,0,0],0,0,roll,1,()=>Models.weapon(g,e.key)))
  }
  // `crop` is the share of the frame's height the thumbnail keeps.
  function frame(e,crop){
@@ -208,7 +207,7 @@ const Codex=(()=>{
  const isOpen=()=>built&&!$('codex').hidden
  const plural=n=>n+(n===1?' kill':' kills')
  function text(e){
-   const detail=e.base?e.base+' variant':e.kind==='relic'?'Legendary · '+e.uses+(e.uses===1?' use':' uses'):
+   const detail=e.kind==='relic'?'Legendary · '+e.uses+(e.uses===1?' use':' uses'):
      e.group==='legendary'?'Legendary · 1 charge':''
    const moves=e.moves.map(([key,what])=>'<dt><kbd>'+key+'</kbd></dt><dd>'+what+'</dd>').join('')
    return '<b>'+e.name+'</b>'+(detail?'<i>'+detail+'</i>':'')+(e.desc?'<p>'+e.desc+'</p>':'')+(moves?'<dl>'+moves+'</dl>':'')
@@ -275,7 +274,7 @@ const Codex=(()=>{
      if(view.tally){
        const n=killsOf(e.id)
        view.tally.textContent=plural(n);view.tally.classList.toggle('none',!n)
-       if(e.kind!=='weapon'||!e.mod)total+=n
+       total+=n
      }
    }
    $('codexCount').textContent=plural(total)

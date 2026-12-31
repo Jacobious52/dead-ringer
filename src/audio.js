@@ -985,6 +985,8 @@ const SFX=(()=>{
   }
   function play(kind,w,gain=1,pan=0,opts={}){
     if(!ctx||!volumeSetting||!gain)return
+    // A spin-off sounds like its classic. opts.mod carries its twist.
+    if(typeof Sim!=='undefined')w=Sim.base(w)
     const dist=opts.local&&kind!=='boom'?0:Math.max(0,opts.distance||0)
     let key=kind
     if(kind==='armorBreak')key='metalBreak'

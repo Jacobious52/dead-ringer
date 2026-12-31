@@ -247,7 +247,7 @@ test('HTTPS lobbies isolate rules, transfer host and start together with mixed t
  assert.equal(b.packet.state.gear.length,2) // Last Train's themed gear
  assert.equal(c.packet.state.map,18)
  assert.equal(c.packet.state.loot,'melee')
- assert.equal(c.packet.state.pickups.length,13)
+ assert.equal(c.packet.state.pickups.length,14)
  assert.equal(b.packet.state.loot,'wild')
  assert.equal(c.packet.state.teams,false)
  assert.deepEqual(a.packet.state.players.map(p=>p.team),[0,1,0,1])
@@ -264,7 +264,7 @@ test('HTTPS lobbies isolate rules, transfer host and start together with mixed t
  assert.equal(b.packet.state.map,1)
  assert.equal(c.packet.state.map,18)
  assert.equal(c.packet.state.loot,'melee')
- assert.equal(c.packet.state.pickups.length+c.packet.state.restock.length,13)
+ assert.equal(c.packet.state.pickups.length+c.packet.state.restock.length,14)
  assert.equal(b.packet.state.loot,'wild')
  for(const p of b.packet.state.players)assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.z))
 })

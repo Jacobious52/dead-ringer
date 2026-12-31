@@ -1,4 +1,4 @@
-// Client-only weapon presentation. Modifiers, gear and spell contacts are server data.
+// Client-only weapon presentation. Gear and spell contacts are server data.
 const Wild=(()=>{
  const equipment={
    grow:{name:'GIANT',hint:'GIANT   /   STRONGER MELEE',color:'#ff7c53'},
@@ -17,8 +17,12 @@ const Wild=(()=>{
  }
  const iron='#293144',goldTrim='#ed9f44'
  const {add,mul,sub,unit,cross}=Graphics
- const name=(type,mod)=>type==='spikes'?'Spike trap':Sim.modInfo[mod]?.name||Models.names[type]||type
- const color=(type,mod)=>type==='spikes'?equipment.spikes.color:Sim.modInfo[mod]?.color||Models.tones[type]||'#ffffff'
+ const name=type=>type==='spikes'?'Spike trap':Models.names[type]||type
+ const color=type=>type==='spikes'?equipment.spikes.color:Models.tones[type]||'#ffffff'
+ // Effect styles take the colour of the spin-off they come from, whichever
+ // weapon casts them: a Winter Staff's frost matches Cold Front's.
+ let tints
+ const styleTint=mod=>(tints??=Object.fromEntries(Object.entries(Sim.variants).map(([w,v])=>[v.style,Models.tones[w]])))[mod]
  let spells=[],reaction
  const reactions={
    shatter:['ICE SHATTER','#91e5ff','FROZEN'],
@@ -26,17 +30,8 @@ const Wild=(()=>{
    rupture:['ZERO-G BURST','#ffd15c','ORBIT']
  }
  function reset(){spells=[];reaction=null}
- function rangeMod(p){
-   if(!Sim.mods[p.weapon]){toast('Select a weapon first',.7);return}
-   const list=['',...Sim.mods[p.weapon]]
-   state.wild=true;state.traps??=[];state.gear??=[]
-   p.mod=list[(list.indexOf(p.mod||'')+1)%list.length]
-   p.cd=.065;p.buffer=0;p.swing=null;p.combo=0
-   SFX.play('draw',p.weapon,.62)
-   toast(name(p.weapon,p.mod),.82)
- }
  function event(e,pan=0,distance=0){
-   const local=e.id===me,point=[e.x,e.y,e.z],tint=color(e.weapon,e.mod)
+   const local=e.id===me,point=[e.x,e.y,e.z],tint=styleTint(e.mod)||color(e.weapon)
    if(e.type==='relicPickup'||e.type==='relicSwap'||e.type==='relicBreak'){
      if(e.type!=='relicSwap')burst(point,25,tint,6)
      if(local){
@@ -105,7 +100,7 @@ const Wild=(()=>{
      burst(point,10,'#ffc752',3)
      if(local)shock=3.4
    }
-   if(e.type!=='magic'||!Sim.modInfo[e.mod])return
+   if(e.type!=='magic'||!styleTint(e.mod))return
    const end=Number.isFinite(e.tx)?[e.tx,e.ty,e.tz]:point
    if(e.combo==='sundae'){
      burst([0,5,0],25,'#ff729d',8)
@@ -231,7 +226,7 @@ const Wild=(()=>{
    }
  }
  function trap(g,q){
-   const {x,y,z,mod}=q,c=Sim.modInfo[mod]?.color||'#ffcc41'
+   const {x,y,z,mod}=q,c=mod==='spikes'?equipment.spikes.color:styleTint(mod)||'#ffcc41'
    const armed=q.arm<=0,t=clock
    const pt=(a,r,h)=>[x+r*sin(a),y+.075+h,z+r*cos(a)]
    if(mod==='spikes'){
@@ -1031,8 +1026,6 @@ const Wild=(()=>{
  }
  function hud(p,W,H,X,Y,hints=true,top=H-150){
    if(!p.hp)return
-   const mod=Sim.modInfo[p.mod]
-   if(mod&&hints)txt(mod.desc.toUpperCase(),W-36,H-10,11,mod.color,'right')
    // Short-lived conditions: compact chips, stacked upward from top.
    let y=top
    function status(label,amount,c,key){
@@ -1074,5 +1067,5 @@ const Wild=(()=>{
    if(p.frost>0)status('FROZEN',p.frost/1.5,'#95ebff')
    if(p.burn>0)status('BURNING',p.burn/2,'#ff7b47')
  }
- return {shieldView,event,encounters,fallenGrunt,gruntSkin,creatureSkin,draw,indicators,hud,gear,ability,glass,rangeMod,reset,name,color,item,equipment,statusIcons}
+ return {shieldView,event,encounters,fallenGrunt,gruntSkin,creatureSkin,draw,indicators,hud,gear,ability,glass,reset,name,color,styleTint,item,equipment,statusIcons}
 })()

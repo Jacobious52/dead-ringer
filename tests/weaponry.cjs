@@ -1,9 +1,9 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const {load}=require('./support/load.cjs')
 const {Sim,Bots,Arena}=load(['arena','sim','bots'])
-function duel(weapon,distance=6,mod=''){
+function duel(weapon,distance=6){
  const s=Sim.create(2);s.pickups=[]
- Object.assign(s.players[0],{x:0,z:-11,yaw:0,pitch:0,weapon,ammo:Sim.stats[weapon].ammo,mod})
+ Object.assign(s.players[0],{x:0,z:-11,yaw:0,pitch:0,weapon,ammo:Sim.stats[weapon].ammo})
  Object.assign(s.players[1],{x:0,z:-11+distance,yaw:Math.PI})
  return s
 }
@@ -74,25 +74,24 @@ test('hammer reaches outside melee, fish hurls sideways, flail rewards the sweet
  assert.ok(far.players[1].hp<near.players[1].hp&&near.players[1].hp<100)
 })
 test('arc blade strikes distant targets and Soul Eater gains reach-independent damage when wounded',()=>{
- const lightning=duel('sword',8,'storm')
+ const lightning=duel('stormcaller',8)
  const events=run(lightning,15,{fire:true})
  assert.equal(events.filter(e=>e.type==='magic'&&e.mod==='storm').length,5)
  assert.ok(lightning.players[1].hp<100)
- const blood=duel('sword',2,'blood')
+ const blood=duel('souleater',2)
  blood.players[0].hp=10;run(blood,20,{fire:true})
  assert.ok(blood.players[0].hp>35&&blood.players[1].hp<39)
 })
 test('Phase Dagger stabs faster and lighter than the Bellblade with less reach, and still lunges in',()=>{
- const sword=duel('sword',2),dagger=duel('sword',2,'blink')
+ const sword=duel('sword',2),dagger=duel('phasedagger',2)
  run(sword,1,{fire:true});run(dagger,1,{fire:true})
  const [a,b]=[sword.players[0].swing,dagger.players[0].swing]
  assert.ok(b.reach<Sim.stats.sword.range&&b.total<a.total&&b.windup<a.windup)
  run(sword,39);run(dagger,39)
  assert.equal(sword.players[1].hp,100-Sim.stats.sword.damage)
  assert.ok(dagger.players[1].hp>sword.players[1].hp&&dagger.players[1].hp<100)
- const far=duel('sword',6,'blink');run(far,1,{fire:true});run(far,39)
+ const far=duel('phasedagger',6);run(far,1,{fire:true});run(far,39)
  assert.ok(far.players[1].hp<100)
- assert.equal(Sim.modInfo.blink.name,'Phase Dagger')
 })
 test('every weapon can be used by a bot against a rival and changes remain JSON-safe',()=>{
  for(const key of Object.keys(Sim.stats)){
@@ -106,7 +105,7 @@ test('every weapon can be used by a bot against a rival and changes remain JSON-
 
 test('Abracadabra commits once, kills through wards, then crumbles and draws the reserve',()=>{
  const s=duel('bloom'),[p,q]=s.players
- Object.assign(p,{backup:'pistol',backupAmmo:7,backupMod:'arc',dynamo:true})
+ Object.assign(p,{backup:'arcdriver',backupAmmo:7,dynamo:true})
  Object.assign(q,{hp:180,armor:80,shield:90,bubble:true,recall:{x:1,y:0,z:1}})
  const start=run(s,1,{fire:true})
  assert.equal(start.filter(e=>e.type==='gather').length,1)
@@ -127,7 +126,7 @@ test('Abracadabra commits once, kills through wards, then crumbles and draws the
  assert.equal(p.bloom.at,undefined)
  run(s,36)
  assert.equal(p.bloom,undefined)
- assert.deepEqual([p.weapon,p.ammo,p.mod],['pistol',7,'arc'])
+ assert.deepEqual([p.weapon,p.ammo],['arcdriver',7])
 })
 test('Abracadabra defeats a raised sword guard and armour',()=>{
  const s=duel('bloom'),[,q]=s.players

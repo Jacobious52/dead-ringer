@@ -11,7 +11,13 @@ const Models=(()=>{
    bloom:'#39ff78',staff:'#8afaff',wand:'#ff78ec',scroll:'#66f1bc',microwave:'#a1ff4e',blower:'#51e8ff',pistol:'#ffd570',shotgun:'#ff8b40',gravity:blue,rocket:'#ff3c29',sword:'#99ffbb',fists:ivory,
    bomb:'#ff7327',tome:'#d693ff',axe:'#ff384d',knife:'#74ffbb',smg:'#eeff57',rifle:'#36cfff',sniper:'#ff669a',
    chrono:'#cc8dff',storm:'#ffea4e',mortar:'#ff7526',spring:'#ff63c9',tow:'#38ffca',tar:'#cdd155',
-   orbit:'#6efaff',disc:'#beff42',flask:'#ff7634'}
+   orbit:'#6efaff',disc:'#beff42',flask:'#ff7634',
+   arcdriver:'#71ecff',trickshot:'#fff79c',dracula:'#fc477e',tripletap:'#ffa75f',
+   coldfront:'#91ddff',piledriver:'#ffde65',dragonfire:'#ff652c',cyclone:'#a5ffaa',
+   locust:'#ffca4e',bloodhound:'#ff5680',limpet:'#ffaa3c',blackhole:'#bd93ff',
+   phasedagger:'#59fafa',stormcaller:'#829aff',souleater:'#ff5377',quakemaul:'#ffc64a',
+   supernova:'#ffb667',gossamer:'#99ddff',nullfield:'#bb84ff',riftwalker:'#61ffbe',
+   rime:'#6cffff',knell:'#ffb341'}
  const names={
    coin:'Dead Mint',balloon:'Party Animal',trident:'Riptide Trident',pearl:'Slip Pearl',fan:'Petal Fan',star:'Return Star',shuriken:'Ninja Stars',claymore:'Claymore',tnt:'Remote TNT',
    pan:'Cast Iron',hive:'Hive Mind',drill:'Rock Drill',duo:'High Noon',rod:'Storm Rod',prism:'Prism',
@@ -20,19 +26,26 @@ const Models=(()=>{
    bloom:'Abracadabra',staff:'Winter Staff',wand:'Chaos Wand',scroll:'Swap Scroll',microwave:'Microwave',blower:'Leaf Blower',pistol:'Magnum',shotgun:'Double Barrel',gravity:'Gravity Well',rocket:'Hellfire',sword:'Bellblade',fists:'Empty hands',
    bomb:'Cluster Bomb',tome:'Rift Tome',axe:'War Axe',knife:'Throwing Knives',smg:'Viper SMG',rifle:'Overload AR',sniper:'Longshot',
    chrono:'Hourglass',storm:'Tesla Fork',mortar:'Siege Drum',spring:'Jackbox',tow:'Anchorline',tar:'Pitch Pump',
-   orbit:'Drift Coil',disc:'Ripsaw',flask:'Firewater'}
+   orbit:'Drift Coil',disc:'Ripsaw',flask:'Firewater',
+   arcdriver:'Arc Driver',trickshot:'Trickshot',dracula:'Dracula',tripletap:'Triple Tap',
+   coldfront:'Cold Front',piledriver:'Pile Driver',dragonfire:'Dragonfire',cyclone:'Cyclone',
+   locust:'Locust',bloodhound:'Bloodhound',limpet:'Limpet',blackhole:'Black Hole',
+   phasedagger:'Phase Dagger',stormcaller:'Stormcaller',souleater:'Soul Eater',quakemaul:'Quake Maul',
+   supernova:'Supernova',gossamer:'Gossamer',nullfield:'Null Field',riftwalker:'Riftwalker',
+   rime:'Rime Lance',knell:'Knell Cannon'}
  const teams=['#36e1fa','#ff4234','#b189ff','#fbbb28']
  if(typeof Sim!=='undefined')for(const [key,r] of Object.entries(Sim.relics||{})){
    names[key]=r.name;tones[key]=r.color
  }
  const barrel=(g,x,y,z,r,l,c,m=2)=>g.cyl(x,y,z,r,r,l,10,c,m,Math.PI/2)
- // Runes are machined into the same attachment points on carried and dropped weapons.
- function weapon(g,type,mod){
-   const variant=mod&&Sim.modInfo[mod]
+ // A classic's spin-off is its base weapon with runes machined into the same
+ // attachment points, on carried and dropped weapons alike.
+ function weapon(g,type){
+   const kind=Sim.base(type),mod=Sim.style(type),c=tones[type]
    // Quake Maul and Phase Dagger replace the Bellblade's silhouette outright.
-   if(mod==='rime'||mod==='knell')return g.instance('horde-'+mod,m=>hordeGun(m,mod,variant.color))
-   if(!(type==='sword'&&(mod==='quake'||mod==='blink')))g.instance(type,m=>makeWeapon(m,type))
-   if(variant)g.instance('rune-'+mod,m=>attachment(m,type,mod,variant.color))
+   if(mod==='rime'||mod==='knell')return g.instance('horde-'+mod,m=>hordeGun(m,mod,c))
+   if(!(kind==='sword'&&(mod==='quake'||mod==='blink')))g.instance(kind,m=>makeWeapon(m,kind))
+   if(mod)g.instance('rune-'+mod,m=>attachment(m,kind,mod,c))
  }
  // The Lance frames a suspended crystal. The Cannon's muzzle is a flared
  // bell with concentric bronze rings. Both keep the original grip.
@@ -968,7 +981,7 @@ const Models=(()=>{
  // Four independent grips in two staggered rows. Keep the reticle open
  // between the upper pair. The same pose drives the remote silhouette.
  function fourArms(g,p,time,age,local,style){
-   const w=p.weapon,s=p.swing,blade=Sim.stats[w].blade
+   const w=Sim.base(p.weapon),s=p.swing,blade=Sim.stats[w].blade
    for(const side of [-1,1])for(const high of [0,1]){
      const i=(high?0:2)+(side>0?1:0),elapsed=p.hands?.ages[i]??2
      const pulling=w==='knife'&&p.hands?.next===i&&p.windup,pull=pulling?windup(p):0
@@ -997,8 +1010,8 @@ const Models=(()=>{
          if(pulling)readyGlint(g,p,time)
          return
        }
-       else weapon(g,w,p.mod)
-       if(!blade&&elapsed<.052&&p.hands?.ages.indexOf(Math.min(...p.hands.ages))===i)flashCone(g,w,kick,p.mod)
+       else weapon(g,p.weapon)
+       if(!blade&&elapsed<.052&&p.hands?.ages.indexOf(Math.min(...p.hands.ages))===i)flashCone(g,p.weapon,kick)
      })
    }
  }
@@ -1530,7 +1543,7 @@ const Models=(()=>{
     r[4]+=.055*catchUp
     return r
  }
- function trail(g,s,mod,axe,offset,tilt,jolt){
+ function trail(g,s,axe,offset,tilt,jolt){
     if(!s||s.t<=s.windup)return
     const finish=s.windup+s.active*(s.blocked?s.stop??.5:1)
     const span=axe?.069:s.counter?.038:.052
@@ -1539,7 +1552,7 @@ const Models=(()=>{
     // a trail past a wall or a parry. Use the same sway as the current hand.
     const stamp=Math.min(s.t,finish),fade=1-ease((s.t-finish)/span)
     const tail=Math.max(s.windup,s.t-span)
-    const tint=Sim.modInfo[mod]?.color||tones[s.weapon]||(axe?tones.axe:'#48e9ad')
+    const mod=Sim.style(s.weapon),tint=tones[s.weapon]||(axe?tones.axe:'#48e9ad')
     let previous
     for(let i=0;i<=7;i++){
       const u=i/7,t=stamp-(stamp-tail)*u
@@ -1557,9 +1570,10 @@ const Models=(()=>{
       previous={a,b,c}
     }
  }
- function flashCone(g,w,life,mod){
+ function flashCone(g,type,life){
     if(life<=0)return
-    let hotColor=Sim.modInfo[mod]?.color||(w==='gravity'?'#9bfaff':'#fff3ae'),z={coin:.502,duo:.502,minigun:1.03,elephant:1.23,mortar:.69,pistol:.404,shotgun:.876,rocket:.639,gravity:.644,smg:.523,rifle:.826,sniper:1.23}[w]
+    const w=Sim.base(type),mod=Sim.style(type)
+    let hotColor=mod?tones[type]:(w==='gravity'?'#9bfaff':'#fff3ae'),z={coin:.502,duo:.502,minigun:1.03,elephant:1.23,mortar:.69,pistol:.404,shotgun:.876,rocket:.639,gravity:.644,smg:.523,rifle:.826,sniper:1.23}[w]
     if(!z)return
     const x=w==='shotgun'&&mod!=='knell'?.069:0
     const r=(w==='smg'?.062:w==='rifle'||w==='pistol'||w==='coin'||w==='duo'?.099:.185)*Math.sqrt(life)
@@ -1739,7 +1753,8 @@ const Models=(()=>{
    thrown: {cant:.2,drop:.045,tuck:.043,roll:-.34,snap:.14},
    magic:  {cant:.08,drop:.052,tuck:.028,roll:-.13,snap:.26}
  }
- function handling(w){
+ function handling(type){
+   const w=Sim.base(type)
    if(w==='pistol'||w==='smg'||w==='duo'||w==='coin')return carry.short
    if(w==='rifle'||w==='sniper'||w==='shotgun'||w==='crossbow'||w==='elephant')return carry.long
    if(Sim.stats[w].blade||w==='fists')return carry.blade
@@ -1772,7 +1787,7 @@ const Models=(()=>{
  // Pass a mesh to reuse its storage every frame. It is reset first.
  function view(p,t,bob,kick,switching,sway,motion={},into=null){
    bare=Looks.limbs(Looks.of(p),teams[p.id]||teams[0]).skin
-   const g=into?into.reset():new Graphics.Mesh(),w=p.weapon
+   const g=into?into.reset():new Graphics.Mesh(),w=Sim.base(p.weapon)
    if(p.cuffed){shackles(g,p,motion.clock||0,true);return g}
    if(p.relic?.drawn){
      holdRelic(g,p,motion.clock||0,true,bob*Math.sin(t))
@@ -1927,12 +1942,12 @@ const Models=(()=>{
           return
         }
         if(w==='fish')return fish(g,now)
-        weapon(g,w,p.mod)
+        weapon(g,p.weapon)
         if(w!=='sword')return
         g.box(0,0,-.218,.105,.106,.095,gold,2,0,.785)
         g.box(0,0,-.259,.077,.079,.045,tones.sword,4,0,.785)
      })
-     if(w==='sword'&&p.mod==='storm')g.emitter=Graphics.add(grip,Graphics.rotate([0,0,.48],ry,rx-.13*jolt,rz+tilt))
+     if(p.weapon==='stormcaller')g.emitter=Graphics.add(grip,Graphics.rotate([0,0,.48],ry,rx-.13*jolt,rz+tilt))
      const arc=(x-.268)*.21
      wrist(g,grip,[.45+arc,-.56+.12*(y+.232),.17],-.33+.38*rz)
      const support=axe||bind>.2?1:swing?.heavy?
@@ -1945,7 +1960,7 @@ const Models=(()=>{
        const left=blend([-.27,-.56,.41],anchor,support)
        wrist(g,left,[-.28+arc,-.525,.155],.27+.29*rz,-1)
      }
-     if(bind<.05&&w!=='rings'&&w!=='whip')trail(g,swing,p.mod,axe,[dx,dy-jolt*.027,-jolt*.055],tilt,jolt)
+     if(bind<.05&&w!=='rings'&&w!=='whip')trail(g,swing,axe,[dx,dy-jolt*.027,-jolt*.055],tilt,jolt)
    }else{
      const big=['bass','balloon','hive','prism'].includes(w)||workshop.includes(w)||fieldTools.includes(w)||w==='rocket'||w==='gravity'||w==='orbit'||w==='disc'
      const mag=w==='pistol', shot=w==='shotgun',pump=shot?Math.sin(Math.PI*ease((age-.19)/.41)):0
@@ -1954,8 +1969,8 @@ const Models=(()=>{
      const f=sniper?.704:modern?.82:big?.77:shot?.81:.87
      const rest=modern?[sniper?.26:.206,sniper?-.259:-.224,sniper?.794:.679,-.148,-.076,-.101]:[big?.307:.221,-(big?.275:.212),big?.747:shot?.645:.553,-.158,-(big?.068:.106),-.065]
      const sight=modern?[0,-(sniper?.206:.17)*f,sniper?.513:.619,0,0,0]:[0,-(mag?.108:shot?.117:w==='elephant'?.176:w==='crossbow'?.156:.272)*f,mag?.49:shot?.59:.712,0,0,0]
-     if(p.mod==='knell')sight[1]=-.158*f
-     if(p.mod==='rime')sight[1]=-.132*f
+     if(p.weapon==='knell')sight[1]=-.158*f
+     if(p.weapon==='rime')sight[1]=-.132*f
      let [x,y,z,ry,rx,rz]=blend(rest,sight,ads)
      const rocket=w==='rocket',pull=w==='gravity'&&heavy,elephant=w==='elephant',bow=w==='crossbow'
      const cycle=rocket?ease((age-.11)/.19)*(1-ease((age-.42)/.17)):0
@@ -2008,18 +2023,18 @@ const Models=(()=>{
      let knob
      const emitter={balloon:[0,0,.65],prism:[0,0,.87],coin:[0,0,.5],hive:[0,0,.8],camera:[0,0,.45],bass:[0,0,.72],storm:[0,.036,.702],microwave:[0,0,.935],blower:[0,0,.967],tow:[0,0,.63],gravity:[0,0,.64]}[w]
      if(emitter)g.emitter=pt(emitter)
-     if(p.mod==='rime')g.emitter=pt([0,0,.41])
-     if(p.mod==='knell')g.emitter=pt([0,-.033,.855])
+     if(p.weapon==='rime')g.emitter=pt([0,0,.41])
+     if(p.weapon==='knell')g.emitter=pt([0,-.033,.855])
      g.group(pos,ry,rx,rz,f,()=>{
        // Fixed barrel, reciprocating slide, and aligned front/rear sights.
-       if(p.mod==='rime'){
-         weapon(g,w,p.mod)
+       if(p.weapon==='rime'){
+         weapon(g,p.weapon)
          const pulse=.026+.008*Math.cos(8*(motion.clock||0))
          g.box(0,0,.373,pulse,pulse,pulse,ivory,4,.55,(motion.clock||0)*4)
        }else if(mag){
          barrel(g,0,.003,.304,.049,.195,ebony)
          barrel(g,0,.003,.38,.058,.035,gold)
-         g.group([0,0,-.093*Math.sin(Math.PI*ease(age/.114))],0,0,0,1,()=>weapon(g,w,p.mod))
+         g.group([0,0,-.093*Math.sin(Math.PI*ease(age/.114))],0,0,0,1,()=>weapon(g,p.weapon))
          g.box(0,-.052,.09,.101,.046,.173,iron,2)
        }else{
          if(w==='minigun'||bow||elephant){
@@ -2031,7 +2046,7 @@ const Models=(()=>{
            g.instance('ripsaw-frame',m=>tool(m,w,false))
            const load=ease(age/.39)
            if(p.ammo!==0&&load>.01)g.group([0,.065,.194+.159*load],(motion.clock||0)*9+5*(1-load),0,0,.81*load,()=>g.instance('flying-saw',discBlade))
-         }else weapon(g,w,p.mod)
+         }else weapon(g,p.weapon)
          if(w==='camera'&&age<.11)g.box(-.052,.152,.109,.255,.145,.064,ivory,4)
          if(w==='bass')for(let i=0;i<5;i++){
            const h=.013+.08*(1-ease(age/.37))*(.6+.4*Math.cos(age*52+i))
@@ -2072,7 +2087,7 @@ const Models=(()=>{
            g.box(0,.312,.1,.18,.019,.044,iron,2)
          }
        }
-       if(!pull)flashCone(g,w,1-age/(rocket?.095:shot?.064:.046),p.mod)
+       if(!pull)flashCone(g,p.weapon,1-age/(rocket?.095:shot?.064:.046))
      })
      const grip=[0,-.135,0]
      if(knob){
@@ -2091,7 +2106,7 @@ const Models=(()=>{
        wrist(g,pt(hand),[-.295,-.489,.22],rz+.34-.87*cock,-1)
      }
      const eject=sniper?age-.402:elephant?age-.303:shot?age-.308:age
-     if((mag&&p.mod!=='rime'||shot||modern||elephant||w==='minigun')&&eject>=0&&eject<.37){
+     if((mag&&p.weapon!=='rime'||shot||modern||elephant||w==='minigun')&&eject>=0&&eject<.37){
        const a=eject
        for(let i=0;i<(shot&&heavy?2:1);i++){
          const q=pt([.072+a*(2.9+i*1.1),.035+1.63*a-7.6*a*a,.092-a*.52])
@@ -2107,7 +2122,7 @@ const Models=(()=>{
  // Position the held weapon and both wrists in chest space. Same timing
  // as the local model, without transmitting any extra pose data.
  function remoteCarry(p,reaction,walk){
-   const w=p.weapon,h=handling(w),age=reaction.shotAge??2
+   const w=Sim.base(p.weapon),h=handling(w),age=reaction.shotAge??2
    const aim=p.aim||0,run=p.sprinting?(1-aim)*ease((age-.11)/h.snap):0
    const lift=(1-ease((reaction.drawAge??2)/.145))*(1-aim)*ease(age/.1)
    const kick=(1-ease(age/(h===carry.short?.115:.25)))*(w==='elephant'||w==='mortar'?1.5:h===carry.short?.64:1)
@@ -2221,7 +2236,7 @@ const Models=(()=>{
            g.bar(elbow,fist,.153,.152,forearm,2)
            b(...fist,.173,.191,.179,glove,glove===leather?0:2)
            if(s>0&&p.pose==='hero'&&p.weapon!=='fists')
-             g.group([fist[0],fist[1]+.02,fist[2]],.55,.62,.12,Sim.stats[p.weapon]?.blade?1.22:1,()=>weapon(g,p.weapon,p.mod))
+             g.group([fist[0],fist[1]+.02,fist[2]],.55,.62,.12,Sim.stats[p.weapon]?.blade?1.22:1,()=>weapon(g,p.weapon))
            continue
          }
          g.bar([.33*s,1.28,.06],[.29*s,1.01,.21],.165,.154,sleeve,2)
@@ -2278,12 +2293,12 @@ const Models=(()=>{
          fourArms(g,p,t,reaction.shotAge??2,false,{sleeve,forearm,glove})
        }else if(p.weapon!=='rings'&&Sim.stats[p.weapon]?.blade){
          const [x,y,z,yaw,pitch,rz]=p.bind?[.29,-.13+.012*Math.sin(70*t),.79,-.83,-.42,-.66]:
-           bladePose(p.swing,brace,p.weapon==='axe'||p.weapon==='hammer',p.weapon)
+           bladePose(p.swing,brace,p.weapon==='axe'||p.weapon==='hammer',Sim.base(p.weapon))
          const free=p.bind||p.swing?0:1-set
          const lift=free*(1-ease((reaction.drawAge??2)/.143)),pace=p.sprinting?walk*free:0
          const ry=yaw+.41*lift+.085*pace,rx=pitch+.61*lift+.078*pace
          const loc=[x*(.6+.49*set),1.4+y+.196*set-.28*lift+.064*pace,z*.9+.073*pace]
-         const offhand=(-.114+(stances[p.weapon].hold+.114)*set)*1.22
+         const offhand=(-.114+(stances[Sim.base(p.weapon)].hold+.114)*set)*1.22
          const left=Graphics.add(loc,Graphics.rotate([0,0,offhand],ry,rx,rz))
          for(const s of [-1,1]){
            const hand=s>0?loc:p.bind||p.weapon==='axe'||p.weapon==='hammer'?left:blend([-.22,1.17,.41],left,set)
@@ -2297,7 +2312,7 @@ const Models=(()=>{
            }else if(p.weapon==='flail')flail(g,Math.max(set,p.swing?Math.sin(Math.PI*ease(p.swing.t/(p.swing.windup*2+p.swing.active))):0),p.swing?.side||1,t)
            else if(p.weapon==='whip')lash(g,p.swing?Math.sin(Math.PI*ease(p.swing.t/.47)):0,p.swing?.side||1,t)
            else if(p.weapon==='fish')fish(g,t)
-           else weapon(g,p.weapon,p.mod)
+           else weapon(g,p.weapon)
          })
        }else if(ranged&&p.weapon!=='duo'){
          const {hold,yaw,rx,rz,age}=ranged
@@ -2315,8 +2330,8 @@ const Models=(()=>{
               g.instance('frame-minigun',m=>workshopGun(m,'minigun',true))
               g.group([0,0,0],0,0,p.spin?t*22:0,1,()=>g.instance('spindle',spindle))
             }
-            else weapon(g,p.weapon,p.mod)
-            if(k>.64&&!['fists','bloom','shuriken','claymore','tnt'].includes(p.weapon))flashCone(g,p.weapon,k,p.mod)
+            else weapon(g,p.weapon)
+            if(k>.64&&!['fists','bloom','shuriken','claymore','tnt'].includes(p.weapon))flashCone(g,p.weapon,k)
          })
        }
      })
@@ -2398,13 +2413,14 @@ const Models=(()=>{
      }
    }
    for(const q of s.pickups){
-     let color=Sim.modInfo[q.mod]?.color||tones[q.type],a=t*1.6+q.x
+     const kind=Sim.base(q.type)
+     let color=tones[q.type],a=t*1.6+q.x
      g.group([q.x,q.y,q.z],0,0,0,1,()=>g.instance('pad'+q.type+color,m=>{
        m.cyl(0,.028,0,.53,.48,.05,12,color,4)
        m.cyl(0,.057,0,.433,.433,.023,12,iron,2)
      }))
-     g.group([q.x,q.y+.72+.08*Math.sin(t*2.5+q.z),q.z],a,['sword','axe','knife','tome','staff','wand','bloom','fish','flail','hammer','guitar','whip','rapier','trident','fan','pan','rod','pearl','star','shuriken'].includes(q.type)?-.64:-.17,.16,['pistol','bomb','knife','tome','flask'].includes(q.type)?1.65:1.1,()=>{
-       g.group([0,0,q.type==='tome'||q.type==='bomb'?0:-.2],0,0,0,1,()=>weapon(g,q.type,q.mod))
+     g.group([q.x,q.y+.72+.08*Math.sin(t*2.5+q.z),q.z],a,['sword','axe','knife','tome','staff','wand','bloom','fish','flail','hammer','guitar','whip','rapier','trident','fan','pan','rod','pearl','star','shuriken'].includes(kind)?-.64:-.17,.16,['pistol','bomb','knife','tome','flask'].includes(kind)?1.65:1.1,()=>{
+       g.group([0,0,q.type==='tome'||q.type==='bomb'?0:-.2],0,0,0,1,()=>weapon(g,q.type))
        if(q.type==='bomb')fuse(g,t)
        if(q.type==='tome')g.group([0,.17,0],0,0,0,.65,()=>wisp(g,t,color))
      })
@@ -2472,8 +2488,8 @@ const Models=(()=>{
        })
        continue
      }
-     const plume=p.returned?blue:Sim.modInfo[p.mod]?.color||hot,core=p.returned?'#deffff':'#fff5a7'
-     g.group([p.x,p.y,p.z],yaw,pitch,t*11,p.mod==='swarm'?.65:1,()=>{
+     const plume=p.returned?blue:Sim.style(p.weapon)?tones[p.weapon]:hot,core=p.returned?'#deffff':'#fff5a7'
+     g.group([p.x,p.y,p.z],yaw,pitch,t*11,p.weapon==='locust'?.65:1,()=>{
        g.instance('missile'+plume+core,m=>{
          barrel(m,0,0,-.041,.101,.29,iron)
          barrel(m,0,0,.051,.115,.069,plume,4)

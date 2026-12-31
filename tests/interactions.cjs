@@ -27,14 +27,13 @@ test('freeze with staff then switch to a gun for a single ice shatter',()=>{
   assert.ok(q.vy>3&&q.vz>4)
 })
 test('physical hits shatter ice once, freeze sources and bubble blocks never do',()=>{
-  for(const w of ['sword','knife','disc','crossbow','shotgun','fish','pistol']){
+  for(const w of ['sword','knife','disc','crossbow','coldfront','fish','pistol']){
     const s=setup(w),[p,q]=s.players
     q.z=-8;q.frost=1.8
-    if(w==='shotgun')p.mod='frost'
     if(w==='pistol')q.bubble=true
     // Knives throw when the held button comes up after the windup.
     const events=fire(s).concat(w==='knife'?run(s,Math.round(Sim.stats.knife.windup*60),{fire:true}):[],run(s,18))
-    const shatters=!['shotgun','fish','pistol'].includes(w)
+    const shatters=!['coldfront','fish','pistol'].includes(w)
     assert.equal(magic(events,'shatter').length,shatters?1:0,w)
     if(w==='pistol')assert.equal(q.hp,100)
     if(shatters)assert.equal(q.frost,0)
@@ -128,11 +127,11 @@ test('combo signals render on the caster and victim HUD and clear automatically'
   }
 })
 test('an hourglass field stops spells and Stormcaller lightning but not hitscan',()=>{
-  const cases=[['wand',{fire:true}],['staff',{fire:true}],['scroll',{fire:true}],['sword',{fire:true}],['rod',{fire:true}],['trident',{alt:true}],['pistol',{fire:true}]]
+  const cases=[['wand',{fire:true}],['staff',{fire:true}],['scroll',{fire:true}],['stormcaller',{fire:true}],['rod',{fire:true}],['trident',{alt:true}],['pistol',{fire:true}]]
   for(const [w,input] of cases){
     for(const held of [false,true]){
       const s=setup(w),[p,q]=s.players
-      if(w==='sword'){p.mod='storm';q.z=-3}
+      if(w==='stormcaller')q.z=-3
       if(held)s.fields.push({weapon:'chrono',id:1,radius:1.2,x:0,y:1.4,z:(p.z+q.z)/2,life:3})
       run(s,1,input);run(s,w==='rod'?50:30)
       const hurt=q.hp<100||(w==='scroll'&&Math.abs(p.z+10)>1)

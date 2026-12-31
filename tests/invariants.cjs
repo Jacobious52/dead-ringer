@@ -73,7 +73,8 @@ function soak(c,ticks){
   return {s,twin}
 }
 for(const c of configs)test(`state stays JSON and deterministic: ${c.name}`,()=>{
-  const {s,twin}=soak(c,c.name==='default duel'?6000:1500)
+  // Headshots-only rounds run long, so give that soak more time to reach a second round.
+  const {s,twin}=soak(c,c.name==='default duel'?6000:c.name==='tweak headshots=on'?3000:1500)
   assert.equal(impure(s),null)
   assert.deepEqual(twin,s,'two runs of the same inputs diverged')
   assert.ok(s.round>1,'the soak should play more than one round')

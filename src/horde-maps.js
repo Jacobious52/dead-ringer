@@ -22,10 +22,7 @@ function createHordeMaps(castBell){
         block('step',x+at*dx,z+at*dz,dx?.5:width,dz?.5:width,(i+1)*.3);
       }
     }
-    function pad(weapon,x,z,y=0){
-      const [type,mod='']=weapon.split(':');
-      map.pickups.push({type,mod,x,y,z});
-    }
+    const pad=(type,x,z,y=0)=>map.pickups.push({type,x,y,z});
     const gate=(x,z,y=0,open=1)=>map.gates.push({x,y,z,open});
     const light=(x,z,y,r)=>map.lights.push({x,y,z,r});
     const cover=(kind,x,z,turn=0,width,height)=>map.cover.push([kind,x,z,turn,width,height]);
@@ -59,11 +56,11 @@ function createHordeMaps(castBell){
       light(s*2.75,0,2.3,6);
     }
     pad('smg',-4.6,-9.8);pad('axe',4.6,-9.8);
-    pad('shotgun:frost',-5.5,-1.6,2.4);pad('rifle',5.5,-1.6,2.4);
-    pad('rocket:mine',-11.5,-4.4);pad('storm',11.5,-4.4);
-    pad('sword',-11.5,6);pad('pistol:arc',11.5,6);
-    pad('minigun',-4.4,10.5);pad('shotgun:dragon',4.4,10.5);
-    pad('pistol:rime',-2,-14.3);pad('shotgun:knell',2,-14.3);
+    pad('coldfront',-5.5,-1.6,2.4);pad('rifle',5.5,-1.6,2.4);
+    pad('limpet',-11.5,-4.4);pad('storm',11.5,-4.4);
+    pad('sword',-11.5,6);pad('arcdriver',11.5,6);
+    pad('minigun',-4.4,10.5);pad('dragonfire',4.4,10.5);
+    pad('rime',-2,-14.3);pad('knell',2,-14.3);
     return map;
   }
   function works(){
@@ -91,12 +88,12 @@ function createHordeMaps(castBell){
       }
       light(s*1.6,0,1,4);
     }
-    pad('shotgun:dragon',-3.7,-10.3);pad('hammer',3.7,-10.3);
+    pad('dragonfire',-3.7,-10.3);pad('hammer',3.7,-10.3);
     pad('tar',-2.2,-6.55);pad('minigun',10.5,-3.7,3.3);
-    pad('rifle',-10.5,3.7,3.3);pad('gravity:void',3.7,10.5);
-    pad('sword:quake',-13.8,-4.7);pad('rocket',13.8,4.7);
+    pad('rifle',-10.5,3.7,3.3);pad('nullfield',3.7,10.5);
+    pad('quakemaul',-13.8,-4.7);pad('rocket',13.8,4.7);
     pad('staff',-3.7,10.5);pad('elephant',2.2,6.55);
-    pad('pistol:rime',-2,-15.3);pad('shotgun:knell',2,-15.3);
+    pad('rime',-2,-15.3);pad('knell',2,-15.3);
     return map;
   }
   function belfry(){
@@ -131,11 +128,11 @@ function createHordeMaps(castBell){
       light(s*2,0,3.7,5.8);
     }
     pad('minigun',-4.2,-11.9);pad('hammer',4.2,-11.9);
-    pad('rocket:vortex',0,15.4,1.8);pad('staff',4.8,15,1.8);
+    pad('blackhole',0,15.4,1.8);pad('staff',4.8,15,1.8);
     pad('axe',-13.6,3.45);pad('elephant',13.6,-3.45);
-    pad('pistol:arc',-8.45,-13);pad('shotgun:frost',8.45,-13);
+    pad('arcdriver',-8.45,-13);pad('coldfront',8.45,-13);
     pad('rifle',-3.1,7.4);pad('storm',3.1,7.4);
-    pad('pistol:rime',-2.1,-16.3);pad('shotgun:knell',2.1,-16.3);
+    pad('rime',-2.1,-16.3);pad('knell',2.1,-16.3);
     return map;
   }
   return {freight:freight(),works:works(),belfry:belfry()};

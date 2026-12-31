@@ -39,7 +39,7 @@ for(const [i,key] of Sim.horde.route.entries()){
     assert.equal(map.gates.length,9);
     assert.equal(s.pickups.length,12);
     assert.deepEqual(new Set(map.gates.map(b=>b.open)),new Set([1,2,3]));
-    assert.ok(s.pickups.some(p=>p.mod==='rime')&&s.pickups.some(p=>p.mod==='knell'));
+    assert.ok(s.pickups.some(p=>p.type==='rime')&&s.pickups.some(p=>p.type==='knell'));
     const start=s.players[0];
     for(const p of [...s.players,...map.gates,...s.pickups,...(map.exit?[map.exit]:[])]){
       const name=[p.type||key,p.x,p.y,p.z].join('/');

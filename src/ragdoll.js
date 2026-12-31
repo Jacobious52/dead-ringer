@@ -91,7 +91,7 @@ const Ragdoll=(()=>{
        }
        body.broken=true
      }
-     const {weapon,zone,heavy}=player.death
+     const {zone,heavy}=player.death,weapon=Sim.base(player.death.weapon)
      const side=player.death.side<0?0:1
      const blast=weapon==='rocket'||weapon==='bomb'||weapon==='mortar'
      const cut=weapon==='axe'||weapon==='sword'&&heavy

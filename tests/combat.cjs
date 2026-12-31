@@ -222,7 +222,7 @@ test('holding guard and tapping attack counters at the outer edge, even late or 
 })
 test('blink does not teleport through a parried opponent during a counter',()=>{
  const s=arena('sword',2)
- s.players[1].mod='blink'
+ s.players[1].weapon='phasedagger'
  run(s,14,{fire:true},{alt:true})
  assert.ok(run(s,14,{}, {fire:true,alt:true}).some(e=>e.type==='hit'&&e.counter))
 })

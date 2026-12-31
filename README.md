@@ -57,7 +57,7 @@ The host sets **Mutators** when creating the room or from lobby **Settings**. Lo
 
 ## Codex
 
-Select **Codex** on the main menu for a journal of every weapon, variant and piece of gear, grouped as Melee, Guns, Magic, Tools & throwables, Variants and Gear. The Gear section includes the three legendary items. Entries show the in-game weapon or legendary model, or the gear’s HUD icon, with a short note on how to use it. The journal keeps a kill count for each weapon in this browser. A variant kill also counts toward its base weapon. Horde counts your enemy kills, including those with Rime Lance and Knell Cannon. Friendly fire in Horde and Firing range kills are excluded.
+Select **Codex** on the main menu for a journal of every weapon and piece of gear, grouped as in the Arsenal picker. Horde's Rime Lance and Knell Cannon have their own Horde section. Entries show the in-game weapon or legendary model, or the gear’s HUD icon, with a short note on how to use it. The journal keeps a kill count for each weapon in this browser. Horde counts your enemy kills, including those with Rime Lance and Knell Cannon. Friendly fire in Horde and Firing range kills are excluded.
 
 ## Arenas and Wild arsenal
 
@@ -109,7 +109,7 @@ Select **Arsenal** on the same screen to open the weapon and gear grid. It works
 
 For the widest variety, choose **Arsenal → Select all** with **Chosen**. The host deals 53 regular weapons without replacement and avoids repeating a weapon from the previous round. The deck continues across rematches, even on one map. Each player’s opening weapon also takes their last five starts into account. Abracadabra stays on its designated high pads.
 
-**Map weapons** keeps each arena’s signature weapons, rotates in one or two visiting weapons and adds modified classics. On a fresh tour of the six newest maps, the first two players can run straight ahead for the featured pair. The starting priority rotates on repeat visits.
+**Map weapons** keeps each arena’s signature weapons, rotates in one or two visiting weapons and adds one weapon from each classic family: the classic itself or one of its spin-offs. On a fresh tour of the six newest maps, the first two players can run straight ahead for the featured pair. The starting priority rotates on repeat visits.
 
 - **Last Train** — Watch for the track signal and jump just before the train reaches you. Board through the carriage doors, take the elevated crossing out over the grate catwalks into ticketing and maintenance, or duck the turbine pipes through the service tunnels.
 - **Crownfall** — Attack from the siege bridge or break sightlines through the undercroft. Take the quartermaster's lodge in the armoury or climb to the choir loft under the rose window. The chapel, prison, buttery and armoury connect the two levels.
@@ -134,11 +134,13 @@ For the widest variety, choose **Arsenal → Select all** with **Chosen**. The h
 
 Hold left click with the War Axe to chain a sweep, rising backhand and grounded overhead chop. Right click leaps and slams. Use **9** in the firing range to equip the axe.
 
-**Classic** preserves the original five weapons and their positions. **Map weapons** deals different openings by arena, with 9–14 weapon pads per round. **Chosen** with every weapon ticked shuffles the full catalogue into a different subset each round, and any smaller pick restricts the deck. Every non-Classic mode gives each spawn a different offensive weapon. A depleted pad recharges in 16 seconds, 22 for high damage weapons or 60 for Abracadabra. The ring fills as it charges. In non-Classic matches a weapon stays unavailable while carried, stowed or lying on the ground. Dropped weapons expire after 12 seconds. Each variant keeps its modifier when swapped or dropped. Enable Gameplay hints to see alternate attacks. In **Firing range** use **1–5** then **M** to cycle variants.
+**Classic** preserves the original five weapons and their positions. **Map weapons** deals different openings by arena, with 9–14 weapon pads per round. **Chosen** with every weapon ticked shuffles the full catalogue into a different subset each round, and any smaller pick restricts the deck. Every non-Classic mode gives each spawn a different offensive weapon. A depleted pad recharges in 16 seconds, 22 for high damage weapons or 60 for Abracadabra. The ring fills as it charges. In non-Classic matches a weapon stays unavailable while carried, stowed or lying on the ground. Dropped weapons expire after 12 seconds. Enable Gameplay hints to see alternate attacks. Spin-offs are listed after the other weapons in the **Firing range** weapon picker.
 
-| Base | Variants |
+Each of the five classics has four spin-offs. A spin-off is a weapon in its own right, with its own name, pickup, Codex entry and kill count. It handles like its classic, with one twist.
+
+| Classic | Spin-offs |
 | --- | --- |
-| Magnum | Arc Driver chains lightning, Trickshot ricochets, Dracula steals health, Trident fires a fan |
+| Magnum | Arc Driver chains lightning, Trickshot ricochets, Dracula steals health, Triple Tap fires a fan |
 | Double Barrel | Cold Front slows, Pile Driver launches a slug, Dragonfire ignites, Cyclone pulls |
 | Hellfire | Locust splits into three, Bloodhound flies slowly and homes in hard for less damage, Limpet lays mines, Black Hole leaves a vortex |
 | Bellblade | Phase Dagger trades reach for quick, lighter stabs and blinks, Stormcaller throws lightning, Soul Eater heals, Quake Maul erupts on the finisher |

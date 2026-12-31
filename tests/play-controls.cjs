@@ -2,18 +2,16 @@
 // See tests/support/session.cjs for the browser stand-ins.
 const test=require('node:test'),assert=require('node:assert/strict')
 const {session,botMatch,onlineHost,lobbyState,feedbackSession}=require('./support/session.cjs')
-test('range cycles modifiers for all five weapon families',()=>{
+test('the range picker equips and fires every spin-off of the classics',()=>{
  const {elements,api,tap,run,click}=session()
- elements.range.onclick()
- for(let i=1;i<=5;i++){
-   tap('KeyR');tap('Digit'+i)
-   const seen=new Set(),mods=api.Sim.mods[api.s.players[0].weapon]
-   for(let j=0;j<mods.length;j++){
-     tap('KeyM');run(5);seen.add(api.s.players[0].mod)
-     click(0);run(2);click(0,false)
-   }
-   assert.deepEqual([...seen],mods)
-   tap('KeyM');assert.equal(api.s.players[0].mod,'')
+ elements.range.onclick();run(14)
+ for(const weapon of Object.keys(api.Sim.variants)){
+   assert.ok(elements.rangeGun.innerHTML.includes('value="'+weapon+'"'),weapon)
+   tap('KeyR');elements.rangeGun.value=weapon;elements.rangeGun.onchange();run(12)
+   const p=api.s.players[0]
+   assert.equal(p.weapon,weapon)
+   click(0);run(2);click(0,false);run(20)
+   assert.ok(p.ammo<api.Sim.stats[weapon].ammo||p.ammo<0,weapon+' fired')
  }
 })
 test('all seven Wild weapons fire through the range controller, including scope and secondary casts',()=>{

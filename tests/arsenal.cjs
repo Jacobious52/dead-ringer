@@ -22,7 +22,8 @@ test('Wild uses distinct level-specific loot and four different offensive starti
     assert.ok(classic.pickups.every(q=>!Sim.hints[q.type]))
     for(const seed of [0,8,0x7fffffff]){
       const s=Sim.create(4,{map,wild:true,seed})
-      const guns=[...new Set(s.pickups.map(q=>q.type).filter(type=>Sim.hints[type]))].sort()
+      // Signature weapons and guests, leaving out the classic-family pads.
+      const guns=[...new Set(s.pickups.map(q=>q.type).filter(type=>Sim.hints[type]&&!Sim.variants[type]))].sort()
       const local=Sim.arsenal[map]
       assert.ok(local.every(w=>guns.includes(w)),Arena.maps[map].name)
       assert.ok(guns.length>local.length&&guns.length<=local.length+2,'one or two guests per arena')

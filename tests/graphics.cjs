@@ -28,7 +28,7 @@ test('every spawn runs through a pistol and clears cover without steering',()=>{
    assert.ok(Math.hypot(start.x-p.x,start.z-p.z)>7.8)
  }
 })
-test('mod cycling, spells, equipped armour, planted traps and gear render finite geometry',()=>{
+test('every spin-off, spells, equipped armour, planted traps and gear render finite geometry',()=>{
  const source=read('wild')
  const state=Sim.create(4,{wild:true}),[p,q]=state.players
  const labels=[]
@@ -42,31 +42,23 @@ test('mod cycling, spells, equipped armour, planted traps and gear render finite
  const check=m=>{const a=m.packed();assert.ok(a.length>0&&a.every(Number.isFinite)&&a.length%30===0)}
  state.traps=['web','mine','vortex','void'].map((mod,j)=>({x:1,y:.1,z:j,mod,arm:0}))
  for(const actor of [p,q])Object.assign(actor,{jet:true,thrust:true,armor:40,boots:true,burn:1.8,frost:.5,fuel:.69})
- for(const [gun,pool] of Object.entries(Sim.mods)){
-   p.weapon=q.weapon=gun
-   p.mod=''
-   for(const mod of pool){
-     wild.rangeMod(p)
-     assert.equal(p.mod,mod)
-     q.mod=p.mod
-     const info=Sim.modInfo[mod]
-     assert.equal(wild.name(gun,mod),info.name)
-     assert.equal(wild.color(gun,mod),info.color)
-     const g=new Graphics.Mesh()
-     state.rockets=[{x:0,y:2,z:1,vx:0,vy:0,vz:32,mod,life:2.1}]
-     for(const tz of [2,5])wild.event({type:'magic',x:0,y:1,z:2,id:0,tx:0,ty:1,tz,mod})
-     wild.advance()
-     wild.draw(g,{})
-     wild.hud(p,1000,700,500,350)
-     assert.ok(labels.includes(info.desc.toUpperCase()))
-     Models.enemy(g,q,1,false,false)
-     Models.items(g,state,1)
-     check(g)
-     check(Models.view(p,1,.5,.8,0,0,{clock:1,age:.03,ads:0}))
-     check(Models.view(p,1,.5,.8,0,0,{clock:1,age:.3,ads:1}))
-   }
-   wild.rangeMod(p)
-   assert.equal(p.mod,'')
+ for(const [weapon,{base,style:mod}] of Object.entries(Sim.variants)){
+   p.weapon=q.weapon=weapon
+   assert.equal(wild.name(weapon),Models.names[weapon])
+   assert.equal(wild.color(weapon),Models.tones[weapon])
+   assert.notEqual(Models.names[weapon],Models.names[base])
+   assert.equal(wild.styleTint(mod),Models.tones[weapon])
+   const g=new Graphics.Mesh()
+   state.rockets=[{x:0,y:2,z:1,vx:0,vy:0,vz:32,...(base==='rocket'?{weapon}:{}),life:2.1}]
+   state.pickups=[{x:2,y:0,z:2,type:weapon,ammo:1}]
+   for(const tz of [2,5])wild.event({type:'magic',x:0,y:1,z:2,id:0,tx:0,ty:1,tz,mod})
+   wild.advance()
+   wild.draw(g,{})
+   Models.enemy(g,q,1,false,false)
+   Models.items(g,state,1)
+   check(g)
+   check(Models.view(p,1,.5,.8,0,0,{clock:1,age:.03,ads:0}))
+   check(Models.view(p,1,.5,.8,0,0,{clock:1,age:.3,ads:1}))
  }
 })
 test('bloom reuses its targets on map change, resizes on demand and restores the default framebuffer',()=>{

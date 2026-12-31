@@ -556,7 +556,7 @@ function renderWeapons(){
  const relicNote=relics.length===Sim.relicOrder().length?'':!relics.length?' No relics.':' Relics: '+relics.map(k=>Models.names[k]).join(', ')+'.'
  const gearNote=!kit.length?' No gear.':kit.length===Sim.gearOrder().length?' Each arena keeps its own gear.':' Arenas offer gear from your '+count(kit.length,'pick','picks')+'.'
  $('weaponsHint').textContent=tip||(mode==='wild'?'Each arena deals its own weapons and gear plus a visiting weapon or two. Tick items to deal only those instead.':
-   mode==='classic'?'Each arena deals its original weapons with no modifiers or gear. Tick items to deal only those instead.':
+   mode==='classic'?'Each arena deals its original weapons with no gear. Tick items to deal only those instead.':
    !n?'Turn on at least one weapon to play.':!lootReady()?'Add a weapon that deals damage so every start is armed.':
    (n===1?'Every pad deals this one weapon.':'Deals these '+n+' weapons in shuffled order, each once before any repeats.')+relicNote+gearNote)
  renderChoices($('lootMode'),false,mode)
@@ -929,6 +929,8 @@ function home(){
 let dislodged=false,range=false,mode=0,respawn=0,rangeKills=0,chosen='pistol',confirmation=null,flashes=[]
 let targetSpawn,targetBorn=0
 const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand','bloom','bass','whip','rapier','guitar','rings','camera','coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','shuriken','claymore','tnt']
+// Every spin-off of the classics, Horde's two guns included, after the rest.
+loadout.push(...Object.keys(Sim.variants))
 $('rangeGun').innerHTML=loadout.map(key=>'<option value="'+key+'">'+Wild.name(key)+'</option>').join('')
 $('rangeGun').onchange=()=>{if(range)equipRange($('rangeGun').value)}
 const drills=['STILL','STRAFE','PARRY','MOVEMENT','ROCKET RETURN','GUARD','GRUNT','IMP','GIMP']
@@ -1023,10 +1025,11 @@ $('codexBack').onclick=closeCodex
 function equipRange(type){
  const p=state.players[0]
  if(p.relic)Object.assign(p.relic,{drawn:false,charge:0,raise:0,wind:0,flash:0,blocked:false,held:false,queued:false})
- const previous=p.weapon!==type?{weapon:p.weapon,mod:p.mod,ammo:p.ammo}:null
+ const previous=p.weapon!==type?{weapon:p.weapon,ammo:p.ammo}:null
  chosen=type
  delete p.bloom;delete p.hands;delete p.backupHands;delete p.windup
- Object.assign(p,{weapon:type,burst:0,mod:'',backupMod:'',ammo:Sim.stats[type].ammo,backup:'fists',backupAmmo:-1,swing:null,cd:.13,buffer:0,combo:0,aim:0,guard:false,counter:0})
+ state.traps??=[]
+ Object.assign(p,{weapon:type,burst:0,ammo:Sim.stats[type].ammo,backup:'fists',backupAmmo:-1,swing:null,cd:.13,buffer:0,combo:0,aim:0,guard:false,counter:0})
  motion=reaction();motion.previous=previous;motion.swapping=!!previous;kick=0;switching=1;impact=0;contact=null;SFX.play('draw',type,.6)
 }
 function resetRange(){
@@ -1136,7 +1139,7 @@ function logMapSnapshot(){
  ),identify)
  const markers=[
    ...map.spawns.map((spawn,index)=>({...spawn,type:'spawn',index})),
-   ...state.pickups.filter(pickup=>pickup.pad).map(({x,y,z,type,mod})=>({x,y,z,type:'weaponPad',weapon:type,mod})),
+   ...state.pickups.filter(pickup=>pickup.pad).map(({x,y,z,type})=>({x,y,z,type:'weaponPad',weapon:type})),
    ...map.hazards.map(hazard=>({...hazard,type:'hazard',hazard:hazard.type}))
  ]
  const snapshot={
@@ -1215,7 +1218,6 @@ addEventListener('keydown',e=>{
    if(e.code==='KeyJ'){
      const p=state.players[me];p.jet=true;p.fuel=1;SFX.play('gear');return
    }
-   if(e.code==='KeyM'){Wild.rangeMod(state.players[0]);return}
    if((e.code==='KeyR'&&!state.players[0].shield&&!state.players[0].spikes)||e.code==='Backspace'){resetRange();return}
    if(e.code==='KeyL'){
      mode=mode===5?0:5
@@ -1414,7 +1416,7 @@ function gruntWail(e){
 // Each local tick or server snapshot contains every pellet of a shot.
 // Count only damage the simulation awarded, including overkill clamping.
 function recordHit(hits,e,head){
- const {target,weapon,zone}=e
+ const {target,zone}=e,weapon=Sim.base(e.weapon)
  let h=hits.get(target)
  if(!h){
    h={target,weapon,damage:0,kill:false,headshot:false,at:clock}
@@ -1524,7 +1526,8 @@ function events(list){
  const ear=listener(),heading=ear===p||ear.grunt?yaw:ear.yaw
  let pressureOrigin=null
  for(const e of list){
-   const {type,id,target,x,y,z,weapon}=e,local=id===me,blade=!!Sim.stats[weapon]?.blade
+   // Spin-offs fire, flash and sound like their classic. Names use e.weapon.
+   const {type,id,target,x,y,z}=e,weapon=Sim.base(e.weapon),local=id===me,blade=!!Sim.stats[weapon]?.blade
    const head=e.zone==='head'&&!e.friendly
    // The thrower already heard their own glint from prediction.
    if(type==='ready'&&local)continue
@@ -1584,7 +1587,7 @@ function events(list){
        else if(hits.has(target))hits.get(target).gruntKill=true
      }
      if(kill){
-       if(state.horde&&local)Codex.kill(weapon,e.mod)
+       if(state.horde&&local)Codex.kill(e.weapon)
        SFX.play('fragment',null,min(.62,6/(1+r)),pan)
        const wail=gruntWail(e)
        if(wail)SFX.play('wail',null,min(1,11/(1+r)),pan,{distance:r,...wail})
@@ -1695,7 +1698,7 @@ function events(list){
      }
      const prism=weapon==='prism',gold=weapon==='coin'&&e.bounce
      const color=prism?(e.bounce?'#ff67e4':'#86feff'):gold?'#ffdf45':
-       Sim.modInfo[e.mod]?.color||(['hive','balloon','duo'].includes(weapon)?Models.tones[weapon]:weapon==='shotgun'?'#ffb465':'#fff2be')
+       Wild.styleTint(e.mod)||(['hive','balloon','duo'].includes(weapon)?Models.tones[weapon]:weapon==='shotgun'?'#ffb465':'#fff2be')
      beams.push({a:[x,y,z],b:[e.tx,e.ty,e.tz],id:e.bounce?-1:id,
        life:prism||gold?.154:weapon==='sniper'?.15:weapon==='shotgun'?.039:.061,color,
        size:prism||gold?.033:weapon==='sniper'?.03:weapon==='shotgun'?.009:.015,
@@ -1761,9 +1764,9 @@ function events(list){
        if(target!==me)toast(humanName(target)+' DOWN   /   HOLD E NEARBY',2)
        continue
      }
-     const entry=feedEntry(id,target,weapon,e.mod,head,e.tally,e.stoneShatter)
+     const entry=feedEntry(id,target,e.weapon,head,e.tally,e.stoneShatter)
      // The Codex tallies each weapon's kills from real matches only.
-     if(local&&target!==me&&!range)Codex.kill(weapon,e.mod)
+     if(local&&target!==me&&!range)Codex.kill(e.weapon)
      feed.unshift({...entry,time:clock+feedLife});roundKills.push(entry)
      if(local&&target!==me){
        const h=hits.get(target)
@@ -1805,7 +1808,7 @@ function events(list){
      const a=react[id]??={};a.draw=clock;delete a.shot
      if(local){
        switching=1;motion=reaction();kick=0;motion.swapping=type==='swap'
-       if(motion.swapping)motion.previous={weapon:p.backup,mod:p.backupMod,ammo:p.backupAmmo}
+       if(motion.swapping)motion.previous={weapon:p.backup,ammo:p.backupAmmo}
      }
    }
    if(type==='breakProp'||type==='chip'){
@@ -2146,6 +2149,8 @@ const glyphs=Object.fromEntries(Object.entries({
  // Headshot marker for the kill feed, drawn in a 40 x 40 box.
  skull:'M20 2C9 2 3 9 3 18C3 24 6 28 10 30V37H15V33H18V37H22V33H25V37H30V30C34 28 37 24 37 18C37 9 31 2 20 2ZM9 18A5 5 0 1 0 19 18A5 5 0 1 0 9 18ZM21 18A5 5 0 1 0 31 18A5 5 0 1 0 21 18ZM20 22L17.5 27H22.5Z'
 }).map(([key,d])=>[key,new Path2D(d)]))
+// A spin-off shares its classic's silhouette.
+for(const w of Object.keys(Sim.variants))glyphs[w]??=glyphs[Sim.base(w)]
 const icon=(weapon,x,y,size,tint)=>{
    ctx.save();ctx.translate(x,y);ctx.scale(size,size)
    ctx.fillStyle=tint;ctx.shadowColor='#030610';ctx.shadowBlur=5;ctx.shadowOffsetY=2
@@ -2232,9 +2237,9 @@ function goreVerb(killer,victim,weapon,head,tally){
  return pool[h%pool.length]
 }
 // The shot that breaks a statue keeps its weapon icon and kill credit.
-function feedEntry(killer,victim,weapon,mod,head,tally,stoneShatter){
+function feedEntry(killer,victim,weapon,head,tally,stoneShatter){
  return {killer:humanName(killer),victim:humanName(victim),verb:goreVerb(killer,victim,stoneShatter?'gorgon':weapon,head,tally),weapon,
-   label:Wild.name(weapon,mod).toUpperCase(),head,self:killer===victim,tone:feedTone(killer,victim)}
+   label:Wild.name(weapon).toUpperCase(),head,self:killer===victim,tone:feedTone(killer,victim)}
 }
 // Draws one row with its top edge at y. Align 'right' anchors x to the right
 // edge, 'center' to the middle. Scale enlarges the whole row.
@@ -2302,7 +2307,7 @@ function hint(text,x,y,size=12,color=cream,align='center',style='mono'){
 // Equipped weapon sits in a panel; the reserve is a small muted silhouette above it.
 function inventory(p,W,H){
  const type=p.weapon,backup=p.backup,carry=backup&&backup!=='fists'
- const c=Wild.color(type,p.mod),name=Wild.name(type,p.mod).toUpperCase()
+ const c=Wild.color(type),name=Wild.name(type).toUpperCase()
  ctx.save()
  ctx.translate(W-32,panelTop(H)+panelHeight+2)
  rect(-290,-87,290,panelHeight,glass)
@@ -2374,12 +2379,12 @@ function inventory(p,W,H){
 // what E does. Mirrors Sim's pickup: same weapon tops up ammo, a free slot
 // stows the current one, otherwise the current weapon drops.
 function pickupPrompt(p,q,X,y){
- const same=p.weapon===q.type&&(p.mod||'')===(q.mod||'')&&p.ammo>=0
+ const same=p.weapon===q.type&&p.ammo>=0
  const verb=same?'AMMO':p.backup==='fists'||p.backupAmmo===0?'TAKE':'SWAP'
- const c=Wild.color(q.type,q.mod),name=Wild.name(q.type,q.mod).toUpperCase(),art=!!glyphs[q.type]
+ const c=Wild.color(q.type),name=Wild.name(q.type).toUpperCase(),art=!!glyphs[q.type]
  const artW=art?36+8:0,top=artW+textWidth(name,18,'impact')
  // The key line also names the dropped weapon when hints are on.
- const action='[E] '+(verb==='SWAP'&&hintsOn()?verb+'  ·  DROPS '+Wild.name(p.weapon,p.mod).toUpperCase():verb)
+ const action='[E] '+(verb==='SWAP'&&hintsOn()?verb+'  ·  DROPS '+Wild.name(p.weapon).toUpperCase():verb)
  const width=Math.max(top,hintWidth(action,10))
  rect(X-width/2-10,y-16,width+20,52,glass)
  hint(action,X,y+22,10)
@@ -2533,7 +2538,7 @@ function nearestDanger(p){
    if((!best||m.fuse<best.eta)&&Sim.visible(body,{x:m.x,y:m.y+.3,z:m.z}))best={id:p.id,type:'claymore',eta:m.fuse,attached:false,x:m.x,z:m.z}
  }
  for(const r of state.rockets||[]){
-   const type=r.weapon||'rocket'
+   const type=Sim.base(r.weapon||'rocket')
    if(r.suspended||type!=='bomb'&&type!=='rocket'&&type!=='mortar')continue
    const x=r.x-body.x,y=r.y-body.y,z=r.z-body.z
    if(abs(x)>40||abs(z)>40)continue
@@ -2658,7 +2663,7 @@ function combatCues(p,X,Y){
    const pad=state.restock?.find(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<2.24)
    if(pad&&!state.pickups.some(q=>hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1.55)){
      rect(X-73,Y+83,146,39,dark)
-     icon(pad.type,X-61,Y+89,.66,Wild.color(pad.type,pad.mod))
+     icon(pad.type,X-61,Y+89,.66,Wild.color(pad.type))
      txt(pad.left?Math.ceil(pad.left)+'s':'IN USE',X+22,Y+103,15,gold)
    }
  }
@@ -2702,7 +2707,7 @@ function display(p,vp,viewAngle,cam,spectator){
  const relic=pilot.relic?.drawn?pilot.relic:null
  const held=relic?Sim.relics[relic.type].name+', '+relic.uses+(relic.uses===1?' use.':' uses.')+(relic.charged?' Charged.':''):
    pilot.grunt?(pilot.kind==='imp'?'Fireballs.':'Claws.'):
-   Wild.name(pilot.weapon,pilot.mod)+(pilot.ammo>=0?', '+pilot.ammo+' shots.':'.')
+   Wild.name(pilot.weapon)+(pilot.ammo>=0?', '+pilot.ammo+' shots.':'.')
  const label=(range?'Firing range. ':state.horde?'Horde. Wave '+state.horde.wave+' of 9'+(state.outcome?'. '+state.outcome:''):'Round '+state.round)+', '+state.phase+'. '+roster().map(a=>humanName(a.id)+' '+(state.horde?a.kills+(a.kills===1?' kill':' kills'):a.score)).join(', ')+'. '+pilot.hp+' health. '+held+(motion.ads>.88?' Aiming.':'')+(lastHit?' '+lastHit.label+' '+lastHit.damage+(lastHit.kill?' Eliminated '+humanName(lastHit.target):''):'')+(range?' Target health '+rangeTarget().hp:'')+(watching?fall[p.id].portrait?' Death camera. Killer focus.':' Death camera.':'')+(p.wall?' Wall running '+(p.wall<0?'left.':'right.'):p.skid>.33&&p.evade!=='slide'?' Dashing '+p.evade+'.':p.slide||p.skid>.33?' Sliding.':'')
  const extra=(pilot.counter&&pilot.weapon!=='axe'?' Counter ready.':'')+(pilot.guard?' Guarding.':'')+(p.bind?' Blade lock. Tap attack.':'')+(vp.grunt?' Possessing grunt.':'')+(vp.zeroG?' Zero gravity.':'')+(vp.thrust?' Jet thrust.':vp.glide?' Gliding.':'')+(state.horde?squadStatus(pilot,cue):state.gruntsEnabled?' Grunts active.':'')
  const stamina=pilot.hp&&state.phase==='live'&&pilot.stamina<1?
@@ -2765,14 +2770,14 @@ function display(p,vp,viewAngle,cam,spectator){
      ctx.restore()
    }
    const gap=5+kick*11
-   if(vp.weapon==='shotgun'&&vp.mod!=='knell'){
+   if(Sim.base(vp.weapon)==='shotgun'&&vp.weapon!=='knell'){
      ctx.strokeStyle='#fef3dcd0';ctx.lineWidth=1.65
      const radius=(.14-.064*motion.ads)*H/(2*Math.tan(viewAngle*PI/360))
      for(let j=0;j<4;j++){
        ctx.beginPath();ctx.arc(0,0,radius+kick*8,j*PI/2-.23,j*PI/2+.23);ctx.stroke()
      }
    }
-   if((vp.weapon!=='shotgun'||vp.mod==='knell')&&motion.ads<.99){
+   if((Sim.base(vp.weapon)!=='shotgun'||vp.weapon==='knell')&&motion.ads<.99){
      ctx.globalAlpha=1-motion.ads
      for(let i=0;i<4;i++){
        ctx.rotate(PI/2);rect(-2,gap-1,4,9,'#0009');rect(-1,gap,2,7,cream)
@@ -2793,7 +2798,7 @@ function display(p,vp,viewAngle,cam,spectator){
    if(hintsOn()&&mode===4&&q.hp){
      const wait=1.25-(state.elapsed-targetBorn)%2.45
      hint(state.rockets.some(r=>r.id===1)?'[RMB] RETURN NOW':wait>0?'INCOMING IN  '+wait.toFixed(1):'[G] EXIT DRILL',X,106,16,gold)
-   }else if(mode!==5&&hintsOn())hint(mode===3?'[W] + [SPACE] WALL RUN   [SPACE] KICK OFF   [R] RESET   [T] EXIT DRILL':'[P] LOADOUT   [WHEEL] ALL '+loadout.length+'   [K] GEAR   [J] JET   [M] MOD   [T] DRILLS   [L] GUARD   [G] RETURN   [R] RESET',X,106,13,gold)
+   }else if(mode!==5&&hintsOn())hint(mode===3?'[W] + [SPACE] WALL RUN   [SPACE] KICK OFF   [R] RESET   [T] EXIT DRILL':'[P] LOADOUT   [WHEEL] ALL '+loadout.length+'   [K] GEAR   [J] JET   [T] DRILLS   [L] GUARD   [G] RETURN   [R] RESET',X,106,13,gold)
  }else{
    if(state.phase==='live'){
      if(state.mutation){
@@ -2861,12 +2866,12 @@ function display(p,vp,viewAngle,cam,spectator){
     else if(!p.counter&&noticeTime>0&&!lastHit?.kill&&!p.bind)hint(notice.toUpperCase(),X,Y+72,16,gold)
     if(hintsOn()&&!range&&p.weapon==='fists'&&warmup<=0&&clock-visibleSince<7)hint('[WASD] RUN OVER A WEAPON',X,H-74,16,cream)
     if(hintsOn()&&p.swing?.weapon==='axe'){
-      txt(['','I   SWEEP','II   RISING CUT','III   SUNDER','LEAP SLAM'][p.swing.index],X,Y+111,13,Wild.color(vp.weapon,vp.mod))
+      txt(['','I   SWEEP','II   RISING CUT','III   SUNDER','LEAP SLAM'][p.swing.index],X,Y+111,13,Wild.color(vp.weapon))
     }else if(!p.counter&&hintsOn()&&!p.bind&&(p.guard||Sim.stats[p.swing?.weapon]?.blade)){
       const call=p.guard?'GUARD':p.swing.counter?'RIPOSTE':p.weapon==='rapier'?'THRUST':
         p.weapon==='whip'?'CRACK':p.weapon==='rings'?['','I   JAB','II   CROSS','III   UPPERCUT'][p.swing.index]:
         p.weapon==='guitar'?'CHOP':p.swing.heavy?'III   CLEAVE':p.swing.index===2?'II   BACKHAND':'I   CUT'
-      txt(call,X,Y+111,13,Wild.color(vp.weapon,vp.mod))
+      txt(call,X,Y+111,13,Wild.color(vp.weapon))
     }
     motionHud(p,W,H,X,Y)
  }
@@ -2905,7 +2910,7 @@ function display(p,vp,viewAngle,cam,spectator){
    // The lethal hit, as its kill feed row.
    const d=p.death
    if(state.phase==='end')txt((state.builds?'DRAFT IN  ':'NEXT ROUND IN  ')+seconds,X,H-25,15,cream)
-   feedRow(feedEntry(d.killer,me,d.weapon,d.mod,d.zone==='head',d.tally,d.stoneShatter),X,Y+H*.29-21,'center',1.75)
+   feedRow(feedEntry(d.killer,me,d.weapon,d.zone==='head',d.tally,d.stoneShatter),X,Y+H*.29-21,'center',1.75)
  }else if(!state.horde&&p.hp<=0&&state.phase==='live'){
    if(vp.grunt)hint((vp.kind==='imp'?'IMP   [SPACE] RISE   [C] DIVE':vp.kind==='gimp'?'GIMP':'GRUNT')+'   [G] RELEASE',X,H-83,15,'#81ffac')
 

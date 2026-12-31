@@ -65,7 +65,7 @@ test('Horde Practice hides versus settings and plays with live traps, swaps, per
  assert.equal(s.players[0].ammo,18)
  tap('KeyG');tap('KeyR');tap('KeyQ');run(2)
  assert.equal(s.horde.lures.length,1);assert.equal(s.traps[0].linked,0)
- assert.equal(s.players[0].mod,'knell')
+ assert.equal(s.players[0].weapon,'knell')
  press('Tab');run(2);press('Tab','keyup')
  assert.ok(labels.includes('REVIVES')&&labels.includes('SETUPS'))
  tap('KeyP');assert.ok(api.paused&&!elements.hordeHelp.hidden&&elements.normalKeys.hidden)
@@ -82,7 +82,7 @@ test('Horde Practice hides versus settings and plays with live traps, swaps, per
  tap('Digit'+(slot+1));run(34)
  assert.equal(s.phase,'countdown');assert.equal(s.map,api.Sim.horde.route[1])
  assert.ok(s.players[0].bubble)
- assert.equal(s.players[0].spikes,3);assert.equal(s.players[0].mod,'knell')
+ assert.equal(s.players[0].spikes,3);assert.equal(s.players[0].weapon,'knell')
  s.time=.01;run(3)
  s.players[0].hp=0;run(3)
  assert.equal(s.outcome,'wipe');assert.ok(labels.includes('SQUAD WIPED'))
@@ -105,7 +105,7 @@ test('Horde hosts send the mode, guests see the friendly fire rules and the lobb
  assert.match(api.label,/Free for all/)
  assert.ok(elements.hordeBrief.hidden&&!elements.arenaRules.hidden)
 })
-test('Horde credits local weapon and variant kills to the Codex, never friendly fire or partner kills',()=>{
+test('Horde credits local weapon kills to the Codex, never friendly fire or partner kills',()=>{
  const saved={}
  const storage={getItem:k=>saved[k]??null,setItem:(k,v)=>saved[k]=v}
  const host=onlineHost('https://game.example/',{storage})
@@ -116,9 +116,9 @@ test('Horde credits local weapon and variant kills to the Codex, never friendly 
  host.receive(s,api.Sim.step(s,[{fire:true,yaw:Math.PI/2,pitch:.04}]),0,[0,1],true)
  assert.equal(s.players[1].hp,0)
  assert.equal(saved['dr.kills'],undefined)
- const kill={type:'gruntDeath',target:9,kind:'runner',x:0,y:1,z:0,weapon:'shotgun',mod:'knell'}
+ const kill={type:'gruntDeath',target:9,kind:'runner',x:0,y:1,z:0,weapon:'knell',mod:'knell'}
  api.events([{...kill,id:1},{...kill,id:0}])
- assert.deepEqual(JSON.parse(saved['dr.kills']),{'w:shotgun':1,'v:knell':1})
+ assert.deepEqual(JSON.parse(saved['dr.kills']),{'w:knell':1})
 })
 test('Horde shows link timing to a teammate, then distinguishes the spike owner from anyone in danger',()=>{
  for(const me of [0,1]){

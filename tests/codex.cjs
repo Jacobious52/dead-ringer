@@ -8,15 +8,15 @@ function load(saved={}){
   return {...api,store}
 }
 
-test('the Codex lists every weapon, variant and gear pickup once, under one group each',()=>{
+test('the Codex lists every weapon and gear pickup once, under one group each',()=>{
   const {Sim,Codex,Wild,Models}=load()
   const ids=Codex.entries.map(e=>e.id)
   assert.equal(new Set(ids).size,ids.length)
   const weapons=Object.keys(Sim.stats).filter(w=>w!=='fists')
   assert.deepEqual(Codex.entries.filter(e=>e.id.startsWith('w:')).map(e=>e.key).sort(),weapons.sort())
-  assert.deepEqual(Codex.entries.filter(e=>e.id.startsWith('v:')).map(e=>e.mod).sort(),Object.keys(Sim.modInfo).sort())
-  for(const [weapon,mods] of Object.entries(Sim.mods))for(const mod of mods)
-    assert.equal(Codex.entries.find(e=>e.mod===mod).key,weapon,mod)
+  // The classics' spin-offs are weapons like any other, with no separate section.
+  assert.ok(Object.keys(Sim.variants).every(w=>ids.includes('w:'+w)))
+  assert.ok(!Codex.groups.some(g=>g.key==='variants'))
   // Every themed arena pickup, plus the perk-only and range-only items.
   const gear=new Set([...Sim.gearThemes.flat(),'arms','plug','socks','jet','dynamo'])
   for(const key of gear)assert.ok(ids.includes('g:'+key),key)
@@ -30,7 +30,8 @@ test('the Codex lists every weapon, variant and gear pickup once, under one grou
     else assert.ok(Models.names[e.key],e.id)
   }
   // Weapons and gear sit under the same category the Arsenal picker tags them with.
-  for(const e of Codex.entries.filter(e=>e.id.startsWith('w:')))assert.equal(e.group,Sim.weaponKind(e.key),e.id)
+  for(const e of Codex.entries.filter(e=>e.id.startsWith('w:')))assert.equal(e.group,Sim.weaponKind(e.key)||'horde',e.id)
+  assert.deepEqual(Codex.entries.filter(e=>e.group==='horde').map(e=>e.key).sort(),['knell','rime'])
   for(const e of Codex.entries.filter(e=>e.kind==='gear'))assert.equal(e.group,Sim.gearKind(e.key),e.id)
   // Legendaries come first, and the gear categories share one Gear filter.
   assert.equal(Codex.groups[0].key,'legendary')
@@ -47,24 +48,34 @@ test('every weapon lists its attack first and its right click second, if it has 
   assert.equal(Codex.entries.find(e=>e.id==='w:sword').moves[1][0],'RMB')
 })
 
-test('kills are tallied per weapon, variant and legendary, and saved',()=>{
+test('kills are tallied per weapon and legendary, and saved',()=>{
   const {Codex,store}=load()
   assert.equal(Codex.killsOf('w:sword'),0)
-  Codex.kill('sword','quake');Codex.kill('sword');Codex.kill('pistol','fan')
-  assert.equal(Codex.killsOf('w:sword'),2)
-  assert.equal(Codex.killsOf('v:quake'),1)
-  assert.equal(Codex.killsOf('w:pistol'),1)
-  assert.equal(Codex.killsOf('v:fan'),1,'the pistol variant, not the fan weapon')
+  Codex.kill('quakemaul');Codex.kill('sword');Codex.kill('tripletap')
+  assert.equal(Codex.killsOf('w:sword'),1,'a spin-off counts only for itself')
+  assert.equal(Codex.killsOf('w:quakemaul'),1)
+  assert.equal(Codex.killsOf('w:tripletap'),1)
+  assert.equal(Codex.killsOf('w:pistol'),0)
   assert.equal(Codex.killsOf('w:fan'),0)
-  Codex.kill('godhammer','')
+  Codex.kill('godhammer')
   assert.equal(Codex.killsOf('r:godhammer'),1)
-  // A variant reported against another weapon, a hazard or fists counts nothing new.
-  Codex.kill('rocket','quake');Codex.kill('lava');Codex.kill('fists')
-  assert.equal(Codex.killsOf('v:quake'),1)
+  // A hazard or fists counts nothing.
+  Codex.kill('rocket');Codex.kill('lava');Codex.kill('fists')
   assert.equal(Codex.killsOf('w:rocket'),1)
-  assert.deepEqual(Object.keys(JSON.parse(store['dr.kills'])).sort(),['r:godhammer','v:fan','v:quake','w:pistol','w:rocket','w:sword'])
+  assert.deepEqual(Object.keys(JSON.parse(store['dr.kills'])).sort(),['r:godhammer','w:quakemaul','w:rocket','w:sword','w:tripletap'])
   // A fresh page reads the saved tally back.
-  assert.equal(load(store).Codex.killsOf('w:sword'),2)
+  assert.equal(load(store).Codex.killsOf('w:sword'),1)
+})
+
+test('variant kills saved before spin-offs were weapons carry over to the new entries',()=>{
+  const {Codex,store}=load({'dr.kills':JSON.stringify({'w:pistol':4,'v:fan':3,'v:quake':2,'v:rime':1,'w:fan':5})})
+  assert.equal(Codex.killsOf('w:tripletap'),3)
+  assert.equal(Codex.killsOf('w:quakemaul'),2)
+  assert.equal(Codex.killsOf('w:rime'),1)
+  assert.equal(Codex.killsOf('w:fan'),5,'the Petal Fan keeps its own tally')
+  assert.equal(Codex.killsOf('w:pistol'),4)
+  Codex.kill('sword')
+  assert.ok(!Object.keys(JSON.parse(store['dr.kills'])).some(k=>k.startsWith('v:')))
 })
 
 test('legendaries, Abracadabra included, have their own group of big cards',()=>{
@@ -83,7 +94,7 @@ test('legendaries, Abracadabra included, have their own group of big cards',()=>
 
 test('only your own match kills reach the Codex and the pause menu has no gear guide',()=>{
   const game=read('game'),codex=read('codex'),shell=read('shell.html')
-  assert.match(game,/if\(local&&target!==me&&!range\)Codex\.kill\(weapon,e\.mod\)/)
+  assert.match(game,/if\(local&&target!==me&&!range\)Codex\.kill\(e\.weapon\)/)
   for(const gone of ['guideToggle','gearGuide','Gear guide'])assert.ok(!shell.includes(gone)&&!game.includes(gone),gone)
   // Nothing is locked any more.
   for(const gone of ['codexNew','Codex.observe','Codex.badge'])assert.ok(!shell.includes(gone)&&!game.includes(gone),gone)

@@ -41,7 +41,7 @@ test('Horde owns its rules, spawn formation, ammo and nine-wave route',()=>{
     const from=s.players.map(eye);
     step(s,12);
     for(const p of s.players){
-      assert.equal(p.hp,100);assert.equal(p.mod,'rime');assert.equal(p.backupMod,'knell');
+      assert.equal(p.hp,100);assert.equal(p.weapon,'rime');assert.equal(p.backup,'knell');
       assert.equal(p.spikes,2);assert.ok(dist(eye(p),from[p.id])<.01);
       assert.ok(s.players.every(q=>q===p||dist(p,q)>=1));
       const face=eye(p);face.x+=Math.sin(p.yaw)*4;face.z+=Math.cos(p.yaw)*4;
@@ -53,7 +53,7 @@ test('Horde owns its rules, spawn formation, ammo and nine-wave route',()=>{
   step(s,1,[{fire:true}]);assert.equal(p.ammo,0);
   const refill=step(s,115);
   assert.ok(refill.some(e=>e.type==='reload'));assert.equal(p.ammo,18);
-  assert.equal(p.mod,'rime');
+  assert.equal(p.weapon,'rime');
 });
 
 test('player fire is lethal at 35%, never a kill. Revive beats a pickup and needs continuous contact',()=>{
@@ -65,11 +65,11 @@ test('player fire is lethal at 35%, never a kill. Revive beats a pickup and need
   q.hp=3;p.cd=0;step(s,1,[cmd]);
   assert.equal(p.kills,0);assert.equal(q.hp,0);assert.equal(q.down,18);assert.equal(s.phase,'live');
   s.pickups.push({...eye(p),y:0,type:'smg',ammo:48});
-  step(s,69,[{use:true}]);assert.ok(q.rescue>1);assert.equal(p.mod,'rime');
+  step(s,69,[{use:true}]);assert.ok(q.rescue>1);assert.equal(p.weapon,'rime');
   step(s);assert.equal(q.rescue,0);
   p.x=6;step(s,100,[{use:true}]);assert.equal(q.hp,0);
   p.x=0;step(s,100,[{use:true}]);
-  assert.equal(q.hp,55);assert.equal(q.death,null);assert.equal(p.score,1);assert.equal(p.mod,'rime');
+  assert.equal(q.hp,55);assert.equal(q.death,null);assert.equal(p.score,1);assert.equal(p.weapon,'rime');
   assert.ok(q.grace>1);
   p.cd=0;step(s,1,[cmd]);assert.equal(q.hp,55);
   assert.equal(Sim.horde.patient(s,p),undefined);
@@ -115,14 +115,14 @@ test('bleed-out closes the revive window, clearing the wave picks up survivors a
 
 test('a new seat joins on the next wave with its own kit and a returning survivor retains their loadout',()=>{
   const s=lane(3),[,slot,away]=s.players;
-  Object.assign(slot,{hp:0,absent:true,kills:13,weapon:'axe',mod:''});
+  Object.assign(slot,{hp:0,absent:true,kills:13,weapon:'axe'});
   s.builds[slot.id]=['trapper'];
-  Object.assign(away,{weapon:'smg',ammo:3,mod:'',hp:31});
+  Object.assign(away,{weapon:'smg',ammo:3,hp:31});
   s.players[2]={...away,hp:0,absent:true};
   Sim.horde.join(s,slot);
   const late=s.players[1];
   assert.ok(late.waiting&&!late.hp&&!late.down);
-  assert.equal(late.kills,0);assert.equal(late.mod,'rime');assert.deepEqual(s.builds[1],[]);
+  assert.equal(late.kills,0);assert.equal(late.weapon,'rime');assert.deepEqual(s.builds[1],[]);
   s.horde.left=0;step(s);
   assert.ok(!late.waiting&&late.hp>0);
   Sim.horde.resume(s,away,6);
@@ -149,7 +149,7 @@ test('Rime stops at three bodies and Knell detonates a pack, healing both shoote
   const events=step(s,1,[aim(p,{x:0,y:1,z:-5})]);
   assert.equal(events.filter(e=>e.type==='gruntHit').length,3);
   assert.deepEqual(pack.map(g=>!!g.frost),[true,true,true,false]);
-  Object.assign(q,{weapon:'shotgun',mod:'knell',ammo:5});
+  Object.assign(q,{weapon:'knell',ammo:5});
   const kills=step(s,1,[{},aim(q,{x:0,y:1,z:-5})]);
   assert.ok(kills.some(e=>e.type==='assist'&&e.primer===0));
   assert.ok(pack.slice(0,3).every(g=>!g.hp));
@@ -210,9 +210,9 @@ test('marks identify switches, weapons and hatches without activating them',()=>
   call(h.machine.target);
   assert.equal(h.calls[0].kind,'crusher');assert.equal(h.machine.cd,0);
   step(s,67);
-  const item=s.pickups.find(b=>b.mod==='rime');
+  const item=s.pickups.find(b=>b.type==='rime');
   call({...item,y:.72});
-  assert.equal(h.calls[0].kind,'weapon');assert.equal(h.calls[0].mod,'rime');
+  assert.equal(h.calls[0].kind,'weapon');assert.equal(h.calls[0].type,'rime');
   Object.assign(p,{x:item.x,z:item.z});
   step(s,1,[{use:true}]);
   assert.equal(h.calls.length,0);
@@ -283,7 +283,7 @@ test('a Fuse caught in a pack chains kills and can down players. A wipe beats a 
   const s=lane(1),p=s.players[0];
   const fuse=enemy(s,'fuse',0,-8),other=enemy(s,'hollow',1,-8);
   p.hp=18;s.horde.wave=9;s.horde.left=0;
-  Object.assign(p,{weapon:'shotgun',mod:'knell'});
+  Object.assign(p,{weapon:'knell'});
   const ev=step(s,1,[aim(p,eye(fuse))]);
   assert.ok(ev.some(e=>e.type==='rupture'));
   assert.ok(ev.some(e=>e.type==='death'&&e.weapon==='fuse'));
@@ -294,7 +294,7 @@ test('a Fuse caught in a pack chains kills and can down players. A wipe beats a 
 test('Bastion plating protects the front. A headshot, a flank and frost beat the plate',()=>{
   function shot(y,yaw,frost=0){
     const s=lane(1),p=s.players[0],g=enemy(s,'bastion',0,-5);
-    Object.assign(g,{yaw,frost});p.mod='';
+    Object.assign(g,{yaw,frost});p.weapon='pistol';
     return step(s,1,[aim(p,{x:0,y,z:-5})]).find(e=>e.type==='gruntHit');
   }
   const front=shot(1,Math.PI),back=shot(1,0),head=shot(1.67,Math.PI);
@@ -361,7 +361,7 @@ test('a squad can play all nine waves using normal inputs and carry its weapons 
     const g=pack[0];
     if(g){
       Object.assign(cmd,aim(p,{x:g.x,y:g.y+g.eye*.97,z:g.z}));
-      cmd.swap=p.id===0&&p.mod==='rime';
+      cmd.swap=p.id===0&&p.weapon==='rime';
       cmd.fire=!cmd.swap;
       cmd.possess=pack.length>=2&&!p.lure;
       cmd.gear=pack.length>=2&&!!p.spikes&&t%90===0;
@@ -373,7 +373,7 @@ test('a squad can play all nine waves using normal inputs and carry its weapons 
     const events=Sim.step(s,s.players.map(p=>play(p,t)));
     if(events.some(e=>e.type==='waveStart')){
       waves.push(s.horde.wave);maps.add(s.map);
-      if(s.round>1)assert.deepEqual(s.players.map(p=>p.mod),['knell','rime']);
+      if(s.round>1)assert.deepEqual(s.players.map(p=>p.weapon),['knell','rime']);
     }
     for(const e of events){
       if(e.type==='gruntDeath')foes.add(e.kind);
@@ -411,8 +411,8 @@ test('a lost connection across the lift preserves the ward, the draft and the lo
       started=true;
       Object.assign(s.horde,{wave:3,started:true,left:0,cleared:2});
       for(const p of s.players)p.z=14;
-      Object.assign(s.players[1],{weapon:'smg',mod:'',kills:11,assists:4});
-      Object.assign(s.players[2],{weapon:'axe',mod:'',kills:9,assists:3});
+      Object.assign(s.players[1],{weapon:'smg',kills:11,assists:4});
+      Object.assign(s.players[2],{weapon:'axe',kills:9,assists:3});
     }
     return original(s,...args);
   });
@@ -432,7 +432,7 @@ test('a lost connection across the lift preserves the ward, the draft and the lo
   assert.equal(q.weapon,'smg');assert.ok(q.bubble&&!q.absent&&!q.away);
   assert.equal(q.kills,11);assert.equal(q.assists,4);assert.equal(q.spikes,3);
   assert.deepEqual(back.frame.state.builds[1],['trapper']);
-  assert.equal(r.mod,'rime');assert.ok(!r.bubble&&!r.absent&&!r.away);
+  assert.equal(r.weapon,'rime');assert.ok(!r.bubble&&!r.absent&&!r.away);
   assert.equal(r.kills+r.assists,0);assert.deepEqual(fresh.frame.state.builds[2],[]);
 });
 
@@ -482,7 +482,7 @@ test('Horde lobby enforces human seats, host authority, spectating, reconnect, h
   b.emit('close');run(9);
   assert.equal(a.frame.state.waitingForPlayers,false);
   const back=join('seat=1&name=b');
-  assert.equal(back.frame.state.players[1].mod,'knell');
+  assert.equal(back.frame.state.players[1].weapon,'knell');
   a.emit('close');run(6);assert.equal(back.frame.state.host,2);
   const epoch=back.frame.epoch;
   for(let i=0;i<3000&&back.frame.state.phase!=='over';i++)run(1);

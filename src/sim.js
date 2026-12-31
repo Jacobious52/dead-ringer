@@ -121,6 +121,45 @@ const Sim = (() => {
     spring:'Launch pad   [RMB] underfoot',
     flask:'Fire pool   [RMB] short toss'
   };
+  // Spin-offs of the classics. Each is a weapon in its own right that fires,
+  // looks and sounds like its base with one twist. `style` names that twist
+  // for effects, traps and sounds. Rime Lance and Knell Cannon are Horde only.
+  const variants={
+    arcdriver:{base:'pistol',style:'arc'},trickshot:{base:'pistol',style:'bank'},
+    dracula:{base:'pistol',style:'leech'},tripletap:{base:'pistol',style:'fan'},
+    coldfront:{base:'shotgun',style:'frost'},piledriver:{base:'shotgun',style:'slug'},
+    dragonfire:{base:'shotgun',style:'dragon'},cyclone:{base:'shotgun',style:'cyclone'},
+    locust:{base:'rocket',style:'swarm'},bloodhound:{base:'rocket',style:'seeker'},
+    limpet:{base:'rocket',style:'mine'},blackhole:{base:'rocket',style:'vortex'},
+    phasedagger:{base:'sword',style:'blink'},stormcaller:{base:'sword',style:'storm'},
+    souleater:{base:'sword',style:'blood'},quakemaul:{base:'sword',style:'quake'},
+    supernova:{base:'gravity',style:'nova'},gossamer:{base:'gravity',style:'web'},
+    nullfield:{base:'gravity',style:'void'},riftwalker:{base:'gravity',style:'warp'},
+    rime:{base:'pistol',style:'rime',horde:true},knell:{base:'shotgun',style:'knell',horde:true}
+  };
+  for(const [w,v] of Object.entries(variants))stats[w]={...stats[v.base]};
+  Object.assign(hints,{
+    arcdriver:'Each shot arcs to a nearby enemy',trickshot:'Shots bounce off walls',
+    dracula:'Drain life   /   reel in the wounded',tripletap:'Three-shot fan   [RMB] focus it',
+    coldfront:'Freeze   /   switch weapons to shatter',piledriver:'Slug pins a rival to the wall',
+    dragonfire:'Ignite targets and the floor',cyclone:'Each blast leaves a vortex at your feet',
+    locust:'Three mini rockets',bloodhound:'Slow rocket that homes in',limpet:'Plant proximity mines',
+    blackhole:'Leaves a black hole that traps',phasedagger:'Quick stabs that lunge forward',
+    stormcaller:'Swings throw five lightning arcs',souleater:'Drain life, harder at low health',
+    quakemaul:'Ground waves   /   third swing erupts',supernova:'Radial blast that clears fields',
+    gossamer:'Every push lays a frost trap',nullfield:'Every push leaves a vacuum',riftwalker:'[RMB] pull to blink forward',
+    rime:'Pierce and freeze up to three',knell:'Blast a crowd   /   shatter ice'
+  });
+  // The classic a weapon shares its handling, model and sounds with.
+  const base=w=>variants[w]?.base||w;
+  // The twist a spin-off adds, or '' for every other weapon.
+  const style=w=>variants[w]?.style||'';
+  // Map weapons adds one weapon from each classic family per round.
+  const families={};
+  for(const w of ['pistol','shotgun','rocket','sword','gravity'])
+    families[w]=[w,...Object.keys(variants).filter(v=>variants[v].base===w&&!variants[v].horde)];
+  // Lists each classic's spin-offs straight after it.
+  const withSpinoffs=list=>list.flatMap(w=>families[w]||[w]);
   // Wild equipment is local to a level. A utility weapon never takes the
   // first pickup at spawn, so every player can fight immediately.
   const arsenal=[
@@ -166,41 +205,11 @@ const Sim = (() => {
   // Only these arenas have a summit or gallery reserved for Abracadabra.
   for(const index of [3,6,9,15,17])arsenal[index].push('bloom');
   const decks={
-    all:Object.keys(stats).filter(w=>w!=='fists'&&w!=='bloom'),
-    melee:Object.keys(stats).filter(w=>stats[w].blade),
+    all:Object.keys(stats).filter(w=>w!=='fists'&&w!=='bloom'&&!variants[w]?.horde),
+    melee:withSpinoffs(Object.keys(stats).filter(w=>stats[w].blade&&!variants[w])),
     // The older one-category arsenal settings deal from these.
     get guns(){return weaponKinds.gun.list},
     get magic(){return weaponKinds.magic.list}
-  };
-  // Server rolls a modifier per pickup. Names, cues and range selections share one catalogue.
-  const mods={
-    pistol:['arc','bank','leech','fan','rime'],shotgun:['frost','slug','dragon','cyclone','knell'],
-    rocket:['swarm','seeker','mine','vortex'],sword:['blink','storm','blood','quake'],
-    gravity:['nova','web','void','warp']
-  };
-  const modInfo={
-    rime:{name:'Rime Lance',desc:'Pierce and freeze up to 3 foes',color:'#6cffff',horde:true},
-    knell:{name:'Knell Cannon',desc:'Blast a crowd / shatter ice',color:'#ffb341',horde:true},
-    arc:{name:'Arc Driver',desc:'Chains to a nearby enemy',color:'#71ecff'},
-    bank:{name:'Trickshot',desc:'Bounce shots off walls',color:'#fff79c'},
-    leech:{name:'Dracula',desc:'Drain life / reel wounded foes',color:'#fc477e'},
-    fan:{name:'Trident',desc:'Aim to focus all three shots',color:'#ffa75f'},
-    frost:{name:'Cold Front',desc:'Freeze / switch to shatter',color:'#91ddff'},
-    slug:{name:'Pile Driver',desc:'Pin a foe against a wall',color:'#ffde65'},
-    dragon:{name:'Dragonfire',desc:'Ignite targets and the floor',color:'#ff652c'},
-    cyclone:{name:'Cyclone',desc:'Suction vortex on fire',color:'#a5ffaa'},
-    swarm:{name:'Locust',desc:'Fire three mini rockets',color:'#ffca4e'},
-    seeker:{name:'Bloodhound',desc:'Steers toward enemies',color:'#ff5680'},
-    mine:{name:'Limpet',desc:'Plant proximity bombs',color:'#ffaa3c'},
-    vortex:{name:'Black Hole',desc:'Gravity well traps survivors',color:'#bd93ff'},
-    blink:{name:'Phase Dagger',desc:'Quick short stabs / lunge on each',color:'#59fafa'},
-    storm:{name:'Stormcaller',desc:'Five arcs / combo extends reach',color:'#829aff'},
-    blood:{name:'Soul Eater',desc:'Low HP powers life drain',color:'#ff5377'},
-    quake:{name:'Quake Maul',desc:'Ground waves / third erupts',color:'#ffc64a'},
-    nova:{name:'Supernova',desc:'Clear fields / radial blast',color:'#ffb667'},
-    web:{name:'Gossamer',desc:'Push lays a frost trap',color:'#99ddff'},
-    void:{name:'Null Field',desc:'Push creates a vacuum',color:'#bb84ff'},
-    warp:{name:'Riftwalker',desc:'Pull to blink forward',color:'#61ffbe'}
   };
   const cuts=[
     {index:1,side:1,windup:.13,active:.14,total:stats.sword.cd,damage:stats.sword.damage},
@@ -232,7 +241,7 @@ const Sim = (() => {
   const eye=p=>point(p,p.eye);
   function fx(events,type,p,at=p,extra) {
     if(!events)return;
-    const event={type,id:p.id,weapon:p.weapon,...(p.mod?{mod:p.mod}:{}),...point(at),...extra};
+    const event={type,id:p.id,weapon:p.weapon,...(style(p.weapon)?{mod:style(p.weapon)}:{}),...point(at),...extra};
     events.push(event);
     return event;
   }
@@ -291,8 +300,8 @@ const Sim = (() => {
   const weaponKinds={
     legendary:{name:'Legendary',title:'Legendary',list:'godhammer eclipse gorgon bloom'.split(' ')},
     melee:{name:'Melee',title:'Melee',list:decks.melee},
-    gun:{name:'Gun',title:'Guns',list:'pistol duo shotgun smg rifle sniper elephant minigun rocket mortar crossbow coin'.split(' ')},
-    tech:{name:'Tech',title:'Tech',list:'microwave prism bass storm gravity orbit'.split(' ')},
+    gun:{name:'Gun',title:'Guns',list:withSpinoffs('pistol duo shotgun smg rifle sniper elephant minigun rocket mortar crossbow coin'.split(' '))},
+    tech:{name:'Tech',title:'Tech',list:withSpinoffs('microwave prism bass storm gravity orbit'.split(' '))},
     magic:{name:'Magic',title:'Magic',list:'tome wand scroll staff rod chrono pearl hive'.split(' ')},
     thrown:{name:'Thrown',title:'Thrown',list:'knife shuriken star disc bomb flask'.split(' ')},
     gadget:{name:'Gadget',title:'Gadgets',list:'spring tow blower tar balloon camera claymore tnt'.split(' ')}
@@ -590,7 +599,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     // A rematch keeps the current deck, even in a single-arena room.
     if(s.wild&&opts.resume&&lootValue(opts.resume)===lootValue(s)&&opts.resume.armory){
       const prior=opts.resume.armory;
-      s.armory={...prior,queue:prior.queue.slice(),history:prior.history.map(row=>row.slice())};
+      s.armory={...prior,queue:prior.queue.slice(),history:prior.history.map(row=>row.slice()),
+        ...(prior.families?{families:Object.fromEntries(Object.entries(prior.families).map(([f,q])=>[f,q.slice()]))}:{})};
     }
     if(opts.solo&&s.players.length===1)s.solo=true;
     if(typeof opts.grunts==='boolean')s.gruntsEnabled=opts.grunts;
@@ -647,9 +657,9 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       }
       return list;
     }
-    const themed=s.loot==='wild',pool=themed?Object.keys(hints).filter(w=>w!=='bloom'&&stats[w].damage):deckOf(s);
+    const themed=s.loot==='wild',pool=themed?Object.keys(hints).filter(w=>w!=='bloom'&&!variants[w]&&stats[w].damage):deckOf(s);
     const guests=[],selected=themed?local.slice():[];
-    // Keep at least one modified core weapon alongside the local specials.
+    // Keep at least one classic-family weapon alongside the local specials.
     const slots=themed?min(2,max(0,count-local.length-1)):count;
     for(let i=0;i<slots;i++){
       const available=w=>!selected.includes(w);
@@ -712,11 +722,18 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       order.splice(order.indexOf(pick),1);
     }
     a.history.unshift(history);a.history.length=min(5,a.history.length);a.turn++;
-    return result.concat(order,themed?shuffle(Object.keys(mods)):[]).slice(0,count);
+    // Map weapons adds one weapon from each classic family, each family dealt
+    // without replacement across rounds.
+    const core=themed?shuffle(Object.keys(families)).map(f=>{
+      const queue=(a.families??={})[f]??=[];
+      if(!queue.length)queue.push(...shuffle(families[f].slice()));
+      return queue.shift();
+    }):[];
+    return result.concat(order,core).slice(0,count);
   }
   function setupWild(s){
     s.gear=[];s.traps=[];
-    const index=s.map||0,bags={},map=Arena.maps[index];
+    const index=s.map||0,map=Arena.maps[index];
     const deck=deckOf(s)||arsenal[index].filter(w=>w!=='bloom');
     // Reserve the highest authored non-opening pad before spacing the rest.
     // Alternate equal-height sites so neither entrance owns the prize.
@@ -728,11 +745,10 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       s.pickups.splice(s.pickups.indexOf(relic),1);
     }
     const draw=arr=>arr.splice(Math.floor((noise(s)+.5)*arr.length),1)[0];
-    const families=Object.keys(mods);
     const cap=index===0?9:map.mini?10:index<9?12:14;
     // Each signature weapon appears once. Even the smallest room gets
-    // four different offensive openings. Wild adds rolled core families.
-    spacePads(s,min(cap-(relic?1:0),deck.length+(s.loot==='wild'?families.length:0)));
+    // four different offensive openings. Wild adds one weapon per classic family.
+    spacePads(s,min(cap-(relic?1:0),deck.length+(s.loot==='wild'?Object.keys(families).length:0)));
     const roll=dealWeapons(s,deck,s.pickups.length);
     for(const [i,pad] of s.pickups.entries()){
       pad.type=roll[i];pad.ammo=stats[pad.type].ammo;
@@ -751,17 +767,6 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       for(let i=free.length-1;i>=0;i--)if(distance(free[i],spot)<5)free.splice(i,1);
       return spot;
     };
-    // Each weapon family draws without replacement until its bag runs out.
-    // Seed the first draw from the arena so every layout has a signature.
-    for(const item of s.pickups){
-      const pool=mods[item.type];
-      if(!pool)continue;
-      let bag=bags[item.type];
-      const first=!bag;
-      if(!bag?.length)bag=bags[item.type]=pool.filter(k=>!modInfo[k].horde);
-      const i=first?(index+s.round-1)%bag.length:Math.floor((noise(s)+.5)*bag.length);
-      item.mod=bag.splice(i,1)[0];
-    }
     // Gear is rare: each arena has one or two themed items, one pad each.
     // A chosen deck keeps the ticked ones and fills the rest from its picks.
     const themed=gearThemes[index]||[];
@@ -983,7 +988,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     p.scale=size;
     if(size===1&&goal===1)delete p.scale;
   }
-  function magic(p,events,at,to=at,mod=p.mod,weapon=p.weapon,emit=0){
+  function magic(p,events,at,to=at,mod=style(p.weapon),weapon=p.weapon,emit=0){
     // Only the segment touching the caster should follow their view model.
     // Chained hits, fields and teleports stay at their world coordinates.
     const e=fx(events,'magic',p,at,{mod,weapon,tx:to.x,ty:to.y,tz:to.z});
@@ -1112,8 +1117,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         p.burn=max(0,p.burn-dt);
         if(Math.ceil(old*2)>Math.ceil(p.burn*2)){
           const caster=s.players[p.burner];
-          hurt(caster,p,'shotgun',4,events,point(p,1),'body',{mod:'dragon',burn:true});
-          magic(caster,events,point(p,1),undefined,'dragon','shotgun');
+          hurt(caster,p,'dragonfire',4,events,point(p,1),'body',{mod:'dragon',burn:true});
+          magic(caster,events,point(p,1),undefined,'dragon','dragonfire');
         }
       }
       if(!p.hp||!s.gear||p.grunt)continue;
@@ -1146,7 +1151,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       }
       if(mine&&!targets.some(q=>distance(b,point(q,q.eye*.7))<2.3))continue;
       if(mine){
-        fx(events,'boom',p,b,{weapon:'rocket',mod:'mine',dx:0,dy:-1,dz:0});
+        fx(events,'boom',p,b,{weapon:b.weapon,mod:'mine',dx:0,dy:-1,dz:0});
         s.traps.splice(i,1);
       }
       for(const q of targets){
@@ -1156,8 +1161,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         if(mine){
           const strength=1-len/5;
           kick(q,n,21*strength,8*strength);
-          fx(events,'pressure',p,b,{weapon:'rocket',mod:'mine',strength,target:q.id});
-          hurt(p,q,'rocket',110*strength,events,center,'body',{mod:'mine'});
+          fx(events,'pressure',p,b,{weapon:b.weapon,mod:'mine',strength,target:q.id});
+          hurt(p,q,b.weapon,110*strength,events,center,'body',{mod:'mine'});
         }else if(web){
           q.frost=max(q.frost||0,.75);
         }else{
@@ -2085,7 +2090,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     // Spend a freeze only on a physical hit that made it past the shields.
     // Cold Front and the fish prime ice, never pop their own pellets or slap.
     const frozen=q.frost>0;
-    if(frozen&&p!==q&&!extra.burn&&!extra.splash&&extra.mod!=='rime'&&weapon!=='fish'&&!(weapon==='shotgun'&&p.mod==='frost')&&
+    if(frozen&&p!==q&&!extra.burn&&!extra.splash&&weapon!=='rime'&&weapon!=='fish'&&weapon!=='coldfront'&&
         (stats[weapon]?.blade||(weapon==='spikes'||weapon==='crusher')&&q.serial||weapon==='fists'||weapon==='bass'||stats[weapon]?.zones||weapon==='disc')&&
         (weapon!=='crossbow'||extra.direct)){
       damage+=q.serial?52:24;q.frost=0;
@@ -2136,19 +2141,18 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       // The server chooses the impulse once. Physical limbs are cosmetic
       // and never get a vote in hit tests or player movement.
       const dir=unit(p,q);
-      const [push,up]=weapon==='shotgun'?[9,6.9]:weapon==='rocket'||weapon==='bomb'||weapon==='claymore'?[2,5.6]:weapon==='tnt'?[5,9]:
+      const kind=base(weapon);
+      const [push,up]=kind==='shotgun'?[9,6.9]:kind==='rocket'||weapon==='bomb'||weapon==='claymore'?[2,5.6]:weapon==='tnt'?[5,9]:
         weapon==='elephant'?[25,10]:weapon==='fish'?[15,14]:weapon==='hammer'?[19,10]:weapon==='sniper'?[12,4.1]:weapon==='axe'?[7,7]:
-        weapon==='gravity'?[0,2]:weapon==='sword'?[extra.heavy?7:4,extra.heavy?7:4.6]:
-        weapon==='pistol'&&zone==='head'?[5.8,4.4]:[3.2,2.5];
+        kind==='gravity'?[0,2]:kind==='sword'?[extra.heavy?7:4,extra.heavy?7:4.6]:
+        kind==='pistol'&&zone==='head'?[5.8,4.4]:[3.2,2.5];
       const impulse={x:dir.x*push,y:up+max(0,-q.vy*.75),z:dir.z*push};
       // Use the struck side in the victim’s frame, including on remote clients.
       const side=(at.x-q.x)*cos(q.yaw)-(at.z-q.z)*sin(q.yaw)<0?-1:1;
-      // Keep the variant the death event reports, so the death screen names it too.
-      const mod='mod' in extra?extra.mod:p.mod;
       // Tally is the victim's death count, stamped once here so every client
       // in a room seeds the same kill feed line from the same number.
       const tally=q.deaths|0;
-      q.death={impulse,killer:p.id,weapon,zone,side,heavy:!!extra.heavy,tally,...(extra.stoneShatter?{stoneShatter:true}:{}),...(mod?{mod}:{}),...(q.gore?{gib:true}:{})};
+      q.death={impulse,killer:p.id,weapon,zone,side,heavy:!!extra.heavy,tally,...(extra.stoneShatter?{stoneShatter:true}:{}),...(q.gore?{gib:true}:{})};
       fx(events,q.grunt?'gruntDeath':'death',p,at,{...impact,impulse,tally,...(q.grunt?{kind:q.kind}:{}),...(q.gore?{gib:true}:{})});
     }
   }
@@ -2252,7 +2256,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     for(let i=0;i<3;i++){
       const ray=trace(s,o,d,p.id,46,.055,poses,skip),q=ray.victim;
       if(s.horde)horde.switchHit(s,p,o,d,ray,events);
-      if(!q||i===2)magic(p,events,o,ray.at,'rime','pistol',1);
+      if(!q||i===2)magic(p,events,o,ray.at,'rime','rime',1);
       if(ray.bell)ring(s,p,events);
       if(!q){
         if(ray.wall)chip(s,p,propAt(s,ray.at),23,events);
@@ -2260,7 +2264,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       }
       skip|=1<<q.id;
       const hp=q.hp;
-      hurt(p,q,'pistol',ray.zone==='head'?33:18,events,ray.at,ray.zone,{aimed:true,mod:'rime'});
+      hurt(p,q,'rime',ray.zone==='head'?33:18,events,ray.at,ray.zone,{aimed:true});
       if(q.hp&&q.hp<hp){
         q.frost=q.grunt?2.4:.85;
         if(q.grunt){
@@ -2271,7 +2275,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     }
   }
   function fireRay(s,p,d,damage,events,poses,start=eye(p),bounce=false){
-    const w=p.weapon,mod=p.mod,ray=trace(s,start,d,p.id,stats[w].range,0,poses),q=ray.victim;
+    const w=base(p.weapon),mod=style(p.weapon),ray=trace(s,start,d,p.id,stats[w].range,0,poses),q=ray.victim;
     if(trickShot(s,p,start,d,ray,events))return;
     sceneryHit(s,p,start,d,ray,events);
     fx(events,'trace',p,start,{tx:ray.at.x,ty:ray.at.y,tz:ray.at.z,bounce});
@@ -2328,14 +2332,14 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     }
     if(mod==='dragon'){q.burn=2;q.burner=p.id;}
     const prev=q.hp;
-    hurt(p,q,w,damage*stats[w].zones[ray.zone],events,ray.at,ray.zone,{aimed:true,bounce});
+    hurt(p,q,p.weapon,damage*stats[w].zones[ray.zone],events,ray.at,ray.zone,{aimed:true,bounce});
     if(mod==='knell'&&prev>q.hp){
       const center=point(q,q.eye*.7);
       fx(events,'flare',p,center,{radius:3.6});
       for(const a of actors(s)){
         if(!a.hp||a===q||distance(center,point(a,a.eye*.7))>3.6||!visible(center,point(a,a.eye*.7)))continue;
         kick(a,unit(q,a),6,2);
-        hurt(p,a,w,a===p?11:31,events,point(a,a.eye*.7),'body',{mod:'knell'});
+        hurt(p,a,p.weapon,a===p?11:31,events,point(a,a.eye*.7),'body');
       }
     }
     if(mod==='leech'&&prev>q.hp){
@@ -2355,7 +2359,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       const victim=nearby.sort((a,b)=>distance(q,a)-distance(q,b))[0];
       if(victim){
         magic(p,events,center,point(victim,1));
-        hurt(p,victim,w,17,events);
+        hurt(p,victim,p.weapon,17,events);
       }
     }
   }
@@ -2399,32 +2403,32 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
             hurt(p,q,a.weapon,a.heavy?62:36,events,mid,'leg',{heavy:true});
           }
         }
-        if(p.mod==='blink'&&!a.counter){
+        if(a.weapon==='phasedagger'&&!a.counter){
           blink(s,p,dir(p.yaw,0),a.heavy?8:5.5,events);
           p.impulse=.2;
         }
-        if(p.mod==='storm'){
+        if(a.weapon==='stormcaller'){
           // A fan of lightning reaches beyond the steel. Multiple rays
           // crossing the same target count as a single arc.
           const struck=new Set();
           for(const n of [0,-1,1,-2,2]){
             const axis=dir(p.yaw+n*.23,p.pitch),bolt=trace(s,eye(p),axis,p.id,a.heavy?17:10,.26);
             const held=stasis(s,eye(p),axis,bolt.t);
-            if(held!==undefined){magic(p,events,eye(p),add(eye(p),axis,held),p.mod,a.weapon,1);continue;}
-            magic(p,events,eye(p),bolt.at,p.mod,a.weapon,1);
+            if(held!==undefined){magic(p,events,eye(p),add(eye(p),axis,held),'storm',a.weapon,1);continue;}
+            magic(p,events,eye(p),bolt.at,'storm',a.weapon,1);
             if(bolt.victim&&!bolt.victim.guard&&!struck.has(bolt.victim)){
               struck.add(bolt.victim);
-              hurt(p,bolt.victim,'sword',a.heavy?43:27,events,bolt.at,bolt.zone,{aimed:true});
+              hurt(p,bolt.victim,a.weapon,a.heavy?43:27,events,bolt.at,bolt.zone,{aimed:true});
             }
           }
         }
-        if(p.mod==='quake'){
-          magic(p,events,point(p,.2));
+        if(a.weapon==='quakemaul'){
+          magic(p,events,point(p,.2),undefined,'quake',a.weapon);
           for(const q of actors(s)){
             if(!q.hp||q===p||sameTeam(p,q)||distance(p,q)>(a.heavy?7:3.8)||!visible(eye(p),point(q,1)))continue;
             if(q.guard)continue;
             kick(q,unit(p,q),a.heavy?13:4,a.heavy?14:4);
-            hurt(p,q,'sword',a.heavy?36:14,events,point(q,1),'body',{heavy:a.heavy});
+            hurt(p,q,a.weapon,a.heavy?36:14,events,point(q,1),'body',{heavy:a.heavy});
           }
         }
         fx(events,'slash',p,eye(p),{index:a.index,heavy:a.heavy,counter:a.counter});
@@ -2501,9 +2505,9 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       const tip=a.weapon==='flail'&&ray.t>=2.72||a.weapon==='whip'&&ray.t>=5.4,prev=q.hp;
       if(a.weapon==='whip')magic(p,events,o,ray.at,'web','whip',1);
       if(tip)kick(q,d,9,6);
-      const bleed=p.mod==='blood'?Math.round((100-p.hp)*.33):0;
+      const bleed=a.weapon==='souleater'?Math.round((100-p.hp)*.33):0;
       hurt(p,q,a.weapon,a.shove?15:a.damage+bleed+(tip?38:a.weapon==='trident'&&ray.t>3.18?27:0),events,ray.at,ray.zone,{aimed:true,heavy:a.heavy||tip,counter:a.counter});
-      if(p.mod==='blood'&&prev>q.hp){
+      if(a.weapon==='souleater'&&prev>q.hp){
         magic(p,events,ray.at,point(p,1));
         heal(p,Math.ceil((prev-q.hp)*.58),events);
       }
@@ -2544,18 +2548,19 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       caught=true;
     }
     if(caught){kick(p,d,-3);return;}
-    if(pull&&p.mod==='warp'){blink(s,p,d,9,events);return;}
-    const nova=!pull&&p.mod==='nova';
+    const mod=style(p.weapon);
+    if(pull&&mod==='warp'){blink(s,p,d,9,events);return;}
+    const nova=!pull&&mod==='nova';
     if(nova){
       magic(p,events,o);
       for(const b of s.fields){
-        if(distance(o,b)<7&&visible(o,b)){magic(p,events,o,b,p.mod,p.weapon,1);b.life=0;}
+        if(distance(o,b)<7&&visible(o,b)){magic(p,events,o,b,mod,p.weapon,1);b.life=0;}
       }
     }
-    if(!pull&&(p.mod==='void'||p.mod==='web')){
+    if(!pull&&(mod==='void'||mod==='web')){
       const at=add(o,d,clamp(ray.t-.11,.01,10));
-      trap(s,p,at,p.mod,'gravity');
-      magic(p,events,o,at,p.mod,p.weapon,1);
+      trap(s,p,at,mod,p.weapon);
+      magic(p,events,o,at,mod,p.weapon,1);
     }
     for(const q of actors(s)){
       if(q.id===p.id||!q.hp||sameTeam(p,q))continue;
@@ -2573,7 +2578,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         kick(q,{x:n.x,y:max(0,d.y)*.65,z:n.z},force,4+force*.12);
         q.slamTime=.48;q.pusher=p.id;
       }
-      hurt(p,q,'gravity',pull?14:29,events,center,'body',{pull});
+      hurt(p,q,p.weapon,pull?14:29,events,center,'body',{pull});
     }
     if(!pull){
       recoil(p,d,shot,7,7,10.5);
@@ -2588,7 +2593,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   }
   const thrustPower={pistol:6.5,smg:1.6,rifle:2.4,disc:5.5,shuriken:1.1,knife:2.7,tome:3.8,flask:3,crossbow:6,minigun:1.35,wand:3,staff:5,bomb:3.5,storm:3};
   function thrustShot(p,d,shot,secondary){
-    const w=p.weapon;
+    const w=base(p.weapon);
     const push=thrustPower[w]*(secondary&&(w==='knife'||w==='disc')?2:1);
     if(push)recoil(p,d,shot,push,push,push);
   }
@@ -2636,7 +2641,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     // held trigger with one round left must not invent a second impulse.
     const ammo=p.ammo<0?Infinity:p.ammo-(p.replaySpent||0);
     if(ammo<=0)return;
-    const w=p.weapon,info=stats[w];
+    const w=base(p.weapon),info=stats[w];
     const triple=w==='knife'||w==='disc'||w==='tome';
     const secondary=!!input.alt&&(!triple||ammo>=3);
     if(!input.fire&&!(input.alt&&['bass','knife','disc','flask','bomb','tome','mortar','storm','wand','staff','blower'].includes(w))&&!(w==='rifle'&&p.burst))return;
@@ -3243,7 +3248,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(p.bloom){castBloom(s,p,events,dt);return;}
     if(p.shieldUp){p.buffer=p.burst=0;return;}
     if(p.bind||!p.hp)return;
-    const w=p.weapon,info=stats[w],h=p.hands,hand=h?.next,ammo=h?h.ammo[hand]:p.ammo;
+    const w=base(p.weapon),info=stats[w],h=p.hands,hand=h?.next,ammo=h?h.ammo[hand]:p.ammo;
     if(w==='minigun'){
       p.spin=clamp((p.spin||0)+dt*(input.alt||input.fire?3.25:-1.4),0,1);
       if(p.spin<1||!input.fire)return;
@@ -3324,7 +3329,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     }
   }
   function attack(s,p,input,events,d,o,secondary,shots,counter,hand){
-    const w=p.weapon,info=stats[w],grip=hand==null?{}:{hand};
+    const w=base(p.weapon),info=stats[w],grip=hand==null?{}:{hand};
     if(secondary&&w==='drill'){
       bladeMove(p,w);
       p.swing={index:3,heavy:true,side:1,damage:67,windup:.041,active:.36,total:1.04,
@@ -3365,15 +3370,16 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
           total:info.cd+(heavy?.09:0),damage:info.damage+(heavy?14:0)};
       }
       if(w==='sword'&&!counter){
-        if(p.mod==='blood')cut={...cut,damage:42,total:.37+(cut.heavy?.25:0)};
-        if(p.mod==='storm')cut={...cut,damage:cut.heavy?61:33,total:cut.total+.1};
-        if(p.mod==='quake')cut={...cut,damage:cut.heavy?86:63,windup:cut.windup+.09,total:cut.total+.19};
-        if(p.mod==='blink')cut={...cut,damage:dagger.damage[cut.index-1],windup:cut.windup*dagger.pace,
+        const mod=style(p.weapon);
+        if(mod==='blood')cut={...cut,damage:42,total:.37+(cut.heavy?.25:0)};
+        if(mod==='storm')cut={...cut,damage:cut.heavy?61:33,total:cut.total+.1};
+        if(mod==='quake')cut={...cut,damage:cut.heavy?86:63,windup:cut.windup+.09,total:cut.total+.19};
+        if(mod==='blink')cut={...cut,damage:dagger.damage[cut.index-1],windup:cut.windup*dagger.pace,
           active:cut.active*dagger.pace,total:cut.total*dagger.pace};
       }
-      if(w==='sword'&&p.mod==='blink')cut={...cut,reach:dagger.reach};
+      if(p.weapon==='phasedagger')cut={...cut,reach:dagger.reach};
       if(w==='axe'&&secondary&&p.ground)kick(p,dir(p.yaw,0),9,8);
-      p.swing={heavy:false,counter:false,...cut,weapon:w,t:0,...grip,shove:w==='fists'&&secondary,hit:[],blocked:false,stop:1};
+      p.swing={heavy:false,counter:false,...cut,weapon:p.weapon,t:0,...grip,shove:w==='fists'&&secondary,hit:[],blocked:false,stop:1};
       p.cd=cut.total;p.guard=false;p.counter=0;
       p.combo=counter||cut.leap||w==='fists'?0:cut.index%3;
       p.comboTime=cut.total+.52;
@@ -3532,23 +3538,23 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         break;
       }
       case 'pistol':
-        if(p.mod==='rime'){lance(s,p,o,d,input.hitPoses,events);p.cd=.37;break;}
-        if(p.mod==='fan'){
+        if(p.weapon==='rime'){lance(s,p,o,d,input.hitPoses,events);p.cd=.37;break;}
+        if(p.weapon==='tripletap'){
           for(const i of [-1,0,1])fireRay(s,p,dir(p.yaw+i*(.178-.172*p.aim),p.pitch),14,events,input.hitPoses,o);
         }else fireRay(s,p,d,info.damage,events,input.hitPoses,o);
         break;
       case 'shotgun': {
         recoil(p,d,shotFx,14,4.5,17);
-        if(p.mod==='knell'){
+        if(p.weapon==='knell'){
           fireRay(s,p,d,63,events,input.hitPoses,o);
           break;
         }
-        if(p.mod==='dragon'){
+        if(p.weapon==='dragonfire'){
           const at=trace(s,o,d,p.id,6).at;
           if(distance(at,o)>3.6)deploy(s,p,floorAt(add(at,d,-.08)),'flask',events);
         }
-        if(p.mod==='cyclone')trap(s,p,point(p,.7),'vortex','shotgun');
-        if(p.mod==='slug'){
+        if(p.weapon==='cyclone')trap(s,p,point(p,.7),'vortex',p.weapon);
+        if(p.weapon==='piledriver'){
           fireRay(s,p,d,56,events,input.hitPoses,o);
           break;
         }
@@ -3565,11 +3571,11 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         break;
       }
       case 'rocket':
-        for(const angle of p.mod==='swarm'?[-.11,0,.11]:[0]){
+        for(const angle of p.weapon==='locust'?[-.11,0,.11]:[0]){
           const axis=angle?dir(p.yaw+angle,p.pitch):d;
           // Bloodhound flies slowly so a target can see it coming and outturn it late.
-          const speed=p.mod==='seeker'?15:info.speed;
-          s.rockets.push({...o,id:p.id,vx:axis.x*speed,vy:axis.y*speed,vz:axis.z*speed,life:3,mod:p.mod||''});
+          const speed=p.weapon==='bloodhound'?15:info.speed;
+          s.rockets.push({...o,id:p.id,...(style(p.weapon)?{weapon:p.weapon}:{}),vx:axis.x*speed,vy:axis.y*speed,vz:axis.z*speed,life:3});
         }
         recoil(p,d,shotFx,6.8,3.4,8.7);
         break;
@@ -3613,7 +3619,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   }
   function missiles(s,dt,events){
     for(let i=s.rockets.length-1;i>=0;i--){
-      const r=s.rockets[i],p=s.players[r.id],w=r.weapon||'rocket';
+      const r=s.rockets[i],p=s.players[r.id],shot=r.weapon||'rocket',w=base(shot),mod=style(shot);
       if(r.y<Arena.at(s.map).voidY){s.rockets.splice(i,1);continue;}
       // Only missiles are in stasis. Both velocity and fuse are preserved.
       if(s.fields.some(b=>b.weapon==='chrono'&&b.life>0&&distance(b,r)<b.radius&&visible(b,r))){
@@ -3641,7 +3647,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       if((w==='bomb'||w==='knife'||w==='flask'||w==='mortar')&&!inOrbit(s.fields,r))r.vy-=dt*(w==='knife'?8:24);
       const v=max(.00001,hypot(r.vx,r.vy,r.vz));
       const d={x:r.vx/v,y:r.vy/v,z:r.vz/v};
-      if(r.mod==='seeker'||w==='tome'||w==='hive'){
+      if(mod==='seeker'||w==='tome'||w==='hive'){
         // Sidestepping or dashing across a wisp's path breaks its lock.
         let prey=null,best=w==='hive'?-.25:w==='tome'?.75:.7;
         for(const q of actors(s)){
@@ -3781,19 +3787,19 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         }
         continue;
       }
-      if(r.mod==='mine'&&!q&&ray.wall){
-        trap(s,p,origin,'mine','rocket');
-        magic(p,events,origin,origin,'mine','rocket');
+      if(mod==='mine'&&!q&&ray.wall){
+        trap(s,p,origin,'mine',shot);
+        magic(p,events,origin,origin,'mine',shot);
         continue;
       }
-      if(r.mod==='vortex'){
-        trap(s,p,origin,'vortex','rocket');
+      if(mod==='vortex'){
+        trap(s,p,origin,'vortex',shot);
         deploy(s,p,origin,'orbit',events);
       }
       ignite(s,p,origin,events,4.8);
       // A Bloodhound trades punch for its lock: 74 direct, 56 at the centre of the blast.
-      const scale=r.mod==='swarm'?.48:r.mod==='seeker'?.62:1;
-      fx(events,'boom',p,origin,{weapon:'rocket',mod:r.mod,dx:d.x,dy:d.y,dz:d.z});
+      const scale=mod==='swarm'?.48:mod==='seeker'?.62:1;
+      fx(events,'boom',p,origin,{weapon:shot,mod,dx:d.x,dy:d.y,dz:d.z});
       for(const t of actors(s)){
         if(!t.hp||sameTeam(p,t)) continue;
         const center=point(t,t.eye*.64),len=distance(origin,center);
@@ -3803,11 +3809,11 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
         // the missile's path rather than shoving a head-high victim into the floor.
         if(t===q)kick(t,{x:d.x,y:max(0,d.y),z:d.z},25*scale,8*scale);
         else kick(t,n,22*strength,6*strength);
-        fx(events,'pressure',p,origin,{weapon:'rocket',strength,target:t.id});
+        fx(events,'pressure',p,origin,{weapon:shot,mod,strength,target:t.id});
         if(t!==q&&len>=4.8)continue;
         const dmg=t===q?stats.rocket.direct:stats.rocket.damage*(1-len/4.8);
-        hurt(p,t,'rocket',dmg*scale*(t===p?.36:1)*(t.guard&&defends(t,d)?.55:1),events,
-          t===q?r:center,t===q?ray.zone:'body',{direct:t===q,reflected:!!r.returned,mod:r.mod});
+        hurt(p,t,shot,dmg*scale*(t===p?.36:1)*(t.guard&&defends(t,d)?.55:1),events,
+          t===q?r:center,t===q?ray.zone:'body',{direct:t===q,reflected:!!r.returned});
       }
     }
   }
@@ -3994,7 +4000,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     readyHands(p);
   }
   function stowEmpty(p,events){
-    p.weapon=p.backup;p.ammo=p.backupAmmo;p.mod=p.backupMod||'';p.backupMod='';
+    p.weapon=p.backup;p.ammo=p.backupAmmo;
     p.backup='fists';p.backupAmmo=-1;
     if(p.backupHands){p.hands=p.backupHands;p.hands.ages.fill(2);delete p.backupHands;}
     else delete p.hands;
@@ -4020,7 +4026,6 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     }
     if(!locked&&input.swap&&!p.swapHeld&&p.backup!=='fists'&&p.stun<=0){
       [p.weapon,p.backup]=[p.backup,p.weapon];
-      [p.mod,p.backupMod]=[p.backupMod||'',p.mod||''];
       [p.ammo,p.backupAmmo]=[p.backupAmmo,p.ammo];
       if(p.arms){
         [p.hands,p.backupHands]=[p.backupHands,p.hands];
@@ -4041,20 +4046,20 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       if(which>=0){
         const item=s.pickups.splice(which,1)[0];
         if(item.pad)s.restock.push({...item,left:restockTime(item.type)});
-        if(p.weapon===item.type&&(p.mod||'')===(item.mod||'')&&p.ammo>=0){
+        if(p.weapon===item.type&&p.ammo>=0){
           if(p.hands)p.hands.ammo=p.hands.ammo.map(n=>n+item.ammo);
           p.ammo+=item.ammo*(p.hands?4:1);
         }else{
           if(p.ammo!==0&&p.weapon!=='fists'){
             if(p.backup==='fists'||p.backupAmmo===0){
-              p.backup=p.weapon;p.backupAmmo=p.ammo;p.backupMod=p.mod||'';
+              p.backup=p.weapon;p.backupAmmo=p.ammo;
               if(p.hands)p.backupHands=p.hands;
             }else{
               const ammo=p.hands?.ammo[0]??p.ammo;
-              if(ammo)s.pickups.push({...point(item),expires:s.elapsed+12,type:p.weapon,ammo,mod:p.mod||''});
+              if(ammo)s.pickups.push({...point(item),expires:s.elapsed+12,type:p.weapon,ammo});
             }
           }
-          p.weapon=item.type;p.ammo=item.ammo;p.mod=item.mod||'';
+          p.weapon=item.type;p.ammo=item.ammo;
           delete p.hands;
           readyHands(p);
         }
@@ -4467,5 +4472,5 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     point,eye,unit,distance,fx,visible,room,move,hurt,kick,supply,floorAt,cancelAttack,
     freshPlayer,gruntAt,steerGrunt,steerImp,throwEmber,embers,stats,openDraft,deal,boxRay,ignite,chip,trace,dir
   });
-  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,gearThemes,perks,choose,extras,mutations,tweaks,tweakChoice,gruntLevel,gruntValue,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,mods,modInfo,create,reset,step,visible,floorAt,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue,decks,weaponOrder,weaponKinds,weaponKind,gearKinds,gearKind,gearOrder,relicOrder,lootOrder,lootGroups,lootFilters,lootChoice,lootValue};
+  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,gearThemes,perks,choose,extras,mutations,tweaks,tweakChoice,gruntLevel,gruntValue,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,nearRelic,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,variants,base,style,create,reset,step,visible,floorAt,predict,bellBands,arsenal,mapRay,mapOrder,mapChoice,mapValue,decks,weaponOrder,weaponKinds,weaponKind,gearKinds,gearKind,gearOrder,relicOrder,lootOrder,lootGroups,lootFilters,lootChoice,lootValue};
 })();

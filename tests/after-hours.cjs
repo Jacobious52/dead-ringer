@@ -51,7 +51,7 @@ test('a fresh tour starts both duel seats on the local pair, then shares it on r
   }
 })
 test('All weapons cycles through the full ordinary deck, including single-map rematches, without adjacent repeats',()=>{
-  const expected=Object.keys(Sim.stats).filter(w=>w!=='fists'&&w!=='bloom')
+  const expected=Object.keys(Sim.stats).filter(w=>w!=='fists'&&w!=='bloom'&&!Sim.variants[w]?.horde)
   for(const pool of [[0],[13],[26],tour,null]){
     const opts={loot:'all',rotate:pool?.length!==1,map:pool?.[0]||0,pool,shuffle:pool?.length!==1,seed:431}
     let s=Sim.create(4,opts),seen=new Set(),prev=[]
@@ -62,7 +62,7 @@ test('All weapons cycles through the full ordinary deck, including single-map re
       assert.ok(roll.slice(0,4).every(w=>Sim.stats[w].damage>0))
       if(seen.size+roll.length<=expected.length)assert.ok(roll.every(w=>!seen.has(w)))
       for(const w of roll)seen.add(w)
-      if(i===5)assert.deepEqual([...seen].sort(),expected.slice().sort())
+      if(i===9)assert.deepEqual([...seen].sort(),expected.slice().sort())
       prev=roll
       if(i%7===5){
         const prior=s.armory,copy=JSON.stringify(prior)
@@ -79,7 +79,7 @@ test('themed weapons keep their home pads and rotate guests and personal opening
     for(let n=0;n<26;n++){
       const home=Sim.arsenal[s.map]
       assert.ok(home.every(w=>s.pickups.some(q=>q.type===w)))
-      for(const pad of s.pickups)if(!home.includes(pad.type)&&!Sim.mods[pad.type])guests.add(pad.type)
+      for(const pad of s.pickups)if(!home.includes(pad.type)&&!['pistol','shotgun','rocket','sword','gravity'].includes(Sim.base(pad.type)))guests.add(pad.type)
       for(const p of s.players){
         const q=s.pickups.find(i=>Math.hypot(i.x-p.x,i.z-p.z)<4)
         assert.notEqual(q.type,prev[p.id])

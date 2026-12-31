@@ -2,7 +2,7 @@
 // world coordinates and clocks as their authoritative simulation objects.
 function callName(call,foe){
  if(foe?.frost)return 'Shatter'
- if(call.kind==='weapon')return Wild.name(call.type,call.mod)
+ if(call.kind==='weapon')return Wild.name(call.type)
  return Sim.horde.types[call.kind]?.name||({bell:'Bell',steam:'Steam valve',crusher:'Crusher',hatch:'Hatch',here:'Here'})[call.kind]||'Here'
 }
 // The spike owner is immune. Everyone else sees danger if they are in

@@ -41,7 +41,7 @@ test('parries stop the cut and leave only a shrinking wake on the near side',()=
     assert.ok(delta(at(s,s.total-.001),at(s,0))<.001)
     const wake=t=>{
       const g=new Graphics.Mesh()
-      Models.trail(g,{...s,t},null,s.weapon==='axe',[0,0,0],0,0)
+      Models.trail(g,{...s,t},s.weapon==='axe',[0,0,0],0,0)
       return g.packed()
     }
     assert.equal(wake(s.windup).length,0)

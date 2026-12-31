@@ -35,7 +35,7 @@ function createHorde({point,eye,unit,distance,fx,visible,room,move,hurt,kick,sup
   const reviveTime=1.65, lureTime=15, fuseTime=3, radius=5, spikeRadius=2.5, reloadTime=1.85, counterTime=1.65;
   const active=s=>s.players.filter(p=>!p.absent&&!p.waiting);
   function kit(p){
-    Object.assign(p,{weapon:'pistol',mod:'rime',backup:'shotgun',backupMod:'knell',
+    Object.assign(p,{weapon:'rime',backup:'knell',
       ammo:18,backupAmmo:10,score:0,kills:0,deaths:0,assists:0});
   }
   function restock(p){
@@ -54,12 +54,11 @@ function createHorde({point,eye,unit,distance,fx,visible,room,move,hurt,kick,sup
       const old=prior[p.id];
       Object.assign(p,startPoint(s,p.id),{survivor:true});
       if(old.survivor&&(!old.absent||old.away)){
-        for(const k of ['weapon','mod','backup','backupMod','assists'])p[k]=old[k]??'';
+        for(const k of ['weapon','backup','assists'])p[k]=old[k]??'';
         if(old.boarded)p.bubble=true;
       }else kit(p);
       restock(p);
     }
-    for(const [i,item] of s.pickups.entries())item.mod=Arena.pickups[i].mod;
   }
   // As with the puck, only the unobstructed part of the shot can trip a switch.
   function switchHit(s,p,o,d,ray,events){
@@ -168,7 +167,7 @@ function createHorde({point,eye,unit,distance,fx,visible,room,move,hurt,kick,sup
       if(t>=near)return;
       near=t;mark={...point(b),...details};
     }
-    for(const item of s.pickups)focus(point(item,.72),.56,.66,{kind:'weapon',type:item.type,mod:item.mod});
+    for(const item of s.pickups)focus(point(item,.72),.56,.66,{kind:'weapon',type:item.type});
     if(h.machine)focus(h.machine.target,.55,.55,{kind:h.machine.kind});
     if(mark.kind==='here'){
       const gate=Arena.current.gates.find(a=>distance(a,mark)<1.4);
@@ -185,7 +184,7 @@ function createHorde({point,eye,unit,distance,fx,visible,room,move,hurt,kick,sup
     const h=s.horde,live=s.players.filter(p=>p.hp);
     h.calls=h.calls.filter(a=>(a.life-=dt)>0&&!s.players[a.id].absent&&
       (!a.serial||s.grunts.some(g=>g.serial===a.serial&&g.hp))&&
-      (a.kind!=='weapon'||s.pickups.some(b=>b.type===a.type&&b.mod===a.mod&&distance(point(b,.72),a)<.2)));
+      (a.kind!=='weapon'||s.pickups.some(b=>b.type===a.type&&distance(point(b,.72),a)<.2)));
     for(const p of live){
       const input=inputs[p.id];
       if(input?.spot&&!p.spotHeld&&!h.lift&&!(p.spotDelay>0)){

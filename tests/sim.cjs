@@ -192,8 +192,8 @@ test('teammates do not absorb a shot or take blast damage, and team timeouts cou
 
 test('arsenal rules hold on every layout and keep the four opening pads offensive',()=>{
  const pools={
-   melee:'axe sword hammer fish flail whip rapier rings guitar trident fan pan drill',magic:'tome bloom wand scroll staff rod chrono pearl hive',
-   guns:'rifle pistol shotgun smg rocket crossbow sniper minigun mortar elephant coin duo'
+   melee:'axe sword phasedagger stormcaller souleater quakemaul hammer fish flail whip rapier rings guitar trident fan pan drill',magic:'tome bloom wand scroll staff rod chrono pearl hive',
+   guns:'rifle pistol arcdriver trickshot dracula tripletap shotgun coldfront piledriver dragonfire cyclone smg rocket locust bloodhound limpet blackhole crossbow sniper minigun mortar elephant coin duo'
  }
  const seen=new Set()
  for(const loot of ['melee','magic','guns','all','wild']){
@@ -203,11 +203,18 @@ test('arsenal rules hold on every layout and keep the four opening pads offensiv
      assert.equal(new Set(weapons).size,weapons.length)
      assert.ok(weapons.slice(0,4).every(w=>Sim.stats[w].damage>0))
      if(pools[loot])assert.ok(weapons.every(w=>pools[loot].split(' ').includes(w)))
-     if(loot==='all')for(const type of weapons)seen.add(type)
+     if(loot==='all'){
+       for(const type of weapons)seen.add(type)
+       // A second round deals on from the same deck.
+       s.round++;Sim.reset(s)
+       for(const q of s.pickups)seen.add(q.type)
+     }
      if(loot==='wild'&&map>=9)assert.ok(s.pickups.some(q=>q.y>1),Arena.maps[map].name)
    }
  }
- assert.equal(seen.size,Object.keys(Sim.stats).length-1)
+ // Everything but fists and Horde's own two guns.
+ assert.equal(seen.size,Object.keys(Sim.stats).length-3)
+ assert.ok(!seen.has('rime')&&!seen.has('knell'))
  assert.equal(Sim.create(2,{loot:'constructor'}).loot,'classic')
 })
 test('a pad counts down, stays empty while carried and restocks once on release',()=>{
