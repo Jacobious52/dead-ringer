@@ -2,6 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const {load}=require('./support/load.cjs')
 const {Arena,Sim,Bots,Graphics,Models,Kit}=load(['arena','sim','bots','render','looks','models','kit'])
+const {padItem}=require('./support/pads.cjs')
 const fresh=Arena.maps.flatMap((m,i)=>m.encore?[i]:[])
 const pits=fresh.filter(i=>Arena.maps[i].voidY!=null)
 const guns=['bass','whip','rapier','guitar','rings','camera']
@@ -11,7 +12,7 @@ function run(s,n,input={},other={}){
   return events
 }
 function duel(weapon,gap=4){
-  const s=Sim.create(2,{wild:true}),[p,q]=s.players
+  const s=Sim.create(2),[p,q]=s.players
   s.pickups=[];s.gear=[]
   Object.assign(p,{x:0,z:-11,yaw:0,weapon,ammo:Sim.stats[weapon].ammo})
   Object.assign(q,{x:0,z:-11+gap,yaw:Math.PI})
@@ -21,17 +22,17 @@ test('Encore tours, map weapons and gear are available from host links',()=>{
   assert.deepEqual(fresh,[20,21,22,23,24,25,37])
   assert.deepEqual(pits,[23,24,25])
   const choice='rotate.'+fresh.join('.'),s=Sim.create(4,{...Sim.mapChoice(choice),loot:'wild',props:true})
-  const deck=new Set(),gear=new Set()
+  const weapons=new Set(),gear=new Set()
   for(const id of fresh){
     assert.equal(Sim.mapValue(s),choice)
     assert.equal(s.map,id)
     const m=Arena.maps[id]
     assert.ok(Number.isInteger(m.track)&&m.track>=0&&m.track<20)
-    for(const p of s.pickups)deck.add(p.type)
+    for(const p of s.pickups)weapons.add(p.type)
     for(const g of s.gear)gear.add(g.type)
     s.round++;Sim.reset(s)
   }
-  for(const w of guns)assert.ok(deck.has(w)&&Sim.hints[w]&&Models.names[w]&&Kit.glyphs[w],w)
+  for(const w of guns)assert.ok(weapons.has(w)&&Sim.hints[w]&&Models.names[w]&&Kit.glyphs[w],w)
   // Pads deal gear on these maps, and each newer gear item is some map's favourite.
   assert.ok(gear.size)
   for(const w of ['arms','plug','socks'])assert.ok(fresh.some(id=>Sim.mapLoot[id].favour.includes(w))&&Kit.equipment[w],w)
@@ -46,7 +47,7 @@ test('every new Classic pad and spawn has a walkable route, all breakables and r
     const supported=(p,x=0,z=0)=>m.boxes.some(b=>b.y<0&&Math.abs(p.x+x-b.x)<=b.w/2&&Math.abs(p.z+z-b.z)<=b.d/2)
     for(const b of m.props)if(!b.floor)for(const a of [-1,1])for(const c of [-1,1])assert.ok(supported(b,a*b.w/2,c*b.d/2))
     for(let seed=1;seed<11;seed++){
-      const s=Sim.create(4,{map,seed,props:true,wild:true,grunts:!!(seed%2)})
+      const s=Sim.create(4,{map,seed,props:true,grunts:!!(seed%2)})
       for(const p of [...s.packs,...s.grunts])assert.ok(supported(p))
       // Gear is dealt on pads, and every pad is walkable above.
       for(const g of s.gear)assert.ok(m.pickups.some(q=>Math.hypot(g.x-q.x,g.z-q.z)<.01&&Math.abs(g.y-q.y)<.01),m.name)
@@ -272,9 +273,9 @@ test('empty magazines are skipped and picking up matching ammo replenishes all f
   run(s,14);run(s,8,{fire:true})
   assert.deepEqual(p.hands.ammo,[0,2,2,2])
   assert.equal(p.hands.next,1)
-  s.pickups=[{...p,type:'duo',ammo:7}]
-  run(s,1,{use:true});assert.deepEqual(p.hands.ammo,[7,9,9,9])
-  assert.equal(p.ammo,34)
+  const {ammo}=padItem(Sim,s,'duo',p)
+  run(s,1,{use:true});assert.deepEqual(p.hands.ammo,[ammo,ammo+2,ammo+2,ammo+2])
+  assert.equal(p.ammo,4*ammo+6)
 })
 test('four melee strikes register once per hand and replay identically',()=>{
   const {s,p,q}=duel('rapier',2.5)
@@ -346,10 +347,13 @@ test('shooting the sundae freezes nearby fighters once and opens a shatter combo
 })
 test('the spin drum reverses every cycle and socks keep their grip',()=>{
   for(const [time,sign] of [[6,-1],[15,1]]){
-    const s=Sim.create(2,{map:25,props:true,wild:true}),[p,q]=s.players
+    const s=Sim.create(2,{map:25,props:true}),[p,q]=s.players
+    // The socks reach q through a pad at its spawn.
+    padItem(Sim,s,'socks',q)
+    run(s,1)
+    assert.ok(q.socks&&!p.socks)
     s.cycleTime=time
     for(const a of [p,q])Object.assign(a,{x:-2,z:0})
-    Sim.grantGear(q,'socks')
     run(s,6)
     assert.ok(p.vz*sign< -3&&q.vz===0)
   }

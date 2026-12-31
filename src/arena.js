@@ -5055,11 +5055,25 @@ const Arena = (() => {
     if(map.voidY!=null)tags.add('void')
     map.tags=tagOrder.filter(t=>tags.has(t))
   }
-  // Pad requests. Any pad can carry `kind`, `tiers`, `themes`, `want` and
-  // `deny`, and Sim deals it accordingly (see dealPad). A map's `summit`
-  // request goes on its highest pads that aren't openings: these arenas keep
-  // a gallery for Abracadabra, and offer a prize from the top tiers when
-  // the deck leaves it out.
+  // Pads are sites. Sim deals each an item every round (see dealPad), and
+  // any pad can carry `opening`, `kind`, `tiers`, `themes`, `want` and
+  // `deny`. The layouts mark their four spawn pads with a pistol: those
+  // become the openings, and every other authored type is just a site.
+  // A newer map's featured weapons are asked for on its first openings,
+  // one each.
+  for(const map of maps){
+    let n=0
+    for(const q of map.pickups){
+      if(q.type==='pistol'){
+        q.opening=true
+        if(map.features?.[n])q.want=[map.features[n++]]
+      }
+      delete q.type
+    }
+  }
+  // A summit request goes on a map's highest pads that aren't openings:
+  // these arenas keep a gallery for Abracadabra, and offer a prize from the
+  // top tiers when the match leaves it out.
   const summits={
     'Afterburn':{want:['bloom'],tiers:['legendary','relic']},
     'Sunken Choir':{want:['bloom'],tiers:['legendary','relic']},
@@ -5070,7 +5084,7 @@ const Arena = (() => {
   for(const map of maps){
     const ask=summits[map.name]
     if(!ask)continue
-    const sites=map.pickups.filter(q=>q.type!=='pistol'),top=Math.max(...sites.map(q=>q.y))
+    const sites=map.pickups.filter(q=>!q.opening),top=Math.max(...sites.map(q=>q.y))
     for(const q of sites)if(q.y===top)Object.assign(q,ask)
   }
 

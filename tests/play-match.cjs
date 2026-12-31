@@ -414,7 +414,7 @@ test('HTTPS room invites show the room settings through lobby, countdown and liv
  assert.deepEqual({name:host.options.name,lobby:host.options.lobby},{name:'Ace',lobby:1})
  assert.equal(host.code,'CLASH')
  assert.equal(host.link,'https://game.example/?room=CLASH')
- const state=host.create(4,{teams:true,wild:true,map:3,time:'unlimited'})
+ const state=host.create(4,{teams:true,loot:'wild',map:3,time:'unlimited'})
  Object.assign(state,{host:0,names:['ACE','PIXEL','',''],phase:'lobby',level:2})
  host.receive(state,[],0,[0,1],true);run(3)
  assert.match(api.label,/Lobby CLASH.*2 vs 2.*Enter/)

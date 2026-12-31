@@ -10,7 +10,7 @@ const run=(s,n,input={},other={})=>{
   return e
 }
 function duel(w,dist=8,opts={}){
-  const s=Sim.create(2,{wild:true,...opts}),[p,q]=s.players
+  const s=Sim.create(2,opts),[p,q]=s.players
   s.pickups=[];s.gear=[]
   Object.assign(p,{x:0,y:0,z:-11,yaw:0,pitch:0,weapon:w,ammo:Sim.stats[w].ammo})
   Object.assign(q,{x:0,y:0,z:-11+dist,yaw:Math.PI})
@@ -26,8 +26,7 @@ test('the six newest maps deal their twelve features, with every pad and spawn a
     }
     for(let seed=1;seed<=12;seed++){
       const s=Sim.create(1,{map,solo:true,loot:'wild',props:true,grunts:seed%2===0,seed})
-      assert.ok(m.features.includes(s.pickups[0].type))
-      for(const type of m.features)assert.ok(s.pickups.some(p=>p.type===type))
+      for(const type of m.features)assert.ok(s.pickups.some(p=>p.type===type),m.name+' '+type)
       for(const p of [...s.grunts,...s.packs,...m.props.filter(b=>!b.floor)]){
         assert.ok(m.boxes.some(b=>b.y<0&&Math.abs(b.x-p.x)<b.w/2&&Math.abs(b.z-p.z)<b.d/2),m.name)
       }
@@ -36,31 +35,34 @@ test('the six newest maps deal their twelve features, with every pad and spawn a
     }
   }
 })
-test('a fresh tour starts both duel seats on the local pair, then shares it on revisits',()=>{
-  for(const count of [2,3,4]){
-    const s=Sim.create(count,{rotate:true,pool:tour,loot:'wild',props:true,seed:111})
+test('a new map asks for its features on its openings, and they deal whenever the match has them',()=>{
+  const openings=s=>s.pickups.slice(0,4).map(q=>q.type)
+  for(const count of [2,4]){
+    const s=Sim.create(count,{rotate:true,pool:tour,props:true,seed:111})
     for(const map of tour){
       assert.equal(s.map,map)
-      const pair=Arena.maps[map].features
-      const first=s.players.slice(0,2).map(p=>s.pickups.find(b=>Math.hypot(b.x-p.x,b.z-p.z)<4).type)
-      assert.deepEqual(first.sort(),pair.slice().sort())
+      for(const type of Arena.maps[map].features)assert.ok(openings(s).includes(type),Arena.maps[map].name+' '+type)
       s.round++;Sim.reset(s)
     }
-    if(count===4)assert.deepEqual(s.armory.history[0].slice(2).sort(),Arena.maps[26].features.slice().sort())
-    const prior=JSON.stringify(s.armory)
-    Sim.create(count,{rotate:true,pool:tour,loot:'wild',props:true,resume:s})
-    assert.equal(JSON.stringify(s.armory),prior)
+  }
+  for(const map of tour){
+    const [one,other]=Arena.maps[map].features
+    // A pick with one feature deals it on an opening, and one with neither still arms them all.
+    const some=Sim.create(4,{map,loot:'all.sword.axe.'+one,seed:9})
+    assert.ok(openings(some).includes(one)&&!openings(some).includes(other),Arena.maps[map].name)
+    const none=Sim.create(4,{map,loot:'all.sword.axe',seed:9})
+    assert.ok(openings(none).every(w=>['sword','axe'].includes(w)),Arena.maps[map].name)
   }
 })
-test('All weapons deals the whole deck over a tour, favours fresh items each round and keeps the armory across rematches',()=>{
-  const deck=Sim.lootOrder()
+test('All weapons deals every item over a tour, favours fresh items each round and keeps the armory across rematches',()=>{
+  const every=Sim.lootOrder()
   for(const pool of [[0],[13],[26],tour,null]){
     const opts={loot:'all',rotate:pool?.length!==1,map:pool?.[0]||0,pool,shuffle:pool?.length!==1,seed:431}
     let s=Sim.create(4,opts),seen=new Set(),prev=[],repeats=0,dealt=0
-    for(let i=0;i<60;i++){
+    for(let i=0;i<(pool?60:100);i++){
       const roll=[...s.pickups,...s.gear].map(q=>q.type)
       assert.equal(new Set(roll).size,roll.length)
-      assert.ok(roll.every(k=>deck.includes(k)))
+      assert.ok(roll.every(k=>every.includes(k)))
       assert.ok(roll.slice(0,4).every(w=>Sim.stats[w].damage>0))
       assert.ok(s.gear.length<=3)
       // Items dealt last round are less likely, so most of a round is fresh.
@@ -76,8 +78,8 @@ test('All weapons deals the whole deck over a tour, favours fresh items each rou
     assert.ok(repeats<dealt/2,String(pool))
     // A full tour reaches every weapon and gear item below Relic, and a relic or two.
     if(!pool){
-      assert.deepEqual(deck.filter(k=>!seen.has(k)&&Sim.rarityOf(k)!=='relic'),[])
-      assert.ok(deck.some(k=>seen.has(k)&&Sim.rarityOf(k)==='relic'))
+      assert.deepEqual(every.filter(k=>!seen.has(k)&&Sim.rarityOf(k)!=='relic'),[])
+      assert.ok(every.some(k=>seen.has(k)&&Sim.rarityOf(k)==='relic'))
     }
   }
   // The same seed deals the same rounds.
@@ -160,7 +162,7 @@ test('bots cross the conveyor seam against the flow before turning onto the bank
     assert.ok(p.ground&&p.z*-side>8.35)
   }
 })
-test('a pilot can fall off either new bottomless map and respawn with a fresh deck',()=>{
+test('a pilot can fall off either new bottomless map and respawn with fresh pads',()=>{
   for(const map of tour.filter(i=>Arena.maps[i].voidY!=null)){
     const s=Sim.create(1,{solo:true,map,props:true,loot:'all'}),p=s.players[0]
     const opening=s.pickups.map(p=>p.type),turn=s.armory.turn

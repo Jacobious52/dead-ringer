@@ -123,7 +123,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     if(state.waitingForPlayers&&state.phase==='countdown'&&state.kickoff){state.phase='lobby';delete state.kickoff;}
   }
   function restart(resume){
-    state=Sim.create(4,{...settings,resume,seed:settings.horde||settings.wild||settings.shuffle||settings.extras?randomBytes(4).readUInt32LE():12345,botSeed:randomBytes(4).readUInt32LE()});
+    state=Sim.create(4,{...settings,resume,seed:randomBytes(4).readUInt32LE(),botSeed:randomBytes(4).readUInt32LE()});
     if(settings.lobby)state.phase='lobby';
     state.level=settings.level??1;
     state.noBots=noBots;
@@ -282,7 +282,7 @@ function createRoom(onEmpty=()=>{},settings={}){
     // After match point the host picks what happens next. A rematch starts a
     // fresh match on the same rules at once. Lobby keeps every seat and gives
     // the host the chance to change the rules first. Both continue the map
-    // rotation and weapon deck.
+    // rotation and the armory.
     if(packet.after!==undefined){
       if(state.phase!=='over'||clients.keys().next().value!==c.id)return 204;
       if(packet.after!=='rematch'&&packet.after!=='lobby')return 400;
@@ -447,10 +447,10 @@ function versionMismatch(params,version){
 function matchSettings(get){
   if(get('mode')==='horde')return {horde:true,noBots:true};
   // A missing or unknown arsenal falls back to the Classic preset.
-  const chosen=Sim.lootChoice(get('loot')).loot,loot=chosen?get('loot'):'classic',grunts=Sim.gruntLevel(get('grunts'));
+  const chosen=Sim.lootChoice(get('loot')).loot,loot=chosen?get('loot'):'wild',grunts=Sim.gruntLevel(get('grunts'));
   return {
     teams:get('mode')==='teams',props:true,extras:get('extras'),time:Sim.roundLimit(get('time')),loot,
-    wild:chosen!=='original',...Sim.mapChoice(get('map')),
+    ...Sim.mapChoice(get('map')),
     noBots:get('skill')==='off',grunts:!!grunts&&grunts!=='none',gruntCount:grunts,tweaks:Sim.tweakChoice(get),
     level:['0','1','2'].includes(get('skill'))?Number(get('skill')):1
   };

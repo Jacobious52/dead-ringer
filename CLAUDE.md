@@ -52,10 +52,10 @@ card, `Sim.tweakChoice` and the server read from those registries.
 | Match tweak (Mutators panel) | `tweaks` (values, labels, descriptions) and `tweakScale` | `stampTweaks`, then read the stamped fighter field where the rule applies |
 | Round mutation | `mutations` | Compare `p.mutation==='key'` where it applies. The invariant test requires one such read |
 | Draft perk | `perks` | `grantGear`, or `flagPerks` for a plain flag |
-| Weapon | `stats`, `hints`, a `weaponKinds` list, `items` (rarity and themes) | `attack()`, or `wield()` for a slot-run relic listed in `relics`. Recoil that moves the shooter also goes in `predict()`. Add it to a map's `mapLoot` favour list if it belongs there |
+| Weapon | `stats` (a `rig` and `effect` to reuse another weapon's model and firing), `hints`, a `weaponKinds` list, `items` (rarity and themes) | `attack()`, or `wield()` for a slot-run relic listed in `relics`. Recoil that moves the shooter also goes in `predict()`. Add it to a map's `mapLoot` favour list if it belongs there |
 | Weapon preset | `presets` (a `themes` or `weaponKinds` key in `from`), and a button in `#weaponPresets` in `shell.html` | Nothing else. `lootChoice` turns it into a ticked list |
 | Rarity tier or theme | `rarities` or `themes` | Nothing else. Pads, the picker and the Codex read them |
-| Pad request | `kind`, `tiers`, `themes`, `want` or `deny` on the pad in `arena.js` (see `summits`) | Nothing else. `dealPad` reads it. A map's flavours and favourites go in `mapLoot` |
+| Pad request | `opening`, `kind`, `tiers`, `themes`, `want` or `deny` on the pad in `arena.js` (see `summits`) | Nothing else. `dealPad` reads it. A map's flavours and favourites go in `mapLoot`. Every weapon and gear item reaches a match through a pad, with no other spawn path |
 | Gear | `gearKinds`, `items` (rarity and themes), `gearTimers` if timed | `grantGear`, `useGear` |
 | Map | `Arena.maps` in `arena.js` | The all-maps tests in `tests/maps.cjs` cover spawns and colliders. Run `node tools/mapcheck.cjs <map>` for layout findings (see below) |
 
@@ -96,7 +96,7 @@ finding not listed in `tests/support/playability-known.json`.
 - Browser tests (`tests/play-*.cjs`) share the page harness in
   `tests/support/session.cjs`. Put a new one in the file that matches its
   area, or start a new `play-*.cjs`, because node runs files in parallel.
-- Derive expected counts from the registries (`Arena.maps`, `Sim.decks`,
+- Derive expected counts from the registries (`Arena.maps`, `Sim.weaponOrder()`,
   `Sim.lootOrder()`), never literals like `38` maps.
 - Keep any helper that isn't a test in `tests/support/`, because
   `node --test tests/*.cjs` runs every top-level file.

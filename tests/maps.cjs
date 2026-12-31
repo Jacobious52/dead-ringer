@@ -36,7 +36,7 @@ test('each arena has four unobstructed openings, accessible pads and a complete 
     for(let i=0;i<65;i++)Sim.step(s,s.players.map(()=>({forward:1})))
     for(const p of s.players){
       const spawn=world.spawns[p.id]
-      assert.equal(p.weapon,'pistol')
+      assert.ok(Sim.stats[p.weapon]?.damage&&p.weapon!=='fists',JSON.stringify({map,weapon:p.weapon}))
       assert.ok(Math.hypot(spawn.x-p.x,spawn.z-p.z)>7.8)
     }
   }
@@ -53,7 +53,7 @@ test('Afterburn launch pads carry fighters onto upper decks',()=>{
     p.vx=Math.sign(h.x)*8.5
     p.yaw=Math.sign(h.x)*Math.PI/2
     for(let i=0;i<48;i++)Sim.step(s,[{forward:1}])
-    assert.ok(p.ground&&p.y>3.5&&p.weapon==='shotgun')
+    assert.ok(p.ground&&p.y>3.5)
   }
 })
 
@@ -94,7 +94,7 @@ test('large levels keep all spawn pairs out of sight and give each a clear openi
     const s=Sim.create(4,{map})
     // Mini maps are small by design. They still hide every start.
     if(!Arena.maps[map].mini)assert.ok(Arena.extent>=30)
-    if(map!==13&&!Arena.maps[map].mini)assert.ok(s.pickups.length>=18)
+    if(map!==13&&!Arena.maps[map].mini)assert.ok(Arena.pickups.length>=18)
     for(let t=0;t<=48;t++){
       if(t%12===0)for(const a of s.players)for(const b of s.players){
         if(a.id>=b.id)continue
@@ -109,7 +109,7 @@ test('large levels keep all spawn pairs out of sight and give each a clear openi
 test('Open Wide keeps the side lanes clear and preserves the four opening pickups',()=>{
   for(const loot of ['classic','wild','all','melee','guns','magic']){
     const s=Sim.create(4,{map:13,loot,seed:1}),pads=Arena.pickups.length,dealt=[...s.pickups,...s.gear]
-    // Pads deal weapons or gear, and the large decks fill every authored pad.
+    // Pads deal weapons or gear, and the large weapon sets fill every authored pad.
     assert.ok(dealt.length<=pads)
     if(['classic','wild','all'].includes(loot))assert.equal(dealt.length,pads)
     for(const pad of dealt)for(const side of [-1,1]){
@@ -129,9 +129,7 @@ test('cross the siege bridge or take the sheltered route underneath',()=>{
     return p
   }
   assert.ok(run(2,16.75,-10.8,0,81).y>4.7)
-  const underneath=run(2,17.5,0,-Math.PI/2,133)
-  assert.equal(underneath.y,0)
-  assert.equal(underneath.weapon,'sword')
+  assert.equal(run(2,17.5,0,-Math.PI/2,133).y,0)
 })
 
 test('Sunken Choir updraft supports entry in midair and releases onto a gallery',()=>{
@@ -230,7 +228,7 @@ test('maps carry only the new, mini and void tags, each matching the map',()=>{
 test('each new arena has a working local mechanic and a safe first weapon',()=>{
   for(let map=9;map<Arena.maps.length;map++){
     const w=Arena.maps[map]
-    assert.equal(w.pickups.filter(p=>p.type==='pistol').length,4)
+    assert.equal(w.pickups.filter(p=>p.opening).length,4)
     for(const h of w.hazards){
       assert.ok(w.spawns.every(s=>Math.hypot(h.x-s.x,h.z-s.z)>h.r+7))
       const s=Sim.create(2,{map,props:true}),p=s.players[0]

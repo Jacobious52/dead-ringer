@@ -30,8 +30,10 @@ function mock(room){
     send
   };
 }
+// Every pad deals a pistol, so each fighter starts holding one.
+const pistols={loot:'all.pistol'};
 test('two players see the same arena, valid inputs, bot fill and disconnect handling',()=>{
-  const {connect,post,advance}=mock(createRoom());
+  const {connect,post,advance}=mock(createRoom(undefined,pistols));
   const a=connect(),b=connect();
   assert.equal(a.status,200);
   assert.equal(a.headers['Content-Type'],'text/event-stream');
@@ -71,7 +73,7 @@ test('room limits, request validation and disconnect reset',()=>{
 });
 
 test('browser prediction reconciles with authoritative input and emits effects only once',async()=>{
-  const room=createRoom(), net=mock(room);
+  const room=createRoom(undefined,pistols), net=mock(room);
   const sources=[];
   class Stream extends Response {
     constructor(url){

@@ -22,7 +22,8 @@ function createHordeMaps(castBell){
         block('step',x+at*dx,z+at*dz,dx?.5:width,dz?.5:width,(i+1)*.3);
       }
     }
-    const pad=(type,x,z,y=0)=>map.pickups.push({type,x,y,z});
+    // Each Horde pad asks for its weapon, and restocks it all run.
+    const pad=(type,x,z,y=0)=>map.pickups.push({want:[type],x,y,z});
     const gate=(x,z,y=0,open=1)=>map.gates.push({x,y,z,open});
     const light=(x,z,y,r)=>map.lights.push({x,y,z,r});
     const cover=(kind,x,z,turn=0,width,height)=>map.cover.push([kind,x,z,turn,width,height]);

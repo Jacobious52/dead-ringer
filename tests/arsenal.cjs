@@ -4,7 +4,7 @@ const test=require('node:test')
 const {load,read}=require('./support/load.cjs')
 const {Sim,Arena}=load(['arena','sim'])
 function duel(weapon,range=7){
-  const s=Sim.create(2,{wild:true})
+  const s=Sim.create(2)
   Object.assign(s.players[0],{x:0,z:-10,yaw:0,weapon,ammo:Sim.stats[weapon].ammo})
   Object.assign(s.players[1],{x:0,z:-10+range,yaw:Math.PI,weapon:'fists'})
   s.pickups=[];s.gear=[]
@@ -24,13 +24,11 @@ test('Wild uses distinct level-specific loot and four different offensive starti
     assert.ok(favour.every(k=>Sim.lootOrder().includes(k)),Arena.maps[map].name)
   }
   for(let map=0;map<Arena.maps.length;map++){
-    const classic=Sim.create(4,{map})
-    assert.ok(classic.pickups.every(q=>!Sim.hints[q.type]))
     for(const seed of [0,8,0x7fffffff]){
-      const s=Sim.create(4,{map,wild:true,seed})
+      const s=Sim.create(4,{map,seed})
       const guns=[...new Set(s.pickups.map(q=>q.type))]
-      assert.ok(guns.every(w=>Sim.decks.all.includes(w)),Arena.maps[map].name)
-      assert.ok(guns.length<Sim.decks.all.length)
+      assert.ok(guns.every(w=>Sim.weaponOrder().includes(w)),Arena.maps[map].name)
+      assert.ok(guns.length<Sim.weaponOrder().length)
       // The arena's signature items turn up beyond the opening pads.
       const later=[...s.pickups.slice(4),...s.gear].map(q=>q.type)
       assert.ok(later.some(k=>Sim.mapLoot[map].favour.includes(k)),Arena.maps[map].name+' '+later)
@@ -40,16 +38,16 @@ test('Wild uses distinct level-specific loot and four different offensive starti
     }
   }
 })
-test('a chosen deck parses in picker order, deals only its weapons and needs one that deals damage',()=>{
+test('a chosen pick parses in picker order, deals only its weapons and needs one that deals damage',()=>{
   const gear=Sim.gearOrder().join('.'),inOrder=list=>Sim.weaponOrder().filter(w=>list.includes(w))
-  assert.deepEqual(Sim.lootChoice('all.sword.pistol.'+gear),{loot:'all',weapons:['pistol','sword']})
-  assert.deepEqual(Sim.lootChoice('all.sword.pistol'),{loot:'all',weapons:['pistol','sword'],kit:[]})
+  assert.deepEqual(Sim.lootChoice('all.pistol.sword.'+gear),{loot:'all',weapons:inOrder(['pistol','sword'])})
+  assert.deepEqual(Sim.lootChoice('all.sword.pistol'),{loot:'all',weapons:inOrder(['pistol','sword']),kit:[]})
   assert.deepEqual(Sim.lootChoice('all'),{loot:'all'})
   // Zero-damage-only and unknown picks fall back to every weapon.
   assert.deepEqual(Sim.lootChoice('all.tar.spring.'+gear),{loot:'all'})
   assert.deepEqual(Sim.lootChoice('all.lasers.'+gear),{loot:'all'})
   assert.deepEqual(Sim.lootChoice('all.'+Sim.weaponOrder().join('.')+'.jet'),{loot:'all',kit:['jet']})
-  // Relics are ordinary weapons in a chosen deck.
+  // Relics are ordinary weapons in a chosen pick.
   assert.deepEqual(Sim.lootChoice('all.sword.gorgon.jet'),{loot:'all',weapons:inOrder(['sword','gorgon']),kit:['jet']})
   assert.equal(Sim.lootValue(Sim.create(2,{loot:'all.sword.eclipse.jet'})),'all.'+inOrder(['sword','eclipse']).join('.')+'.jet')
   assert.equal(Sim.lootChoice('melee.sword').loot,null)
@@ -79,12 +77,12 @@ test('a chosen deck parses in picker order, deals only its weapons and needs one
   // No gear pickup shares a weapon's name.
   assert.ok(Sim.gearOrder().every(g=>!Sim.weaponOrder().includes(g)))
   for(const map of [0,13,32]){
-    // Even a one-weapon deck arms every opening pad.
+    // Even a one-weapon pick arms every opening pad.
     for(const loot of ['all.sword','all.sword.axe.tar']){
       const s=Sim.create(4,{map,loot,seed:3})
-      const deck=Sim.lootChoice(loot).weapons
+      const picked=Sim.lootChoice(loot).weapons
       assert.ok(s.pickups.length>=4,loot)
-      assert.ok(s.pickups.every(q=>deck.includes(q.type)),JSON.stringify({map,loot,pads:s.pickups.map(q=>q.type)}))
+      assert.ok(s.pickups.every(q=>picked.includes(q.type)),JSON.stringify({map,loot,pads:s.pickups.map(q=>q.type)}))
     }
   }
 })
@@ -98,7 +96,7 @@ test('every item has a known rarity and themes, every theme is used, and relics 
   for(const w of Sim.weaponKinds.relic.list)assert.equal(Sim.rarityOf(w),'relic',w)
 })
 
-test('gear is dealt only by pads, at most three a round, and a chosen deck deals only its ticked gear',()=>{
+test('gear is dealt only by pads, at most three a round, and a chosen pick deals only its ticked gear',()=>{
   const weapons='all.sword.axe.pistol.shotgun.smg.rifle'
   for(const [loot,allowed] of [['all',Sim.gearOrder()],['wild',Sim.gearOrder()],[weapons+'.armor.jet',['armor','jet']],[weapons,[]],['all.pistol',[]]]){
     const seen=new Set()
@@ -145,7 +143,7 @@ test('every weapon preset deals only its own weapons and gear on every arena, an
   }
 })
 
-test('Abracadabra joins a chosen deck only when ticked, and a rematch keeps the same deck going',()=>{
+test('Abracadabra joins a chosen pick only when ticked, and a rematch keeps the same pick going',()=>{
   const bloom=loot=>Sim.create(4,{map:3,loot,seed:5}).pickups.some(q=>q.type==='bloom')
   assert.equal(bloom('all'),true)
   assert.equal(bloom('all.sword.axe'),false)
@@ -298,7 +296,7 @@ test('a rival walking up trips the claymore, a quick fuse later it blows for med
   assert.equal(s.mines.length,0)
 })
 test('claymores hurt teammates, who trip them like anyone else',()=>{
-  const s=Sim.create(4,{teams:true,wild:true})
+  const s=Sim.create(4,{teams:true})
   s.pickups=[];s.gear=[]
   const [p,,mate]=s.players
   assert.equal(p.team,mate.team)
@@ -656,7 +654,7 @@ test('Jackbox banks a low shell up while retaining its owner and live fuse',()=>
   assert.ok(events.some(e=>e.type==='impact'&&e.pad))
   assert.ok(missile.vy>12&&missile.life<.23&&missile.id===1)
 })
-test('only the relics ticked in a chosen deck turn up, and none when none are ticked',()=>{
+test('only the relics ticked in a chosen pick turn up, and none when none are ticked',()=>{
   const gear=Sim.gearOrder().join('.'),relics=Sim.weaponKinds.relic.list
   for(const [loot,allowed] of [['all',relics],['all.sword.gorgon.'+gear,['gorgon']],['all.sword.godhammer.eclipse.'+gear,['godhammer','eclipse']],['all.sword.'+gear,[]]]){
     const seen=new Set()

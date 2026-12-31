@@ -5,7 +5,8 @@ const {createRoom}=require('../server.cjs'),{EventEmitter}=require('node:events'
 const test=require('node:test'),assert=require('node:assert/strict')
 const {load}=require('./support/load.cjs')
 function match(rtt,jitter,loss,seed){
- const room=createRoom(),players=[],corrections=[]
+ // Every pad deals a pistol, so each seat duels with one.
+ const room=createRoom(undefined,{loot:'all.pistol'}),players=[],corrections=[]
  let now=0,drops=0,stalls=0,shots=0,hits=0,snaps=0
  const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
  function pipe(){

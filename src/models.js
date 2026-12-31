@@ -38,10 +38,10 @@ const Models=(()=>{
    names[key]=r.name;tones[key]=r.color
  }
  const barrel=(g,x,y,z,r,l,c,m=2)=>g.cyl(x,y,z,r,r,l,10,c,m,Math.PI/2)
- // A classic's spin-off is its base weapon with runes machined into the same
- // attachment points, on carried and dropped weapons alike.
+ // A weapon with an effect is its rig's model with runes machined into the
+ // same attachment points, on carried and dropped weapons alike.
  function weapon(g,type){
-   const kind=Sim.base(type),mod=Sim.style(type),c=tones[type]
+   const kind=Sim.rig(type),mod=Sim.effect(type),c=tones[type]
    // Quake Maul and Phase Dagger replace the Bellblade's silhouette outright.
    if(mod==='rime'||mod==='knell')return g.instance('horde-'+mod,m=>hordeGun(m,mod,c))
    if(!(kind==='sword'&&(mod==='quake'||mod==='blink')))g.instance(kind,m=>makeWeapon(m,kind))
@@ -981,7 +981,7 @@ const Models=(()=>{
  // Four independent grips in two staggered rows. Keep the reticle open
  // between the upper pair. The same pose drives the remote silhouette.
  function fourArms(g,p,time,age,local,style){
-   const w=Sim.base(p.weapon),s=p.swing,blade=Sim.stats[w].blade
+   const w=Sim.rig(p.weapon),s=p.swing,blade=Sim.stats[w].blade
    for(const side of [-1,1])for(const high of [0,1]){
      const i=(high?0:2)+(side>0?1:0),elapsed=p.hands?.ages[i]??2
      const pulling=w==='knife'&&p.hands?.next===i&&p.windup,pull=pulling?windup(p):0
@@ -1554,7 +1554,7 @@ const Models=(()=>{
     // a trail past a wall or a parry. Use the same sway as the current hand.
     const stamp=Math.min(s.t,finish),fade=1-ease((s.t-finish)/span)
     const tail=Math.max(s.windup,s.t-span)
-    const mod=Sim.style(s.weapon),tint=tones[s.weapon]||(axe?tones.axe:'#48e9ad')
+    const mod=Sim.effect(s.weapon),tint=tones[s.weapon]||(axe?tones.axe:'#48e9ad')
     let previous
     for(let i=0;i<=7;i++){
       const u=i/7,t=stamp-(stamp-tail)*u
@@ -1574,7 +1574,7 @@ const Models=(()=>{
  }
  function flashCone(g,type,life){
     if(life<=0)return
-    const w=Sim.base(type),mod=Sim.style(type)
+    const w=Sim.rig(type),mod=Sim.effect(type)
     let hotColor=mod?tones[type]:(w==='gravity'?'#9bfaff':'#fff3ae'),z={coin:.502,duo:.502,minigun:1.03,elephant:1.23,mortar:.69,pistol:.404,shotgun:.876,rocket:.639,gravity:.644,smg:.523,rifle:.826,sniper:1.23}[w]
     if(!z)return
     const x=w==='shotgun'&&mod!=='knell'?.069:0
@@ -1756,7 +1756,7 @@ const Models=(()=>{
    magic:  {cant:.08,drop:.052,tuck:.028,roll:-.13,snap:.26}
  }
  function handling(type){
-   const w=Sim.base(type)
+   const w=Sim.rig(type)
    if(w==='pistol'||w==='smg'||w==='duo'||w==='coin')return carry.short
    if(w==='rifle'||w==='sniper'||w==='shotgun'||w==='crossbow'||w==='elephant')return carry.long
    if(Sim.stats[w].blade||w==='fists')return carry.blade
@@ -1789,7 +1789,7 @@ const Models=(()=>{
  // Pass a mesh to reuse its storage every frame. It is reset first.
  function view(p,t,bob,kick,switching,sway,motion={},into=null){
    bare=Looks.limbs(Looks.of(p),teams[p.id]||teams[0]).skin
-   const g=into?into.reset():new Graphics.Mesh(),w=Sim.base(p.weapon)
+   const g=into?into.reset():new Graphics.Mesh(),w=Sim.rig(p.weapon)
    if(p.cuffed){shackles(g,p,motion.clock||0,true);return g}
    if(p.relic?.drawn){
      holdRelic(g,p,motion.clock||0,true,bob*Math.sin(t))
@@ -2124,7 +2124,7 @@ const Models=(()=>{
  // Position the held weapon and both wrists in chest space. Same timing
  // as the local model, without transmitting any extra pose data.
  function remoteCarry(p,reaction,walk){
-   const w=Sim.base(p.weapon),h=handling(w),age=reaction.shotAge??2
+   const w=Sim.rig(p.weapon),h=handling(w),age=reaction.shotAge??2
    const aim=p.aim||0,run=p.sprinting?(1-aim)*ease((age-.11)/h.snap):0
    const lift=(1-ease((reaction.drawAge??2)/.145))*(1-aim)*ease(age/.1)
    const kick=(1-ease(age/(h===carry.short?.115:.25)))*(w==='elephant'||w==='mortar'?1.5:h===carry.short?.64:1)
@@ -2295,12 +2295,12 @@ const Models=(()=>{
          fourArms(g,p,t,reaction.shotAge??2,false,{sleeve,forearm,glove})
        }else if(p.weapon!=='rings'&&Sim.stats[p.weapon]?.blade){
          const [x,y,z,yaw,pitch,rz]=p.bind?[.29,-.13+.012*Math.sin(70*t),.79,-.83,-.42,-.66]:
-           bladePose(p.swing,brace,p.weapon==='axe'||p.weapon==='hammer',Sim.base(p.weapon))
+           bladePose(p.swing,brace,p.weapon==='axe'||p.weapon==='hammer',Sim.rig(p.weapon))
          const free=p.bind||p.swing?0:1-set
          const lift=free*(1-ease((reaction.drawAge??2)/.143)),pace=p.sprinting?walk*free:0
          const ry=yaw+.41*lift+.085*pace,rx=pitch+.61*lift+.078*pace
          const loc=[x*(.6+.49*set),1.4+y+.196*set-.28*lift+.064*pace,z*.9+.073*pace]
-         const offhand=(-.114+(stances[Sim.base(p.weapon)].hold+.114)*set)*1.22
+         const offhand=(-.114+(stances[Sim.rig(p.weapon)].hold+.114)*set)*1.22
          const left=Graphics.add(loc,Graphics.rotate([0,0,offhand],ry,rx,rz))
          for(const s of [-1,1]){
            const hand=s>0?loc:p.bind||p.weapon==='axe'||p.weapon==='hammer'?left:blend([-.22,1.17,.41],left,set)
@@ -2415,7 +2415,7 @@ const Models=(()=>{
      }
    }
    for(const q of s.pickups){
-     const kind=Sim.base(q.type)
+     const kind=Sim.rig(q.type)
      let color=tones[q.type],a=t*1.6+q.x
      g.group([q.x,q.y,q.z],0,0,0,1,()=>g.instance('pad'+q.type+color,m=>{
        m.cyl(0,.028,0,.53,.48,.05,12,color,4)
@@ -2490,7 +2490,7 @@ const Models=(()=>{
        })
        continue
      }
-     const plume=p.returned?blue:Sim.style(p.weapon)?tones[p.weapon]:hot,core=p.returned?'#deffff':'#fff5a7'
+     const plume=p.returned?blue:Sim.effect(p.weapon)?tones[p.weapon]:hot,core=p.returned?'#deffff':'#fff5a7'
      g.group([p.x,p.y,p.z],yaw,pitch,t*11,p.weapon==='locust'?.65:1,()=>{
        g.instance('missile'+plume+core,m=>{
          barrel(m,0,0,-.041,.101,.29,iron)

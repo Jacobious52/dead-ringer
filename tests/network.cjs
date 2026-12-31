@@ -39,8 +39,8 @@ function harness(t){
     c.net=Online.connect((state,events,id,humans,reset)=>{
       Object.assign(c,{state,id,humans});c.events.push(...events);
       if(reset)c.resets++;
-    // Bare joins play the hand-placed original pads, so spawns start on pistols.
-    },assert.fail,code,opts??{loot:'original'});
+    // Bare joins deal a pistol on every pad, so spawns start on pistols.
+    },assert.fail,code,opts??{loot:'all.pistol'});
     c.source=streams.at(-1);clients.push(c);
     await flush();
     return c;
@@ -214,16 +214,10 @@ test('dash tap and direction survive when release arrives before the press',asyn
 })
 test('four peers see the same launcher blast, health cost and rocket jump',async t=>{
   const {add,play}=harness(t);
-  const users=await Promise.all(Array.from({length:4},()=>add('PRESSURE')));
+  const users=await Promise.all(Array.from({length:4},()=>add('PRESSURE',{loot:'all.rocket'})));
   const [a]=users;
-  const move=async(x,z,n)=>play(n,c=>{
-    if(c!==a)return {};
-    const p=c.state.players[c.id],dx=x-p.x,dz=z-p.z;
-    return {forward:Math.hypot(dx,dz)>.4?1:0,yaw:Math.atan2(dx,dz),use:p.weapon==='pistol'};
-  });
-  await move(-1.6,-12,100);
-  await move(-1.6,-3,84);
-  await move(3,-2.95,46);
+  // Every pad deals a launcher, so the first seat runs onto one.
+  await play(22,c=>c===a?{forward:1,yaw:c.state.players[c.id].yaw}:{});
   assert.equal(a.state.players[0].weapon,'rocket');
   await play(10,c=>c===a?{fire:true,pitch:-1.55}:{});
   for(const c of users){
@@ -295,18 +289,24 @@ test('a host and guest share a bottomless tour, its gear and the result of walki
    assert.equal(c.events.filter(e=>e.type==='death'&&e.weapon==='void').length,1)
  }
 })
-test('two humans with bots off can both run straight onto the featured weapons in a fresh room',async t=>{
+test('two humans with bots off both run straight onto their opening weapons and a new map deals its featured pair',async t=>{
  const {add,play}=harness(t)
  const host=await add('PAIR',{lobby:1,mode:'teams',skill:'off',map:'rotate.26.27.28.29.30.31',loot:'wild',name:'HOST'})
  const guest=await add('PAIR',{lobby:1,name:'GUEST'})
  await play(6,()=>({}))
  host.net.begin()
  await play(164,()=>({}))
+ const {Arena}=load(['arena']),{features}=Arena.maps[host.state.map]
+ assert.ok(features)
+ const types=host.state.pickups.map(q=>q.type)
+ assert.ok(features.every(w=>types.includes(w)))
+ const nearest=p=>host.state.pickups.slice().sort((x,y)=>Math.hypot(x.x-p.x,x.z-p.z)-Math.hypot(y.x-p.x,y.z-p.z))[0].type
+ const openings=host.state.players.slice(0,2).map(nearest)
  await play(27,c=>({yaw:c.state.players[c.id].yaw,forward:1}))
  for(const c of [host,guest]){
    assert.equal(c.state.phase,'live')
    assert.equal(c.state.noBots,true)
-   assert.deepEqual(c.state.players.slice(0,2).map(p=>p.weapon).sort(),['balloon','coin'])
+   assert.deepEqual(c.state.players.slice(0,2).map(p=>p.weapon),openings)
  }
 })
 test('the new tour and dealt pads reach both peers but the unrevealed weapon queue stays on the host',async t=>{
@@ -359,11 +359,11 @@ test('the lobby host edits the room rules in place and guests keep their seats',
  assert.ok(a.packet.epoch>epoch)
  assert.deepEqual(a.packet.state.ready.slice(0,2),[false,false])
  assert.equal(a.packet.state.waitingForPlayers,false)
- // A chosen deck reaches every seat and deals only those weapons.
+ // A pick reaches every seat and deals only those weapons.
  assert.equal(post(a,{settings:{loot:'all.sword.axe.pistol.jet',map:'1'}}),204)
  for(const res of [a,b]){
    assert.equal(res.packet.state.loot,'all')
-   assert.deepEqual(res.packet.state.weapons,['pistol','sword','axe'])
+   assert.deepEqual(res.packet.state.weapons.slice().sort(),['axe','pistol','sword'])
    assert.deepEqual(res.packet.state.kit,['jet'])
    assert.ok(res.packet.state.gear.every(g=>g.type==='jet'))
    assert.ok(res.packet.state.pickups.every(q=>['pistol','sword','axe'].includes(q.type)))
@@ -372,7 +372,7 @@ test('the lobby host edits the room rules in place and guests keep their seats',
  assert.equal(post(a,{settings:{skill:'9',loot:'lasers',map:'1',extras:'__proto__'}}),204)
  assert.equal(a.packet.state.noBots,false)
  assert.equal(a.packet.state.level,1)
- assert.equal(a.packet.state.loot,'classic')
+ assert.equal(a.packet.state.loot,'wild')
  assert.equal(a.packet.state.map,1)
  assert.equal(a.packet.state.teams,false)
  assert.equal(a.packet.state.extras,undefined)
@@ -393,7 +393,7 @@ test('the lobby host edits the room rules in place and guests keep their seats',
  assert.equal(post(a,{begin:true}),204);play(6)
  assert.equal(a.packet.state.phase,'countdown')
  assert.equal(post(a,{settings:{loot:'melee'}}),204);play(6)
- assert.equal(a.packet.state.loot,'classic')
+ assert.equal(a.packet.state.loot,'wild')
 })
 test('after match point the host sends the room back to the lobby to change the rules',t=>{
  const {send,lobby}=harness(t)
@@ -473,7 +473,7 @@ test('live online clients can host, wait and start from an invite',async t=>{
  assert.equal(a.state.phase,'live')
  assert.equal(b.state.teams,true)
  assert.equal(a.state.rotate,true)
- assert.equal(a.state.wild,true)
+ assert.equal(a.state.loot,'wild')
  assert.deepEqual(a.state.names,b.state.names)
  const spawn=b.state.players[1]
  const gap=w=>Math.hypot(w.x-spawn.x,w.y-spawn.y,w.z-spawn.z)
@@ -641,7 +641,7 @@ test('human duels pause on disconnect and resume without bots, free wins or a ti
 })
 test('empty seats do not take kills or share round points in a no-fill team match',async t=>{
  const {add,play}=harness(t)
- const a=await add('TEAMS',{lobby:1,skill:'off',mode:'teams',map:0,loot:'original'})
+ const a=await add('TEAMS',{lobby:1,skill:'off',mode:'teams',map:0,loot:'all.pistol'})
  const b=await add('TEAMS',{lobby:1})
  await play(6,()=>({}))
  a.net.begin();await play(186,()=>({}))
@@ -680,8 +680,8 @@ test('an online map pool from the host link is shared by late joiners',async t=>
 
 test('mixed lobby drafts use host rules, one vote per player, shared builds and a new epoch',async t=>{
   const {add,play,requests,lobby,streams}=harness(t)
-  const a=await add('DECK',{skill:'off',extras:'chaos',map:0})
-  const b=await add('DECK',{extras:'standard'})
+  const a=await add('DRAFT',{skill:'off',extras:'chaos',map:0})
+  const b=await add('DRAFT',{extras:'standard'})
   assert.equal(b.state.extras,'chaos')
   assert.equal(a.state.mutation,b.state.mutation)
   const epoch=streams[0].packet.epoch

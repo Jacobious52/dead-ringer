@@ -109,26 +109,24 @@ const Codex=(()=>{
    ['ember','EMBER','Cinder boots','Fireproof, with a burst of speed in flames.'],
    ['dynamo','DYNAMO','Dynamo','Faster firing while airborne.']
  ]
- // The Arsenal picker's sections, with Horde's own guns before the gear.
+ // The Arsenal picker's sections.
  const groups=Sim.lootGroups(),filters=Sim.lootFilters()
- groups.splice(groups.findIndex(g=>g.filter==='gear'),0,{key:'horde',title:'Horde',filter:'horde'})
- filters.splice(filters.findIndex(([f])=>f==='gear'),0,['horde','Horde'])
  const order=k=>Sim.lootOrder().indexOf(k)
  const entries=[
    ...[...Object.entries(relics).map(([key,moves])=>({id:'r:'+key,kind:'relic',group:Sim.weaponKind(key),key,desc:'',
      moves,...Sim.relics[key],uses:Sim.stats[key].ammo})),
    ...weapons.map(([key,attack,special])=>
-     ({id:'w:'+key,kind:'weapon',group:Sim.weaponKind(key)||'horde',key,desc:'',moves:[['LMB',attack],...special?[['RMB',special]]:[]],
+     ({id:'w:'+key,kind:'weapon',group:Sim.weaponKind(key),key,desc:'',moves:[['LMB',attack],...special?[['RMB',special]]:[]],
        name:Models.names[key],color:Models.tones[key]}))].sort((a,b)=>order(a.key)-order(b.key)),
    ...gear.map(([key,glyph,name,desc,moves=[]])=>({id:'g:'+key,kind:'gear',group:Sim.gearKind(key),key,glyph,name,desc,moves,
      color:Wild.equipment[key]?.color||'#ffffff'})).sort((a,b)=>order(a.key)-order(b.key))
  ]
  const byId=new Map(entries.map(e=>[e.id,e]))
- // Kills are saved as {entry id: count}. Spin-offs of the classics were once
- // rolled modifiers saved as 'v:<modifier>', so carry those tallies over.
+ // Kills are saved as {entry id: count}. Some weapons were once rolled
+ // modifiers saved as 'v:<effect>', so carry those tallies over.
  const kills=(()=>{try{return JSON.parse(localStorage.getItem('dr.kills'))||{}}catch{return {}}})()
- for(const [w,v] of Object.entries(Sim.variants)){
-   const old='v:'+v.style
+ for(const w of Sim.weaponOrder().filter(Sim.effect)){
+   const old='v:'+Sim.effect(w)
    if(kills[old]){kills['w:'+w]=(kills['w:'+w]||0)+kills[old];delete kills[old]}
  }
  let changed=true
@@ -154,7 +152,7 @@ const Codex=(()=>{
  const flat=['sword','axe','rapier','knife','shuriken','star','fan','drill','trident','guitar','pan']
  function pose(g,e){
    if(e.kind==='relic')return Models.relicPose(g,e.key)
-   const roll=flat.includes(Sim.base(e.key))?Math.PI/2:0
+   const roll=flat.includes(Sim.rig(e.key))?Math.PI/2:0
    g.group([0,0,0],Math.PI/2+.42,-.12,0,1,()=>g.group([0,0,0],0,0,roll,1,()=>Models.weapon(g,e.key)))
  }
  // `crop` is the share of the frame's height the thumbnail keeps.

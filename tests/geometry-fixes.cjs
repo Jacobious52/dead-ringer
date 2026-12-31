@@ -61,7 +61,7 @@ for(const name of ['Frostline','Night Market'])test(name+' spawns open into a th
     assert.equal(Arena.extent-(Math.abs(front.z)+front.d/2),7)
   }
   for(let t=0;t<60;t++)Sim.step(state,state.players.map(p=>({forward:Math.abs(p.x)>15.5?1:0})))
-  assert.ok(state.players.every(p=>p.weapon==='pistol'&&Math.abs(p.x-15.5*Math.sign(p.x))<1))
+  assert.ok(state.players.every(p=>p.weapon!=='fists'&&Math.abs(p.x-15.5*Math.sign(p.x))<1))
   const exits=state.players.map(p=>({yaw:p.z<0?0:Math.PI,forward:1}))
   for(let t=0;t<66;t++)Sim.step(state,exits)
   assert.ok(state.players.every(p=>p.ground&&Math.abs(p.z)<20))

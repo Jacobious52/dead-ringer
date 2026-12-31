@@ -19,10 +19,10 @@ const Wild=(()=>{
  const {add,mul,sub,unit,cross}=Graphics
  const name=type=>type==='spikes'?'Spike trap':Models.names[type]||type
  const color=type=>type==='spikes'?equipment.spikes.color:Models.tones[type]||'#ffffff'
- // Effect styles take the colour of the spin-off they come from, whichever
+ // Effects take the colour of the weapon that carries them, whichever
  // weapon casts them: a Winter Staff's frost matches Cold Front's.
  let tints
- const styleTint=mod=>(tints??=Object.fromEntries(Object.entries(Sim.variants).map(([w,v])=>[v.style,Models.tones[w]])))[mod]
+ const styleTint=mod=>(tints??=Object.fromEntries(Sim.weaponOrder().filter(Sim.effect).map(w=>[Sim.effect(w),Models.tones[w]])))[mod]
  let spells=[],reaction
  const reactions={
    shatter:['ICE SHATTER','#91e5ff','FROZEN'],

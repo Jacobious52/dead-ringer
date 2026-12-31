@@ -1,7 +1,7 @@
 // Menus, lobby, room settings and the map and arsenal pickers, driven through the real page code.
 // See tests/support/session.cjs for the browser stand-ins.
 const test=require('node:test'),assert=require('node:assert/strict')
-const {session,botMatch,onlineHost,lobbyState,feedbackSession}=require('./support/session.cjs')
+const {startLoot,session,botMatch,onlineHost,lobbyState,feedbackSession}=require('./support/session.cjs')
 const {Arena}=require('./support/load.cjs').load(['arena'])
 // Expected map ids come from the tags, so adding a map doesn't break these tests.
 const tagged=tag=>Arena.maps.flatMap((m,i)=>m.tags.includes(tag)?[i]:[])
@@ -183,7 +183,7 @@ test('old invite links drop their settings and keep your own',()=>{
  assert.equal(elements.rules.value,'ffa')
  assert.equal(elements.level.value,'off')
  assert.equal(elements.grunts.value,'none')
- assert.equal(elements.loot.value,'original')
+ assert.equal(elements.loot.value,startLoot)
  assert.equal(host.link,'https://game.example/?room=TEST')
 })
 test('match settings are remembered between visits',()=>{
@@ -199,7 +199,7 @@ test('match settings are remembered between visits',()=>{
  saved['dr.match']='{"level":"9","loot":"lasers"}'
  const fresh=session(null,onlineHost('https://game.example/',{storage}))
  assert.equal(fresh.elements.level.value,'off')
- assert.equal(fresh.elements.loot.value,'original')
+ assert.equal(fresh.elements.loot.value,startLoot)
 })
 test('guests see the room settings, hear about changes and get their own back on leaving',()=>{
  const host=onlineHost('https://game.example/?room=PLAY')
@@ -506,23 +506,25 @@ test('search narrows the map grid and Only keeps what matches',()=>{
  assert.equal(elements.mapsAll.disabled,true)
 })
 
-test('the arsenal grid picks weapons and gear by tag or search, switches deal modes and blocks an unarmed deck',()=>{
+test('the arsenal grid picks weapons and gear by tag or search, switches deal modes and blocks an unarmed pick',()=>{
  const {api,run,elements}=botMatch(()=>({}))
  const filter=value=>elements.weaponFilter.children.find(b=>b.value===value)
  const mode=value=>elements.lootMode.children.find(b=>b.value===value)
- const melee=api.Sim.decks.melee.length,items=api.Sim.lootOrder().length
- // The hand-placed original arsenal has no deal button and leaves the grid idle.
- assert.ok(elements.lootMode.children.every(b=>!b['aria-pressed']))
+ const meleeList=api.Sim.lootGroups().filter(g=>g.filter==='melee').flatMap(g=>g.list)
+ const melee=meleeList.length,items=api.Sim.lootOrder().length
+ // Map weapons leaves the grid idle.
+ mode('wild').onclick()
+ assert.equal(mode('wild')['aria-pressed'],true)
  assert.equal(elements.weaponGrid['data-idle'],true)
  // Every tag starts fully on.
  for(const tag of ['melee','gear','all','relic'])assert.match(filter(tag)['data-count'],/^([1-9]\d*)\/\1$/,tag)
- // Touching the grid switches to a chosen deck, starting from everything.
+ // Touching the grid switches to a pick, starting from everything.
  filter('melee').onclick()
  assert.equal(elements.weaponsOnly.textContent,'Only melee')
  elements.weaponsOnly.onclick()
  assert.equal(mode('all')['aria-pressed'],true)
  assert.equal(elements.weaponGrid['data-idle'],false)
- assert.equal(elements.loot.value,'all.'+api.Sim.decks.melee.join('.'))
+ assert.equal(elements.loot.value,'all.'+meleeList.join('.'))
  assert.equal(elements.weaponSummary.textContent,`${melee} weapons · 0 gear`)
  assert.equal(elements.weaponsCount.textContent,`${melee} of ${items} on`)
  assert.match(elements.weaponsHint.textContent,/No gear/)
@@ -532,7 +534,7 @@ test('the arsenal grid picks weapons and gear by tag or search, switches deal mo
    elements.weaponSearch.value=word;elements.weaponSearch.oninput()
    elements.weaponsAll.onclick()
  }
- assert.equal(elements.loot.value,'all.'+api.Sim.decks.melee.join('.')+'.shield.jet')
+ assert.equal(elements.loot.value,'all.'+meleeList.join('.')+'.shield.jet')
  assert.equal(elements.weaponSummary.textContent,`${melee} weapons · 2 gear`)
  assert.match(elements.weaponsHint.textContent,/gear from your 2 picks/)
  // Map weapons keeps the picks for later.
@@ -541,7 +543,7 @@ test('the arsenal grid picks weapons and gear by tag or search, switches deal mo
  assert.equal(elements.weaponSummary.textContent,'Map weapons')
  mode('all').onclick()
  assert.ok(elements.loot.value.endsWith('.shield.jet'))
- // A deck of only harmless weapons cannot start.
+ // A pick of only harmless weapons cannot start.
  elements.weaponSearch.value='pump';elements.weaponSearch.oninput()
  elements.weaponsOnly.onclick()
  assert.equal(elements.loot.value,'all.tar')
@@ -566,7 +568,7 @@ test('the arsenal grid picks weapons and gear by tag or search, switches deal mo
  assert.ok(api.s.gear.length<=3&&api.s.gear.every(g=>api.Sim.gearOrder().includes(g.type)))
 })
 
-test('a weapon preset ticks its deck, survives a round trip through the grid and deals only its weapons',()=>{
+test('a weapon set ticks its weapons, survives a round trip through the grid and deals only its weapons',()=>{
  const {api,run,elements}=botMatch(()=>({}))
  const {Sim}=api,preset=key=>elements.weaponPresets.children.find(b=>b.value===key)
  const mode=value=>elements.lootMode.children.find(b=>b.value===value)
@@ -580,7 +582,7 @@ test('a weapon preset ticks its deck, survives a round trip through the grid and
    assert.equal(elements.weaponGrid['data-idle'],false)
    assert.equal(elements.play.disabled,false,key)
  }
- // Untick one of the preset's weapons and it becomes a chosen deck. Tick it
+ // Untick one of the set's weapons and it becomes a pick. Tick it
  // back and the preset is recognised again.
  preset('snipers').onclick()
  elements.weaponSearch.value='crossbow';elements.weaponSearch.oninput()
@@ -589,11 +591,11 @@ test('a weapon preset ticks its deck, survives a round trip through the grid and
  assert.ok(elements.weaponPresets.children.every(b=>!b['aria-pressed']))
  elements.weaponsAll.onclick()
  assert.equal(elements.loot.value,'snipers')
- // Classic deals its easy weapons with no gear, variants or relics.
+ // Classic deals its easy weapons with no gear or relics.
  elements.weaponSearch.value='';elements.weaponSearch.oninput()
  preset('classic').onclick()
  elements.play.onclick();run(3)
  assert.equal(api.s.loot,'classic')
- assert.ok(api.s.pickups.every(q=>Sim.decks.classic.includes(q.type)))
+ assert.ok(api.s.pickups.every(q=>Sim.presetItems('classic').includes(q.type)))
  assert.deepEqual(api.s.gear,[])
 })

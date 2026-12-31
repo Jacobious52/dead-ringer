@@ -51,7 +51,7 @@ const configs=[
 ]
 function match(c){
   const s=Sim.create(c.count||2,{botSeed:7,...c.opts})
-  if(c.mutation){s.deck=[c.mutation];delete s.mutation;s.mutationRound=0;Sim.reset(s,false)}
+  if(c.mutation){s.mutationBag=[c.mutation];delete s.mutation;s.mutationRound=0;Sim.reset(s,false)}
   return s
 }
 function soak(c,ticks){

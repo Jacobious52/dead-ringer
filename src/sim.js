@@ -128,23 +128,17 @@ const Sim = (() => {
     spring:'Launch pad   [RMB] underfoot',
     flask:'Fire pool   [RMB] short toss'
   };
-  // Spin-offs of the classics. Each is a weapon in its own right that fires,
-  // looks and sounds like its base with one twist. `style` names that twist
-  // for effects, traps and sounds. Rime Lance and Knell Cannon are Horde only.
-  const variants={
-    arcdriver:{base:'pistol',style:'arc'},trickshot:{base:'pistol',style:'bank'},
-    dracula:{base:'pistol',style:'leech'},tripletap:{base:'pistol',style:'fan'},
-    coldfront:{base:'shotgun',style:'frost'},piledriver:{base:'shotgun',style:'slug'},
-    dragonfire:{base:'shotgun',style:'dragon'},cyclone:{base:'shotgun',style:'cyclone'},
-    locust:{base:'rocket',style:'swarm'},bloodhound:{base:'rocket',style:'seeker'},
-    limpet:{base:'rocket',style:'mine'},blackhole:{base:'rocket',style:'vortex'},
-    phasedagger:{base:'sword',style:'blink'},stormcaller:{base:'sword',style:'storm'},
-    souleater:{base:'sword',style:'blood'},quakemaul:{base:'sword',style:'quake'},
-    supernova:{base:'gravity',style:'nova'},gossamer:{base:'gravity',style:'web'},
-    nullfield:{base:'gravity',style:'void'},riftwalker:{base:'gravity',style:'warp'},
-    rime:{base:'pistol',style:'rime',horde:true},knell:{base:'shotgun',style:'knell',horde:true}
-  };
-  for(const [w,v] of Object.entries(variants))stats[w]={...stats[v.base]};
+  // Weapons that share another weapon's model, handling, sounds and firing
+  // routine (`rig`), and add an `effect` to what they fire. Each starts from
+  // its rig's numbers and is otherwise a weapon like any other.
+  for(const [w,rig,effect] of [
+    ['arcdriver','pistol','arc'],['trickshot','pistol','bank'],['dracula','pistol','leech'],['tripletap','pistol','fan'],
+    ['rime','pistol','rime'],['coldfront','shotgun','frost'],['piledriver','shotgun','slug'],['dragonfire','shotgun','dragon'],
+    ['cyclone','shotgun','cyclone'],['knell','shotgun','knell'],['locust','rocket','swarm'],['bloodhound','rocket','seeker'],
+    ['limpet','rocket','mine'],['blackhole','rocket','vortex'],['phasedagger','sword','blink'],['stormcaller','sword','storm'],
+    ['souleater','sword','blood'],['quakemaul','sword','quake'],['supernova','gravity','nova'],['gossamer','gravity','web'],
+    ['nullfield','gravity','void'],['riftwalker','gravity','warp']
+  ])stats[w]={...stats[rig],rig,effect};
   Object.assign(hints,{
     arcdriver:'Each shot arcs to a nearby enemy',trickshot:'Shots bounce off walls',
     dracula:'Drain life   /   reel in the wounded',tripletap:'Three-shot fan   [RMB] focus it',
@@ -157,23 +151,10 @@ const Sim = (() => {
     gossamer:'Every push lays a frost trap',nullfield:'Every push leaves a vacuum',riftwalker:'[RMB] pull to blink forward',
     rime:'Pierce and freeze up to three',knell:'Blast a crowd   /   shatter ice'
   });
-  // The classic a weapon shares its handling, model and sounds with.
-  const base=w=>variants[w]?.base||w;
-  // The twist a spin-off adds, or '' for every other weapon.
-  const style=w=>variants[w]?.style||'';
-  // Each classic and its spin-offs.
-  const families={};
-  for(const w of ['pistol','shotgun','rocket','sword','gravity'])
-    families[w]=[w,...Object.keys(variants).filter(v=>variants[v].base===w&&!variants[v].horde)];
-  // Lists each classic's spin-offs straight after it.
-  const withSpinoffs=list=>list.flatMap(w=>families[w]||[w]);
-  // Every weapon a chosen deck can hold. Each preset below also deals as a
-  // named deck, so decks.classic is the Classic preset's weapons. Horde-only
-  // spin-offs stay out.
-  const decks={
-    all:Object.keys(stats).filter(w=>w!=='fists'&&!variants[w]?.horde),
-    melee:withSpinoffs(Object.keys(stats).filter(w=>stats[w].blade&&!variants[w]))
-  };
+  // The weapon whose model, handling and firing routine a weapon uses.
+  const rig=w=>stats[w]?.rig||w;
+  // The effect a weapon's shots carry, or ''.
+  const effect=w=>stats[w]?.effect||'';
   const cuts=[
     {index:1,side:1,windup:.13,active:.14,total:stats.sword.cd,damage:stats.sword.damage},
     {index:2,side:-1,windup:.11,active:.15,total:.43,damage:56},
@@ -204,7 +185,7 @@ const Sim = (() => {
   const eye=p=>point(p,p.eye);
   function fx(events,type,p,at=p,extra) {
     if(!events)return;
-    const event={type,id:p.id,weapon:p.weapon,...(style(p.weapon)?{mod:style(p.weapon)}:{}),...point(at),...extra};
+    const event={type,id:p.id,weapon:p.weapon,...(effect(p.weapon)?{mod:effect(p.weapon)}:{}),...point(at),...extra};
     events.push(event);
     return event;
   }
@@ -253,16 +234,16 @@ const Sim = (() => {
     return {map:Number.isInteger(n)&&Arena.maps[n]?n:0};
   }
   const mapValue=s=>s.rotate?(s.shuffle?'shuffle':'rotate')+(s.pool?'.'+s.pool.join('.'):''):String(s.map);
-  // Every weapon a deck can hold, in picker order.
-  const weaponOrder=()=>decks.all;
+  // Every weapon, in picker order.
+  const weaponOrder=()=>lootOrder().filter(k=>stats[k]);
   // Every weapon and gear pickup sits in exactly one category. The Arsenal
   // picker and the Codex both read these, in this order. `name` labels one
   // item and `title` a group. Relics are the four one-of-a-kind weapons.
   const weaponKinds={
     relic:{name:'Relic',title:'Relics',list:'godhammer eclipse gorgon bloom'.split(' ')},
-    melee:{name:'Melee',title:'Melee',list:decks.melee},
-    gun:{name:'Gun',title:'Guns',list:withSpinoffs('pistol duo shotgun smg rifle sniper elephant minigun rocket mortar crossbow coin'.split(' '))},
-    tech:{name:'Tech',title:'Tech',list:withSpinoffs('microwave prism bass storm gravity orbit'.split(' '))},
+    melee:{name:'Melee',title:'Melee',list:Object.keys(stats).filter(w=>stats[w].blade)},
+    gun:{name:'Gun',title:'Guns',list:'pistol arcdriver trickshot dracula tripletap rime duo shotgun coldfront piledriver dragonfire cyclone knell smg rifle sniper elephant minigun rocket locust bloodhound limpet blackhole mortar crossbow coin'.split(' ')},
+    tech:{name:'Tech',title:'Tech',list:'microwave prism bass storm gravity supernova gossamer nullfield riftwalker orbit'.split(' ')},
     magic:{name:'Magic',title:'Magic',list:'tome wand scroll staff rod chrono pearl hive'.split(' ')},
     thrown:{name:'Thrown',title:'Thrown',list:'knife shuriken star disc bomb flask'.split(' ')},
     gadget:{name:'Gadget',title:'Gadgets',list:'spring tow blower tar balloon camera claymore tnt'.split(' ')}
@@ -312,7 +293,6 @@ const Sim = (() => {
     camera:'rare whimsy control',claymore:'rare industrial explosive control',
     minigun:'epic industrial easy rapid',mortar:'epic industrial explosive',rod:'epic storm explosive',tnt:'epic western explosive',
     elephant:'legendary western sniper',
-    // Spin-offs sit one tier above their classic and never count as easy.
     arcdriver:'uncommon storm industrial',trickshot:'uncommon western whimsy',dracula:'uncommon arcane control',
     tripletap:'uncommon western rapid',coldfront:'uncommon ice close control',piledriver:'uncommon industrial close control',
     dragonfire:'uncommon fire close',cyclone:'uncommon storm close control',phasedagger:'uncommon arcane blade close mobility',
@@ -329,12 +309,12 @@ const Sim = (() => {
   }).map(([k,v])=>{const [rarity,...t]=v.split(' ');return [k,{rarity,themes:t}];}));
   const rarityOf=k=>items[k]?.rarity;
   const themesOf=k=>items[k]?.themes||[];
-  // Ready-made decks for the Arsenal picker. `from` lists the themes and
-  // categories a preset deals from, and `extra` adds named items.
-  // `gear:false` leaves out every gear pickup. A preset deals as a named deck: lootChoice('snipers') ticks
-  // exactly these items.
+  // Weapon sets: ready-made picks for the Arsenal picker. `from` lists the
+  // themes and categories a set deals from, and `extra` adds named items.
+  // `gear:false` leaves out every gear pickup. lootChoice('snipers') ticks
+  // exactly a set's items.
   const presets={
-    classic:{name:'Classic',desc:'Simple, easy weapons. No spin-offs, gear or relics.',from:['easy'],gear:false},
+    classic:{name:'Classic',desc:'Simple, easy weapons. No gear or relics.',from:['easy'],gear:false},
     knives:{name:'Knives',desc:'Throwing knives, stars and blades only.',from:['blade']},
     snipers:{name:'Snipers',desc:'Long-range scopes and bolts only.',from:['sniper']},
     explosives:{name:'Explosives',desc:'Rockets, shells, bombs and charges only.',from:['explosive']},
@@ -342,13 +322,11 @@ const Sim = (() => {
     melee:{name:'Melee',desc:'Every melee weapon, with the God Hammer.',from:['melee'],extra:['godhammer']},
     magic:{name:'Magic',desc:'Every spell, with Abracadabra and the Arcane relics.',from:['magic'],extra:['bloom','eclipse','gorgon']}
   };
-  // A preset's weapons and gear, in picker order.
+  // A weapon set's weapons and gear, in picker order.
   function presetItems(key){
     const p=presets[key],tagged=w=>p.from.some(t=>themes[t]?themesOf(w).includes(t):weaponKinds[t].list.includes(w));
     return lootOrder().filter(k=>gearKind(k)?p.gear!==false:tagged(k)||!!p.extra?.includes(k));
   }
-  for(const key of Object.keys(presets))if(key!=='melee')
-    Object.defineProperty(decks,key,{enumerable:true,get:()=>presetItems(key).filter(w=>decks.all.includes(w))});
   const gearKinds={
     defence:{name:'Defence',title:'Defence',list:'armor shield bubble mirror recall'.split(' ')},
     movement:{name:'Movement',title:'Movement',list:'plug jet air boots socks ember'.split(' ')},
@@ -366,13 +344,11 @@ const Sim = (() => {
   const lootFilters=()=>[...new Map(lootGroups().map(g=>[g.filter,g.filter==='gear'?'Gear':g.title]))];
   // Everything the Arsenal picker offers, in picker order.
   const lootOrder=()=>lootGroups().flatMap(g=>g.list);
-  // An arsenal setting is 'wild', a preset such as 'classic' or 'snipers',
-  // 'all' for every weapon and gear, or 'all.pistol.sword.godhammer.jet' for
-  // a chosen deck: what is ticked in the picker. A preset is shorthand for
-  // its own ticked list. A chosen deck needs one weapon that deals damage so
-  // every opening pad is armed. 'original' is the
-  // default with no setting: each arena's hand-placed original five weapons,
-  // which Horde and bare test matches use. The menus don't offer it.
+  // An arsenal setting is 'wild' (Map weapons, the default), a weapon set
+  // such as 'classic' or 'snipers', 'all' for every weapon and gear, or
+  // 'all.pistol.sword.godhammer.jet' for what is ticked in the picker. A
+  // weapon set is shorthand for its own ticked list. A pick needs one weapon
+  // that deals damage so every opening pad is armed.
   function lootChoice(value){
     const [kind,...ids]=String(value??'').split('.');
     if(kind==='all'&&ids.length){
@@ -381,10 +357,10 @@ const Sim = (() => {
       return {loot:'all',...weapons.some(w=>stats[w].damage)?some('weapons',weapons,all):{},...some('kit',pick(gearOrder()),gearOrder())};
     }
     if(!ids.length&&Object.hasOwn(presets,kind))return {...lootChoice('all.'+presetItems(kind).join('.')),loot:kind};
-    return {loot:!ids.length&&['all','wild','original'].includes(kind)?kind:null};
+    return {loot:!ids.length&&['all','wild'].includes(kind)?kind:null};
   }
   const lootValue=s=>Object.hasOwn(presets,s.loot)?s.loot:
-    s.weapons||s.kit?'all.'+[...s.weapons||weaponOrder(),...s.kit||gearOrder()].join('.'):s.loot||'original';
+    s.weapons||s.kit?'all.'+[...s.weapons||weaponOrder(),...s.kit||gearOrder()].join('.'):s.loot||'wild';
   const perks={
     air:{name:'Double jump',desc:'Tap jump again in midair.',color:'#83eeff'},
     siphon:{name:'Blood pact',desc:'Heal 15% of damage dealt to rivals.',color:'#ff7c90'},
@@ -495,12 +471,12 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   const mutationRedundant=(s,k)=>k==='pinball'&&['magic','melee'].includes(s.loot)||k==='volatile'&&s.tweaks?.deaths==='gory';
   function setRules(s){
     if(s.mutationRound!==s.round&&(s.extras==='chaos'||s.extras==='mutations')){
-      if(!s.deck?.length)s.deck=Object.keys(mutations).filter(k=>!mutationRedundant(s,k));
-      if(s.deck.length>1&&s.deck.includes(s.mutation)){
-        const pool=s.deck.filter(k=>k!==s.mutation);
+      if(!s.mutationBag?.length)s.mutationBag=Object.keys(mutations).filter(k=>!mutationRedundant(s,k));
+      if(s.mutationBag.length>1&&s.mutationBag.includes(s.mutation)){
+        const pool=s.mutationBag.filter(k=>k!==s.mutation);
         s.mutation=deal(s,pool);
-        s.deck.splice(s.deck.indexOf(s.mutation),1);
-      }else s.mutation=deal(s,s.deck);
+        s.mutationBag.splice(s.mutationBag.indexOf(s.mutation),1);
+      }else s.mutation=deal(s,s.mutationBag);
       s.mutationRound=s.round;
     }
     for(const p of s.players){
@@ -566,8 +542,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     else delete s.puck;
     const n=s.players.length,prior=s.horde?s.players.slice():null;
     s.time=s.limit; s.phase='live'; s.winner=-1; s.outcome=''; s.bell=0; s.rockets=[];
-    s.pickups=Arena.pickups.map(q=>({...point(q),type:q.type,ammo:stats[q.type].ammo,
-      ...Object.fromEntries(requestKeys.filter(k=>q[k]).map(k=>[k,q[k]]))}));
+    // Arena pads are sites with optional requests. dealPads gives each an item.
+    s.pickups=Arena.pickups.map(q=>({...point(q),...Object.fromEntries(padKeys.filter(k=>q[k]).map(k=>[k,q[k]]))}));
     for(let i=0;i<n;i++){
       const index=n===2?[0,1,2,3,1,0,3,2][(2*(s.round-1)+i)%8]:(i+s.round-1)%4;
       const b=Arena.spawns[index];
@@ -576,7 +552,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     }
     if(s.extras&&!s.horde)setRules(s);
     s.fields=[];s.mines=[];s.nextProjectile=0;
-    if(s.wild)setupWild(s);
+    setupPads(s);
     s.restock=[];
     for(const item of s.pickups)item.pad=true;
     if(s.horde){
@@ -621,7 +597,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(opts.teams)count=4;
     const s={players:Array.from({length:clamp(count|0,1,4)},()=>({score:0})),round:1,elapsed:0,seed:12345,limit:roundLimit(opts.time)};
     Object.assign(s,{map:Number.isInteger(opts.map)&&Arena.maps[opts.map]?opts.map:0,teams:!!opts.teams,
-      loot:lootChoice(opts.loot).loot??(opts.wild?'wild':'original'),rotate:!!opts.rotate,seed:opts.seed??12345});
+      loot:lootChoice(opts.loot).loot??'wild',rotate:!!opts.rotate,seed:opts.seed??12345});
     const {weapons,kit}=lootChoice(opts.loot);
     if(weapons)s.weapons=weapons;
     if(kit)s.kit=kit;
@@ -639,9 +615,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       const prior=opts.resume;
       tour(s,prior?.rotate&&!!prior.shuffle===!!s.shuffle&&String(prior.pool)===String(s.pool)?prior:null);
     }
-    s.wild=s.loot!=='original';
-    // A rematch keeps the current deck, even in a single-arena room.
-    if(s.wild&&opts.resume&&lootValue(opts.resume)===lootValue(s)&&opts.resume.armory){
+    // A rematch keeps the current armory, even in a single-arena room.
+    if(opts.resume&&lootValue(opts.resume)===lootValue(s)&&opts.resume.armory){
       const prior=opts.resume.armory;
       s.armory={...prior,history:prior.history.map(row=>row.slice())};
     }
@@ -652,8 +627,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(s.gruntsEnabled&&level&&level!=='normal'&&level!=='none')s.gruntCount=level;
     const t=tweakChoice(opts.tweaks);
     if(Object.keys(t).length)s.tweaks=t;
-    // Online Original keeps a fixed spread seed. Vary its encounters per
-    // match using the separate roster seed, preserving deterministic replay.
+    // Vary encounters per match using the separate roster seed, preserving
+    // deterministic replay.
     if(s.gruntsEnabled&&opts.botSeed!=null)s.denSeed=opts.botSeed^0x76564321;
     if(opts.horde){
       s.horde={wave:1,cleared:0,serial:0,kills:0,combos:0};
@@ -669,38 +644,40 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     return s.seed/4294967296-.5;
   }
 
-  // Retain authored openings and every pad with a request, then fill the
-  // largest remaining gaps.
+  // Retain the openings and every pad with a request, then fill the largest
+  // remaining gaps.
   function spacePads(s,count){
-    const sites=s.pickups.slice(),opening=sites.filter(i=>i.type==='pistol').slice(0,4);
-    const chosen=[...opening,...sites.filter(i=>!opening.includes(i)&&asks(i))];
+    const sites=s.pickups.slice();
+    const chosen=sites.filter(i=>i.opening||asks(i));
     const remaining=sites.filter(i=>!chosen.includes(i));
     while(chosen.length<count&&remaining.length){
       let best=0,score=-1;
       for(let i=0;i<remaining.length;i++){
         const pad=remaining[i];
         const gap=min(...chosen.map(other=>distance(other,pad)));
-        const priority=gap+(pad.y>1&&!chosen.some(q=>q.y>1)?14:0)+(chosen.some(q=>q.type===pad.type)?0:6);
+        const priority=gap+(pad.y>1&&!chosen.some(q=>q.y>1)?14:0);
         if(priority>score){best=i;score=priority;}
       }
       chosen.push(remaining.splice(best,1)[0]);
     }
     s.pickups=chosen;
   }
-  // A pad's request, authored in Arena. Every field is optional:
-  //   kind    'weapon', 'gear' or 'any'. Openings deal only weapons.
+  // A pad, authored in Arena, is a site with optional fields:
+  //   opening a spawn pad. It deals only weapons that do damage, and each
+  //           player's opening weapon accounts for their last five starts.
+  //   kind    'weapon', 'gear' or 'any'.
   //   tiers   the rarities it may deal. Openings default to common to rare.
-  //   themes  deal an item with one of these themes when the deck has one.
-  //   want    deal one of these when the deck has one.
+  //   themes  deal an item with one of these themes when the match has one.
+  //   want    deal one of these when the match has one.
   //   deny    never deal these.
-  const requestKeys=['kind','tiers','themes','want','deny'];
+  const requestKeys=['kind','tiers','themes','want','deny'],padKeys=['opening',...requestKeys];
   const asks=pad=>requestKeys.some(k=>pad[k]);
   const openingTiers=['common','uncommon','rare'];
   // At most this many gear pickups per round.
   const GEAR_PADS=3;
-  // What a match deals from: the ticked items of a chosen deck or preset,
-  // or every weapon and gear for Map weapons and a full catalogue.
-  const lootPool=s=>[...s.weapons||decks.all,...s.kit||gearOrder()];
+  // What a match deals from: the ticked items of a pick or weapon set, or
+  // every weapon and gear.
+  const lootPool=s=>[...s.weapons||weaponOrder(),...s.kit||gearOrder()];
   // An item fits a pad if its own needs are met. The God Hammer calls its
   // lightning, so it needs open sky.
   const fits=(k,pad)=>k!=='godhammer'||openSky(pad);
@@ -719,14 +696,14 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       return !pad.deny?.includes(k)&&fits(k,pad);
     });
     const narrow=test=>{const next=options.filter(test);if(next.length)options=next;};
-    const tiers=pad.tiers||(opening?openingTiers:null);
+    const tiers=pad.tiers||(opening&&!pad.want?openingTiers:null);
     // Openings must be armed, so their tiers bend. Other pads stay empty.
     if(tiers&&!opening)options=options.filter(k=>tiers.includes(rarityOf(k)));
     if(tiers)narrow(k=>tiers.includes(rarityOf(k)));
     // A tier-limited pad stays empty rather than repeat a prize.
     if(tiers&&!opening)options=options.filter(k=>!taken.includes(k));
-    narrow(k=>!taken.includes(k));
     if(pad.want)narrow(k=>pad.want.includes(k));
+    narrow(k=>!taken.includes(k));
     if(pad.themes)narrow(k=>themesOf(k).some(t=>pad.themes.includes(t)));
     if(lean&&loot.favour)narrow(k=>loot.favour.includes(k));
     if(!options.length)return null;
@@ -753,13 +730,11 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       }
       return list;
     };
-    const pool=lootPool(s),taken=[],themed=s.loot==='wild';
-    const opening=s.pickups.slice(0,4),rest=s.pickups.slice(4);
-    // On a fresh tour of the newest maps the openings deal the featured pair.
-    const pair=themed&&Arena.at(s.map).features;
+    const pool=lootPool(s),taken=[];
+    const opening=s.pickups.filter(q=>q.opening),rest=s.pickups.filter(q=>!q.opening);
     const dealt=new Map();
-    for(const [i,pad] of opening.entries()){
-      const k=dealPad(s,a,pair&&i<pair.length?{...pad,want:pair,tiers:tierOrder()}:pad,pool,{opening:true,taken});
+    for(const pad of opening){
+      const k=dealPad(s,a,pad,pool,{opening:true,taken});
       if(k){dealt.set(pad,k);taken.push(k);}
     }
     // Pads with a request go first, rotating equal requests by round so no
@@ -776,13 +751,10 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     // weapon. Spawn slots change every round, so match pads by position.
     const seats=opening.map((pad,i)=>({i,seat:s.players.find(p=>distance(p,pad)<5)?.id}));
     seats.sort((x,y)=>(x.seat??4)-(y.seat??4));
-    // The first two seats can be the only humans in an online room. Let
-    // them try a new arena's pair first, then rotate priority on revisits.
-    // Empty pads are always filled after the occupied openings.
-    const visits=a.visits?.[s.map]||0;
-    if(pair)a.visits={...a.visits,[s.map]:visits+1};
+    // Rotate which seat chooses first each round. Empty pads are always
+    // filled after the occupied openings.
     const occupied=seats.filter(o=>o.seat!=null).length;
-    const first=(pair?visits*pair.length:a.turn+1)%(occupied||1);
+    const first=(a.turn+1)%(occupied||1);
     const waiting=seats.splice(0,first);
     seats.splice(occupied-first,0,...waiting);
     const order=shuffle(opening.map(q=>dealt.get(q)).filter(Boolean)),history=[];
@@ -790,9 +762,9 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       const recent=w=>a.history.findIndex(row=>row[seat]===w);
       const score=w=>{
         const ago=seat==null?-1:recent(w);
-        return (ago<0?8:ago)*4+(pair&&pair.includes(w)?3:0);
+        return (ago<0?8:ago)*4;
       };
-      // A small chosen deck can run out of armed openings. Repeat one.
+      // A small pick can run out of armed openings. Repeat one.
       const pick=order.sort((x,y)=>score(y)-score(x))[0]??pool.find(w=>stats[w]?.damage)??'pistol';
       if(order.length)order.splice(order.indexOf(pick),1);
       dealt.set(opening[i],pick);
@@ -802,17 +774,17 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     a.last=[...dealt.values()];
     s.pickups=[];
     for(const [pad,type] of dealt){
-      if(stats[type])s.pickups.push({...pad,type,ammo:stats[type].ammo});
+      if(stats[type])s.pickups.push({...point(pad),type,ammo:stats[type].ammo});
       else s.gear.push({x:pad.x,y:pad.y,z:pad.z,type});
     }
   }
-  function setupWild(s){
+  function setupPads(s){
     s.gear=[];s.traps=[];
-    const index=s.map||0,map=Arena.maps[index];
-    const cap=index===0?9:map.mini?10:index<9?12:14;
-    // Enough pads for the deck's weapons, at least the four openings, plus
+    const map=Arena.at(s.map),index=Arena.maps.indexOf(map);
+    const cap=index===0?9:map.mini?10:index>=0&&index<9?12:14;
+    // Enough pads for the match's weapons, at least the four openings, plus
     // room for the gear they may deal.
-    const kit=(s.kit||gearOrder()).length,arms=(s.weapons||decks.all).length;
+    const kit=(s.kit||gearOrder()).length,arms=(s.weapons||weaponOrder()).length;
     spacePads(s,min(cap+(kit?2:0),max(4,arms)+min(GEAR_PADS,kit)));
     dealPads(s);
   }
@@ -832,7 +804,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   // Each arena's loot, by map index. `themes` are the flavours that suit
   // it and `favour` its signature weapons and gear: both make those items
   // likelier on every pad, and half its pads deal from `favour` when the
-  // deck has one. Pads add their own requests in Arena.
+  // match has one. Pads add their own requests in Arena.
   const mapLoot=[
     {themes:'industrial ancient',favour:'bomb axe smg knife disc spring tow armor air'}, // Bell Foundry
     {themes:'industrial western',favour:'rifle smg sniper knife disc orbit chrono crossbow claymore boots leash'}, // Last Train
@@ -1003,7 +975,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     p.scale=size;
     if(size===1&&goal===1)delete p.scale;
   }
-  function magic(p,events,at,to=at,mod=style(p.weapon),weapon=p.weapon,emit=0){
+  function magic(p,events,at,to=at,mod=effect(p.weapon),weapon=p.weapon,emit=0){
     // Only the segment touching the caster should follow their view model.
     // Chained hits, fields and teleports stay at their world coordinates.
     const e=fx(events,'magic',p,at,{mod,weapon,tx:to.x,ty:to.y,tz:to.z});
@@ -2156,7 +2128,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       // The server chooses the impulse once. Physical limbs are cosmetic
       // and never get a vote in hit tests or player movement.
       const dir=unit(p,q);
-      const kind=base(weapon);
+      const kind=rig(weapon);
       const [push,up]=kind==='shotgun'?[9,6.9]:kind==='rocket'||weapon==='bomb'||weapon==='claymore'?[2,5.6]:weapon==='tnt'?[5,9]:
         weapon==='elephant'?[25,10]:weapon==='fish'?[15,14]:weapon==='hammer'?[19,10]:weapon==='sniper'?[12,4.1]:weapon==='axe'?[7,7]:
         kind==='gravity'?[0,2]:kind==='sword'?[extra.heavy?7:4,extra.heavy?7:4.6]:
@@ -2290,7 +2262,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     }
   }
   function fireRay(s,p,d,damage,events,poses,start=eye(p),bounce=false){
-    const w=base(p.weapon),mod=style(p.weapon),ray=trace(s,start,d,p.id,stats[w].range,0,poses),q=ray.victim;
+    const w=rig(p.weapon),mod=effect(p.weapon),ray=trace(s,start,d,p.id,stats[w].range,0,poses),q=ray.victim;
     if(trickShot(s,p,start,d,ray,events))return;
     sceneryHit(s,p,start,d,ray,events);
     fx(events,'trace',p,start,{tx:ray.at.x,ty:ray.at.y,tz:ray.at.z,bounce});
@@ -2563,7 +2535,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       caught=true;
     }
     if(caught){kick(p,d,-3);return;}
-    const mod=style(p.weapon);
+    const mod=effect(p.weapon);
     if(pull&&mod==='warp'){blink(s,p,d,9,events);return;}
     const nova=!pull&&mod==='nova';
     if(nova){
@@ -2608,7 +2580,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   }
   const thrustPower={pistol:6.5,smg:1.6,rifle:2.4,disc:5.5,shuriken:1.1,knife:2.7,tome:3.8,flask:3,crossbow:6,minigun:1.35,wand:3,staff:5,bomb:3.5,storm:3};
   function thrustShot(p,d,shot,secondary){
-    const w=base(p.weapon);
+    const w=rig(p.weapon);
     const push=thrustPower[w]*(secondary&&(w==='knife'||w==='disc')?2:1);
     if(push)recoil(p,d,shot,push,push,push);
   }
@@ -2656,7 +2628,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     // held trigger with one round left must not invent a second impulse.
     const ammo=p.ammo<0?Infinity:p.ammo-(p.replaySpent||0);
     if(ammo<=0)return;
-    const w=base(p.weapon),info=stats[w];
+    const w=rig(p.weapon),info=stats[w];
     const triple=w==='knife'||w==='disc'||w==='tome';
     const secondary=!!input.alt&&(!triple||ammo>=3);
     if(!input.fire&&!(input.alt&&['bass','knife','disc','flask','bomb','tome','mortar','storm','wand','staff','blower'].includes(w))&&!(w==='rifle'&&p.burst))return;
@@ -3263,7 +3235,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     if(p.bloom){castBloom(s,p,events,dt);return;}
     if(p.shieldUp){p.buffer=p.burst=0;return;}
     if(p.bind||!p.hp)return;
-    const w=base(p.weapon),info=stats[w],h=p.hands,hand=h?.next,ammo=h?h.ammo[hand]:p.ammo;
+    const w=rig(p.weapon),info=stats[w],h=p.hands,hand=h?.next,ammo=h?h.ammo[hand]:p.ammo;
     if(w==='minigun'){
       p.spin=clamp((p.spin||0)+dt*(input.alt||input.fire?3.25:-1.4),0,1);
       if(p.spin<1||!input.fire)return;
@@ -3344,7 +3316,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     }
   }
   function attack(s,p,input,events,d,o,secondary,shots,counter,hand){
-    const w=base(p.weapon),info=stats[w],grip=hand==null?{}:{hand};
+    const w=rig(p.weapon),info=stats[w],grip=hand==null?{}:{hand};
     if(secondary&&w==='drill'){
       bladeMove(p,w);
       p.swing={index:3,heavy:true,side:1,damage:67,windup:.041,active:.36,total:1.04,
@@ -3385,7 +3357,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
           total:info.cd+(heavy?.09:0),damage:info.damage+(heavy?14:0)};
       }
       if(w==='sword'&&!counter){
-        const mod=style(p.weapon);
+        const mod=effect(p.weapon);
         if(mod==='blood')cut={...cut,damage:42,total:.37+(cut.heavy?.25:0)};
         if(mod==='storm')cut={...cut,damage:cut.heavy?61:33,total:cut.total+.1};
         if(mod==='quake')cut={...cut,damage:cut.heavy?86:63,windup:cut.windup+.09,total:cut.total+.19};
@@ -3590,7 +3562,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
           const axis=angle?dir(p.yaw+angle,p.pitch):d;
           // Bloodhound flies slowly so a target can see it coming and outturn it late.
           const speed=p.weapon==='bloodhound'?15:info.speed;
-          s.rockets.push({...o,id:p.id,...(style(p.weapon)?{weapon:p.weapon}:{}),vx:axis.x*speed,vy:axis.y*speed,vz:axis.z*speed,life:3});
+          s.rockets.push({...o,id:p.id,...(effect(p.weapon)?{weapon:p.weapon}:{}),vx:axis.x*speed,vy:axis.y*speed,vz:axis.z*speed,life:3});
         }
         recoil(p,d,shotFx,6.8,3.4,8.7);
         break;
@@ -3634,7 +3606,7 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
   }
   function missiles(s,dt,events){
     for(let i=s.rockets.length-1;i>=0;i--){
-      const r=s.rockets[i],p=s.players[r.id],shot=r.weapon||'rocket',w=base(shot),mod=style(shot);
+      const r=s.rockets[i],p=s.players[r.id],shot=r.weapon||'rocket',w=rig(shot),mod=effect(shot);
       if(r.y<Arena.at(s.map).voidY){s.rockets.splice(i,1);continue;}
       // Only missiles are in stasis. Both velocity and fuse are preserved.
       if(s.fields.some(b=>b.weapon==='chrono'&&b.life>0&&distance(b,r)<b.radius&&visible(b,r))){
@@ -4366,8 +4338,8 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
       const item=s.restock[i];
       item.left=max(0,item.left-dt);
       if(item.left||s.pickups.some(q=>distance(q,item)<1))continue;
-      if(s.wild&&(s.players.some(p=>p.hp&&(p.weapon===item.type||p.backup===item.type))||
-        s.pickups.some(q=>q.type===item.type)))continue;
+      if(s.players.some(p=>p.hp&&(p.weapon===item.type||p.backup===item.type))||
+        s.pickups.some(q=>q.type===item.type))continue;
       s.restock.splice(i,1);delete item.left;s.pickups.push(item);
     }
     updateBinds(s,inputs,dt,events);
@@ -4479,5 +4451,5 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     point,eye,unit,distance,fx,visible,room,move,hurt,kick,supply,floorAt,cancelAttack,
     freshPlayer,gruntAt,steerGrunt,steerImp,throwEmber,embers,stats,openDraft,deal,boxRay,ignite,chip,trace,dir
   });
-  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,mapLoot,perks,choose,extras,mutations,tweaks,tweakChoice,gruntLevel,gruntValue,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,variants,base,style,create,reset,step,visible,floorAt,predict,bellBands,mapRay,mapOrder,mapChoice,mapValue,decks,presets,presetItems,rarities,tierOrder,themes,items,rarityOf,themesOf,dealPad,weaponOrder,weaponKinds,weaponKind,gearKinds,gearKind,gearOrder,lootOrder,lootGroups,lootFilters,lootChoice,lootValue};
+  return {horde,botRoster,BEAT,COUNTDOWN,RESULTS,roundTimes,roundLimit,timeValue,roundAge,restockTime,countdown,gearTimers,mapLoot,perks,choose,extras,mutations,tweaks,tweakChoice,gruntLevel,gruntValue,sprint,counterWindow,claws,gruntCool,gruntAt,relics,openSky,meetsGaze,grantGear,refill,gruntPose,gruntScale,stats,hints,rig,effect,create,reset,step,visible,floorAt,predict,bellBands,mapRay,mapOrder,mapChoice,mapValue,presets,presetItems,rarities,tierOrder,themes,items,rarityOf,themesOf,dealPad,weaponOrder,weaponKinds,weaponKind,gearKinds,gearKind,gearOrder,lootOrder,lootGroups,lootFilters,lootChoice,lootValue};
 })();

@@ -61,7 +61,8 @@ test('a launcher shot at the floor still adds a separate explosion impulse',()=>
 })
 
 test('server and local play agree on a running shotgun pickup and airborne shot',()=>{
-  const room=createRoom(),local=Sim.create(4)
+  // The room seeds its own deal, so pick only the shotgun to match the pads.
+  const loot='all.shotgun',room=createRoom(()=>{},{loot}),local=Sim.create(4,{loot})
   const listeners=local.players.map(()=>{
     const peer=new EventEmitter()
     peer.writeHead=()=>{}
@@ -70,12 +71,14 @@ test('server and local play agree on a running shotgun pickup and airborne shot'
     return peer
   })
   const shooter=listeners[2],{token}=shooter.packet
-  // Follow the east lane from spawn. Fire on the last tick before a snapshot.
-  // The server holds the first command a tick to buffer the next, so it
-  // plays each input one tick after it arrives.
+  // Run over the nearest opening pad, then up the east lane. Fire on the
+  // last tick before a snapshot. The server holds the first command a tick
+  // to buffer the next, so it plays each input one tick after it arrives.
+  const me=local.players[2],pad=local.pickups.reduce((a,b)=>Math.hypot(a.x-me.x,a.z-me.z)<Math.hypot(b.x-me.x,b.z-me.z)?a:b)
+  const toPad=Math.atan2(pad.x-me.x,pad.z-me.z)
   let prev={}
   for(let seq=1;seq<=78;seq++){
-    const input={forward:seq<=70?1:0,yaw:0,aim:true,fire:seq===77,jump:seq===77}
+    const input={forward:seq<=70?1:0,yaw:seq<=12?toPad:0,aim:true,fire:seq===77,jump:seq===77}
     if(seq<78)assert.equal(room.update({token,seq,input}),204)
     room.advance()
     Sim.step(local,[{},{},prev,{}])

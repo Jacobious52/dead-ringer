@@ -2,6 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const {load}=require('./support/load.cjs')
 const {Arena,Sim,Bots,Graphics,Models}=load(['arena','sim','bots','render','looks','models'])
+const {padItem}=require('./support/pads.cjs')
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 function run(s,n,input={},other={}){
   const events=[]
@@ -22,11 +23,12 @@ function duel(type,gap=6){
   return {s,p,q}
 }
 const fire={fire:true},charge={alt:true}
-const pad=(p,type,dz=.53)=>({x:p.x,y:p.y,z:p.z+dz,type,ammo:Sim.stats[type].ammo,pad:true})
+// A pad just ahead of the fighter deals the relic.
+const pad=(s,p,type,dz=.53)=>padItem(Sim,s,type,{x:p.x,y:p.y,z:p.z+dz})
 test('relics are Relic-tier pad weapons: summits ask for Abracadabra and the hammer only lands under open sky',()=>{
   const seen=new Set()
   for(let map=0;map<Arena.maps.length;map++){
-    const s=Sim.create(2,{map,seed:5734,wild:true,props:true,grunts:true})
+    const s=Sim.create(2,{map,seed:5734,props:true,grunts:true})
     Arena.select(map)
     const summit=Arena.pickups.filter(q=>q.want?.includes('bloom'))
     for(let i=0;i<8;i++){
@@ -39,7 +41,7 @@ test('relics are Relic-tier pad weapons: summits ask for Abracadabra and the ham
   }
   assert.deepEqual([...seen].sort(),Sim.weaponKinds.relic.list.slice().sort())
   for(const k of Sim.weaponKinds.relic.list)assert.equal(Sim.rarityOf(k),'relic')
-  // Decks without relics never deal them.
+  // Weapon sets without relics never deal them.
   for(const loot of ['classic','guns']){
     const s=Sim.create(2,{loot})
     for(let i=0;i<10;i++){
@@ -50,7 +52,7 @@ test('relics are Relic-tier pad weapons: summits ask for Abracadabra and the ham
 })
 test('a relic pickup needs E, stows the gun, keeps its uses through a swap and never refills from Four Arms',()=>{
   const {p,s}=duel()
-  s.pickups.push(pad(p,'godhammer'))
+  pad(s,p,'godhammer')
   Sim.grantGear(p,'arms')
   run(s,14);assert.equal(p.weapon,'pistol')
   run(s,1,{use:true})
@@ -70,7 +72,7 @@ test('a relic pickup needs E, stows the gun, keeps its uses through a swap and n
 test('a fresh click during the draw or lightning flash is kept, while firing before pickup cannot waste a relic',()=>{
   for(const type of ['eclipse','gorgon']){
     const {s,p}=duel()
-    s.pickups.push(pad(p,type,.6))
+    pad(s,p,type,.6)
     run(s,24,{fire:true,use:true})
     assert.equal(p.weapon,type)
     assert.equal(p.ammo,Sim.stats[type].ammo)

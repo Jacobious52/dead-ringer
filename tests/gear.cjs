@@ -1,6 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const {load,read}=require('./support/load.cjs')
 const {Sim,Arena,Bots}=load(['arena','sim','bots'])
+const {padItem}=require('./support/pads.cjs')
 function arena(){
   const s=Sim.create(2)
   s.pickups=[]
@@ -18,7 +19,7 @@ test('pads deal gear: at most three a round, each on its own pad, favouring each
   for(let map=0;map<Arena.maps.length;map++){
     const favour=Sim.mapLoot[map].favour.filter(k=>gear.includes(k)),local=new Set()
     for(let seed=0;seed<3;seed++){
-      const s=Sim.create(4,{wild:true,map,seed})
+      const s=Sim.create(4,{map,seed})
       for(let round=1;round<=4;round++){
         if(round>1){s.round=round;Sim.reset(s)}
         const items=s.gear.map(g=>g.type)
@@ -33,16 +34,14 @@ test('pads deal gear: at most three a round, each on its own pad, favouring each
     assert.ok(favour.some(k=>local.has(k)),Arena.maps[map].name+' deals some of its own gear')
   }
   assert.deepEqual(gear.filter(k=>!seen.has(k)),[])
-  // A deck with no gear ticked deals none.
+  // A pick with no gear ticked deals none.
   const bare=Sim.create(4,{loot:'all.'+Sim.weaponOrder().join('.'),map:3})
   assert.equal(bare.gear.length,0)
 })
 test('the double jump pickup grants one extra jump per airtime, refreshed on landing, for 60 seconds',()=>{
-  const s=Sim.create(1,{wild:true,map:0}),p=s.players[0]
-  s.pickups=[]
-  const pad={x:p.x,y:p.y,z:p.z,type:'air'}
-  s.gear=[pad]
-  Object.assign(p,{x:pad.x,y:pad.y,z:pad.z})
+  const s=Sim.create(1,{map:0}),p=s.players[0]
+  s.pickups=[];s.gear=[]
+  padItem(Sim,s,'air',p)
   const got=advance(s,1,[{}])
   assert.ok(got.some(e=>e.type==='gear'&&e.gear==='air'))
   assert.equal(p.air,60);assert.equal(s.gear.length,0)

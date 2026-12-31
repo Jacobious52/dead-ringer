@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const {load}=require('./support/load.cjs');
 const {Sim,Arena} = load(['arena','sim']);
+const {padItem}=require('./support/pads.cjs');
 
 function ticks(state,count,input=[]){
   const events=[];
@@ -18,12 +19,13 @@ function duel(weapon='pistol',distance=2){
 test('auto-grab, secondary slot, single swap per keydown',()=>{
   const s=Sim.create(),p=s.players[0];
   ticks(s,20,[{forward:1}]);
-  assert.equal(p.weapon,'pistol');
-  s.pickups.push({x:p.x,y:p.y,z:p.z,type:'rocket',ammo:5});
+  const start=p.weapon;
+  assert.ok(Sim.stats[start].damage>0);
+  padItem(Sim,s,'rocket',p);
   ticks(s,20,[{use:true}]);
-  assert.equal(p.weapon,'rocket'); assert.equal(p.backup,'pistol');
+  assert.equal(p.weapon,'rocket'); assert.equal(p.backup,start);
   ticks(s,20,[{swap:true}]);
-  assert.equal(p.weapon,'pistol'); assert.equal(p.backupAmmo,5);
+  assert.equal(p.weapon,start); assert.equal(p.backupAmmo,Sim.stats.rocket.ammo);
 });
 test('step up gallery stairs without jumping',()=>{
   const s=duel(),p=s.players[0];
@@ -87,7 +89,7 @@ test('a solid pillar stops fire and only one player gets a contested weapon',()=
   ticks(s,10,[{fire:true}]);assert.equal(s.players[1].hp,100);
   const grab=duel('fists',1.4);
   grab.players[1].weapon='fists';
-  grab.pickups.push({x:0,y:0,z:0,type:'rocket',ammo:4});
+  padItem(Sim,grab,'rocket',{x:0,y:0,z:0});
   const events=ticks(grab,1,[{use:true},{use:true}]);
   assert.equal(events.filter(e=>e.type==='pickup').length,1);
   assert.equal(grab.players.filter(p=>p.weapon==='rocket').length,1);
@@ -165,7 +167,7 @@ test('gravity catches an off-axis rocket, credits the new owner and does not als
   assert.ok(p.hp===0&&p.death.killer===1&&q.hp===100);
 });
 test('2v2 shares points with fallen teammates, rotates the map and wins together',()=>{
- const s=Sim.create(4,{wild:true,rotate:true,teams:true})
+ const s=Sim.create(4,{rotate:true,teams:true})
  for(let round=0;round<5;round++){
    assert.equal(s.map,round%Arena.maps.length)
    for(const p of s.players)if(p.id!==2)p.hp=0
@@ -193,18 +195,20 @@ test('teammates do not absorb a shot or take blast damage, and team timeouts cou
 test('arsenal rules hold on every layout and keep the four opening pads offensive',()=>{
  const seen=new Set()
  for(const loot of ['melee','magic','guns','snipers','all','wild']){
-   const deck=Sim.presets[loot]?Sim.presetItems(loot):Sim.lootOrder()
+   const pool=Sim.presets[loot]?Sim.presetItems(loot):Sim.lootOrder()
    for(let map=0;map<Arena.maps.length;map++){
      const s=Sim.create(4,{map,loot,seed:map+694})
+     // Pads with a request keep it through the deal, so count them on the layout.
+     const asked=Arena.maps[map].pickups.filter(q=>q.want||q.tiers||q.themes||q.kind||q.deny).length
      for(let round=1;round<=(loot==='all'?6:1);round++){
        if(round>1){s.round=round;Sim.reset(s)}
        const weapons=s.pickups.map(q=>q.type),gear=s.gear.map(g=>g.type)
-       // Items are unique per round until the deck runs short. A pad with a
+       // Items are unique per round until the pool runs short. A pad with a
        // request may repeat an item when nothing else meets it.
-       const armed=deck.filter(k=>Sim.stats[k]),asked=s.pickups.filter(q=>q.want||q.tiers||q.themes||q.kind).length
+       const armed=pool.filter(k=>Sim.stats[k])
        assert.ok(new Set(weapons).size>=Math.min(armed.length,weapons.length)-asked,loot+' '+map+' '+weapons)
        assert.ok(weapons.slice(0,4).every(w=>Sim.stats[w].damage>0))
-       assert.ok([...weapons,...gear].every(k=>deck.includes(k)),loot+' deals only its deck')
+       assert.ok([...weapons,...gear].every(k=>pool.includes(k)),loot+' deals only its own items')
        if(loot==='all')for(const type of [...weapons,...gear])seen.add(type)
        if(loot==='wild'&&map>=9)assert.ok(s.pickups.some(q=>q.y>1),Arena.maps[map].name)
      }
@@ -212,7 +216,7 @@ test('arsenal rules hold on every layout and keep the four opening pads offensiv
  }
  // Every weapon and gear item, relics included, turns up somewhere.
  assert.deepEqual(Sim.lootOrder().filter(k=>!seen.has(k)),[])
- assert.equal(Sim.create(2,{loot:'constructor'}).loot,'original')
+ assert.equal(Sim.create(2,{loot:'constructor'}).loot,'wild')
 })
 test('a pad counts down, stays empty while carried and restocks once on release',()=>{
  const s=Sim.create(2,{loot:'melee'}),p=s.players[0],point={...s.pickups[0]}

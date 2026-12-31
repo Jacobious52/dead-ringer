@@ -14,9 +14,6 @@ test('the Codex lists every weapon and gear pickup once, under one group each',(
   assert.equal(new Set(ids).size,ids.length)
   const weapons=Object.keys(Sim.stats).filter(w=>w!=='fists')
   assert.deepEqual(Codex.entries.filter(e=>/^[wr]:/.test(e.id)).map(e=>e.key).sort(),weapons.sort())
-  // The classics' spin-offs are weapons like any other, with no separate section.
-  assert.ok(Object.keys(Sim.variants).every(w=>ids.includes('w:'+w)))
-  assert.ok(!Codex.groups.some(g=>g.key==='variants'))
   assert.deepEqual(Codex.entries.filter(e=>e.kind==='gear').map(e=>e.key).sort(),Sim.gearOrder().slice().sort())
   for(const e of Codex.entries){
     assert.ok(Codex.groups.some(g=>g.key===e.group),e.id)
@@ -28,8 +25,7 @@ test('the Codex lists every weapon and gear pickup once, under one group each',(
     else assert.ok(Models.names[e.key],e.id)
   }
   // Weapons and gear sit under the same category the Arsenal picker tags them with.
-  for(const e of Codex.entries.filter(e=>/^[wr]:/.test(e.id)))assert.equal(e.group,Sim.weaponKind(e.key)||'horde',e.id)
-  assert.deepEqual(Codex.entries.filter(e=>e.group==='horde').map(e=>e.key).sort(),['knell','rime'])
+  for(const e of Codex.entries.filter(e=>/^[wr]:/.test(e.id)))assert.equal(e.group,Sim.weaponKind(e.key),e.id)
   for(const e of Codex.entries.filter(e=>e.kind==='gear'))assert.equal(e.group,Sim.gearKind(e.key),e.id)
   // Relics come first, and the gear categories share one Gear filter.
   assert.equal(Codex.groups[0].key,'relic')
@@ -50,7 +46,7 @@ test('kills are tallied per weapon and relic, and saved',()=>{
   const {Codex,store}=load()
   assert.equal(Codex.killsOf('w:sword'),0)
   Codex.kill('quakemaul');Codex.kill('sword');Codex.kill('tripletap')
-  assert.equal(Codex.killsOf('w:sword'),1,'a spin-off counts only for itself')
+  assert.equal(Codex.killsOf('w:sword'),1,'a weapon sharing a rig counts only for itself')
   assert.equal(Codex.killsOf('w:quakemaul'),1)
   assert.equal(Codex.killsOf('w:tripletap'),1)
   assert.equal(Codex.killsOf('w:pistol'),0)
@@ -65,7 +61,7 @@ test('kills are tallied per weapon and relic, and saved',()=>{
   assert.equal(load(store).Codex.killsOf('w:sword'),1)
 })
 
-test('variant kills saved before spin-offs were weapons carry over to the new entries',()=>{
+test("kills saved under an old 'v:' modifier key carry over to the weapon with that effect",()=>{
   const {Codex,store}=load({'dr.kills':JSON.stringify({'w:pistol':4,'v:fan':3,'v:quake':2,'v:rime':1,'w:fan':5})})
   assert.equal(Codex.killsOf('w:tripletap'),3)
   assert.equal(Codex.killsOf('w:quakemaul'),2)

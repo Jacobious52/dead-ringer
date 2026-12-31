@@ -19,16 +19,16 @@ test('map, weapon pickups, view models, guards and dead fighters produce finite 
    check(Models.view(player,1,1,.95,0,0))
  }
 })
-test('every spawn runs through a pistol and clears cover without steering',()=>{
+test('every spawn runs through its opening weapon and clears cover without steering',()=>{
  const s=Sim.create(4)
  for(let i=0;i<65;i++)Sim.step(s,s.players.map(()=>({forward:1})))
  for(const p of s.players){
    const start=Arena.spawns[p.id]
-   assert.equal(p.weapon,'pistol')
+   assert.ok(Sim.stats[p.weapon]?.damage&&p.weapon!=='fists',p.weapon)
    assert.ok(Math.hypot(start.x-p.x,start.z-p.z)>7.8)
  }
 })
-test('every spin-off, spells, equipped armour, planted traps and gear render finite geometry',()=>{
+test('every weapon effect, spells, equipped armour, planted traps and gear render finite geometry',()=>{
  const source=read('wild')
  const state=Sim.create(4,{wild:true}),[p,q]=state.players
  const labels=[]
@@ -42,7 +42,8 @@ test('every spin-off, spells, equipped armour, planted traps and gear render fin
  const check=m=>{const a=m.packed();assert.ok(a.length>0&&a.every(Number.isFinite)&&a.length%30===0)}
  state.traps=['web','mine','vortex','void'].map((mod,j)=>({x:1,y:.1,z:j,mod,arm:0}))
  for(const actor of [p,q])Object.assign(actor,{jet:true,thrust:true,armor:40,boots:true,burn:1.8,frost:.5,fuel:.69})
- for(const [weapon,{base,style:mod}] of Object.entries(Sim.variants)){
+ for(const weapon of Sim.weaponOrder().filter(Sim.effect)){
+   const base=Sim.rig(weapon),mod=Sim.effect(weapon)
    p.weapon=q.weapon=weapon
    assert.equal(wild.name(weapon),Models.names[weapon])
    assert.equal(wild.color(weapon),Models.tones[weapon])

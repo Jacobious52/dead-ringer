@@ -169,9 +169,9 @@ test('rules compose: perks outlast pickups, grunts share Moonwalk, gory skips La
     assert.equal(p[k],true,k)
   }
   const s=Sim.create(2,{grunts:true,extras:'mutations'})
-  s.deck=['moon'];delete s.mutation;s.mutationRound=0;Sim.reset(s,false)
+  s.mutationBag=['moon'];delete s.mutation;s.mutationRound=0;Sim.reset(s,false)
   assert.equal(s.mutation,'moon')
   assert.ok(s.grunts.length&&s.grunts.every(g=>g.mutation==='moon'))
   const gory=Sim.create(2,{extras:'mutations',tweaks:{deaths:'gory'}})
-  assert.ok(gory.mutation&&!gory.deck.includes('volatile')&&gory.mutation!=='volatile')
+  assert.ok(gory.mutation&&!gory.mutationBag.includes('volatile')&&gory.mutation!=='volatile')
 })

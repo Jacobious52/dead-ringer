@@ -2,9 +2,9 @@ const assert=require('node:assert/strict')
 const test=require('node:test')
 const {load}=require('./support/load.cjs')
 const {Sim,Arena}=load(['arena','sim'])
-const classics=['pistol','shotgun','rocket','sword','gravity']
+const {padItem}=require('./support/pads.cjs')
 function duel(weapon,range=7){
-  const s=Sim.create(2,{wild:true})
+  const s=Sim.create(2)
   Object.assign(s.players[0],{x:0,z:-10,yaw:0,weapon,ammo:Sim.stats[weapon].ammo})
   Object.assign(s.players[1],{x:0,z:-10+range,yaw:Math.PI,weapon:'fists'})
   s.pickups=[];s.gear=[]
@@ -17,8 +17,8 @@ function run(s,n,input={}){
 }
 test('all maps roll repeatable loot, with gear on dealt pads and no duplicate weapons',()=>{
   for(let map=0;map<Arena.maps.length;map++){
-    const s=Sim.create(4,{wild:true,map,seed:104})
-    assert.deepEqual(s,Sim.create(4,{wild:true,map,seed:104}))
+    const s=Sim.create(4,{map,seed:104})
+    assert.deepEqual(s,Sim.create(4,{map,seed:104}))
     assert.ok(s.gear.length<=3)
     assert.equal(new Set(s.pickups.map(q=>q.type)).size,s.pickups.length)
     // Up to 14 weapon pads, plus room for two that may deal gear instead.
@@ -30,34 +30,34 @@ test('all maps roll repeatable loot, with gear on dealt pads and no duplicate we
     for(const g of s.gear)assert.ok(Arena.pickups.some(q=>Math.hypot(g.x-q.x,g.z-q.z)<.01&&Math.abs(g.y-q.y)<.01),JSON.stringify(g))
   }
 })
-test('every spin-off and Horde weapon survives replay across a network snapshot with no invalid coordinates',()=>{
-  assert.equal(Object.values(Sim.variants).filter(v=>!v.horde).length,20)
-  assert.equal(Object.values(Sim.variants).filter(v=>v.horde).length,2)
-  for(const [mod,v] of Object.entries(Sim.variants)){
-    assert.ok(classics.includes(v.base),mod)
-    assert.deepEqual(Sim.stats[mod],Sim.stats[v.base],mod)
-    const s=duel(mod)
+test('every weapon with a shot effect survives replay across a network snapshot with no invalid coordinates',()=>{
+  const fx=Sim.weaponOrder().filter(w=>Sim.effect(w))
+  assert.ok(fx.length)
+  for(const w of fx){
+    // A rig is a weapon with its own firing routine.
+    assert.ok(Sim.weaponOrder().includes(Sim.rig(w))&&Sim.rig(Sim.rig(w))===Sim.rig(w),w)
+    const s=duel(w)
     const first=run(s,1,{fire:true})
-    assert.ok(first.some(e=>e.type==='shoot'&&e.weapon===mod&&e.mod===v.style))
+    assert.ok(first.some(e=>e.type==='shoot'&&e.weapon===w&&e.mod===Sim.effect(w)),w)
     const copy=JSON.parse(JSON.stringify(s))
     for(const game of [s,copy])run(game,90,{fire:true})
     assert.deepEqual(s,copy)
-    for(const p of [...s.players,...s.rockets,...s.traps])assert.ok(Number.isFinite(p.x+p.y+p.z),mod)
+    for(const p of [...s.players,...s.rockets,...s.traps])assert.ok(Number.isFinite(p.x+p.y+p.z),w)
   }
 })
-test('spin-offs are ordinary weapons when swapping, replacing and emptying weapons',()=>{
+test('weapons sharing a rig swap, replace and empty like any other weapon',()=>{
   const s=duel('arcdriver'),p=s.players[0]
-  s.pickups=[{x:p.x,y:0,z:p.z,type:'tripletap',ammo:18}]
+  padItem(Sim,s,'tripletap',{x:p.x,y:0,z:p.z})
   run(s,1,{use:true});assert.equal(p.weapon,'tripletap');assert.equal(p.backup,'arcdriver')
   run(s,15);run(s,1,{swap:true})
   assert.equal(p.weapon,'arcdriver');assert.equal(p.backup,'tripletap')
-  s.pickups.push({x:p.x,y:0,z:p.z,type:'limpet',ammo:6})
+  padItem(Sim,s,'limpet',{x:p.x,y:0,z:p.z})
   run(s,1,{use:true});assert.equal(s.pickups[0].type,'arcdriver');assert.equal(p.weapon,'limpet')
   p.ammo=0;run(s,7)
   assert.equal(p.weapon,'tripletap');assert.equal(p.backup,'fists')
   assert.ok(!('mod' in p)&&!('backupMod' in p))
 })
-test('rocket spin-offs emit three projectiles, steer, or leave arming bombs and timed vortices',()=>{
+test('Locust, Bloodhound, Limpet and Black Hole emit three projectiles, steer, or leave arming bombs and timed vortices',()=>{
   const swarm=duel('locust');run(swarm,1,{fire:true});assert.equal(swarm.rockets.length,3)
   assert.ok(swarm.rockets.every(r=>r.weapon==='locust'))
   const seeker=duel('bloodhound');seeker.players[1].x=2
@@ -78,7 +78,7 @@ test('rocket spin-offs emit three projectiles, steer, or leave arming bombs and 
   }
 })
 test('arc chains only to enemy players and ignores allies even when they are nearer',()=>{
-  const s=Sim.create(4,{wild:true,teams:true})
+  const s=Sim.create(4,{teams:true})
   s.gear=[];s.pickups=[]
   for(const [i,p] of s.players.entries())Object.assign(p,{x:[0,0,1,2][i],z:i?-3:-10,yaw:0})
   Object.assign(s.players[0],{weapon:'arcdriver',ammo:18})
@@ -89,7 +89,7 @@ test('arc chains only to enemy players and ignores allies even when they are nea
 test('armor absorbs damage, thrust consumes fuel, and predictive jet motion matches authority',()=>{
   const s=duel('dracula'),[p,q]=s.players
   p.hp=70
-  s.gear=[{x:0,y:0,z:-10,type:'jet'},{x:0,y:0,z:-3,type:'armor'}]
+  padItem(Sim,s,'jet',{x:0,y:0,z:-10});padItem(Sim,s,'armor',{x:0,y:0,z:-3})
   run(s,1);assert.ok(p.jet);assert.equal(q.armor,40)
   run(s,1,{fire:true});assert.ok(p.hp>70&&q.armor<40&&q.hp>65)
   const predicted={...p}
@@ -120,7 +120,7 @@ test('armor absorbs damage, thrust consumes fuel, and predictive jet motion matc
   assert.ok(p.ground&&!p.jet&&!p.glide)
   run(s,20,{jump:true})
   assert.ok(!p.jet&&!p.thrust&&!p.glide)
-  s.gear=[{x:p.x,y:p.y,z:p.z,type:'jet'}]
+  s.gear=[];padItem(Sim,s,'jet',p)
   run(s,1)
   assert.ok(p.jet)
   assert.equal(p.fuel,1)
@@ -134,7 +134,7 @@ test('a warp stops before solid cover, a web slows enemies, and a nova hits behi
 })
 test('a bubble absorbs every pellet on the impact frame before armor, then breaks',()=>{
   const s=duel('dragonfire',3),[p,q]=s.players
-  s.gear=[{x:0,y:0,z:-7,type:'bubble'}]
+  padItem(Sim,s,'bubble',{x:0,y:0,z:-7})
   q.armor=40
   run(s,1)
   assert.ok(q.bubble)
@@ -149,7 +149,7 @@ test('a bubble absorbs every pellet on the impact frame before armor, then break
 })
 test('recall returns a fighter to the spent anchor exactly once and preserves the round',()=>{
   const s=duel('dracula'),[p,q]=s.players
-  s.gear=[{x:0,y:0,z:-3,type:'recall'}]
+  padItem(Sim,s,'recall',{x:0,y:0,z:-3})
   run(s,1)
   assert.deepEqual(q.recall,{x:0,y:0,z:-3})
   Object.assign(q,{hp:5,z:-6,burn:2,burner:0,frost:1})
@@ -171,7 +171,7 @@ test('recall returns a fighter to the spent anchor exactly once and preserves th
   assert.equal(p.score,1)
 })
 test('Bloodhound flies slower than a Hellfire rocket and lands a lighter direct hit',()=>{
-  const plain=Sim.create(2,{wild:true})
+  const plain=Sim.create(2)
   Object.assign(plain.players[0],{x:0,z:-10,yaw:0,weapon:'rocket',ammo:6})
   Object.assign(plain.players[1],{x:0,z:0,yaw:Math.PI,weapon:'fists'})
   plain.pickups=[];plain.gear=[]
@@ -183,7 +183,7 @@ test('Bloodhound flies slower than a Hellfire rocket and lands a lighter direct 
   assert.ok(hits[0]&&hits[1])
   assert.ok(hits[1].damage<=75&&hits[1].damage<hits[0].damage*.8,hits.map(h=>h.damage).join(' vs '))
 })
-test('a kill with a spin-off names the spin-off, never its classic',()=>{
+test('a kill names the weapon that made it, never the weapon it is rigged on',()=>{
   for(const [weapon,range,ticks] of [['arcdriver',7,1],['piledriver',5,1],['locust',8,40],['souleater',2,30],['supernova',4,1]]){
     const s=duel(weapon,range),q=s.players[1]
     q.hp=1

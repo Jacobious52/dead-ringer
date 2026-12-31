@@ -32,8 +32,8 @@ test("Pharaoh's Crypt reaches all three rings, both galleries, the treasuries an
       assert.ok(nav.range(p)<Infinity&&Math.abs(nav.height(p)-y)<.01,JSON.stringify({start,k,x,z,y}))
     }
   }
-  // Every weapon but the starting pistols is inside the pyramid.
-  for(const p of m.pickups)assert.equal(Math.max(Math.abs(p.x),Math.abs(p.z))<24,p.type!=='pistol',JSON.stringify(p))
+  // Every pad but the four openings is inside the pyramid.
+  for(const p of m.pickups)assert.equal(Math.max(Math.abs(p.x),Math.abs(p.z))<24,!p.opening,JSON.stringify(p))
   Arena.select(0)
 })
 
@@ -81,8 +81,8 @@ test('the summit shaft drops into the chamber, the tiers climb to it and the roc
     assert.ok(on(p,y+3.6),'climb from '+y+' ended at '+p.y.toFixed(2))
     y+=3.6
   }
-  // The rocket sits on the sarcophagus lid, two steps up from the floor.
-  const m=Arena.select(map),pad=m.pickups.find(q=>q.type==='rocket'&&Math.hypot(q.x,q.z)<2)
+  // A pad sits on the sarcophagus lid, two steps up from the floor.
+  const m=Arena.select(map),pad=m.pickups.find(q=>Math.hypot(q.x,q.z)<2)
   const lid=m.boxes.find(b=>b.kind==='coffin')
   assert.ok(pad&&Math.abs(pad.y-(lid.y+lid.h/2))<1e-9)
   s=Sim.create(2,{map});p=s.players[0]

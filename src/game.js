@@ -509,21 +509,18 @@ function renderMaps(){
 for(const button of $('mapOrder').children)button.onclick=()=>{setPool(mapPool(),button.value);SFX.play('click',null,.3)}
 
 // Weapons and gear. The hidden #loot input holds the room setting: 'wild'
-// deals each arena's own weapons and gear, a preset key such as 'classic' or
-// 'snipers' deals that Sim.presets deck, and 'all' or 'all.pistol.sword.jet'
-// deals only what is ticked in the grid. A preset ticks its items in the grid,
-// and ticking exactly a preset's items shows that preset again. The grid
-// remembers your picks while Map weapons is on, and touching it switches back
-// to Chosen. Each weapon is tagged with its category from Sim.weaponKinds and
-// its Sim.weaponTags, and each gear pickup with gear and its Sim.gearKinds
-// category. Cards follow Sim.lootOrder, category by category, legendaries first.
+// deals from everything, leaning on each arena's own weapons and gear, a
+// weapon set key such as 'classic' or 'snipers' deals that Sim.presets set,
+// and 'all' or 'all.pistol.sword.jet' deals only what is ticked in the grid.
+// A weapon set ticks its items in the grid, and ticking exactly a set's items
+// shows that set again. The grid remembers your picks while Map weapons is
+// on, and touching it switches back to Chosen. Each card is tagged with its
+// category, rarity and themes. Cards follow Sim.lootOrder, relics first.
 const lootItems=Sim.lootOrder
 const isGear=k=>Sim.gearOrder().includes(k)
 const gearName=k=>Wild.equipment[k].name.split('  /')[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
 let weaponMemory=lootItems(),weaponHover=null
-// 'original' is the hand-placed arsenal that bare matches default to. The
-// menu doesn't offer it, but a room in that mode still shows its name.
-const lootMode=()=>['wild','original'].includes($('loot').value)?$('loot').value:'all'
+const lootMode=()=>$('loot').value==='wild'?'wild':'all'
 const presetOf=(value=$('loot').value)=>Object.hasOwn(Sim.presets,value)?value:null
 function chosenWeapons(value=$('loot').value){
  if(value==='none')return []
@@ -532,7 +529,7 @@ function chosenWeapons(value=$('loot').value){
  return presetOf(value)?Sim.presetItems(value):null
 }
 const weaponPool=()=>lootMode()==='all'?chosenWeapons():weaponMemory
-// A chosen deck needs a weapon that deals damage so every start is armed.
+// A pick needs a weapon that deals damage so every start is armed.
 const lootReady=()=>lootMode()!=='all'||weaponPool().some(k=>Sim.stats[k]?.damage)
 function setWeapons(pool){
  const all=lootItems(),on=all.filter(k=>pool.includes(k)),same=key=>String(Sim.presetItems(key))===String(on)
@@ -556,15 +553,14 @@ function renderWeapons(){
  const mode=lootMode(),pool=weaponPool(),all=lootItems().length,preset=Sim.presets[presetOf()]
  const arms=pool.filter(k=>Sim.stats[k]),kit=pool.filter(isGear),n=arms.length
  const count=(k,one,many)=>k+' '+(k===1?one:many)
- $('weaponSummary').textContent=mode==='wild'?'Map weapons':mode==='original'?'Original five':preset?preset.name:
+ $('weaponSummary').textContent=mode==='wild'?'Map weapons':preset?preset.name:
    !pool.length?'Nothing chosen':pool.length===all?'Everything · Shuffle':
    (n===1?Models.names[arms[0]]:count(n,'weapon','weapons'))+(kit.length<Sim.gearOrder().length?' · '+count(kit.length,'gear','gear'):'')
- $('weaponsCount').textContent=mode==='all'?pool.length+' of '+all+' on':mode==='wild'?'Map weapons':'Original five'
+ $('weaponsCount').textContent=mode==='all'?pool.length+' of '+all+' on':'Map weapons'
  const hint=k=>isGear(k)?Wild.equipment[k].hint.replace(/\s+\/\s+/g,' · '):Sim.hints[k]
  const tip=weaponHover&&(isGear(weaponHover)?gearName(weaponHover):Models.names[weaponHover])+(hint(weaponHover)?' · '+hint(weaponHover).replace(/\s+/g,' '):'')
  const gearNote=!kit.length?' No gear.':kit.length===Sim.gearOrder().length?' Pads deal gear too, up to three a round.':' Pads deal gear from your '+count(kit.length,'pick','picks')+'.'
  $('weaponsHint').textContent=tip||(mode==='wild'?'Pads deal from everything by rarity, leaning on each arena\'s own weapons and gear. Tick items to deal only those instead.':
-   mode==='original'?'Each arena deals its hand-placed original weapons with no gear. Tick items to deal only those instead.':
    !n?'Turn on at least one weapon to play.':!lootReady()?'Add a weapon that deals damage so every start is armed.':
    (preset?preset.desc+' ':'')+(n===1?'Every pad deals this one weapon.':'Pads deal from these '+n+' weapons, rarer ones less often.')+
    (preset&&!kit.length?'':gearNote))
@@ -943,8 +939,8 @@ function home(){
 let dislodged=false,range=false,mode=0,respawn=0,rangeKills=0,chosen='pistol',confirmation=null,flashes=[]
 let targetSpawn,targetBorn=0
 const loadout=['pistol','shotgun','rocket','gravity','sword','fists','bomb','tome','axe','knife','smg','rifle','sniper','orbit','disc','flask','chrono','storm','tow','mortar','tar','spring','flail','hammer','fish','elephant','minigun','blower','microwave','crossbow','scroll','staff','wand','bloom','bass','whip','rapier','guitar','rings','camera','coin','balloon','trident','pearl','fan','star','pan','hive','drill','duo','rod','prism','shuriken','claymore','tnt','godhammer','eclipse','gorgon']
-// Every spin-off of the classics, Horde's two guns included, after the rest.
-loadout.push(...Object.keys(Sim.variants))
+// Every other weapon after these, in picker order.
+loadout.push(...Sim.weaponOrder().filter(w=>!loadout.includes(w)))
 $('rangeGun').innerHTML=loadout.map(key=>'<option value="'+key+'">'+Wild.name(key)+'</option>').join('')
 $('rangeGun').onchange=()=>{if(range)equipRange($('rangeGun').value)}
 const drills=['STILL','STRAFE','PARRY','MOVEMENT','ROCKET RETURN','GUARD','GRUNT','IMP','GIMP']
@@ -958,7 +954,12 @@ $('rangeTarget').onchange=()=>{
 }
 $('rangeKit').onchange=()=>{
  const gear=$('rangeKit').value
- if(range&&gear){state.gear??=[];state.traps??=[];Sim.grantGear(state.players[0],gear);$('back').onclick()}
+ if(!range||!gear)return
+ // Gear only spawns from a pad: deal one under the fighter that asks for it.
+ const p=state.players[0],pad={x:p.x,y:p.y,z:p.z,kind:'gear',want:[gear]}
+ const type=Sim.dealPad(state,state.armory,pad,[gear],{taken:[],gear:0})
+ state.traps??=[];state.gear=[...state.gear||[],...type?[{x:p.x,y:p.y,z:p.z,type}]:[]]
+ $('back').onclick()
 }
 const reaction=()=>({age:3,drawAge:0,roll:0,raise:0,tilt:0,ads:0,guard:0,clash:0,heavy:false,swing:null})
 let motion=reaction(),react=[],punch=0,sideKick=0,impulseY=0,impulseX=0,lean=0,vertical=0,shakeRoll=0,stair=0,marks=[],fall=[],timeAimed=0,knifeDrawn=false
@@ -1047,7 +1048,7 @@ function equipRange(type){
 }
 function resetRange(){
  dislodged=false
- state=Sim.create(2);state.training=true;state.pickups=[]
+ state=Sim.create(2);state.training=true;state.pickups=[];state.gear=[]
  const [p,q]=state.players
  Object.assign(p,{x:0,z:-10,yaw:0,pitch:0})
  if(mode===3)Object.assign(p,{x:-17.5,y:3,z:-8})
@@ -1429,7 +1430,7 @@ function gruntWail(e){
 // Each local tick or server snapshot contains every pellet of a shot.
 // Count only damage the simulation awarded, including overkill clamping.
 function recordHit(hits,e,head){
- const {target,zone}=e,weapon=Sim.base(e.weapon)
+ const {target,zone}=e,weapon=Sim.rig(e.weapon)
  let h=hits.get(target)
  if(!h){
    h={target,weapon,damage:0,kill:false,headshot:false,at:clock}
@@ -1539,8 +1540,8 @@ function events(list){
  const ear=listener(),heading=ear===p||ear.grunt?yaw:ear.yaw
  let pressureOrigin=null
  for(const e of list){
-   // Spin-offs fire, flash and sound like their classic. Names use e.weapon.
-   const {type,id,target,x,y,z}=e,weapon=Sim.base(e.weapon),local=id===me,blade=!!Sim.stats[weapon]?.blade
+   // A weapon fires, flashes and sounds like its rig. Names use e.weapon.
+   const {type,id,target,x,y,z}=e,weapon=Sim.rig(e.weapon),local=id===me,blade=!!Sim.stats[weapon]?.blade
    const head=e.zone==='head'&&!e.friendly
    // The thrower already heard their own glint from prediction.
    if(type==='ready'&&local)continue
@@ -2130,7 +2131,7 @@ function motionHud(p,W,H,X,Y){
  }
  ctx.restore()
 }
-const lootLabel=()=>(Sim.presets[state.loot]?.name||(state.weapons?state.weapons.length+' weapons':{wild:'map weapons',all:'all weapons',original:'original five'}[state.loot]||state.loot)).toUpperCase()
+const lootLabel=()=>(Sim.presets[state.loot]?.name||(state.weapons?state.weapons.length+' weapons':{wild:'map weapons',all:'all weapons'}[state.loot]||state.loot)).toUpperCase()
 // Silhouettes share a 72 x 40 view box. Keep their alpha independent of the scene.
 const glyphs=Object.fromEntries(Object.entries({
  ...Kit.glyphs,
@@ -2162,8 +2163,8 @@ const glyphs=Object.fromEntries(Object.entries({
  // Headshot marker for the kill feed, drawn in a 40 x 40 box.
  skull:'M20 2C9 2 3 9 3 18C3 24 6 28 10 30V37H15V33H18V37H22V33H25V37H30V30C34 28 37 24 37 18C37 9 31 2 20 2ZM9 18A5 5 0 1 0 19 18A5 5 0 1 0 9 18ZM21 18A5 5 0 1 0 31 18A5 5 0 1 0 21 18ZM20 22L17.5 27H22.5Z'
 }).map(([key,d])=>[key,new Path2D(d)]))
-// A spin-off shares its classic's silhouette.
-for(const w of Object.keys(Sim.variants))glyphs[w]??=glyphs[Sim.base(w)]
+// A weapon without its own silhouette uses its rig's.
+for(const w of Sim.weaponOrder())glyphs[w]??=glyphs[Sim.rig(w)]
 const icon=(weapon,x,y,size,tint)=>{
    ctx.save();ctx.translate(x,y);ctx.scale(size,size)
    ctx.fillStyle=tint;ctx.shadowColor='#030610';ctx.shadowBlur=5;ctx.shadowOffsetY=2
@@ -2548,7 +2549,7 @@ function nearestDanger(p){
    if((!best||m.fuse<best.eta)&&Sim.visible(body,{x:m.x,y:m.y+.3,z:m.z}))best={id:p.id,type:'claymore',eta:m.fuse,attached:false,x:m.x,z:m.z}
  }
  for(const r of state.rockets||[]){
-   const type=Sim.base(r.weapon||'rocket')
+   const type=Sim.rig(r.weapon||'rocket')
    if(r.suspended||type!=='bomb'&&type!=='rocket'&&type!=='mortar')continue
    const x=r.x-body.x,y=r.y-body.y,z=r.z-body.z
    if(abs(x)>40||abs(z)>40)continue
@@ -2780,14 +2781,14 @@ function display(p,vp,viewAngle,cam,spectator){
      ctx.restore()
    }
    const gap=5+kick*11
-   if(Sim.base(vp.weapon)==='shotgun'&&vp.weapon!=='knell'){
+   if(Sim.rig(vp.weapon)==='shotgun'&&vp.weapon!=='knell'){
      ctx.strokeStyle='#fef3dcd0';ctx.lineWidth=1.65
      const radius=(.14-.064*motion.ads)*H/(2*Math.tan(viewAngle*PI/360))
      for(let j=0;j<4;j++){
        ctx.beginPath();ctx.arc(0,0,radius+kick*8,j*PI/2-.23,j*PI/2+.23);ctx.stroke()
      }
    }
-   if((Sim.base(vp.weapon)!=='shotgun'||vp.weapon==='knell')&&motion.ads<.99){
+   if((Sim.rig(vp.weapon)!=='shotgun'||vp.weapon==='knell')&&motion.ads<.99){
      ctx.globalAlpha=1-motion.ads
      for(let i=0;i<4;i++){
        ctx.rotate(PI/2);rect(-2,gap-1,4,9,'#0009');rect(-1,gap,2,7,cream)

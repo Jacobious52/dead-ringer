@@ -2,15 +2,18 @@
 // See tests/support/session.cjs for the browser stand-ins.
 const test=require('node:test'),assert=require('node:assert/strict')
 const {session,botMatch,onlineHost,lobbyState,feedbackSession}=require('./support/session.cjs')
-test('the range picker equips and fires every spin-off of the classics',()=>{
+test('the range picker equips every weapon and fires every one but the relics',()=>{
  const {elements,api,tap,run,click}=session()
  elements.range.onclick();run(14)
- for(const weapon of Object.keys(api.Sim.variants)){
+ for(const weapon of api.Sim.weaponOrder()){
    assert.ok(elements.rangeGun.innerHTML.includes('value="'+weapon+'"'),weapon)
    tap('KeyR');elements.rangeGun.value=weapon;elements.rangeGun.onchange();run(12)
    const p=api.s.players[0]
    assert.equal(p.weapon,weapon)
-   click(0);run(2);click(0,false);run(20)
+   // Relics charge and cast through wield(). Their own tests cover that.
+   if(Object.hasOwn(api.Sim.relics,weapon))continue
+   // Hold long enough for wind-ups and spin-ups.
+   click(0);run(30);click(0,false);run(10)
    assert.ok(p.ammo<api.Sim.stats[weapon].ammo||p.ammo<0,weapon+' fired')
  }
 })
@@ -283,12 +286,13 @@ test('range loadout opens from pause and R operates gear without restarting',()=
  elements.range.onclick();run(3)
  tap('KeyP');assert.ok(!elements.rangePicker.hidden)
  elements.rangeGun.value='hammer';elements.rangeGun.onchange()
- elements.rangeKit.value='shield';elements.rangeKit.onchange()
+ // Gear is dealt onto a pad underfoot and collected on the next step.
+ elements.rangeKit.value='shield';elements.rangeKit.onchange();run(1)
  press('KeyR');run(4)
  assert.equal(api.s.players[0].weapon,'hammer')
  assert.ok(api.s.players[0].shieldUp)
  press('KeyR','keyup');run(2)
- tap('KeyP');elements.rangeKit.value='spikes';elements.rangeKit.onchange()
+ tap('KeyP');elements.rangeKit.value='spikes';elements.rangeKit.onchange();run(1)
  tap('KeyR');run(3);assert.equal(api.s.traps[0].mod,'spikes')
 })
 
@@ -296,7 +300,7 @@ test('raising the held shield stows the current weapon until it drops',()=>{
  const {elements,api,run,tap,press,draws}=session()
  elements.range.onclick();run(3)
  tap('KeyP');elements.rangeGun.value='gravity';elements.rangeGun.onchange()
- elements.rangeKit.value='shield';elements.rangeKit.onchange()
+ elements.rangeKit.value='shield';elements.rangeKit.onchange();run(1)
  tap('KeyR');run(30)
  assert.ok(!api.paused&&!api.s.players[0].shieldUp)
  const armed=draws.at(-1).gun
@@ -361,10 +365,10 @@ test('the range picker grants Four Arms and holds the new kit through a target r
    elements.rangeGun.value=name;elements.rangeGun.onchange()
    assert.equal(api.s.players[0].weapon,name)
  }
- elements.rangeKit.value='arms';elements.rangeKit.onchange()
+ elements.rangeKit.value='arms';elements.rangeKit.onchange();run(1)
  const p=api.s.players[0]
  assert.ok(!api.paused&&p.arms===9)
- run(13)
+ run(12)
  click(0);run(2)
  assert.ok(api.s.players[1].hp>0)
  assert.deepEqual([...p.hands.ammo],[11,12,12,12])
@@ -484,7 +488,7 @@ test('Abracadabra in the range shows its charge, fires once, and reforms after c
  assert.equal(p.ammo,1)
 })
 
-test('the range offers respawning variants, switches back to a normal target, and always voices Gimp deaths',()=>{
+test('the range offers respawning target types, switches back to a normal target, and always voices Gimp deaths',()=>{
  const {api,elements,run,tap,tones,click}=session()
  elements.range.onclick();run(10);tap('KeyP')
  for(const [i,kind] of ['grunt','imp','gimp'].entries()){
