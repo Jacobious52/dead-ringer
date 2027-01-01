@@ -1,12 +1,12 @@
 // Real room and online client through lobby, countdown and GO over a
-// deterministic 100 ms pipe, optionally with jitter and a client frame hitch.
-// GO must not reset the view or held keys, and prediction must run off the
-// line without a correction.
-const {createRoom}=require('../server.cjs'),{EventEmitter}=require('node:events')
+// deterministic 100 ms pipe, optionally with jitter, a client frame hitch, a
+// held-up link or a server hitch. GO must not reset the view or held keys,
+// and prediction must run off the line without a correction.
+const {createRoom,Bots}=require('../server.cjs'),{EventEmitter}=require('node:events')
 const test=require('node:test'),assert=require('node:assert/strict')
 const {load}=require('./support/load.cjs')
-function match(rtt=100,jitter=0,count=2){
-  const room=createRoom(()=>{},{noBots:true,lobby:true}),players=[]
+function match(rtt=100,jitter=0,count=2,settings={noBots:true}){
+  const room=createRoom(()=>{},{...settings,lobby:true}),players=[]
   let now=0,seed=7
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   function pipe(){
@@ -15,7 +15,8 @@ function match(rtt=100,jitter=0,count=2){
     return {
       // Jittered but in order, as on a socket.
       queue(fn){due=Math.max(due,now+Math.max(1,Math.round(rtt/2*.06+random()*jitter)));queue.push({due,fn})},
-      flush(){while(queue[0]?.due<=now)queue.shift().fn()}
+      flush(limit=Infinity){while(limit-->0&&queue[0]?.due<=now)queue.shift().fn()},
+      get waiting(){return queue.length}
     }
   }
   for(let id=0;id<count;id++){
@@ -32,7 +33,10 @@ function match(rtt=100,jitter=0,count=2){
       }
       close(){}
     }
-    peer.send=data=>down.queue(()=>socket.onmessage({data}))
+    peer.send=data=>{
+      c.server=JSON.parse(data).state.phase
+      down.queue(()=>socket.onmessage({data}))
+    }
     const {Online}=load(['arena','sim','online'],{globals:{location:{protocol:'https:',host:'example.org'},WebSocket:PipeSocket,performance:{now:()=>now*1000/60}}})
     c.net=Online.connect((state,events,me,humans,reset)=>c.frames.push({now,phase:state.phase,reset,p:state.players[me],correction:c.net?.status().correctionCm}),assert.fail,'GO',{lobby:1})
     room.joinRoom(peer)
@@ -45,10 +49,42 @@ function match(rtt=100,jitter=0,count=2){
         // A client may run several ticks in one frame after a hitch.
         for(let n=c.frames.length?frames(id,c):0;n>0;n--)c.net.tick(input(id,c,now))
       }
-      if(!stall)for(const c of players)c.up.flush()
+      // A stalled link delivers nothing, or only what `stall` lets through.
+      for(const c of players){
+        if(!stall)c.up.flush()
+        else if(stall!==true)stall(c)
+      }
       room.advance()
     }
+  },
+  // The server process freezes while the clients play on. It wakes as
+  // server.cjs does: the ticks it owes first, then whatever the sockets hold.
+  hitch(ticks,input){
+    for(const end=now+ticks;now<end;now++)for(const [id,c] of players.entries()){
+      c.down.flush()
+      c.net.tick(input(id,c,now))
+    }
+    for(let n=ticks;n>0;n--)room.advance()
   },close(){for(const c of players)c.net.close()}}
+}
+// Hold W from the lobby to the first tick the server has gone live.
+function toGo(d,input){
+  const run=(id,c,now)=>{
+    if(!id&&c.frames.at(-1).phase==='lobby')c.net.begin()
+    return input(id,c,now)
+  }
+  for(let n=0;n<400&&d.players[0].server!=='live';n++)d.run(1,run)
+  assert.equal(d.players[0].server,'live')
+  return run
+}
+// Every live frame moved the runner on, and no snapshot disagreed with it.
+function ranClean(c,far){
+  const go=c.frames.findIndex(f=>f.phase==='live'),live=c.frames.slice(go),start=live[0].p
+  const travel=live.map(f=>Math.hypot(f.p.x-start.x,f.p.z-start.z))
+  assert.ok(travel.at(-1)>far,'ran '+travel.at(-1))
+  for(let i=1;i<travel.length;i++)assert.ok(travel[i]>=travel[i-1]-.005,'no pull back after GO')
+  assert.equal(c.net.status().snaps,0)
+  assert.ok(live.every(f=>f.correction===0),'prediction matched the server')
 }
 test('GO keeps the camera and held keys and predicts off the line',()=>{
   const d=match()
@@ -115,4 +151,69 @@ test('four sprinting players keep turning through a 333 ms input stall without d
       assert.ok(dz>=-.02&&dz<.3,'one sprint step at most, got '+dz)
     }
   }
+})
+const sprint=()=>({forward:1,sprint:true,yaw:.4,pitch:0})
+test('opening commands held up on the way to the server are all run, with no pull back',()=>{
+  // The link stalls as the runners set off, for 50 to 250 ms, then delivers
+  // the backlog at once or across two server ticks.
+  for(const [held,split] of [[3,0],[8,0],[15,0],[12,1]]){
+    const d=match()
+    try{
+      const run=toGo(d,sprint)
+      d.run(held,run,undefined,true)
+      if(split)d.run(1,run,undefined,c=>c.up.flush(c.up.waiting>>1))
+      d.run(90,run)
+      for(const c of d.players)ranClean(c,3)
+    }finally{d.close()}
+  }
+})
+test('a server hitch on the first live tick never pulls a runner back',()=>{
+  for(const ticks of [4,9,15]){
+    const d=match()
+    try{
+      const run=toGo(d,sprint)
+      d.hitch(ticks,run)
+      d.run(90,run)
+      for(const c of d.players)ranClean(c,3)
+    }finally{d.close()}
+  }
+})
+test('the bots learn their routes during the countdown, not on the first live tick',()=>{
+  const d=match(100,0,1,{})
+  try{
+    const before=Bots.gridCount
+    const run=(id,c)=>{
+      if(c.frames.at(-1).phase==='lobby')c.net.begin()
+      return {}
+    }
+    for(let n=0;n<400&&d.players[0].server!=='countdown';n++)d.run(1,run)
+    d.run(2,run)
+    assert.equal(d.players[0].server,'countdown')
+    assert.ok(Bots.gridCount>before,'routes are ready before GO')
+  }finally{d.close()}
+})
+test('flooding commands buys no speed beyond the ticks a fighter stood',()=>{
+  const distance=perTick=>{
+    const room=createRoom(()=>{},{noBots:true,lobby:true}),peers=[0,1].map(()=>{
+      const peer=new EventEmitter()
+      peer.send=data=>{peer.packet=JSON.parse(data)}
+      room.joinRoom(peer)
+      return peer
+    })
+    const [a]=peers
+    let seq=1
+    room.update({token:a.packet.token,seq,input:{},begin:true},a)
+    while(a.packet.state.phase!=='live')room.advance()
+    const me=()=>a.packet.state.players[a.packet.id],start={...me()}
+    for(let n=0;n<120;n++){
+      const cmds=Array.from({length:perTick},()=>({seq:++seq,input:{forward:1,yaw:start.yaw,pitch:0}}))
+      room.update({token:a.packet.token,epoch:a.packet.epoch,seq,cmds},a)
+      room.advance()
+    }
+    for(const peer of peers)peer.emit('close')
+    return Math.hypot(me().x-start.x,me().z-start.z)
+  }
+  const honest=distance(1),flood=distance(3)
+  assert.ok(honest>5)
+  assert.ok(flood<honest*1.1,'flooding ran '+flood+' against '+honest)
 })

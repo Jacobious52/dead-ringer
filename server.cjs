@@ -23,8 +23,12 @@ function command(packet,p){
 }
 
 const buttons=['fire','alt','jump','slide','use','swap','possess','gear','spot'];
-// Commands per input packet, and queued commands kept against jitter.
-const maxBatch=12,buffered=2,maxQueued=8;
+// Movement plays out when a fighter catches up, so only these carry as taps.
+const triggers=buttons.filter(action=>action!=='jump'&&action!=='slide');
+// Commands per input packet, and queued commands kept against jitter. After
+// a stall of up to maxRest ticks (250 ms) nothing is lost: the server runs
+// every tick it owes, and a fighter leaving rest runs every command it sent.
+const maxBatch=12,buffered=2,maxQueued=8,maxRest=15;
 // Rewind at most 15 ticks (250ms) from when a command arrives, scoped to one
 // room and round. History covers that plus time spent in the input queue.
 // Rewind only hitscan targets. Damage, parries, ammunition and motion stay live.
@@ -133,7 +137,8 @@ function createRoom(onEmpty=()=>{},settings={}){
   }
   function unready(){for(const c of clients.values())c.ready=false;}
   // Every epoch starts from fresh spawns. Commands queued for the old one
-  // must not move anyone in the new one.
+  // must not move anyone in the new one. GO is not a new epoch, because the
+  // countdown already froze everyone on those spawns.
   function newEpoch(){
     epoch++;poses.clear();poses.record(tick,state.players);
     for(const c of clients.values())idle(c);
@@ -309,8 +314,9 @@ function createRoom(onEmpty=()=>{},settings={}){
     // to play next tick.
     for(;c.debt>0&&c.queue.length>1;c.debt--)skip(c);
     // A long stall can release many batches before the next tick. Keep
-    // only the window covered by hit history, carrying taps forward.
-    while(c.queue.length>maxQueued)skip(c);
+    // only the window covered by hit history, carrying taps forward, and
+    // what the fighter is about to catch up on.
+    while(c.queue.length>maxQueued+c.rest)skip(c);
     return 204;
   }
   // Drop the oldest queued command. A tap it carried lands next tick.
@@ -319,12 +325,21 @@ function createRoom(onEmpty=()=>{},settings={}){
     for(const action of buttons)if(gone.input[action])c.tap[action]=true;
     c.ack=gone.seq;
   }
-  function idle(c){c.queue.length=0;c.input=null;c.view=undefined;c.debt=0;c.low=0;c.tap={};}
-  // One queued command per tick. Starting from rest, wait a tick for the
-  // next batch so 30 Hz sends never leave the queue empty. Starved, repeat
-  // the last command, which is what a held key would send anyway, and count
-  // the debt. Debt the client never sends commands for, because its frame
-  // stalled, is written off. Stop altogether after 24 ticks without input.
+  function idle(c){c.queue.length=0;c.input=null;c.view=undefined;c.debt=c.rest=c.low=0;c.tap={};}
+  // One queued command per tick, simulated the way its client predicted it.
+  // At rest there is no command to repeat and the fighter stands still,
+  // earning a tick of catch-up for each tick stood, up to maxRest. Wait a
+  // tick for the next batch so 30 Hz sends never leave the queue empty.
+  // Commands beyond the buffer were held up on the way, by the network or a
+  // server hitch, while their player was already running. Move the fighter
+  // through them in this tick, ahead of the command it plays, or it is
+  // pulled back to where the server kept it. Sim.step simulates each one.
+  // Their other buttons land with this tick's command. Catch-up left over
+  // runs out a tick at a time once the fighter is moving.
+  // Starved, repeat the last command, which is what a held key would send
+  // anyway, and count the debt. Debt the client never sends commands for,
+  // because its frame stalled, is written off. Stop altogether after 24
+  // ticks without input.
   // A backlog that never drains below the buffer, such as a burst after a
   // hitch, sheds a command every quarter second so latency returns to normal.
   function nextInput(c,p){
@@ -334,14 +349,26 @@ function createRoom(onEmpty=()=>{},settings={}){
       c.low=c.queue.length;
     }
     const ready=c.input||c.queue.length>1||tick-c.queue[0]?.at>1;
+    const input={};
+    if(ready&&c.rest){
+      const held=c.queue.splice(0,Math.max(0,Math.min(c.rest,c.queue.length-buffered-1)));
+      for(const cmd of held)for(const action of triggers)if(cmd.input[action])c.tap[action]=true;
+      if(held.length)input.earlier=held.map(cmd=>cmd.input);
+      c.rest-=held.length;
+    }
     const cmd=ready&&c.queue.shift();
     if(cmd){
-      c.input=cmd.input;c.view=cmd.view;c.ack=cmd.seq;c.debt=0;
+      c.input=cmd.input;c.view=cmd.view;c.ack=cmd.seq;
+      c.debt=0;
+      if(c.rest)c.rest--;
     }else if(c.input&&tick-c.last<=24){
       c.debt++;
       if(c.view!==undefined)c.view++;
-    }else if(!c.queue.length)idle(c);
-    const input={...(c.input??empty(p)),...c.tap};
+    }else{
+      if(c.input)idle(c);
+      c.rest=Math.min(maxRest,c.rest+1);
+    }
+    Object.assign(input,c.input??empty(p),c.tap);
     c.tap={};
     // Rewind hitscan targets to the poses on this player's screen.
     if(c.view!==undefined)input.hitPoses=poses.get(tick,c.view);
@@ -355,8 +382,11 @@ function createRoom(onEmpty=()=>{},settings={}){
     tick++;
     const paused=state.waitingForPlayers&&(state.phase==='live'||state.phase==='draft');
     if(state.phase==='lobby'||state.phase==='countdown'||paused){
-      if(state.phase==='countdown'&&(state.time-=DT)<=0){
-        state.phase='live';state.time=state.limit;delete state.kickoff;newEpoch();
+      if(state.phase==='countdown'){
+        // Bake the bots' routes while the round is frozen. Baking on the
+        // first live tick stalls the server just as everyone starts to run.
+        if(brains&&clients.size<state.players.length){Arena.select(state.map,state.integrity);Bots.navigation();}
+        if((state.time-=DT)<=0){state.phase='live';state.time=state.limit;delete state.kickoff;}
       }
       if(tick%6===0||state.phase==='live'&&!state.waitingForPlayers)broadcast();
       return;
@@ -597,11 +627,13 @@ if(require.main===module){
     setInterval(()=>{
       const now=performance.now();
       maxGap=Math.max(maxGap,now-last);
-      rest+=Math.min(.12,(now-last)/1000);last=now;
+      // Time dropped here is time every client still sends commands for,
+      // which the rooms could then only discard.
+      rest+=Math.min(maxRest*DT,(now-last)/1000);last=now;
       while(rest>=DT){room.advance();rest-=DT;}
     },5);
   });
 }
 // What a peer sees of any value: the drawn subset, rounded. Used by tests.
 const peerView=value=>JSON.parse(JSON.stringify(value,visual));
-module.exports={createRoom,createLobby,handler,poseBuffer,createServer,ownerOnly,peerView,Sim};
+module.exports={createRoom,createLobby,handler,poseBuffer,createServer,ownerOnly,peerView,Sim,Bots};

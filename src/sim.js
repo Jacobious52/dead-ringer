@@ -4518,6 +4518,9 @@ damage:{low:.6,high:1.5,brutal:3},knockback:{light:.5,heavy:2,extreme:3},
     for(let i=0;i<n;i++){
       const p=s.players[(offset+i)%n],input=inputs[p.id]||{};
       if(p.hp<=0) continue;
+      // An online fighter leaving rest first moves through the commands that
+      // were in flight while the server stood them still, as they predicted.
+      if(input.earlier)for(const early of input.earlier)move(p,early,dt,events,s.fields,contactsAtStart,s.cycleTime);
       move(p,input,dt,events,s.fields,contactsAtStart,s.cycleTime);
       if(p.regen)regenerate(p,dt);
       useGear(s,p,input,events,dt);

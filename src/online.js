@@ -220,11 +220,6 @@ const Online = (() => {
       const resetView=phase!=='live'||frame?.epoch!==packet.epoch||frame?.id!==id;
       const continuous=!resetView&&!state.waitingForPlayers&&!frame.state.waitingForPlayers&&state.phase==='live'&&frame.state.phase==='live';
       enqueue(packet,continuous);
-      // GO bumps the epoch, but nobody moved during the countdown. Keep the
-      // camera and held keys so a player looking round or holding forward
-      // through 3, 2, 1 runs off the line instead of snapping back to spawn.
-      const go=resetView&&phase==='live'&&frame?.id===id&&frame.state.phase==='countdown'&&
-        state.phase==='live'&&frame.state.round===state.round&&frame.state.map===state.map;
       const next={...state.players[id]};
       cycleTime=state.cycleTime;
       if(phase!=='live'){inflight=0;lastSuccess=seq;delayed=false}
@@ -249,7 +244,7 @@ const Online = (() => {
         if(Math.hypot(offset.x,offset.y,offset.z)>1.35){snaps++;offset=zero();priorLocal=null;}
       }else{offset=zero();priorLocal=null;}
       predicted=next;frame=packet;
-      display(packet.events,resetView&&!go);
+      display(packet.events,resetView);
     }
     function success(cmd,started){
       const sample=performance.now()-started;
