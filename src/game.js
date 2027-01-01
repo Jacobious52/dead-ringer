@@ -842,20 +842,41 @@ function humanName(id){return state?.noBots&&!humans.includes(id)?'OPEN':range&&
 function toast(msg,duration=1.5){notice=msg;noticeTime=duration}
 const directions={KeyW:[1,0],KeyS:[-1,0],KeyA:[0,-1],KeyD:[0,1],
   ArrowUp:[1,0],ArrowDown:[-1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}
-const tapWindow=235
-let lastTap={},evadeTap=null,lookAfter={}
-function clearTaps(){lastTap={};evadeTap=null;lookAfter={}}
+// A double tap is a short press, a quick release and a second press. Holding
+// the first press (stutter steps), pressing the opposite direction in between
+// (strafe jiggle) or a switch that bounces on release doesn't count.
+const tapHold=170,tapGap=190,tapChatter=30
+let lastTap={},heldFrom={},releasedAt={},evadeTap=null,lookAfter={}
+function clearTaps(){lastTap={};heldFrom={};releasedAt={};evadeTap=null;lookAfter={}}
 function clearInput(){keys={};press={};clearTaps()}
 function directionDown(code){
  const now=performance.now(),arrow=code.startsWith('Arrow')
  if(!$('doubleTap').checked)return
- const second=now-lastTap[code]<=tapWindow
+ // A keyup and keydown this close together is switch chatter, not a new press.
+ if(now-releasedAt[code]<tapChatter&&heldFrom[code]!=null){
+   delete lastTap[code]
+   if(arrow)lookAfter[code]=heldFrom[code]+105
+   return
+ }
+ const second=now-lastTap[code]<=tapGap
  // A short arrow tap should not turn the camera before the second tap.
  if(arrow)lookAfter[code]=second?Infinity:now+105
- if(second){
-   evadeTap=directions[code]
-   lastTap={}
- }else lastTap[code]=now
+ // Any press on the same axis, such as A then D, ends a pending tap. Holding a
+ // cross direction, such as W while double-tapping A, leaves it alone.
+ const [f,s]=directions[code]
+ for(const other in directions){
+   const [g,t]=directions[other]
+   if(f*g+s*t!==0){delete lastTap[other];delete heldFrom[other]}
+ }
+ if(second)evadeTap=directions[code]
+ else heldFrom[code]=now
+}
+function directionUp(code){
+ const now=performance.now()
+ if(heldFrom[code]==null)return
+ releasedAt[code]=now
+ if(now-heldFrom[code]<=tapHold)lastTap[code]=now
+ else delete lastTap[code]
 }
 function settings(){
  muted=+$('volume').value===0
@@ -1282,6 +1303,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{
  keys[e.code]=false
  delete lookAfter[e.code]
+ if(directions[e.code])directionUp(e.code)
  if(!e.shiftKey||e.code.startsWith('Shift')||!(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD))keys.modifier=false
 })
 addEventListener('blur',()=>{if(playing&&!paused&&!editing)panel()})

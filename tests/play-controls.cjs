@@ -342,6 +342,25 @@ test('holding arrows looks, long gaps and menu transitions cancel taps, disablin
  press('KeyA');tap('KeyC');run(1);assert.equal(p.evade,'left')
 })
 
+test('held first presses, strafe jiggles and switch chatter do not read as a double tap',()=>{
+ const {elements,api,run,tap,press}=session()
+ elements.range.onclick()
+ const cases={
+   'held first press':()=>{press('KeyD');run(12);press('KeyD','keyup');run(1);tap('KeyD')},
+   'other direction between':()=>{tap('KeyA');run(2);tap('KeyD');run(2);tap('KeyA')},
+   'chatter on release':()=>{press('KeyD');run(3);press('KeyD','keyup');press('KeyD')},
+ }
+ for(const [name,keys] of Object.entries(cases)){
+   tap('KeyR');run(50)
+   keys();run(1)
+   assert.equal(api.s.players[0].evade,'',name)
+   press('KeyD','keyup');run(20)
+ }
+ tap('KeyR');run(50)
+ const p=api.s.players[0]
+ press('KeyD');run(3);press('KeyD','keyup');press('KeyD');run(3);press('KeyD','keyup');run(4);tap('KeyD');run(1)
+ assert.equal(p.evade,'right','a bounced tap still counts as the first of two')
+})
 test('guard drill shows the opponent blocking, with axe leap and unarmed shove preserved',()=>{
  const {api,run,tap,click,elements}=session()
  elements.range.onclick();tap('KeyL')
